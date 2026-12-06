@@ -8,7 +8,7 @@ export const parseFunnelFilters = (params: URLSearchParams): FunnelFilters => ({
   framework: params.get('framework') ?? ''
 });
 
-export async function loadFunnel(source: UsageRowSource, range: StatsRange, params: URLSearchParams) {
+export async function loadFunnel(source: Pick<UsageRowSource, 'since' | 'excludedInstalls'>, range: StatsRange, params: URLSearchParams) {
   const filters = parseFunnelFilters(params);
   const rows = await included(source, await source.since(range.from), params);
 
