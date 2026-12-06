@@ -15,6 +15,7 @@ import Projects from './projects/+page.svelte';
 import Billing from './billing/+page.svelte';
 import Traffic from './traffic/+page.svelte';
 import Sources from './sources/+page.svelte';
+import Conversion from './conversion/+page.svelte';
 
 const RANGE = { preset: '7d', from: '2026-11-29', to: '2026-12-05' };
 const days = ['2026-12-03', '2026-12-04', '2026-12-05'];
@@ -48,7 +49,7 @@ const BILLING = {
   refunded: { count: 1, cents: 400 }
 };
 
-const page = (component: typeof Overview | typeof Devices | typeof Sources, data: object) => render(component, { props: { data } as never }).body;
+const page = (component: typeof Overview | typeof Devices | typeof Sources | typeof Conversion, data: object) => render(component, { props: { data } as never }).body;
 
 describe('overview', () => {
   const data = {
@@ -493,5 +494,66 @@ describe('sources', () => {
 
     expect(html).toContain('No editor installs in this range.');
     expect(html).toContain('No MCP sessions in this range.');
+  });
+});
+
+describe('conversion', () => {
+  const steps = [
+    { id: 'visitors', label: 'Landing visitors', basis: 'landing', count: 1000, ofPrevious: null, ofVisitors: 100, exceedsPrevious: false },
+    { id: 'clickedAny', label: 'Clicked a download or install link', basis: 'landing', count: 50, ofPrevious: 5, ofVisitors: 5, exceedsPrevious: false },
+    { id: 'clickedDirect', label: 'Clicked a file or a command', basis: 'landing', count: 30, ofPrevious: 60, ofVisitors: 3, exceedsPrevious: false },
+    { id: 'installs', label: 'New installs', basis: 'usage', count: 45, ofPrevious: 150, ofVisitors: 4.5, exceedsPrevious: true },
+    { id: 'opened', label: 'Opened Feega', basis: 'usage', count: 30, ofPrevious: 66.7, ofVisitors: 3, exceedsPrevious: false },
+    { id: 'firstEdit', label: 'Made a first edit', basis: 'usage', count: 12, ofPrevious: 40, ofVisitors: 1.2, exceedsPrevious: false }
+  ];
+  const data = {
+    range: RANGE,
+    landing: 'ok',
+    steps,
+    overall: 4.5,
+    usage: { installs: 45, opened: 30, firstEdit: 12 },
+    ctas: [
+      { id: 'desktop', label: 'Desktop download', reach: 'direct', tracked: true, visitors: 18, clicks: 19, ofVisitors: 1.8 },
+      { id: 'sign_up', label: 'Sign up', reach: 'not-tracked', tracked: false, visitors: 0, clicks: 0, ofVisitors: null }
+    ],
+    referrers: [{ name: 'l.threads.com', visitors: 300, clickers: 18, rate: 6 }],
+    countries: [{ name: 'IT', visitors: 400, clickers: 20, rate: 5 }],
+    downloads: { desktop: 56, npm: 10285, openVsx: 2878, marketplace: null },
+    internal: { scope: 'exclude', ready: true }
+  };
+
+  it('shows every funnel step with its share of the previous step and of the visitors', () => {
+    const html = page(Conversion, data);
+
+    expect(html).toContain('Landing visitors');
+    expect(html).toContain('Made a first edit');
+    expect(html).toContain('66.7%');
+    expect(html).toContain('4.5%');
+  });
+
+  it('says the counts are not a per-person path', () => {
+    expect(page(Conversion, data)).toContain('not a per-person path');
+  });
+
+  it('names the CTAs the landing does not track', () => {
+    const html = page(Conversion, data);
+
+    expect(html).toContain('Sign up');
+    expect(html).toContain('Not tracked on the landing yet');
+  });
+
+  it('shows referrers, countries and the raw download counts', () => {
+    const html = page(Conversion, data);
+
+    expect(html).toContain('l.threads.com');
+    expect(html).toContain('10,285');
+    expect(html).toContain('Raw: they include bots');
+  });
+
+  it('keeps the install count and explains when Vercel has no token', () => {
+    const html = page(Conversion, { ...data, landing: 'no-token', steps: null, overall: null, ctas: null, referrers: null, countries: null });
+
+    expect(html).toContain('VERCEL_ANALYTICS_TOKEN');
+    expect(html).toContain('New installs');
   });
 });

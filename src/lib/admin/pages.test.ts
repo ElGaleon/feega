@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN_PAGES, AdminExtra, AdminPage, activeAdminPage, adminHref, isAdminPath } from './pages';
 
 describe('admin pages', () => {
-  it('lists the fifteen pages in order', () => {
-    expect(ADMIN_PAGES.map((page) => page.id)).toEqual([AdminPage.Overview, AdminPage.Growth, AdminPage.Adoption, AdminPage.Collaboration, AdminPage.Geography, AdminPage.Realtime, AdminPage.Retention, AdminPage.Usage, AdminPage.Projects, AdminPage.Billing, AdminPage.Traffic, AdminPage.Funnel, AdminPage.Errors, AdminPage.Sources, AdminPage.Devices]);
+  it('lists the sixteen pages in order', () => {
+    expect(ADMIN_PAGES.map((page) => page.id)).toEqual([AdminPage.Overview, AdminPage.Growth, AdminPage.Adoption, AdminPage.Collaboration, AdminPage.Geography, AdminPage.Realtime, AdminPage.Retention, AdminPage.Usage, AdminPage.Projects, AdminPage.Billing, AdminPage.Traffic, AdminPage.Conversion, AdminPage.Funnel, AdminPage.Errors, AdminPage.Sources, AdminPage.Devices]);
     expect(ADMIN_PAGES.map((page) => page.href)).toEqual([
       '/app/admin/stats',
       '/app/admin/stats/growth',
@@ -16,6 +16,7 @@ describe('admin pages', () => {
       '/app/admin/stats/projects',
       '/app/admin/stats/billing',
       '/app/admin/stats/traffic',
+      '/app/admin/stats/conversion',
       '/app/admin/stats/funnel',
       '/app/admin/stats/errors',
       '/app/admin/stats/sources',
@@ -60,6 +61,6 @@ describe('admin pages', () => {
   });
 
   it('says which pages leave internal devices out', () => {
-    expect(ADMIN_PAGES.filter((page) => page.internal).map((page) => page.id)).toEqual([AdminPage.Overview, AdminPage.Growth, AdminPage.Adoption, AdminPage.Geography, AdminPage.Retention, AdminPage.Usage, AdminPage.Funnel, AdminPage.Errors, AdminPage.Sources]);
+    expect(ADMIN_PAGES.filter((page) => page.internal).map((page) => page.id)).toEqual([AdminPage.Overview, AdminPage.Growth, AdminPage.Adoption, AdminPage.Geography, AdminPage.Retention, AdminPage.Usage, AdminPage.Conversion, AdminPage.Funnel, AdminPage.Errors, AdminPage.Sources]);
   });
 });

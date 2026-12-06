@@ -14,6 +14,7 @@
   import RepeatIcon from '@lucide/svelte/icons/repeat';
   import SparklesIcon from '@lucide/svelte/icons/sparkles';
   import CompassIcon from '@lucide/svelte/icons/compass';
+  import MousePointerClickIcon from '@lucide/svelte/icons/mouse-pointer-click';
   import RadioTowerIcon from '@lucide/svelte/icons/radio-tower';
   import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
   import FeegaMark from '$lib/components/FeegaMark.svelte';
@@ -40,6 +41,7 @@
     [AdminPage.Projects]: FolderGitIcon,
     [AdminPage.Billing]: CreditCardIcon,
     [AdminPage.Traffic]: RadioTowerIcon,
+    [AdminPage.Conversion]: MousePointerClickIcon,
     [AdminPage.Funnel]: FunnelIcon,
     [AdminPage.Errors]: BugIcon,
     [AdminPage.Sources]: CompassIcon,
