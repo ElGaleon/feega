@@ -45,6 +45,11 @@ const VISITS: Record<string, TrafficRow[]> = {
     { key: 'l.threads.com', visitors: 300, pageviews: 310 },
     { key: 'Others', visitors: 50, pageviews: 50 }
   ],
+  deviceType: [
+    { key: 'desktop', visitors: 700, pageviews: 900 },
+    { key: 'mobile', visitors: 290, pageviews: 300 },
+    { key: 'tablet', visitors: 10, pageviews: 10 }
+  ],
   country: [
     { key: 'IT', visitors: 400, pageviews: 500 },
     { key: 'US', visitors: 200, pageviews: 250 }
@@ -78,7 +83,7 @@ const sources = (overrides: Partial<ConversionSources> = {}): ConversionSources 
   ...overrides
 });
 
-const load = (overrides: Partial<ConversionSources> = {}, search = '') => loadConversion(sources(overrides), RANGE, new URLSearchParams(search));
+const load = (overrides: Partial<ConversionSources> = {}, search = 'device=all') => loadConversion(sources(overrides), RANGE, new URLSearchParams(search));
 
 describe('loadConversion', () => {
   it('counts the funnel from landing visitors to first edit', async () => {
@@ -102,7 +107,7 @@ describe('loadConversion', () => {
   });
 
   it('counts internal devices when the scope asks for everyone', async () => {
-    const { usage: counts } = await load({}, 'internal=include');
+    const { usage: counts } = await load({}, 'device=all&internal=include');
 
     expect(counts.installs).toBe(4);
   });
@@ -163,5 +168,56 @@ describe('loadConversion', () => {
 
     expect((await load({ downloads })).downloads).toEqual({ desktop: 56, npm: null, openVsx: 2878, marketplace: 50 });
     log.mockRestore();
+  });
+});
+
+describe('device filter', () => {
+  const calls = async (search: string) => {
+    const built = sources();
+    await loadConversion(built, RANGE, new URLSearchParams(search));
+
+    return {
+      visits: (built.traffic.visits as ReturnType<typeof vi.fn>).mock.calls.map(([query]) => query),
+      events: (built.events.events as ReturnType<typeof vi.fn>).mock.calls.map(([query]) => query)
+    };
+  };
+
+  it('asks for desktop on every landing step unless told otherwise', async () => {
+    const { visits, events } = await calls('');
+
+    const filtered = [...visits.filter((query) => query.by !== 'deviceType'), ...events];
+    expect(filtered.length).toBeGreaterThan(0);
+    expect(filtered.every((query) => query.filter?.includes("deviceType in ('desktop')"))).toBe(true);
+  });
+
+  it('asks for mobile and tablet when the filter says mobile', async () => {
+    const { events } = await calls('device=mobile');
+
+    expect(events.every((query) => query.filter?.includes("deviceType in ('mobile','tablet')"))).toBe(true);
+  });
+
+  it('asks for no device when the filter says all', async () => {
+    const { visits, events } = await calls('device=all');
+
+    expect([...visits, ...events].some((query) => query.filter?.includes('deviceType'))).toBe(false);
+  });
+
+  it('gives the mobile share of all visitors whatever the filter', async () => {
+    const { visits } = await calls('');
+    const share = (await load({}, '')).mobileShare;
+
+    expect(visits.find((query) => query.by === 'deviceType')?.filter).toBeUndefined();
+    expect(share).toBe(30);
+  });
+
+  it('offers all, desktop and mobile with the chosen one marked and the other params kept', async () => {
+    const { devices } = await load({}, 'range=7d&internal=include');
+
+    expect(devices.map((entry) => [entry.id, entry.active])).toEqual([['all', false], ['desktop', true], ['mobile', false]]);
+    expect(devices[2].href).toBe('?range=7d&internal=include&device=mobile');
+  });
+
+  it('says which device the funnel is for', async () => {
+    expect((await load({}, 'device=mobile')).device).toBe('mobile');
   });
 });

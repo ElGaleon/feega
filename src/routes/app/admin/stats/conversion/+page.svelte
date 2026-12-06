@@ -17,6 +17,12 @@
   const status = (reach: CtaReach, tracked: boolean) => (tracked ? (reach === CtaReach.Intermediate ? 'Link to the download page, not an install' : 'Measured') : 'Not tracked on the landing yet');
 </script>
 
+<nav class="chips" aria-label="Device" data-sveltekit-noscroll data-sveltekit-keepfocus>
+  {#each data.devices as entry (entry.id)}
+    <a href={entry.href} aria-current={entry.active ? 'true' : undefined}>{entry.label}</a>
+  {/each}
+</nav>
+
 <p class="measured">Counts in range, not a per-person path. A landing visitor and an install share no id, so each step is counted over the same dates and compared as a ratio.</p>
 
 {#if data.landing === 'no-token'}
@@ -30,11 +36,12 @@
   <Tile value={percent(find('clickedDirect')?.ofVisitors ?? null)} label="Clicked a file or command" />
   <Tile value={count(data.usage.installs)} label="New installs" />
   <Tile value={percent(data.overall)} label="Installs per landing visitor" />
+  <Tile value={percent(data.mobileShare)} label="Mobile share of visitors" />
 </div>
 
 {#if steps}
   <ConversionFunnel {steps} />
-  <p class="note">Visitors are unique per day: Vercel tells people apart with a hash that resets every 24 hours, so someone back on another day counts again. Installs exclude CI and bots and, by default, internal devices. A step marked * is larger than the one before: installs also come from npm, the Marketplace and Open VSX, which never touch the landing.</p>
+  <p class="note">Visitors are unique per day: Vercel tells people apart with a hash that resets every 24 hours, so someone back on another day counts again. The device filter applies to the landing steps only: installs are always desktop, because Feega runs on a computer. Installs exclude CI and bots and, by default, internal devices. A step marked * is larger than the one before: installs also come from npm, the Marketplace and Open VSX, which never touch the landing.</p>
 
   <h2>Clicks by CTA</h2>
   {#if data.ctas}

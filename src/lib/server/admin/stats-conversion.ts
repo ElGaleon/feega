@@ -1,5 +1,6 @@
 import { buildSteps, overallRate, rate } from '$lib/admin/conversion';
 import { ANY_CLICK_FILTER, CLICK_SOURCES, CTA_TABLE, CtaReach, DIRECT_CLICK_FILTER, clickDimension, ctaOf, type Cta } from '$lib/admin/conversion-cta';
+import { DEVICE_PARAM, DEVICE_TABLE, mobileShare, parseDevice, withDevice, type Device } from '$lib/admin/conversion-device';
 import { Step } from '$lib/admin/funnel-steps';
 import type { EventRow, EventsSource } from './events-vercel';
 import type { DownloadsSource } from './public-downloads';
@@ -20,7 +21,7 @@ export type ConversionSources = { traffic: TrafficSource; events: EventsSource; 
 
 type Counts = { visitors: number; clickedAny: number; clickedDirect: number };
 
-type Landing = { counts: Counts; ctas: CtaLine[]; referrers: ConversionRow[]; countries: ConversionRow[] };
+type Landing = { mobileShare: number | null; counts: Counts; ctas: CtaLine[]; referrers: ConversionRow[]; countries: ConversionRow[] };
 
 export type CtaLine = { id: Cta; label: string; reach: CtaReach; tracked: boolean; visitors: number; clicks: number; ofVisitors: number | null };
 
@@ -32,6 +33,7 @@ const TOP_ROWS = 10;
 const OVERALL: TrafficDim = 'environment';
 const REFERRER: TrafficDim = 'referrerHostname';
 const COUNTRY: TrafficDim = 'country';
+const DEVICE_TYPE: TrafficDim = 'deviceType';
 const OTHERS = 'Others';
 const DIRECT = 'Direct';
 const UNKNOWN = 'Unknown';
@@ -90,15 +92,16 @@ function joined(by: string, visits: TrafficRow[], clicks: EventRow[]): Conversio
     });
 }
 
-async function landing(sources: ConversionSources, range: StatsRange): Promise<Landing | LandingStatus> {
+async function landing(sources: ConversionSources, range: StatsRange, device: Device): Promise<Landing | LandingStatus> {
   const window = { projectId: LANDING.projectId, since: `${range.from}${START_OF_DAY}`, until: `${range.to}${END_OF_DAY}` };
-  const visits = (by: TrafficDim) => sources.traffic.visits({ ...window, by, limit: LIST_LIMIT });
-  const events = (by: string, filter: string) => sources.events.events({ ...window, by, filter, limit: LIST_LIMIT });
+  const visits = (by: TrafficDim) => sources.traffic.visits({ ...window, by, filter: withDevice(undefined, device), limit: LIST_LIMIT });
+  const events = (by: string, filter: string) => sources.events.events({ ...window, by, filter: withDevice(filter, device), limit: LIST_LIMIT });
 
   const asked = await Promise.all([
     visits(OVERALL),
     visits(REFERRER),
     visits(COUNTRY),
+    sources.traffic.visits({ ...window, by: DEVICE_TYPE, limit: LIST_LIMIT }),
     events(OVERALL, ANY_CLICK_FILTER),
     events(OVERALL, DIRECT_CLICK_FILTER),
     events(REFERRER, DIRECT_CLICK_FILTER),
@@ -106,18 +109,19 @@ async function landing(sources: ConversionSources, range: StatsRange): Promise<L
     ...CLICK_SOURCES.map((source) => events(clickDimension(source), `eventName eq '${source.event}'`))
   ]);
 
-  const traffic = rowsOf(asked.slice(0, 3) as VercelResult<TrafficRow>[]);
-  const clicks = rowsOf(asked.slice(3) as VercelResult<EventRow>[]);
+  const traffic = rowsOf(asked.slice(0, 4) as VercelResult<TrafficRow>[]);
+  const clicks = rowsOf(asked.slice(4) as VercelResult<EventRow>[]);
 
   if (typeof traffic === 'string' || typeof clicks === 'string') {
     return [traffic, clicks].find((answer) => typeof answer === 'string') as LandingStatus;
   }
 
-  const [overall, referrers, countries] = traffic;
+  const [overall, referrers, countries, devices] = traffic;
   const [any, direct, directReferrers, directCountries, ...perSource] = clicks;
   const visitors = totalOf(overall);
 
   return {
+    mobileShare: mobileShare(devices),
     counts: { visitors, clickedAny: totalOf(any), clickedDirect: totalOf(direct) },
     ctas: ctaLines(foldClicks(CLICK_SOURCES, perSource), visitors),
     referrers: joined(REFERRER, referrers, directReferrers),
@@ -153,12 +157,25 @@ const downloadsOf = async (source: DownloadsSource, range: StatsRange) => {
   return { desktop, npm, openVsx, marketplace };
 };
 
+function devicesOf(params: URLSearchParams, chosen: Device) {
+  return DEVICE_TABLE.map((entry) => {
+    const next = new URLSearchParams(params);
+    next.set(DEVICE_PARAM, entry.id);
+
+    return { id: entry.id, label: entry.label, active: entry.id === chosen, href: `?${next}` };
+  });
+}
+
 export async function loadConversion(sources: ConversionSources, range: StatsRange, params: URLSearchParams) {
-  const [web, own, downloads] = await Promise.all([landing(sources, range), usageCounts(sources.usage, range, params), downloadsOf(sources.downloads, range)]);
+  const device = parseDevice(params);
+  const [web, own, downloads] = await Promise.all([landing(sources, range, device), usageCounts(sources.usage, range, params), downloadsOf(sources.downloads, range)]);
   const read = typeof web === 'string' ? null : web;
   const counts = read && { ...read.counts, ...own.counts };
 
   return {
+    device,
+    devices: devicesOf(params, device),
+    mobileShare: read?.mobileShare ?? null,
     landing: read ? LandingStatus.Ok : (web as LandingStatus),
     steps: counts ? buildSteps(counts) : null,
     overall: counts ? overallRate(counts) : null,

@@ -509,6 +509,13 @@ describe('conversion', () => {
   const data = {
     range: RANGE,
     landing: 'ok',
+    device: 'desktop',
+    devices: [
+      { id: 'all', label: 'All', active: false, href: '?device=all' },
+      { id: 'desktop', label: 'Desktop', active: true, href: '?device=desktop' },
+      { id: 'mobile', label: 'Mobile', active: false, href: '?device=mobile' }
+    ],
+    mobileShare: 61,
     steps,
     overall: 4.5,
     usage: { installs: 45, opened: 30, firstEdit: 12 },
@@ -529,6 +536,21 @@ describe('conversion', () => {
     expect(html).toContain('Made a first edit');
     expect(html).toContain('66.7%');
     expect(html).toContain('4.5%');
+  });
+
+  it('offers the device filter with the current choice marked', () => {
+    const html = page(Conversion, data);
+
+    expect(html).toContain('href="?device=mobile"');
+    expect(html).toMatch(/aria-current="true"[^>]*>Desktop|href="\?device=desktop" aria-current="true"/);
+  });
+
+  it('shows the mobile share of visitors and says installs are always desktop', () => {
+    const html = page(Conversion, data);
+
+    expect(html).toContain('61%');
+    expect(html).toContain('Mobile share of visitors');
+    expect(html).toContain('installs are always desktop');
   });
 
   it('says the counts are not a per-person path', () => {
