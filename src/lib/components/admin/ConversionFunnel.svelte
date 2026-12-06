@@ -151,12 +151,13 @@
     }
 
     li:not(.gap) {
-      grid-template-columns: 1fr auto auto;
+      grid-template-columns: 1fr auto auto auto;
       gap: 6px 12px;
     }
 
     .name {
-      grid-column: 1 / 2;
+      grid-column: 1;
+      grid-row: 1;
     }
 
     .track {

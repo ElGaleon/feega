@@ -9,7 +9,7 @@
 <h3>{title}</h3>
 {#if rows?.length}
   <div class="scroll"><table>
-    <thead><tr><th>{head}</th><th>Visitors</th><th>Clicked a file or command</th><th>Rate</th></tr></thead>
+    <thead><tr><th>{head}</th><th>Visitors</th><th>Clickers</th><th>Rate</th></tr></thead>
     <tbody>
       {#each rows as row (row.name)}
         <tr><td>{row.name}</td><td>{row.visitors.toLocaleString('en')}</td><td>{row.clickers.toLocaleString('en')}</td><td>{row.rate === null ? NONE : `${row.rate}%`}</td></tr>
