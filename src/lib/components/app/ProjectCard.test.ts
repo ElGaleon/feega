@@ -12,7 +12,8 @@ const CARD: ProjectCard = {
   branch: 'main',
   presence: [],
   liveLinkId: null,
-  at: '2026-12-03T10:00:00Z'
+  at: '2026-12-03T10:00:00Z',
+  device: null
 };
 
 const draw = (card: Partial<ProjectCard>) => render(ProjectCardView, { props: { project: { ...CARD, ...card }, now: new Date('2026-12-03T12:00:00Z') } }).body;
@@ -87,5 +88,12 @@ describe('project card', () => {
   it('draws the framework icon in the badge', () => {
     expect(draw({})).toMatch(/class="badge[^"]*">(<!--[^>]*-->)*<svg/);
     expect(draw({ framework: 'cobol' })).not.toMatch(/class="badge[^"]*">(<!--[^>]*-->)*<svg/);
+  });
+
+  it('leads with the own computer when it can host the project, and keeps Cloud one click away', () => {
+    const body = draw({ device: { id: 'd1', name: 'MacBook' } });
+
+    expect(body).toMatch(/data-testid="open-device"[^>]*>Open on MacBook</);
+    expect(body).toContain('data-testid="card-more"');
   });
 });

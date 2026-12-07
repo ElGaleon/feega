@@ -3,6 +3,7 @@
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { sharePathOf } from '$lib/cloud/links';
+  import { Opened, openOnDevice } from '$lib/projects/device-open';
   import { PresenceKind, SandboxPhase, type Presence, type ProjectCard } from '$lib/projects/card';
   import { CardAction, actionsOf } from '$lib/projects/card-actions';
   import { desktopLinkOf, projectPathOf } from '$lib/projects/paths';
@@ -16,6 +17,8 @@
   let { project, now = new Date() }: { project: ProjectCard; now?: Date } = $props();
 
   let copied = $state(false);
+  let opening = $state(false);
+  let refused = $state(false);
   let card = $state<HTMLElement | null>(null);
 
   const browserHref = $derived(project.repo ? `${projectPathOf(project.repo)}${project.branch ? `?${new URLSearchParams({ ref: project.branch })}` : ''}` : null);
@@ -24,6 +27,21 @@
   const actions = $derived(actionsOf(project));
   const icon = $derived(project.framework ? frameworkIconPath(project.framework) : null);
   const menuHost = $derived(card?.closest('.fd')?.querySelector<HTMLElement>('.menu-host') ?? undefined);
+
+  async function openDevice() {
+    if (!project.device || opening) {
+      return;
+    }
+    opening = true;
+    refused = false;
+    const result = await openOnDevice({ projectId: project.id, deviceId: project.device.id, send: fetch, wait: (ms) => new Promise((done) => setTimeout(done, ms)) }).catch(() => null);
+    opening = false;
+    if (result?.outcome === Opened.Ready) {
+      location.href = sharePathOf(result.sessionId);
+      return;
+    }
+    refused = true;
+  }
 
   async function copyLive() {
     await navigator.clipboard.writeText(`${location.origin}${sharePathOf(project.liveLinkId ?? '')}`);
@@ -50,10 +68,13 @@
       {/each}
     </ul>
 
-    {#if !browserHref}<p class="hint">{$_('app.projects.pushToOpen')}</p>{/if}
+    {#if refused && project.device}<p class="hint" data-testid="device-refused">{$_('app.projects.deviceRefused', { values: { name: project.device.name } })}{#if browserHref} <a class="fallback" href={browserHref} target="_blank" rel="noopener" data-sveltekit-reload>{$_('app.projects.openCloud')}</a>{/if}</p>{/if}
+    {#if !browserHref && !project.device}<p class="hint">{$_('app.projects.pushToOpen')}</p>{/if}
 
     <div class="actions">
-      {#if actions.primary === CardAction.OpenBrowser}
+      {#if actions.primary === CardAction.OpenDevice && project.device}
+        <button class="action" type="button" onclick={openDevice} disabled={opening} data-testid="open-device">{opening ? $_('app.projects.openingDevice', { values: { name: project.device.name } }) : $_('app.projects.openDevice', { values: { name: project.device.name } })}</button>
+      {:else if actions.primary === CardAction.OpenBrowser}
         <a class="action" href={browserHref} target="_blank" rel="noopener" data-sveltekit-reload>{$_('app.projects.openBrowser')}</a>
       {:else}
         <a class="action" href={desktopHref}>{$_('app.projects.openDesktop')}</a>
@@ -64,7 +85,9 @@
           <DropdownMenu.Trigger class="more" aria-label={$_('app.projects.more')} data-testid="card-more"><EllipsisIcon size={16} /></DropdownMenu.Trigger>
           <DropdownMenu.Content align="start" class="fd-menu" portalProps={{ to: menuHost }}>
             {#each actions.overflow as action (action)}
-              {#if action === CardAction.OpenDesktop}
+              {#if action === CardAction.OpenBrowser}
+                <DropdownMenu.Item><a class="entry" href={browserHref} target="_blank" rel="noopener" data-sveltekit-reload>{$_('app.projects.openCloud')}</a></DropdownMenu.Item>
+              {:else if action === CardAction.OpenDesktop}
                 <DropdownMenu.Item><a class="entry" href={desktopHref}>{$_('app.projects.openDesktop')}</a></DropdownMenu.Item>
               {:else}
                 <DropdownMenu.Item onSelect={copyLive}><span class="entry">{copied ? $_('app.links.copied') : $_('app.projects.copyLive')}</span></DropdownMenu.Item>
@@ -227,6 +250,15 @@
   .action:focus-visible {
     outline: 2px solid var(--sx-accent);
     outline-offset: 2px;
+  }
+
+  .fallback {
+    color: #fff;
+  }
+
+  .action:disabled {
+    opacity: 0.6;
+    cursor: progress;
   }
 
   .hint {

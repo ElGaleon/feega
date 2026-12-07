@@ -48,12 +48,12 @@ describe('/app load', () => {
   it('lists nothing for a user who belongs to no team', async () => {
     mocks.memberships = [];
 
-    await expect(run({ id: 'u1' })).resolves.toEqual({ projects: [] });
+    await expect(run({ id: 'u1' })).resolves.toEqual({ projects: [], devices: [] });
     expect(mocks.asked).toEqual([]);
   });
 
   it('lists nothing for a signed-out visitor', async () => {
-    await expect(run(null)).resolves.toEqual({ projects: [] });
+    await expect(run(null)).resolves.toEqual({ projects: [], devices: [] });
     expect(mocks.asked).toEqual([]);
   });
 });

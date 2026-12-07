@@ -112,7 +112,20 @@
       "openBrowser": "Open in browser",
       "pushToOpen": "Push to GitHub to open in browser",
       "openDesktop": "Open on desktop",
-      "copyLive": "Copy Live link"
+      "copyLive": "Copy Live link",
+      "openDevice": "Open on {name}",
+      "openingDevice": "Waking {name}…",
+      "openCloud": "Open in Cloud",
+      "deviceRefused": "{name} did not answer.",
+      "devices": {
+        "title": "Your computers",
+        "hint": "Open projects on your own computer instead of a Cloud sandbox. Add one from the Feega desktop app.",
+        "online": "Online",
+        "offline": "Offline",
+        "pending": "Waiting for approval on the computer",
+        "revoke": "Revoke",
+        "empty": "No computers yet. Sign in to the Feega desktop app and allow this computer as a host."
+      }
     },
     "connect": {
       "title": "Use Feega from Claude",

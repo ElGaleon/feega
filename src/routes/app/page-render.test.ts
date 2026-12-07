@@ -17,7 +17,7 @@ const CARD: ProjectCard = {
 };
 
 function page(projects: ProjectCard[]) {
-  return render(Page, { props: { data: { projects }, form: null } as never }).body;
+  return render(Page, { props: { data: { projects, devices: [] }, form: null } as never }).body;
 }
 
 describe('the /app projects page', () => {
@@ -86,5 +86,14 @@ describe('the /app projects page', () => {
 
   it('has no create form', () => {
     expect(page([])).not.toContain('<form');
+  });
+
+  it('lists the own computers with their state, and says how to add one when there are none', () => {
+    const empty = render(Page, { props: { data: { projects: [], devices: [] }, form: null } as never }).body;
+    const listed = render(Page, { props: { data: { projects: [], devices: [{ id: 'd1', name: 'MacBook', platform: 'mac', state: 'approved', online: true, lastSeenAt: null }] }, form: null } as never }).body;
+
+    expect(empty).toContain('data-testid="devices-empty"');
+    expect(listed).toMatch(/data-testid="device"[^>]*data-status="online"/);
+    expect(listed).toContain('MacBook');
   });
 });

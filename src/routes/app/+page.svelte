@@ -2,6 +2,7 @@
   import { _ } from 'svelte-i18n';
   import AppHead from '$lib/components/app/AppHead.svelte';
   import ConnectClaude from '$lib/components/app/ConnectClaude.svelte';
+  import DevicesSection from '$lib/components/app/DevicesSection.svelte';
   import ProjectCard from '$lib/components/app/ProjectCard.svelte';
   import { NEW_PROJECT_PATH } from '$lib/projects/paths';
   import { NEW_PROJECT_FLOW_PATH } from '$lib/app-routes';
@@ -52,6 +53,8 @@
   {:else}
     <p class="empty" data-testid="projects-empty">{$_('app.projects.empty')}</p>
   {/if}
+
+  <DevicesSection devices={data.devices} />
 
   <ConnectClaude />
 </div>

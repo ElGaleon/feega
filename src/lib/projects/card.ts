@@ -26,4 +26,5 @@ export type ProjectCard = {
   presence: Presence[];
   liveLinkId: string | null;
   at: string;
+  device: { id: string; name: string } | null;
 };
