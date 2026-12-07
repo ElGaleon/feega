@@ -308,6 +308,7 @@
   }
 
   .peer.left {
+    flex-direction: row-reverse;
     --peer: var(--ui-orange, #ff5a00);
     right: calc(50% + 48px);
     animation: drift-left 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
@@ -317,6 +318,10 @@
     --peer: var(--ui-accent, #0a5cff);
     left: calc(50% + 40px);
     animation: drift-right 2.7s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+  }
+
+  .peer.left svg {
+    transform: scaleX(-1);
   }
 
   @keyframes drift-left {
