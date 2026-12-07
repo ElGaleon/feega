@@ -4,6 +4,7 @@
 </script>
 
 <section class="agencies site-wide" aria-labelledby="agencies-title">
+  <div class="box">
   <p class="eyebrow">{HOME_AGENCIES.eyebrow}</p>
   <h2 id="agencies-title">{HOME_AGENCIES.title}</h2>
 
@@ -12,12 +13,24 @@
   </ol>
 
   <a class="more" href={AGENCIES_PATH} {...eventAttrs('agencies_cta_click', { place: 'home' })}>{HOME_AGENCIES.link} →</a>
+  </div>
 </section>
 
 <style>
   .agencies {
     padding: var(--site-section) 12px 0;
     color: var(--site-ink);
+  }
+
+  .box {
+    position: relative;
+    overflow: hidden;
+    padding: 32px 24px;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    border-radius: 16px;
+    background:
+      radial-gradient(120% 140% at 100% 0%, rgb(0 77 255 / 0.28), transparent 60%),
+      rgb(255 255 255 / 0.03);
   }
 
   .eyebrow {
@@ -70,16 +83,28 @@
   }
 
   .more {
-    display: inline-block;
-    margin-top: 24px;
-    color: var(--site-ink);
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    display: inline-flex;
+    align-items: center;
+    margin-top: 28px;
+    padding: 12px 22px;
+    border-radius: 9999px;
+    background: #004dff;
+    color: #fff;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .more:hover {
+    background: #2a6bff;
   }
 
   @media (min-width: 810px) {
     .agencies {
       padding: var(--site-section) 0 0;
+    }
+
+    .box {
+      padding: 56px;
     }
 
     h2 {
