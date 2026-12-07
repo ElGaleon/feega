@@ -8,6 +8,7 @@ import { PLUGINS } from '../plugins/plugins';
 import PluginCard from '../plugins/PluginCard.svelte';
 import PriceTag from '../pricing/PriceTag.svelte';
 import CommandField from '../CommandField.svelte';
+import Agencies from '../home/Agencies.svelte';
 import SiteFooter from '../SiteFooter.svelte';
 import CodeTabs from '../templates/CodeTabs.svelte';
 import { Framework, type FrameworkCode } from '../templates/template';
@@ -29,9 +30,9 @@ const rendered = (html: string): [string, Record<string, string>][] =>
 const allEventsValid = (html: string) => rendered(html).every(([name, props]) => sendEvent(name, props));
 
 describe('events table', () => {
-  it('names the ten events', () => {
+  it('names the events', () => {
     expect(EVENT_NAMES.sort()).toEqual(
-      ['alt_landing_cta', 'ask_ai_click', 'docs_click', 'download_click', 'github_click', 'install_copy', 'plugin_open', 'pricing_cta', 'sign_in_click', 'template_copy', 'template_view_code'].sort()
+      ['agencies_cta_click', 'agencies_lead_submit', 'alt_landing_cta', 'ask_ai_click', 'docs_click', 'download_click', 'github_click', 'install_copy', 'plugin_open', 'pricing_cta', 'sign_in_click', 'template_copy', 'template_view_code'].sort()
     );
   });
 
@@ -128,6 +129,12 @@ describe('key CTAs carry their data attributes', () => {
     const { body } = render(PriceTag, { props: { amount: 'free', unit: 'forever', cta: 'go', href: '/x', plan: 'extension' } });
 
     expect(rendered(body)).toEqual([['pricing_cta', { plan: 'extension' }]]);
+  });
+
+  it('home agencies section carries agencies_cta_click', () => {
+    const { body } = render(Agencies);
+
+    expect(rendered(body)).toEqual([['agencies_cta_click', { place: 'home' }]]);
   });
 
   it('command field carries install_copy with the command', () => {

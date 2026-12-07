@@ -13,7 +13,9 @@ export const EVENTS = {
   pricing_cta: ['plan'],
   ask_ai_click: ['assistant'],
   alt_landing_cta: ['page', 'cta'],
-  docs_click: ['place']
+  docs_click: ['place'],
+  agencies_cta_click: ['place'],
+  agencies_lead_submit: ['size']
 } as const satisfies Record<string, readonly string[]>;
 
 export type EventName = keyof typeof EVENTS;

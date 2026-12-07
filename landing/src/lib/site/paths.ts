@@ -6,12 +6,14 @@ import { topicPath } from './topics/topic';
 import { TEMPLATE_PATHS } from './templates';
 import { ALTERNATIVES, ALTERNATIVES_PATH, alternativePath } from './alternatives';
 
+import { AGENCIES_PATH } from './agencies/agencies';
+
 export const PRICING_PATH = '/pricing';
 
 export type SiteGroup = { readonly name: string; readonly paths: readonly string[] };
 
 export const SITE_GROUPS: readonly SiteGroup[] = [
-  { name: 'pages', paths: ['/', PRICING_PATH, DOWNLOAD_PATH, '/changelog', ...Object.keys(LEGAL_DOCS).map((slug) => `/${slug}`)] },
+  { name: 'pages', paths: ['/', PRICING_PATH, AGENCIES_PATH, DOWNLOAD_PATH, '/changelog', ...Object.keys(LEGAL_DOCS).map((slug) => `/${slug}`)] },
   { name: 'plugins', paths: [PLUGINS_PATH, ICONS_PATH] },
   { name: 'alternatives', paths: [ALTERNATIVES_PATH, ...Object.keys(ALTERNATIVES).map(alternativePath)] },
   { name: 'templates', paths: TEMPLATE_PATHS },

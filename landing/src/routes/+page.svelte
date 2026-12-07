@@ -7,6 +7,7 @@
   import Pricing from '$lib/site/pricing/Pricing.svelte';
   import { PLAN } from '$lib/site/pricing/plan';
   import FreeSection from '$lib/site/home/FreeSection.svelte';
+  import Agencies from '$lib/site/home/Agencies.svelte';
   import Closing from '$lib/site/home/Closing.svelte';
   import { HOME_JSON_LD } from '$lib/site/structured-data';
 
@@ -42,6 +43,8 @@
 </div>
 
 
+
+<Agencies />
 
 <Closing />
 </div>
