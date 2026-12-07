@@ -116,7 +116,7 @@ describe('guest edits in the host session', () => {
   it('goes live on its own when the host process is told to share, with nobody clicking Share', async () => {
     const { session, sent } = setup(true);
 
-    expect(await session.share('shop')).toEqual({ live: true });
+    expect(await session.share('shop')).toEqual({ live: true, id: 's', url: 'https://x.test' });
 
     expect(sent.filter((m) => m.kind === ToView.Share).at(-1)).toMatchObject({ state: ShareState.Live, url: 'https://x.test' });
   });
@@ -130,7 +130,7 @@ describe('guest edits in the host session', () => {
   it('tries the share again when the relay is not ready yet, as right after a wake', async () => {
     const { session, failures } = setup(true, 'relay not ready', 2);
 
-    expect(await session.share('shop', { attempts: 3, delayMs: 0 })).toEqual({ live: true });
+    expect(await session.share('shop', { attempts: 3, delayMs: 0 })).toEqual({ live: true, id: 's', url: 'https://x.test' });
     expect(failures()).toBe(2);
   });
 

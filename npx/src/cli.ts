@@ -18,6 +18,7 @@ import { editorServer } from '../../inspect/src/host/editor-server';
 import { claimHostEnv } from '../../inspect/src/host/child-env';
 import { editorWiring, HostMode, hostModeOf } from './vm';
 import { shareApiOf } from './sandbox-share';
+import { deviceShareWanted, shareLine } from './device-share';
 import { sandboxChooser, severalChooser, startAppOf } from './sandbox-apps';
 import { appChoicesIn } from '../../packages/dev-run/src/run-plan';
 import { SHARE_LIVE } from '../../packages/share-protocol/src/live';
@@ -294,9 +295,13 @@ async function main(): Promise<number> {
     if (tip) {
       say(tip);
     }
-    if (hostMode.mode === HostMode.Sandbox) {
-      const shared = await editing.share(basename(root));
+    const forDevice = deviceShareWanted(process.env);
+    if (hostMode.mode === HostMode.Sandbox || forDevice) {
+      const shared = await editing.share(basename(root), forDevice ? { visibility: 'org' } : undefined);
       say(shared.live ? SHARE_LIVE : `feega: share failed: ${shared.reason}`);
+      if (shared.live && forDevice) {
+        say(shareLine(shared));
+      }
     }
     say(`\nOpen Feega → ${editor.url}`);
     if (opensBrowser(args.browser, interactive()) && !isHome(found)) {

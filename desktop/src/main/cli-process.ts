@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { killTree } from '../../../inspect/src/host/process-tree';
 import { cliEnv, type EnvOptions } from './cli-env';
 import { type PidFile } from './pid-file';
+import { shareLineOf, type SharedSession } from '../../../npx/src/device-share';
 import { GracefulStop, platformRow } from './platform';
 
 const EDITOR_READY = /editor ready on (https?:\/\/\S+)/;
@@ -15,6 +16,7 @@ const TAIL_LINES = 4;
 export type CliEvents = {
   onUrl: (url: string) => void;
   onPreview: (app: string, preview: string) => void;
+  onShare?: (session: SharedSession) => void;
   onLine: (line: string) => void;
   onExit: (tail: string) => void;
 };
@@ -81,6 +83,10 @@ export async function startCli(dir: string, pids: PidFile, options: CliOptions, 
       const url = EDITOR_READY.exec(line)?.[1];
       if (url) {
         events.onUrl(url);
+      }
+      const shared = shareLineOf(line);
+      if (shared) {
+        events.onShare?.(shared);
       }
       const preview = PREVIEW_OF.exec(line);
       if (preview) {

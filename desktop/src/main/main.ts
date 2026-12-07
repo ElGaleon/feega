@@ -1,7 +1,8 @@
-import { BrowserWindow, Notification, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, shell } from 'electron';
+import { BrowserWindow, Notification, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage, shell } from 'electron';
 import type { Alert } from '../../../inspect/src/host/ai/agent-alert';
 import { desktopAlerts } from './alerts';
 import { existsSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { accountStore } from './account';
 import { CLOUD_BASE, cloudApi } from '../../../inspect/src/host/cloud-api';
@@ -30,7 +31,13 @@ import { platformRow } from './platform';
 import { Channel, NodeStatus, type Link, type NodeState, type Preferences, type ProjectState, type ShellState, type ViewInfo } from './types';
 import { readLoginPath, runShell } from './login-path';
 import { checkNode, runTool } from './node-check';
-import { bundledDir } from './cli-process';
+import { bundledDir, startCli } from './cli-process';
+import { httpDeviceApi } from './device-api';
+import { deviceCredentials } from './device-credentials';
+import { deviceHost } from './device-host';
+import { ALLOW, consentOptions, platformOf } from './device-identity';
+import { deviceLink } from './device-link';
+import { localProjects } from './device-projects';
 import { httpAccountProjects } from './account-projects';
 import { OpenStep, requestStep } from './open-plan';
 import { homeRows, type AccountProject } from './home-projects';
@@ -44,6 +51,7 @@ const MIN_SIZE = { minWidth: 900, minHeight: 600 };
 const APP_NAME = 'Feega';
 const TRANSPARENT = '#00000000';
 const WEBSITE = 'https://feega.app';
+const LINK_EVERY_MS = 15_000;
 const ICON_PATH = join(__dirname, '..', 'build', 'icons', 'icon.png');
 
 app.setName(APP_NAME);
@@ -371,6 +379,22 @@ app.whenReady().then(() => {
   ipcMain.handle(Channel.InstallUpdate, () => updates.install());
   ipcMain.handle(Channel.Quit, () => app.quit());
 
+  const computerName = hostname().replace(/\.local$/, '');
+  const hosting = deviceHost({
+    start: (dir, events) =>
+      startCli(dir, pids, { editorPort: settings.get().preferences.editorPort, cloud: settings.get().preferences.cloud, deviceShare: true }, { onUrl: () => undefined, onPreview: () => undefined, onLine: () => undefined, onShare: events.onShare, onExit: events.onExit })
+  });
+  const deviceLine = deviceLink({
+    api: httpDeviceApi({ base: CLOUD_BASE, token: account.token }),
+    signedIn: () => account.email() !== null,
+    consent: async () => (await dialog.showMessageBox(window, consentOptions(computerName))).response === ALLOW,
+    creds: deviceCredentials(userData, { encrypt: (text) => safeStorage.encryptString(text), decrypt: (bytes) => safeStorage.decryptString(bytes), available: () => safeStorage.isEncryptionAvailable() }),
+    identity: { name: computerName, platform: platformOf(process.platform) },
+    local: { known: () => localProjects(recentsWithRepo(), accountProjects).known(), dirOf: (id) => localProjects(recentsWithRepo(), accountProjects).dirOf(id) },
+    host: hosting.open
+  });
+  setInterval(() => void deviceLine.tick().catch(() => undefined), LINK_EVERY_MS);
+
   menu();
   updates.start();
 
@@ -420,8 +444,7 @@ app.whenReady().then(() => {
     }
     event.preventDefault();
     closing = true;
-    void tabs
-      .closeAll()
+    void Promise.all([tabs.closeAll(), hosting.stopAll()])
       .then(() => updates.applyOnQuit())
       .finally(() => app.exit(0));
   });

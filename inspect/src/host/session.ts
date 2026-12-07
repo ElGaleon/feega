@@ -96,6 +96,7 @@ import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './project
 import { githubHost } from './github-account';
 import { teamsHost } from './teams-host';
 import { answerEmail, noticesFor } from './whats-new';
+import type { ShareVisibility } from './share-port';
 
 const ADAPTER_DIR = 'feega-adapters';
 const CHAT_IMAGES_DIR = 'feega-chat-images';
@@ -1304,9 +1305,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   return {
     root: () => root,
     start: () => startServer(),
-    share: async (projectName: string, { attempts = SHARE_ATTEMPTS, delayMs = SHARE_RETRY_MS } = {}) => {
+    share: async (projectName: string, { attempts = SHARE_ATTEMPTS, delayMs = SHARE_RETRY_MS, visibility }: { attempts?: number; delayMs?: number; visibility?: ShareVisibility } = {}) => {
       for (let attempt = 1; ; attempt++) {
-        await sharing.start(projectName);
+        await sharing.start(projectName, visibility);
         const outcome = sharing.outcome();
         if (outcome.live || attempt >= attempts) {
           return outcome;

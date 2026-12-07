@@ -25,6 +25,12 @@ describe('cliEnv', () => {
     expect(cliEnv(base, { ...options, cloud: true }, '/data').FEEGA_CLOUD).toBe('1');
   });
 
+  it('asks the editor to share the project only for a device open request', () => {
+    expect(cliEnv(base, options, '/data').FEEGA_DEVICE_SHARE).toBeUndefined();
+    expect(cliEnv({ ...base, FEEGA_DEVICE_SHARE: '1' }, options, '/data').FEEGA_DEVICE_SHARE).toBeUndefined();
+    expect(cliEnv(base, { ...options, deviceShare: true }, '/data').FEEGA_DEVICE_SHARE).toBe('1');
+  });
+
   it('drops an inherited FEEGA_CLOUD when the setting is off', () => {
     expect(cliEnv({ ...base, FEEGA_CLOUD: '1' }, options, '/data').FEEGA_CLOUD).toBeUndefined();
   });

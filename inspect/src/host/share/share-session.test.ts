@@ -42,6 +42,16 @@ describe('shareSession', () => {
     expect(last()).toMatchObject({ state: ShareState.Idle, available: true, name: 'My App', notice: true, visitors: [], visibility: 'link' });
   });
 
+  it('tells the caller which session went live, for a host that has no editor view to show it', async () => {
+    const { session } = rig();
+
+    expect(session.outcome()).toEqual({ live: false, reason: 'not live' });
+
+    await session.start('Landing', 'org');
+
+    expect(session.outcome()).toEqual({ live: true, id: 'sess-1', url: 'https://abcdefghij.sessions.test' });
+  });
+
   it('reports that sharing is not available where there is no share port', async () => {
     const { session, last } = rig({ withShare: false });
 
