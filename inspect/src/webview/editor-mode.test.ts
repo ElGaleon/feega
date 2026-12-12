@@ -103,3 +103,11 @@ describe('tabsOfSwitch', () => {
     expect(tabsOfSwitch(mode)).toEqual([]);
   });
 });
+
+describe('the top bar', () => {
+  it('is hidden on the design system page and shown on every other mode', () => {
+    const hidden = Object.values(SwitchMode).filter((mode) => !MODES[mode].topBar);
+
+    expect(hidden).toEqual([SwitchMode.DesignSystem]);
+  });
+});
