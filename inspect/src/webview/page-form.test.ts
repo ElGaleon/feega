@@ -78,6 +78,15 @@ describe('sectionsOf', () => {
   });
 });
 
+describe('formItems with a repeated source', () => {
+  it('lists an element once when a loop renders it several times', () => {
+    const outline = [item(1, 'a', OutlineKind.Action), item(1, 'a', OutlineKind.Action), item(1, 'a', OutlineKind.Action)];
+    const items = formItems(outline, { [key(1)]: probe(1, 'a', { text: 'Pricing' }) });
+
+    expect(items.map((i) => i.key)).toEqual([key(1)]);
+  });
+});
+
 describe('fieldItems', () => {
   const field = (id: string, input: Input, group: string, at: string, rest: Partial<FieldView> = {}): FieldView => ({ id, label: id, group, type: FieldType.Text, input, value: `v-${id}`, at, ...rest });
   const fields = [field('hero.title', Input.Line, 'Hero', 'index.html:12:7'), field('hero.lead', Input.Area, 'Hero', 'index.html:13:7'), field('hero.img', Input.Image, 'Hero', 'index.html:14:7', { choices: ['/a.svg'] }), field('about.title', Input.Line, 'About', 'about.html:3:3')];
