@@ -6,7 +6,9 @@ type Ask = (path: string, project?: string, body?: unknown) => Promise<Record<st
 const PROJECT = z.string().optional().describe('Project folder of the Feega editor to ask; defaults to the editor of the current folder');
 const OUTSIDE_CHAT = 'feega_message_agent works only inside a Feega agent chat. Open the agent from the Feega rail.';
 const LATER = 'Delivered. The reply will arrive in your thread as a message starting with Reply from.';
-const MAX_ROUNDS = 60;
+export const POLL_MS = 25_000;
+const MAX_WAIT_MS = 12 * 60 * 1000;
+const MAX_ROUNDS = Math.ceil(MAX_WAIT_MS / POLL_MS);
 const TOO_LONG = 'The teammate is still working after a long wait. Carry on without the reply.';
 
 const failure = (reply: Record<string, unknown>): Error => new Error(String(reply.error));
@@ -14,7 +16,7 @@ const failure = (reply: Record<string, unknown>): Error => new Error(String(repl
 export function teamTools(ask: Ask, chat: string | undefined): Record<string, Tool> {
   async function awaited(handle: string, project?: string): Promise<unknown> {
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const reply = await ask(`/team/reply?handle=${encodeURIComponent(handle)}`, project);
+      const reply = await ask(`/team/reply?handle=${encodeURIComponent(handle)}&waitMs=${POLL_MS}`, project);
       if (typeof reply.error === 'string') {
         throw failure(reply);
       }

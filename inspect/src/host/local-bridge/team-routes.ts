@@ -15,7 +15,7 @@ type Body = { from?: unknown; to?: unknown; text?: unknown; wait?: unknown };
 
 const REPLY_OF: Record<string, ReplyTo> = { true: ReplyTo.Poll, false: ReplyTo.Thread };
 
-const boundedWait = (query: URLSearchParams): number => Math.min(Math.max(Number(query.get('waitMs')) || 0, 0), MAX_POLL_MS);
+const boundedWait = (query: URLSearchParams): number => Math.min(Math.max(Number(query.get('waitMs') ?? MAX_POLL_MS) || 0, 0), MAX_POLL_MS);
 
 export const teamRoutes = (team: TeamState | undefined): Record<string, (query: URLSearchParams, body: unknown) => Promise<unknown>> => ({
   '/team': async () => (team ? { team: await team.list() } : { error: NO_TEAM }),
