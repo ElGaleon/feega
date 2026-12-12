@@ -103,6 +103,7 @@ Local tools, no sign-in, need Feega open in the project (`npx feega` or the VS C
 - `feega_changes`: the visual edits made this session, with the files each touched.
 - `feega_review_link`: a link that opens this change in Feega Cloud on any device: `live` (the connect room) or `branch` (the pushed branch, with `warning` and the `push` command when it is not on GitHub).
 - `feega_session`: where the user edits: `local`, or `cloud` with repo, branch, folder and the people in the room.
+- `feega_team`, `feega_message_agent`: the agents of this project, and a message to one of them (`wait` returns its reply). Only inside an agent chat opened from Feega; the reply otherwise comes back to your thread.
 - `feega_editors`: the editors running on this machine. Pass `project` (a folder) to `feega_selection` or `feega_changes` to ask another one.
 
 If a tool answers that no editor is running, tell the user to open Feega in the project first; do not start one for them. The Cloud tools (`feega_share`, `feega_snapshot`, `feega_comments`, `feega_resolve`, `feega_stop`) need `npx feega` sign-in or `FEEGA_API_KEY`, and a Feega Cloud plan.

@@ -1,6 +1,8 @@
 import { Browser, Problem, type SignInView } from '../messages';
 
-export const MAX_INLINE = 3;
+export const LOCK_TITLE = 'Sign in from a browser';
+
+export const FORGET_LABEL = 'Stop using browser session';
 
 export enum DialogKind {
   First = 'first',
@@ -28,10 +30,6 @@ const PROBLEM_TEXT: Record<Problem, string> = {
   [Problem.Failed]: 'Reading the browser sign-in failed. Sync again.',
   [Problem.KeychainSlow]: 'macOS is asking for Keychain access. Check behind this window, then sync again.'
 };
-
-export const inlineOf = (sign: SignInView): Browser[] => sign.installed.slice(0, MAX_INLINE);
-
-export const moreOf = (sign: SignInView): Browser[] => sign.installed.slice(MAX_INLINE);
 
 export function dialogKind(sign: SignInView | null): DialogKind | null {
   if (sign === null || sign.synced !== null) {

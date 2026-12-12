@@ -5,9 +5,10 @@ import { Picture, type Tool } from './tools';
 import { swarmTools } from './swarm-tools';
 import { loopTools } from './loop-tools';
 import { personaTools } from './persona-tools';
+import { teamTools } from './team-tools';
 import { variantTools } from './variant-tools';
 
-export type LocalDeps = { registry: EditorRegistry; send: typeof fetch; cwd: string; git: Git; cloud: string };
+export type LocalDeps = { registry: EditorRegistry; send: typeof fetch; cwd: string; git: Git; cloud: string; chat?: string };
 
 const CAPTURE_FAILED = 'Feega could not capture the tab. Open the Feega panel and wait for the page to load.';
 const NOTHING_SELECTED = 'Nothing is selected in Feega. Click an element in the editor.';
@@ -19,18 +20,19 @@ type ShotAsk = Ask & { selection?: boolean };
 
 type LinkAsk = Ask & { mode?: LinkMode };
 
-export function localTools({ registry, send, cwd, git, cloud }: LocalDeps): Record<string, Tool> {
-  async function answer(path: string, want: Want): Promise<Record<string, unknown>> {
+export function localTools({ registry, send, cwd, git, cloud, chat }: LocalDeps): Record<string, Tool> {
+  async function answer(path: string, want: Want, body?: unknown): Promise<Record<string, unknown>> {
     const editor = editorFor(registry.list(), want);
     if (!editor) {
       throw new Error(missingText(registry.list()));
     }
     try {
-      const reply = await send(`http://127.0.0.1:${editor.port}${path}`, { headers: { authorization: `Bearer ${editor.token}` } });
+      const headers = { authorization: `Bearer ${editor.token}` };
+      const reply = await send(`http://127.0.0.1:${editor.port}${path}`, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) });
       return (await reply.json()) as Record<string, unknown>;
     } catch {
       registry.drop(editor);
-      return answer(path, want);
+      return answer(path, want, body);
     }
   }
 
@@ -94,6 +96,7 @@ export function localTools({ registry, send, cwd, git, cloud }: LocalDeps): Reco
     ...swarmTools((path, project) => answer(path, wantOf({ project })), cwd),
     ...personaTools((path, ask) => answer(path, wantOf(ask)), cwd),
     ...loopTools((path, ask) => answer(path, wantOf(ask)), cwd),
+    ...teamTools((path, project, body) => answer(path, wantOf({ project }), body), chat),
     feega_editors: {
       description: 'The Feega editors running on this machine, with the project of each and when it was last used.',
       input: {},

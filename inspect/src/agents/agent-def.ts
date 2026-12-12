@@ -1,3 +1,5 @@
+import { teamRoster, type Teammate } from './team-roster';
+
 export type AgentDef = { slug: string; name: string; role: string; provider: string; instructions: string };
 
 export const AGENTS_DIR = '.feega/agents';
@@ -49,6 +51,11 @@ export function agentFromMarkdown(slug: string, text: string): AgentDef | null {
   return { slug, name: fields.name, role: fields.role ?? '', provider: fields.provider || DEFAULT_PROVIDER, instructions: match[2].trim() };
 }
 
-export const rolePrompt = (agent: AgentDef): string => `You are ${agent.name}: ${agent.role}.\n\n${agent.instructions}`;
+export function rolePrompt(agent: AgentDef, team: Teammate[] = []): string {
+  const base = `You are ${agent.name}: ${agent.role}.\n\n${agent.instructions}`;
+  const roster = teamRoster(team, agent.slug);
+
+  return roster ? `${base}\n\n${roster}` : base;
+}
 
 export const newAgent = (taken: string[]): AgentDef => ({ slug: uniqueSlug(NEW_NAME, taken), name: NEW_NAME, role: 'Describe what this agent does', provider: DEFAULT_PROVIDER, instructions: 'Write the instructions this agent follows.' });

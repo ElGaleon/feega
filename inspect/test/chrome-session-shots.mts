@@ -55,12 +55,13 @@ console.log('dialog browsers:', await page.locator('[data-testid=sign-in-choice]
 await page.screenshot({ path: join(SHOTS, '5-dialog-real-icons.png') });
 
 await page.locator('[data-testid=sign-in-choice][data-browser=chrome]').click();
-await page.locator('[data-testid=sign-in-synced]').waitFor();
+await page.locator('[data-testid=sign-in-lock][data-synced=true]').waitFor();
 await page.waitForTimeout(800);
 console.log('after sync:', await frame.locator('h1').textContent());
-await page.locator('[data-testid=sign-in-more]').click();
-await page.locator('[data-testid=sign-in-other]').first().waitFor();
-await page.screenshot({ path: join(SHOTS, '6-popover-real-icons.png') });
+await page.screenshot({ path: join(SHOTS, '1-bar.png') });
+await page.locator('[data-testid=sign-in-lock]').click();
+await page.locator('[data-testid=sign-in-sync]').first().waitFor();
+await page.screenshot({ path: join(SHOTS, '2-menu.png') });
 
 await page.keyboard.press('Escape');
 await panel.close();
