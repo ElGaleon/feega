@@ -7,8 +7,6 @@
 
   let { persona, selected = false, onselect }: Props = $props();
 
-  let hovered = $state(false);
-
   const AVATAR_SIZE = 128;
   const SENTENCE_END = /[.!?](\s|$)/;
   const QUOTE_LIMIT = 90;
@@ -22,8 +20,8 @@
   const chips = $derived([persona.device, `Patience ${persona.patience}/5`, `Price ${persona.priceSensitivity}/5`]);
 </script>
 
-<button type="button" class="card" class:selected data-testid="persona-card" data-slug={persona.slug} aria-pressed={selected} onclick={onselect} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)} onfocus={() => (hovered = true)} onblur={() => (hovered = false)}>
-  <span class="stage"><PersonaAvatar seed={avatarSeedOf(persona)} size={AVATAR_SIZE} idle={hovered ? Idle.On : Idle.Off} /></span>
+<button type="button" class="card" class:selected data-testid="persona-card" data-slug={persona.slug} aria-pressed={selected} onclick={onselect}>
+  <span class="stage"><PersonaAvatar seed={avatarSeedOf(persona)} size={AVATAR_SIZE} idle={Idle.On} /></span>
   <span class="name" data-testid="persona-card-name">{persona.name}</span>
   <span class="role">{persona.role}{persona.role && persona.companyType ? ' · ' : ''}{persona.companyType}</span>
   {#if quote}<span class="quote">“{quote}”</span>{/if}
