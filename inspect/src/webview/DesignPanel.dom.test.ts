@@ -109,4 +109,16 @@ describe('design system page', () => {
 
     expect(opened).toEqual(['src/lib/Card.svelte:18:3']);
   });
+
+  it('paints every swatch of a project-sized colour list', () => {
+    const values = ['#ffffff', '#ff5100', '#00000000', 'rgb(255 81 0 / 0.08)', '#ffffff1a', '#fff'];
+    const many = Array.from({ length: 78 }, (_, at): DesignItem => ({ id: `c${at}`, kind: Kind.Colour, token: at % 2 ? `--c${at}` : undefined, value: values[at % values.length], count: at, uses: [] }));
+    show(many);
+
+    const swatches = [...document.querySelectorAll('[data-testid=design-card] [data-testid=design-sample]')] as HTMLElement[];
+
+    expect(swatches).toHaveLength(78);
+    expect(swatches.every((swatch) => swatch.style.height === '72px')).toBe(true);
+    expect(document.querySelectorAll('[data-testid=design-group]')).toHaveLength(2);
+  });
 });

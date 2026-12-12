@@ -4,6 +4,7 @@
   import type { DesignItem, Palette } from '../messages';
   import { affectedOf, editOf, placeOf, placeParts, placesLabel, seeMoreLabel, usesShown, USES_SHOWN, type Draft, type TokenChange } from './design-groups';
   import { valueIn } from './design-controls';
+  import { EDITOR_SWATCH_PX } from './design-look';
   import DesignSample from './DesignSample.svelte';
   import TokenEditor from './TokenEditor.svelte';
 
@@ -50,7 +51,7 @@
   </header>
 
   <div class="body">
-    <div class="preview" data-kind={item.kind}><DesignSample {item} value={shown} /></div>
+    <div class="preview" data-kind={item.kind}><DesignSample {item} value={shown} height={EDITOR_SWATCH_PX} /></div>
 
     {#if item.token}
       <TokenEditor {item} {mode} {palette} onpreview={preview} {oncommit} />
@@ -159,11 +160,6 @@
 
   .preview[data-kind='colour'] {
     padding: 0;
-  }
-
-  .preview[data-kind='colour'] :global(.sample) {
-    width: 100%;
-    height: 88px;
   }
 
   label {

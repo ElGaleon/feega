@@ -4,8 +4,9 @@
   import type { DesignItem, Palette } from '../messages';
   import { groupsOf, placesLabel, tokenEditOf, type TokenChange } from './design-groups';
   import { modeOfTheme, valueIn } from './design-controls';
-  import { Layout, layoutOf } from './design-look';
+  import { CARD_SWATCH_PX, Layout, layoutOf } from './design-look';
   import DesignEditor from './DesignEditor.svelte';
+  import FigmaMark from './FigmaMark.svelte';
   import DesignSample from './DesignSample.svelte';
   import { tokenPreview } from './token-preview';
 
@@ -67,21 +68,21 @@
   <div class="gallery">
     <div class="hero">
       <h1>design system</h1>
-      <button type="button" class="quiet" data-testid="figma-open" onclick={onfigma}>Import from Figma</button>
+      <button type="button" class="quiet" data-testid="figma-open" onclick={onfigma}><FigmaMark />Import from Figma</button>
     </div>
     {#if items === null}
       <p class="empty loading" data-testid="design-loading"><span class="spin"><LoaderCircle size={14} /></span>Reading the project's colours, fonts and spacing</p>
     {:else if !groups.length}
       <p class="empty">No colours, fonts, spacing or shadows found in the project yet.</p>
     {/if}
-    {#each groups as group (group.kind)}
+    {#each groups as group (group.title)}
       {@const layout = layoutOf(group.kind)}
       <section data-kind={group.kind} data-testid="design-group">
         <h4>{group.title} <span class="count">{group.items.length}</span></h4>
         <div class="grid" data-layout={layout}>
           {#each group.items as item (item.id)}
             <button type="button" class="card" data-testid="design-card" data-id={item.id} data-layout={layout} aria-pressed={item.id === selectedId} onclick={() => select(item.id)}>
-              <span class="visual"><DesignSample {item} value={valueIn(item, mode)} /></span>
+              <span class="visual"><DesignSample {item} value={valueIn(item, mode)} height={CARD_SWATCH_PX} /></span>
               <span class="text">
                 <span class="name" title={labelOf(item)}>{labelOf(item)}</span>
                 {#if valueIn(item, mode) !== labelOf(item)}<span class="value" title={valueIn(item, mode)}>{valueIn(item, mode)}</span>{/if}
@@ -154,7 +155,7 @@
   }
 
   .grid[data-layout='cards'] {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   }
 
   .grid[data-layout='rows'] {
@@ -188,7 +189,7 @@
   .card[data-layout='cards'] {
     flex-direction: column;
     gap: 8px;
-    height: 132px;
+    height: 116px;
   }
 
   .card[data-layout='rows'] {
@@ -213,7 +214,6 @@
   }
 
   .card[data-layout='cards'] :global(.sample[data-kind='colour']) {
-    width: 100%;
     border-radius: var(--ui-radius-sm);
   }
 
@@ -269,6 +269,7 @@
   .quiet {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     height: 28px;
     padding: 0 12px;
     border: 0;

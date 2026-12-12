@@ -1,3 +1,4 @@
+import { colourOf } from '@feega/live-edit/token-colour';
 import { Kind } from '@feega/live-edit/design-kind';
 import type { DesignItem } from '../messages';
 
@@ -6,12 +7,28 @@ export enum Layout {
   Rows = 'rows'
 }
 
-type Look = { layout: Layout; text: string; style: (item: DesignItem, value: string) => string };
+type Look = { layout: Layout; text: string; style: (item: DesignItem, value: string, height: number) => string };
 
 const SAMPLE_TEXT = 'Aa';
 const MIN_SAMPLE_PX = 12;
 const MAX_SAMPLE_PX = 32;
 const NO_STYLE = () => '';
+const OPAQUE_HEX = /^#[0-9a-f]{6}(ff)?$/i;
+const CHECKERBOARD = 'repeating-conic-gradient(#808080 0 25%,#c8c8c8 0 50%) 0 0/12px 12px';
+export const CARD_SWATCH_PX = 72;
+export const EDITOR_SWATCH_PX = 88;
+
+const isTranslucent = (value: string) => {
+  const hex = colourOf(value);
+
+  return hex !== null && !OPAQUE_HEX.test(hex);
+};
+
+const swatch = (_: DesignItem, value: string, height: number) => {
+  const fill = isTranslucent(value) ? `linear-gradient(${value},${value}),${CHECKERBOARD}` : value;
+
+  return `width:100%;height:${height}px;background:${fill}`;
+};
 
 const part = (item: DesignItem, name: string) => item.parts?.[name];
 const sized = (size: string) => `font-size:clamp(${MIN_SAMPLE_PX}px,${size},${MAX_SAMPLE_PX}px)`;
@@ -25,7 +42,7 @@ const typeStyle = (item: DesignItem, value: string) => {
 };
 
 const LOOKS: Record<Kind, Look> = {
-  [Kind.Colour]: { layout: Layout.Cards, text: '', style: (_, value) => `background:${value}` },
+  [Kind.Colour]: { layout: Layout.Cards, text: '', style: swatch },
   [Kind.Radius]: { layout: Layout.Cards, text: '', style: (_, value) => `border-radius:${value}` },
   [Kind.Shadow]: { layout: Layout.Cards, text: '', style: (_, value) => `box-shadow:${value}` },
   [Kind.Spacing]: { layout: Layout.Cards, text: '', style: (_, value) => `width:${value}` },
@@ -39,4 +56,4 @@ export const layoutOf = (kind: Kind) => LOOKS[kind].layout;
 
 export const sampleTextOf = (kind: Kind) => LOOKS[kind].text;
 
-export const sampleStyleOf = (item: DesignItem, value: string) => LOOKS[item.kind].style(item, value);
+export const sampleStyleOf = (item: DesignItem, value: string, height: number) => LOOKS[item.kind].style(item, value, height);
