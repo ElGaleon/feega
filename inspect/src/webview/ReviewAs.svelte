@@ -3,7 +3,7 @@
   import UserRound from '@lucide/svelte/icons/user-round';
   import { avatarSeedOf, type BuyerPersona } from '../personas/persona';
   import PersonaAvatar from './PersonaAvatar.svelte';
-  import { Idle } from './avatar-motion';
+  import { Idle } from './pixel-animals';
 
   type Props = { personas: BuyerPersona[]; onpick: (persona: BuyerPersona) => void; onmanage: () => void };
 

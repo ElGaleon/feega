@@ -3,7 +3,7 @@
   import { ReviewStatus } from '../personas/reviews';
   import { Severity } from './swarm-scenario';
   import PersonaAvatar from './PersonaAvatar.svelte';
-  import { Idle } from './avatar-motion';
+  import { Idle } from './pixel-animals';
 
   type Props = { findings: Found[]; onfix: (found: Found) => void; onreview: (found: Found) => void; onshow?: (found: Found) => void };
 

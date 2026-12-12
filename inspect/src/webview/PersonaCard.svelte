@@ -1,6 +1,6 @@
 <script lang="ts">
   import { avatarSeedOf, type BuyerPersona } from '../personas/persona';
-  import { Idle } from './avatar-motion';
+  import { Idle } from './pixel-animals';
   import PersonaAvatar from './PersonaAvatar.svelte';
 
   type Props = { persona: BuyerPersona; selected?: boolean; onselect: () => void };

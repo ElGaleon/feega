@@ -4,6 +4,7 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
+  import { Badge } from './agent-badge';
   import AgentAvatar from './AgentAvatar.svelte';
   import PeerMessage from './PeerMessage.svelte';
   import RailTip from './RailTip.svelte';
@@ -383,7 +384,7 @@
   <Tooltip.Provider delayDuration={250}>
   <header>
     {#snippet who(chevron: boolean)}
-      {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} alive {busy} />{/if}
+      {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} badge={Badge.Hidden} />{/if}
       {#if title}
         <span class="titled"><span class="agent-title" data-testid="overlay-name">{title}</span><span class="sub"><span class="agent-name" data-testid="overlay-provider">{current ? current.label : 'Choose an agent'}</span><span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>{#if chevron}<ChevronDown size={12} />{/if}</span></span>
       {:else}

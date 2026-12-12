@@ -3,6 +3,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import type { AgentDef } from '../agents/agent-def';
   import type { ChatRow } from '../messages';
+  import { Badge } from './agent-badge';
   import AgentAvatar from './AgentAvatar.svelte';
   import RailTip from './RailTip.svelte';
   import { AgentStatus, lastTitle, statusOf, type Unread } from './agent-status';
@@ -22,7 +23,7 @@
           <span {...props} class="tip-wrap">
             <RailTip label={def.name} detail={lastTitle(def.slug, chats)}>
               <button type="button" class="agent" class:on={current === def.slug || open.includes(def.slug)} data-open={open.includes(def.slug) ? '' : undefined} aria-label={def.name} data-testid="rail-agent" data-slug={def.slug} data-status={status} onclick={() => onpick(def)}>
-                <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={26} />
+                <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={26} badge={Badge.Hidden} />
                 {#if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
               </button>
             </RailTip>
