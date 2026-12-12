@@ -269,7 +269,7 @@
   .quiet {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     height: 28px;
     padding: 0 12px;
     border: 0;
