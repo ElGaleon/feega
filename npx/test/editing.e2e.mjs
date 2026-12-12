@@ -30,6 +30,7 @@ const OPEN_POLL_MS = 250;
 const OUTLINE_TOLERANCE_PX = 2;
 const TITLE_ROW = /^\s*Plan your launch/;
 const LEAD_ROW = /^\s*Briefs, timelines/;
+const SELECT_MS = 10_000;
 const NEW_HEADING_ROW = /^\s*Heading/;
 const NEW_CONTAINER_ROW = /^\s*(Stack|Row|Grid|Frame|Page|App)/;
 const LINK_CRUMB = /^(Link|Start free|Read docs|Features)/;
@@ -117,7 +118,7 @@ try {
 
   await check('layers expand to the selected element', async () => {
     await frame.locator('h1').first().click();
-    await page.waitForTimeout(800);
+    await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').first().waitFor({ timeout: SELECT_MS });
     const picked = await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').count();
     assert.equal(picked, 1, 'the selected element has a visible layer row');
   });
@@ -429,7 +430,8 @@ try {
   await check('Add inserts a heading after the selected element with the project styling, selects it, and one undo removes it', async () => {
     await frame.locator('h1').first().click();
     await page.waitForTimeout(800);
-    await page.getByTestId('add-kind-heading').click();
+    await page.getByTestId('insert-button').click();
+    await page.getByTestId('add-menu').getByRole('menuitem', { name: 'Heading' }).click();
     await page.waitForTimeout(SETTLE_MS);
     assert.equal(await frame.locator('main > h2').count(), 1, 'the heading is on the page');
     assert.ok(/text-2xl|font-size|fontSize/.test(diffText()), 'the heading carries minimal styling');
@@ -668,7 +670,7 @@ try {
 
     await check('loop data: Add item appends a copy of the selected entry and one undo restores it', async () => {
       await selected(2);
-      await page.getByTestId('add-button').click();
+      await page.getByTestId('insert-button').click();
       await page.getByTestId('add-menu').getByRole('menuitem', { name: 'Add item' }).click();
       await page.waitForTimeout(SETTLE_MS);
       assert.deepEqual(await labels(), [...SITE_LINKS, 'Community'], 'the page shows the new item at the end');

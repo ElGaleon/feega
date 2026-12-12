@@ -1886,6 +1886,15 @@ Segnale: un test che crea o cancella un file subito dopo `watch(...)` fallisce i
 (FSEvents) e passa su Linux; aggiungere un `console.log` lo fa passare. Mossa: nel test attendere
 che il watcher sia armato (`WATCHER_ARMED_MS`) prima di toccare il filesystem.
 
+## Un e2e che nomina un testid di una UI spostata scade a 30 s, e i test dopo cadono a cascata
+Segnale: `locator.click: Timeout 30000ms exceeded` su un `getByTestId(...)` in `editing.e2e.mjs`,
+seguito da `undo` rossi in serie (lo stato sporco del test caduto resta). La PR che sposta un
+controllo (la riga Add è diventata il menu `insert-button`) deve cercare il testid vecchio in
+`npx/test/` nello stesso commit: la CI e2e gira solo su `dev` e sulla release. Mossa: `grep -rn
+"<testid>" npx/test` prima di togliere un controllo; e dopo un clic che deve selezionare, attendere
+lo stato (`waitFor` sulla riga selezionata) invece di `waitForTimeout(800)`, che sulle macchine
+lente della CI scade prima della selezione.
+
 ## Uno swatch a larghezza 0 nella vera app, intero nell'harness
 
 - **Segnale:** i colori sono vuoti nell'app Electron, il fix passa nell'harness. Non è la CSP: `style-src` ha `'unsafe-inline'` e `getComputedStyle` mostra il `background` applicato, ma `.visual` e il campione sono larghi `0px`.
