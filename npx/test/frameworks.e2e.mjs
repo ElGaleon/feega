@@ -19,6 +19,7 @@ const PORT = Number(process.env.FEEGA_E2E_PORT ?? 4723);
 const READY_MS = 180_000;
 const SETTLE_MS = 2500;
 const ONBOARDING_MS = 10_000;
+const SELECT_MS = 10_000;
 const NEW_TITLE = 'Ship faster than planned';
 const COLOUR = '#0078d4';
 
@@ -85,7 +86,7 @@ try {
 
   await check('select to source: the picked element has a layer', async () => {
     await frame.locator('h1').first().click();
-    await page.waitForTimeout(800);
+    await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').first().waitFor({ timeout: SELECT_MS });
     assert.equal(await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').count(), 1, 'a layer is selected');
   });
 
