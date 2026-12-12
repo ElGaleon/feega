@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { teamTools } from './team-tools';
+import { POLL_MS, teamTools } from './team-tools';
+
+const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 type Call = { path: string; body?: unknown };
 
@@ -21,6 +23,39 @@ describe('feega_team', () => {
     const { tools } = rig({ '/team': [{ team }] });
 
     expect(await tools.feega_team.run({})).toEqual({ team });
+  });
+});
+
+describe('waiting for a slow teammate', () => {
+  it('asks the host to hold each poll, so the reply arrives instead of a give-up', async () => {
+    let settlesAt = 0;
+    const polls: string[] = [];
+    const tools = teamTools(async (path) => {
+      if (path === '/team/message') {
+        settlesAt = Date.now() + 300;
+
+        return { ok: true, handle: 'h1' };
+      }
+      polls.push(path);
+      const held = Number(new URL(`http://x${path}`).searchParams.get('waitMs')) || 0;
+      if (held === 0) {
+        return { pending: true };
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.max(settlesAt - Date.now(), 0)));
+
+      return { reply: 'Shorter.' };
+    }, 'chat-1');
+
+    expect(await tools.feega_message_agent.run({ to: 'copy-editor', message: 'hi', wait: true })).toEqual({ reply: 'Shorter.' });
+    expect(polls[0]).toContain('waitMs=');
+  });
+
+  it('keeps polling for about ten minutes before giving up', async () => {
+    let rounds = 0;
+    const tools = teamTools(async (path) => (path === '/team/message' ? { ok: true, handle: 'h1' } : (rounds++, { pending: true })), 'chat-1');
+
+    await expect(tools.feega_message_agent.run({ to: 'copy-editor', message: 'hi', wait: true })).rejects.toThrow('still working');
+    expect(rounds * POLL_MS).toBeGreaterThanOrEqual(TEN_MINUTES_MS);
   });
 });
 

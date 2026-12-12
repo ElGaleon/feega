@@ -186,6 +186,10 @@ describe('bridge team routes', () => {
     expect(await teamCall('/team/reply?handle=h1&waitMs=999999999')).toEqual({ reply: 'h1:30000' });
   });
 
+  it('holds a poll without waitMs for the longest wait instead of answering pending at once', async () => {
+    expect(await teamCall('/team/reply?handle=h1')).toEqual({ reply: 'h1:30000' });
+  });
+
   it('says so when the editor has no team', async () => {
     open = await startBridge({ selection: () => null, changes: () => [], screenshot: async () => null, context: async () => null });
     const reply = await fetch(`http://127.0.0.1:${open.port}/team`, { headers: { authorization: `Bearer ${open.token}` } });

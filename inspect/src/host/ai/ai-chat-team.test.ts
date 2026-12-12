@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { rolePrompt, type AgentDef } from '../../agents/agent-def';
 import { teamRoster } from '../../agents/team-roster';
 import { TEAM_LIMITS } from '../../agents/team';
-import { ToView, type ChatRow, type ViewMessage } from '../../messages';
+import { AiState, ToView, type ChatRow, type ViewMessage } from '../../messages';
 import { AcpId } from './acp-agents';
 import { aiChat, ReplyTo, type Answer, type ChatRecord, type Sent } from './ai-chat';
 import { imageStore } from './image-store';
@@ -198,6 +198,8 @@ describe('getting the answer back', () => {
     await delivered(t, polisher, 'copy-editor', 'hello', ReplyTo.Thread);
     await eventually(() => t.records('ui-polisher')[0]?.items.some((item) => item.kind === ItemKind.Agent) ?? false);
 
+    await eventually(() => t.events().filter((e) => e.kind === AgentEventKind.Done).length >= 2);
+    expect(t.sent.filter((m) => m.kind === ToView.AiState && m.chat === polisher && m.state === AiState.Busy).length).toBeGreaterThan(0);
     const [thread] = t.records('ui-polisher');
     expect(thread.items[0]).toMatchObject({ kind: ItemKind.Peer, from: { slug: 'copy-editor', name: 'Copy Editor' }, text: 'Hello' });
     t.chat.close();
