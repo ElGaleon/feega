@@ -1,0 +1,47 @@
+export enum HelperEventKind {
+  Pid = 'pid',
+  Ready = 'ready',
+  Level = 'level',
+  Text = 'text',
+  Error = 'error',
+  Exit = 'exit'
+}
+
+export enum HelperError {
+  Unavailable = 'unavailable',
+  Denied = 'denied',
+  NoInput = 'no-input'
+}
+
+export type HelperEvent =
+  | { kind: HelperEventKind.Pid; pid: number }
+  | { kind: HelperEventKind.Ready }
+  | { kind: HelperEventKind.Level; level: number }
+  | { kind: HelperEventKind.Text; text: string; final: boolean }
+  | { kind: HelperEventKind.Error; code: string }
+  | { kind: HelperEventKind.Exit };
+
+export function helperEventOf(line: string): HelperEvent | null {
+  let row: Record<string, unknown>;
+  try {
+    row = JSON.parse(line) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  switch (row.event) {
+    case HelperEventKind.Pid:
+      return typeof row.pid === 'number' ? { kind: HelperEventKind.Pid, pid: row.pid } : null;
+    case HelperEventKind.Ready:
+      return { kind: HelperEventKind.Ready };
+    case HelperEventKind.Level:
+      return typeof row.v === 'number' ? { kind: HelperEventKind.Level, level: row.v } : null;
+    case HelperEventKind.Text:
+      return typeof row.text === 'string' ? { kind: HelperEventKind.Text, text: row.text, final: row.final === true } : null;
+    case HelperEventKind.Error:
+      return { kind: HelperEventKind.Error, code: String(row.code) };
+    case HelperEventKind.Exit:
+      return { kind: HelperEventKind.Exit };
+    default:
+      return null;
+  }
+}

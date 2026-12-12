@@ -93,3 +93,9 @@ When you write in an old chat, Feega asks the agent to load its earlier session,
 Feega signs in to agents that ask for it with the login method they offer (for example Cursor Agent after `agent login`).
 
 The agent runs in your project folder. It can only read and write files inside it.
+
+## Dictation
+
+On a Mac with Xcode command line tools, a mic button sits next to send. Click it, speak, click again or press Esc to stop. The words land in the input, in your system language, for you to edit before sending.
+
+Recognition runs on your computer with Apple's on-device speech. No audio leaves it. The first time, macOS asks to allow "Feega Dictation" microphone and speech access. The button is hidden where dictation is not available, such as Feega Cloud, Windows and Linux.
