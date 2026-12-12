@@ -8,6 +8,15 @@ import { chromium } from '@playwright/test';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const APP = resolve(process.env.FEEGA_E2E_APP);
+const FEEGA_DIR = '.feega';
+const dropEditorState = () => {
+  const gitIn = (...args) => execFileSync('git', ['-C', APP, ...args], { encoding: 'utf8' });
+  const touched = gitIn('ls-files', '--modified', '--deleted', '--', FEEGA_DIR).split('\n').filter(Boolean);
+  if (touched.length) {
+    gitIn('checkout', '--', ...touched);
+  }
+  gitIn('clean', '-fdxq', '--', FEEGA_DIR);
+};
 const CLI = here('../dist/cli.cjs');
 const PORT = Number(process.env.FEEGA_E2E_PORT ?? 4721);
 const READY_MS = 120_000;
@@ -92,7 +101,7 @@ try {
   await page.goto(url);
   const frame = page.frameLocator('[data-testid="app-frame"]');
   await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
-  await page.getByText('Loading the page').waitFor({ state: 'detached', timeout: READY_MS });
+  await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
   await page.getByRole('alertdialog').waitFor({ timeout: ONBOARDING_MS }).then(() => page.getByTestId('onboarding-close').click(), () => undefined);
   await page.getByRole('alertdialog').waitFor({ state: 'detached' });
   await page.waitForTimeout(SETTLE_MS);
@@ -787,7 +796,7 @@ try {
   if (left.length) {
     git('checkout', '--', ...left);
   }
-  rmSync(join(APP, '.feega'), { recursive: true, force: true });
+  dropEditorState();
   IMAGE_DIRS.forEach((dir) => rmSync(join(APP, dir, 'e2e-photo.png'), { force: true }));
   await browser.close();
   cli.stdin.end();
