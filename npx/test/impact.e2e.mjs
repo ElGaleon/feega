@@ -71,7 +71,7 @@ try {
   await page.goto(url);
   const frame = page.frameLocator('[data-testid="app-frame"]');
   await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
-  await page.getByText('Loading the page').waitFor({ state: 'detached', timeout: READY_MS });
+  await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
   await page.getByRole('alertdialog').waitFor({ timeout: ONBOARDING_MS }).then(() => page.getByTestId('onboarding-close').click(), () => undefined);
   await page.getByRole('alertdialog').waitFor({ state: 'detached' });
   await page.getByTestId('address').fill('/');

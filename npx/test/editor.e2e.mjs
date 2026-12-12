@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +7,15 @@ import { chromium } from '@playwright/test';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const APP = process.env.FEEGA_E2E_APP ? resolve(process.env.FEEGA_E2E_APP) : here('../../landing');
+const FEEGA_DIR = '.feega';
+const dropEditorState = () => {
+  const gitIn = (...args) => execFileSync('git', ['-C', APP, ...args], { encoding: 'utf8' });
+  const touched = gitIn('ls-files', '--modified', '--deleted', '--', FEEGA_DIR).split('\n').filter(Boolean);
+  if (touched.length) {
+    gitIn('checkout', '--', ...touched);
+  }
+  gitIn('clean', '-fdxq', '--', FEEGA_DIR);
+};
 const CLI = here('../dist/cli.cjs');
 const PORT = 4719;
 const READY_MS = 120_000;
@@ -69,7 +77,7 @@ try {
   await page.goto(url);
   const frame = page.frameLocator('[data-testid="app-frame"]');
   await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
-  await page.getByText('Loading the page').waitFor({ state: 'detached', timeout: READY_MS });
+  await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
   await page.getByRole('alertdialog').waitFor({ timeout: ONBOARDING_MS }).then(() => page.keyboard.press('Escape'), () => undefined);
   await page.getByRole('alertdialog').waitFor({ state: 'detached' });
   await shot(page, '1-open');
@@ -98,7 +106,7 @@ try {
   console.log(`FEEGA_NPX_E2E_OK ${changed.join(',')} ${written.trim()}`);
 } finally {
   restore?.();
-  rmSync(join(APP, '.feega'), { recursive: true, force: true });
+  dropEditorState();
   await browser.close();
 }
 await stopped(cli);

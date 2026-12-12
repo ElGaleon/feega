@@ -1900,3 +1900,12 @@ lente della CI scade prima della selezione.
 - **Segnale:** i colori sono vuoti nell'app Electron, il fix passa nell'harness. Non è la CSP: `style-src` ha `'unsafe-inline'` e `getComputedStyle` mostra il `background` applicato, ma `.visual` e il campione sono larghi `0px`.
 - **Causa:** `<button>` ha `align-items: flex-start` nel foglio di stile del browser. In una card `flex-direction: column` il figlio con `width:100%` si restringe al contenuto, cioè 0.
 - **Mossa:** un contenitore `<button>` che usa flex dichiara `align-items` da sé. Per diagnosticare, leggi `getBoundingClientRect` e `getComputedStyle` dell'app vera con Playwright `_electron`, non solo il background.
+
+## Una pulizia `rm -rf .feega` in un e2e cancella i file che la fixture traccia
+Segnale: sveltekit-css rosso su tutti gli OS con `undo restores …` e `ENOENT … .feega/swarm.json`, in
+locale verde: `changedFiles()` contiene `.feega/swarm.json` cancellato. `editor.e2e.mjs` gira prima di
+`editing.e2e.mjs` sulla stessa fixture e nel `finally` faceva `rmSync(.feega)`, ma la fixture traccia
+`.feega/swarm.json`. Mossa: la pulizia ripristina i file tracciati (`git checkout`) e rimuove solo i
+non tracciati (`git clean -fdx -- .feega`); per riprodurre, lanciare i due e2e in sequenza sulla
+stessa fixture, come la CI. E un'attesa di prontezza su un testo (`getByText('Loading the page')`)
+passa a vuoto se il testo cambia (`phase ?? …`): attendere il `data-testid="preview-loading"`.
