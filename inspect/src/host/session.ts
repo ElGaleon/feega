@@ -1630,7 +1630,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.AgentDefsList]: () => void sendAgentDefs(),
     [ToHost.AgentDefSave]: async (m) => (await saveAgent(root, m.agent), sendAgentDefs()),
     [ToHost.AgentDefRemove]: async (m) => (await removeAgent(root, m.slug), sendAgentDefs()),
-    [ToHost.AiSend]: (m) => (aiStats?.sent(), void ai.send(m.text, m.context, m.images)),
+    [ToHost.AiSend]: (m) => (aiStats?.sent(), void ai.send(m.text, m.context, m.images, m.chat)),
     [ToHost.AiPickImage]: aiImagePicked,
     [ToHost.AiImageGet]: (m) => void ai.image(m.image),
     [ToHost.AgentAnswer]: viewAsks.answer,
@@ -1647,17 +1647,18 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
       const { text, error } = await liveAnswers(FILE_ASKS[m.ask], m.file);
       await post({ kind: ToView.AgentFile, id: m.id, text, error: error ?? null });
     },
-    [ToHost.AiCancel]: () => (aiStats?.cancelled(), ai.cancel()),
+    [ToHost.AiCancel]: (m) => (aiStats?.cancelled(), ai.cancel(m.chat)),
     [ToHost.DictateProbe]: () => void voice.probe(),
     [ToHost.DictateStart]: () => void voice.start(),
     [ToHost.DictateStop]: voice.stop,
-    [ToHost.AiAnswer]: (m) => (aiStats?.answered(m.id, m.optionId), ai.answer(m.id, m.optionId)),
-    [ToHost.AiMode]: (m) => void ai.setMode(m.id),
-    [ToHost.AiConfig]: (m) => void ai.setConfig(m.id, m.value),
+    [ToHost.AiAnswer]: (m) => (aiStats?.answered(m.id, m.optionId), ai.answer(m.id, m.optionId, m.chat)),
+    [ToHost.AiMode]: (m) => void ai.setMode(m.id, m.chat),
+    [ToHost.AiConfig]: (m) => void ai.setConfig(m.id, m.value, m.chat),
     [ToHost.AiOpen]: (m) => ai.open(m.chat),
     [ToHost.AiRename]: (m) => ai.rename(m.chat, m.title),
     [ToHost.AiDelete]: (m) => void ai.remove(m.chat),
-    [ToHost.AiRetry]: () => void ai.retry(),
+    [ToHost.AiRetry]: (m) => void ai.retry(m.chat),
+    [ToHost.AiRelease]: (m) => ai.release(m.chat),
     [ToHost.AiPolicy]: (m) => ai.setPolicy(m.policy)
   };
 

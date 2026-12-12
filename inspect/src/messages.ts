@@ -485,6 +485,7 @@ export enum ToHost {
   ReviewUpdate = 'review-update',
   ReviewRemove = 'review-remove',
   AiRetry = 'ai-retry',
+  AiRelease = 'ai-release',
   Usage = 'usage',
   GitRefresh = 'git-refresh',
   GitCommit = 'git-commit',
@@ -932,22 +933,23 @@ export type HostMessage =
   | { kind: ToHost.AgentDefRemove; slug: string }
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.Where; where: ViewContext }
-  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[] }
+  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
-  | { kind: ToHost.AiCancel }
+  | { kind: ToHost.AiCancel; chat?: string }
   | { kind: ToHost.DictateProbe }
   | { kind: ToHost.DictateStart }
   | { kind: ToHost.DictateStop }
   | { kind: ToHost.Usage; event: WebviewUsage; dims?: WebviewUsageDims }
-  | { kind: ToHost.AiAnswer; id: string; optionId: string | null }
-  | { kind: ToHost.AiMode; id: string }
-  | { kind: ToHost.AiConfig; id: string; value: string }
+  | { kind: ToHost.AiAnswer; id: string; optionId: string | null; chat?: string }
+  | { kind: ToHost.AiMode; id: string; chat?: string }
+  | { kind: ToHost.AiConfig; id: string; value: string; chat?: string }
   | { kind: ToHost.AiPolicy; policy: Policy }
   | { kind: ToHost.AiOpen; chat: string }
   | { kind: ToHost.AiRename; chat: string; title: string }
   | { kind: ToHost.AiDelete; chat: string }
-  | { kind: ToHost.AiRetry }
+  | { kind: ToHost.AiRetry; chat?: string }
+  | { kind: ToHost.AiRelease; chat: string }
   | { kind: ToHost.GitRefresh }
   | { kind: ToHost.GitCommit; message: string; scope: GitScope; after: GitAfter }
   | { kind: ToHost.GitPush }

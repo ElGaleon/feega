@@ -87,6 +87,8 @@ export function aiChat(deps: AiChatDeps) {
 
   const current = (): Chat | undefined => (active ? chats.get(active) : undefined);
 
+  const target = (id?: string): Chat | undefined => (id === undefined ? current() : chats.get(id));
+
   const stateOf = (chat: Chat): AiState => (chat.opening ? AiState.Starting : chat.busy ? AiState.Busy : AiState.Ready);
 
   const live = (): Chat[] => [...chats.values()].filter((c) => c.live);
@@ -286,8 +288,8 @@ export function aiChat(deps: AiChatDeps) {
     state(chat);
   }
 
-  async function send(text: string, context: string | null, images: Picture[] = []) {
-    const chat = current();
+  async function send(text: string, context: string | null, images: Picture[] = [], id?: string) {
+    const chat = target(id);
     if (!chat) {
       failed(NOT_STARTED);
       return;
@@ -318,8 +320,8 @@ export function aiChat(deps: AiChatDeps) {
     await chat.settling;
   }
 
-  async function retry() {
-    const chat = current();
+  async function retry(id?: string) {
+    const chat = target(id);
     if (!chat || chat.live || chat.opening) {
       return;
     }
@@ -361,8 +363,8 @@ export function aiChat(deps: AiChatDeps) {
     postChats();
   }
 
-  async function setConfig(id: string, value: string) {
-    const chat = current();
+  async function setConfig(id: string, value: string, chatId?: string) {
+    const chat = target(chatId);
     const option = chat?.record.configs.find((o) => o.id === id);
     if (!chat?.live || !option) {
       return;
@@ -416,8 +418,8 @@ export function aiChat(deps: AiChatDeps) {
     postChats();
   }
 
-  function answer(id: string, optionId: string | null) {
-    const chat = current();
+  function answer(id: string, optionId: string | null, chatId?: string) {
+    const chat = target(chatId);
     if (!chat) {
       return;
     }
@@ -445,14 +447,21 @@ export function aiChat(deps: AiChatDeps) {
     setConfig,
     retry,
     prepare,
-    setMode: async (id: string) => void (await current()?.live?.setMode(id)),
+    setMode: async (id: string, chat?: string) => void (await target(chat)?.live?.setMode(id)),
     start,
     send,
     image,
     open,
     rename,
     remove,
-    cancel: async () => void (await current()?.live?.cancel()),
+    cancel: async (chat?: string) => void (await target(chat)?.live?.cancel()),
+    release: (id: string) => {
+      const chat = chats.get(id);
+      if (chat?.live && !chat.busy) {
+        chat.live.close();
+        chat.live = null;
+      }
+    },
     answer,
     close: () => live().forEach((c) => (c.live?.close(), (c.live = null)))
   };
