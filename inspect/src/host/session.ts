@@ -108,6 +108,8 @@ import { terminalLine } from '../source-missing';
 import { SUPPORT_ITEMS } from '../support';
 import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
+import { dictation } from './dictation/dictation';
+import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
 import { loadAgents, removeAgent, saveAgent } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
 import { imageStore } from './ai/image-store';
@@ -149,6 +151,7 @@ import { sessionLoop } from './agent-loop/session-loop';
 
 const ADAPTER_DIR = 'feega-adapters';
 const CHAT_IMAGES_DIR = 'feega-chat-images';
+const DICTATION_DIR = 'feega-dictation';
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
 const PICK_TIMEOUT_MS = 3000;
@@ -346,6 +349,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   };
   const showServer = () => (running || !lastServer ? undefined : post(lastServer));
   const viewAsks = viewAsker(post);
+  const dictationPort = machinePort(platform.dictationDir ?? join(tmpdir(), DICTATION_DIR));
+  const voice = dictation({ supported: () => macSupported(dictationPort), locale: () => Intl.DateTimeFormat().resolvedOptions().locale, spawn: macSpawn(dictationPort), post });
   const personasNow = personasHost({ root: () => root, post });
   let personasWatching = personasNow.watch();
   const swarmCmds = swarmCommands({ send: (id, cmd) => void post({ kind: ToView.SwarmCmd, id, cmd }), waitMs: SWARM_WAIT_MS });
@@ -1638,6 +1643,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
       await post({ kind: ToView.AgentFile, id: m.id, text, error: error ?? null });
     },
     [ToHost.AiCancel]: () => (aiStats?.cancelled(), ai.cancel()),
+    [ToHost.DictateProbe]: () => void voice.probe(),
+    [ToHost.DictateStart]: () => void voice.start(),
+    [ToHost.DictateStop]: voice.stop,
     [ToHost.AiAnswer]: (m) => (aiStats?.answered(m.id, m.optionId), ai.answer(m.id, m.optionId)),
     [ToHost.AiMode]: (m) => void ai.setMode(m.id),
     [ToHost.AiConfig]: (m) => void ai.setConfig(m.id, m.value),

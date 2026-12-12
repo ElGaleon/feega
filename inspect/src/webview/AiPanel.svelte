@@ -5,6 +5,7 @@
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
   import AgentAvatar from './AgentAvatar.svelte';
+  import MicButton from './MicButton.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -596,11 +597,14 @@
           </Popover.Root>
         {/if}
       </div>
-      {#if busy}
-        <button type="button" class="round" aria-label="Stop" data-testid="ai-cancel" onclick={() => tohost({ kind: ToHost.AiCancel })}><Square size={10} fill="currentColor" /></button>
-      {:else}
-        <button type="button" class="round primary" aria-label="Send" data-testid="ai-send" disabled={!text.trim()} onclick={send}><ArrowUp size={14} /></button>
-      {/if}
+      <div class="end">
+        <MicButton bind:text {tohost} />
+        {#if busy}
+          <button type="button" class="round" aria-label="Stop" data-testid="ai-cancel" onclick={() => tohost({ kind: ToHost.AiCancel })}><Square size={10} fill="currentColor" /></button>
+        {:else}
+          <button type="button" class="round primary" aria-label="Send" data-testid="ai-send" disabled={!text.trim()} onclick={send}><ArrowUp size={14} /></button>
+        {/if}
+      </div>
     </div>
   </div>
   {/if}
@@ -1488,6 +1492,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+
+  .end {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .tools {

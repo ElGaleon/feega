@@ -1,0 +1,135 @@
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { promisify } from 'node:util';
+import { DICTATE_SOURCE } from './dictate-source';
+import type { Helper } from './dictation';
+import { HelperError, HelperEventKind, helperEventOf, type HelperEvent } from './dictation-events';
+
+const run = promisify(execFile);
+
+const APP = 'Feega Dictation.app';
+const EXECUTABLE = 'dictate';
+const VERSION_FILE = 'version';
+const FIRST_SIGN_OF_LIFE_MS = 20_000;
+const ALIVE_CHECK_MS = 1000;
+
+const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.feega.dictation</string>
+<key>CFBundleName</key><string>Feega Dictation</string>
+<key>CFBundleExecutable</key><string>${EXECUTABLE}</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Feega listens while you dictate a message. Recognition runs on your computer.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Feega turns your voice into text on your computer.</string>
+</dict></plist>
+`;
+
+const VERSION = createHash('sha1').update(DICTATE_SOURCE).update(PLIST).digest('hex');
+
+export type MacPort = {
+  platform: NodeJS.Platform;
+  dir: string;
+  exec: (command: string, args: string[]) => Promise<unknown>;
+};
+
+export const machinePort = (dir: string): MacPort => ({ platform: process.platform, dir, exec: (command, args) => run(command, args) });
+
+const appOf = (dir: string) => join(dir, APP);
+
+async function built(port: MacPort): Promise<boolean> {
+  const stored = await readFile(join(appOf(port.dir), VERSION_FILE), 'utf8').catch(() => '');
+  return stored === VERSION;
+}
+
+export async function macSupported(port: MacPort): Promise<boolean> {
+  if (port.platform !== 'darwin') {
+    return false;
+  }
+  if (await built(port)) {
+    return true;
+  }
+  return port.exec('xcode-select', ['-p']).then(() => true, () => false);
+}
+
+async function build(port: MacPort) {
+  if (await built(port)) {
+    return;
+  }
+  const app = appOf(port.dir);
+  const macos = join(app, 'Contents', 'MacOS');
+  const source = join(port.dir, 'dictate.swift');
+  await rm(app, { recursive: true, force: true });
+  await mkdir(macos, { recursive: true });
+  await writeFile(source, DICTATE_SOURCE);
+  await writeFile(join(app, 'Contents', 'Info.plist'), PLIST);
+  await port.exec('swiftc', ['-O', source, '-o', join(macos, EXECUTABLE)]);
+  await port.exec('codesign', ['--force', '-s', '-', app]);
+  await writeFile(join(app, VERSION_FILE), VERSION);
+}
+
+export function macSpawn(port: MacPort) {
+  return async (locale: string, on: (event: HelperEvent) => void): Promise<Helper> => {
+    await mkdir(port.dir, { recursive: true });
+    await build(port);
+    const fifo = join(port.dir, `out-${process.pid}-${Date.now()}.fifo`);
+    await port.exec('mkfifo', [fifo]);
+    const stream = createReadStream(fifo, { flags: 'r+' });
+    let pid = 0;
+    let alive: NodeJS.Timeout | null = null;
+    let first: NodeJS.Timeout | null = null;
+    let over = false;
+
+    const finish = () => {
+      if (over) {
+        return;
+      }
+      over = true;
+      first && clearTimeout(first);
+      alive && clearInterval(alive);
+      stream.destroy();
+      void rm(fifo, { force: true });
+      on({ kind: HelperEventKind.Exit });
+    };
+
+    const fail = () => {
+      on({ kind: HelperEventKind.Error, code: HelperError.NoInput });
+      finish();
+    };
+
+    const heard = (event: HelperEvent) => {
+      if (event.kind === HelperEventKind.Pid) {
+        pid = event.pid;
+        first && clearTimeout(first);
+        alive = setInterval(() => isRunning(pid) || finish(), ALIVE_CHECK_MS);
+      }
+      if (event.kind === HelperEventKind.Exit) {
+        finish();
+        return;
+      }
+      on(event);
+    };
+
+    first = setTimeout(fail, FIRST_SIGN_OF_LIFE_MS);
+    createInterface({ input: stream }).on('line', (line) => {
+      const event = helperEventOf(line);
+      event && heard(event);
+    });
+    await port.exec('open', ['-n', '-a', appOf(port.dir), '--stdout', fifo, '--args', locale]).catch(fail);
+    return { stop: () => pid > 0 && isRunning(pid) && process.kill(pid, 'SIGINT') };
+  };
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
