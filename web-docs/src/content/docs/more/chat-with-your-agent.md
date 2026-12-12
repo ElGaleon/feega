@@ -65,8 +65,17 @@ Images go straight from the editor to your own agent, the same way as screenshot
 - Before a tool that changes something, the agent asks: **Allow** or **Reject**. A file write shows its diff first.
 - The picker at the bottom left of the message box sets how much it may do without asking. It lists the modes the agent itself offers (for Claude Code: Default, Accept edits, Plan and so on), and Feega's own choice: **Ask every time**, **Allow edits, ask for commands** or **Allow all**. Each project remembers its choice, and the `feegaInspect.aiPermissions` setting sets the default. **Allow all** is tinted as a warning.
 - Next to it, the **Model** and **Effort** pickers show the choices the agent advertises, with its own names (for Codex, "Reasoning effort"). Agents that list their models separately, such as Gemini CLI, still get the **Model** picker; their effort picker appears only if they offer one. They are hidden when the agent offers none. Each chat remembers its choice and restores it when you reopen the chat; a new chat starts with what you last picked for that agent.
+- **Pin to side** docks the chat as a column next to the rail; drag its edge to resize it. Click another agent while pinned to open a second column, up to three. Clicking an agent that is already open focuses its column. Columns share the window with the page preview, so on a narrow window they get narrower and then the oldest one closes. Closing a column ends its session.
 - **Stop** cancels the current turn.
 - Files the agent writes land in the **Changes** tab as one change each, marked with the agent's name. [Undo them](/editing/undo-and-changes/) like any other change.
+
+Agent replies render Markdown: tables, headings, lists, links, quotes, inline code and code blocks with a copy button. Raw HTML is shown as text, never run.
+
+## Chat detail
+
+By default the chat shows the conversation: your messages, the agent's replies, messages between agents, permission prompts and errors. While the agent works, one line under the last message says what it is doing, such as "Editing +page.svelte…", and files it changed appear as one "Changed 2 files" chip that opens the diff. Messages from other agents collapse to one line; click it to read them.
+
+Change it with **Chat detail** in the agent settings (the gear in the chat header) or with `feegaInspect.chatDetail`: **Conversation**, **Steps** (adds one collapsed row per tool call, without output) or **Full** (everything the agent does, with its output).
 
 ## Notifications
 

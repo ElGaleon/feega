@@ -73,7 +73,7 @@ export function markOf(id: string, label: string): AgentMark {
 
 export const isThinking = (busy: boolean, items: Item[]): boolean => {
   const last = items.at(-1);
-  return busy && (last === undefined || last.kind === ItemKind.User || last.kind === ItemKind.Thought || last.kind === ItemKind.Tool);
+  return busy && (last === undefined || last.kind === ItemKind.User || last.kind === ItemKind.Peer || last.kind === ItemKind.Thought || last.kind === ItemKind.Tool);
 };
 
 export const isDanger = (policy: Policy): boolean => POLICY_ROWS.find((row) => row.id === policy)?.danger ?? false;

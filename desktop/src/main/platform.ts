@@ -14,10 +14,10 @@ export type PlatformRow = {
   chrome: Record<string, unknown>;
 };
 
-export const TAB_BAR_HEIGHT = 52;
+export const TAB_BAR_HEIGHT = 38;
 export const SOLID_BACKGROUND = '#121212';
 
-const TRAFFIC_LIGHTS = { x: 18, y: 20 };
+const TRAFFIC_LIGHTS = { x: 12, y: 13 };
 const TRANSPARENT = '#00000000';
 const OVERLAY = { color: SOLID_BACKGROUND, symbolColor: '#ffffff', height: TAB_BAR_HEIGHT };
 

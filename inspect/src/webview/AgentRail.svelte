@@ -7,9 +7,9 @@
   import RailTip from './RailTip.svelte';
   import { AgentStatus, lastTitle, statusOf, type Unread } from './agent-status';
 
-  type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onall: () => void };
+  type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; open?: string[]; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onall: () => void };
 
-  let { defs, chats, unread, needsReply, current, onpick, onedit, onchat, onpin, onnew, onall }: Props = $props();
+  let { defs, chats, unread, needsReply, current, open = [], onpick, onedit, onchat, onpin, onnew, onall }: Props = $props();
 </script>
 
 <Tooltip.Provider delayDuration={250}>
@@ -21,7 +21,7 @@
         {#snippet child({ props })}
           <span {...props} class="tip-wrap">
             <RailTip label={def.name} detail={lastTitle(def.slug, chats)}>
-              <button type="button" class="agent" class:on={current === def.slug} aria-label={def.name} data-testid="rail-agent" data-slug={def.slug} data-status={status} onclick={() => onpick(def)}>
+              <button type="button" class="agent" class:on={current === def.slug || open.includes(def.slug)} data-open={open.includes(def.slug) ? '' : undefined} aria-label={def.name} data-testid="rail-agent" data-slug={def.slug} data-status={status} onclick={() => onpick(def)}>
                 <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={26} />
                 {#if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
               </button>

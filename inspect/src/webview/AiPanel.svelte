@@ -1,10 +1,12 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Popover } from 'bits-ui';
+  import { Popover, Tooltip } from 'bits-ui';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
   import AgentAvatar from './AgentAvatar.svelte';
+  import PeerMessage from './PeerMessage.svelte';
+  import RailTip from './RailTip.svelte';
   import SideCard from './SideCard.svelte';
   import MicButton from './MicButton.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -29,7 +31,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import X from '@lucide/svelte/icons/x';
   import { AiState, ToHost, type HostMessage } from '../messages';
-  import { ai, aiAnswered, aiSaid } from './ai-state.svelte';
+  import { ai, aiAnswered, aiSaid, claimNext, type ChatState } from './ai-state.svelte';
   import { ChipIcon, chipView } from './ai-chip';
   import { sendsOnKey } from './ai-keys';
   import { ACCEPT, REFUSALS, SCREENSHOT_MIME, addPictures, cameraShown, imageRowView, mimeOfName, removePicture, unseenImages, type Refusal } from './ai-images';
@@ -37,11 +39,14 @@
   import { BLOCK_MESSAGES, SUGGESTIONS, SendBlock, agoOf, byPreference, defaultAgent, isThinking, MenuRowId, Sheet, markOf, menuRows, modelChip, pickerOf, placeholderOf, sendBlock, statusOf, valueName } from './ai-view';
   import { POLICY_ROWS, type Policy } from '../host/ai/permission-policy';
   import { ItemKind } from '../host/ai/transcript';
+  import { DETAIL_RULES, ToolRows } from '../chat-detail';
+  import { chatDetail } from './chat-detail.svelte';
+  import { activityOf, changesAt } from './chat-activity';
   import { lineDiff } from './ai-diff';
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
 
-  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
+  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; store?: ChatState; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
 
   const COMPOSER_MAX_PX = 160;
   const INSTALL_HINTS = 2;
@@ -50,7 +55,10 @@
   const ROW_SHEETS: Record<MenuRowId, Sheet> = { [MenuRowId.Approvals]: Sheet.Approvals, [MenuRowId.Mode]: Sheet.Mode, [MenuRowId.Agent]: Sheet.Agent };
   const ROW_ICONS = { [MenuRowId.Approvals]: ShieldCheck, [MenuRowId.Mode]: ListChecks, [MenuRowId.Agent]: Bot };
 
-  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, actions, context, tohost, capture, onconnect = () => undefined }: Props = $props();
+  const PER_CHAT = new Set<ToHost>([ToHost.AiSend, ToHost.AiCancel, ToHost.AiAnswer, ToHost.AiMode, ToHost.AiConfig, ToHost.AiRetry]);
+  const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen]);
+
+  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, store = ai, actions, context, tohost: host, capture, onconnect = () => undefined }: Props = $props();
 
   let text = $state('');
   let dropped = $state<string | null>(null);
@@ -59,6 +67,26 @@
   let zoomed = $state<Picture | null>(null);
   let fileInput = $state<HTMLInputElement>();
   let shooting = $state(false);
+  function tohost(message: HostMessage) {
+    if (CLAIMS.has(message.kind) && store !== ai) {
+      claimNext(store);
+    }
+    host(PER_CHAT.has(message.kind) && store.chat ? ({ ...message, chat: store.chat } as HostMessage) : message);
+  }
+
+  const COPIED_MS = 1200;
+
+  function copyCode(event: MouseEvent) {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-copy]');
+    const source = button?.parentElement?.querySelector('code');
+    if (!button || !source) {
+      return;
+    }
+    void navigator.clipboard?.writeText(source.textContent ?? '');
+    button.textContent = 'Copied';
+    setTimeout(() => (button.textContent = 'Copy'), COPIED_MS);
+  }
+
   let menu = $state(false);
   let input = $state<HTMLTextAreaElement>();
   let attempted = $state(false);
@@ -74,10 +102,10 @@
   const now = $derived(ai.chats.length ? Date.now() : 0);
 
   const chip = $derived(context !== null && dropped !== context ? chipView(context) : null);
-  const busy = $derived(ai.state === AiState.Busy);
-  const ready = $derived(ai.state === AiState.Ready || busy);
-  const camera = $derived(cameraShown(ai.images, ready));
-  const current = $derived(ai.agents.find((a) => a.id === ai.agent));
+  const busy = $derived(store.state === AiState.Busy);
+  const ready = $derived(store.state === AiState.Ready || busy);
+  const camera = $derived(cameraShown(store.images, ready));
+  const current = $derived(ai.agents.find((a) => a.id === store.agent));
   const available = $derived(ai.agents.filter((a) => a.installed));
   const missing = $derived(ai.agents.filter((a) => !a.installed));
   const switchable = $derived(ai.agents.length > 1 || (ai.agents.length === 1 && current === undefined));
@@ -87,24 +115,28 @@
       chatsOpen = false;
     }
   });
-  const status = $derived(statusOf(ai.state));
-  const block = $derived(attempted ? sendBlock({ agent: ai.agent, detected: available.length, state: ai.state }) : null);
+  const status = $derived(statusOf(store.state));
+  const block = $derived(attempted ? sendBlock({ agent: store.agent, detected: available.length, state: store.state }) : null);
   const installHints = $derived(byPreference(missing).slice(0, INSTALL_HINTS));
   const mark = $derived(current ? markOf(current.id, current.label) : null);
-  const thinking = $derived(isThinking(busy, ai.items));
-  const model = $derived(pickerOf(ai.configs, ConfigCategory.Model));
-  const effort = $derived(pickerOf(ai.configs, ConfigCategory.Effort));
-  const chipParts = $derived(modelChip(ai.configs));
-  const rows = $derived(menuRows({ modes: ai.modes, mode: ai.mode, policy: ai.policy, agent: current?.label ?? null }));
+  const rules = $derived(DETAIL_RULES[chatDetail.level]);
+  const thinking = $derived(isThinking(busy, store.items) && !rules.activity);
+  const activity = $derived(busy && rules.activity ? activityOf(store.items) : null);
+  const changes = $derived(rules.changes ? changesAt(store.items) : new Map());
+  let changesOpen = $state<Record<number, boolean>>({});
+  const model = $derived(pickerOf(store.configs, ConfigCategory.Model));
+  const effort = $derived(pickerOf(store.configs, ConfigCategory.Effort));
+  const chipParts = $derived(modelChip(store.configs));
+  const rows = $derived(menuRows({ modes: store.modes, mode: store.mode, policy: ai.policy, agent: current?.label ?? null }));
   const selectionOff = $derived(context !== null && chip === null);
-  const imageRow = $derived(imageRowView(ai.images));
+  const imageRow = $derived(imageRowView(store.images));
 
   $effect(() => {
     tohost({ kind: ToHost.AiList });
   });
 
   $effect(() => {
-    if (autoPicked || !ai.listed || ai.agent !== null) {
+    if (autoPicked || store !== ai || !ai.listed || store.agent !== null) {
       return;
     }
     const id = defaultAgent(ai.agents, ai.chats);
@@ -126,7 +158,7 @@
 
   function pick(id: string) {
     menu = false;
-    if (id === ai.agent) {
+    if (id === store.agent) {
       return;
     }
     onprovider?.(id);
@@ -134,7 +166,7 @@
   }
 
   function newChat() {
-    const agent = ai.agent ?? available[0]?.id;
+    const agent = store.agent ?? available[0]?.id;
     chatsOpen = false;
     if (agent) {
       tohost({ kind: ToHost.AiStart, agent: agent as never, slug: slug ?? undefined });
@@ -165,10 +197,10 @@
       return;
     }
     attempted = true;
-    if (sendBlock({ agent: ai.agent, detected: available.length, state: ai.state })) {
+    if (sendBlock({ agent: store.agent, detected: available.length, state: store.state })) {
       return;
     }
-    aiSaid(question, chip ? context : null);
+    aiSaid(question, chip ? context : null, store);
     tohost({ kind: ToHost.AiSend, text: question, context: chip ? context : null, images: pictures });
     text = '';
     pictures = [];
@@ -184,7 +216,7 @@
   }
 
   function attachPictures(incoming: Picture[]) {
-    const added = addPictures(pictures, incoming, ai.images);
+    const added = addPictures(pictures, incoming, store.images);
     pictures = added.pictures;
     refusal = added.refusal;
   }
@@ -235,7 +267,7 @@
   const asked = new Set<string>();
 
   $effect(() => {
-    unseenImages(ai.items, ai.pictures, asked).forEach((image) => {
+    unseenImages(store.items, ai.pictures, asked).forEach((image) => {
       asked.add(image.hash);
       tohost({ kind: ToHost.AiImageGet, image });
     });
@@ -251,11 +283,11 @@
   });
 
   $effect(() => {
-    if (ai.draft === null) {
+    if (store.draft === null) {
       return;
     }
-    text = ai.draft;
-    ai.draft = null;
+    text = store.draft;
+    store.draft = null;
     untrack(() => input?.focus());
   });
 
@@ -291,7 +323,7 @@
   }
 
   function answer(id: string, optionId: string | null, name: string) {
-    aiAnswered(id, name);
+    aiAnswered(id, name, store);
     tohost({ kind: ToHost.AiAnswer, id, optionId });
   }
 </script>
@@ -328,7 +360,7 @@
           {#if listed.length}<p class="menu-label">Chats</p>{:else}<p class="menu-note" data-testid="ai-chat-none">{chatQuery ? 'No match.' : 'No chats yet.'}</p>{/if}
       {#each listed as chat (chat.id)}
         {@const agent = ai.agents.find((a) => a.id === chat.agent)}
-        <div class="chat-row" class:current={chat.id === ai.chat} data-testid="ai-chat-row" data-chat={chat.id}>
+        <div class="chat-row" class:current={chat.id === store.chat} data-testid="ai-chat-row" data-chat={chat.id}>
           {#if renaming === chat.id}
             <input class="rename" aria-label="Chat name" data-testid="ai-chat-rename" bind:value={draft} onkeydown={(e) => (e.key === 'Enter' ? commitRename() : e.key === 'Escape' ? (renaming = null) : undefined)} onblur={commitRename} />
           {:else}
@@ -348,6 +380,7 @@
 {/snippet}
 
 <div class="ai" data-testid="ai-panel">
+  <Tooltip.Provider delayDuration={250}>
   <header>
     {#snippet who(chevron: boolean)}
       {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} alive {busy} />{/if}
@@ -372,8 +405,8 @@
             <button type="button" class="agent-option" data-testid="ai-agent-option" data-agent={agent.id} onclick={() => pick(agent.id)}>
               <AgentAvatar seed={agent.id} provider={agent.id} label={agent.label} size={22} />
               <span class="agent-name">{agent.label}</span>
-              {#if agent.id === ai.agent}<Check size={12} />{/if}
-              <span class="dot {agent.id === ai.agent ? status.dot : 'green'}"></span>
+              {#if agent.id === store.agent}<Check size={12} />{/if}
+              <span class="dot {agent.id === store.agent ? status.dot : 'green'}"></span>
             </button>
           {/each}
           {#if !available.length}<p class="menu-note">No coding agent found on this machine.</p>{/if}
@@ -391,9 +424,10 @@
       </Popover.Portal>
     </Popover.Root>
     {/if}
-    <button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="Chats" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button>
+    <RailTip label="History" side="bottom"><button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="History" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button></RailTip>
     {@render actions?.()}
   </header>
+  </Tooltip.Provider>
 
   {#if panelOpen && panel}
     <SideCard title={`Settings${title ? ` · ${title}` : ''}`} testid="settings-card" onclose={() => onpanelclose()}>{@render panel()}</SideCard>
@@ -403,7 +437,7 @@
   {/if}
   {@render extra?.()}
   <div class="thread" data-testid="ai-thread">
-    {#if ai.state === AiState.Starting && !ai.items.length}
+    {#if store.state === AiState.Starting && !store.items.length}
       <div class="empty" data-testid="ai-connecting">
         {#if current}<span class="empty-mark">{@render glyph(current.id, current.label, 20)}</span>{/if}
         <p>Connecting…</p>
@@ -418,7 +452,7 @@
           <button type="button" class="connect" data-testid="ai-install-agent" onclick={onconnect}>Install or connect an agent</button>
         {/if}
       </div>
-    {:else if !ai.items.length}
+    {:else if !store.items.length}
       <div class="empty" data-testid="ai-empty">
         {#if current}<span class="empty-mark">{@render glyph(current.id, current.label, 20)}</span>{/if}
         <p>{current ? `Ask ${current.label} to change what you selected.` : 'Ask an agent to change what you selected.'}</p>
@@ -427,7 +461,7 @@
         {/if}
       </div>
     {/if}
-    {#each ai.items as item, i (i)}
+    {#each store.items as item, i (i)}
       {#if item.kind === ItemKind.User}
         {@const view = chipView(item.context)}
         <div class="user">
@@ -446,15 +480,16 @@
           {/if}
           <p>{item.text}</p>
         </div>
+      {:else if item.kind === ItemKind.Peer}
+        <PeerMessage from={item.from} peer={item.peer} text={item.text} open={rules.peerOpen} />
       {:else if item.kind === ItemKind.Agent}
         <div class="reply">
-          <span class="reply-mark">{#if current}{@render glyph(current.id, current.label, 14)}{/if}</span>
-          <div class="agent">{@html markdown(item.text)}</div>
+          <div class="agent" role="presentation" onclick={copyCode}>{@html markdown(item.text)}</div>
         </div>
       {:else if item.kind === ItemKind.Thought}
-        <details class="thought"><summary>Thinking</summary><div>{item.text}</div></details>
+        {#if rules.thoughts}<details class="thought"><summary>Thinking</summary><div>{item.text}</div></details>{/if}
       {:else if item.kind === ItemKind.Tool}
-        <details class="tool" data-status={item.tool.status} data-testid="ai-tool">
+        {#if rules.tools !== ToolRows.Hidden}<details class="tool" class:flat={rules.tools === ToolRows.Row} data-status={item.tool.status} data-testid="ai-tool">
           <summary>
             <span class="tool-status">
               {#if item.tool.status === ToolStatus.Done}<Check size={12} />{:else if item.tool.status === ToolStatus.Failed}<X size={12} />{:else}<span class="spin"><LoaderCircle size={12} /></span>{/if}
@@ -462,10 +497,10 @@
             <span class="tool-title">{item.tool.title}</span>
             <ChevronRight class="tool-caret" size={12} />
           </summary>
-          {@render diffs(item.tool.diffs)}
-        </details>
+          {#if rules.tools === ToolRows.Full}{@render diffs(item.tool.diffs)}{/if}
+        </details>{/if}
       {:else if item.kind === ItemKind.Plan}
-        <ul class="plan">{#each item.entries as entry, e (e)}<li data-status={entry.status}>{entry.content}</li>{/each}</ul>
+        {#if rules.plans}<ul class="plan">{#each item.entries as entry, e (e)}<li data-status={entry.status}>{entry.content}</li>{/each}</ul>{/if}
       {:else if item.kind === ItemKind.Permission}
         <div class="permission" data-testid="ai-permission">
           <div class="permission-head"><ShieldQuestion size={14} /><span>{item.tool.title}</span></div>
@@ -478,11 +513,19 @@
         </div>
       {:else if item.kind === ItemKind.Error}
         <p class="error">{item.text}</p>
-        {#if item === ai.items.at(-1) && ai.state === AiState.Ready}<button type="button" class="connect" data-testid="ai-retry" onclick={retry}>Retry</button>{/if}
+        {#if item === store.items.at(-1) && store.state === AiState.Ready}<button type="button" class="connect" data-testid="ai-retry" onclick={retry}>Retry</button>{/if}
       {:else}
         <p class="note">{item.text}</p>
       {/if}
+      {@const changed = changes.get(i)}
+      {#if changed && !(busy && i === store.items.length - 1)}
+        <div class="changed">
+          <button type="button" class="changed-chip" data-testid="ai-changed" aria-expanded={Boolean(changesOpen[i])} onclick={() => (changesOpen[i] = !changesOpen[i])}>Changed {changed.length} {changed.length === 1 ? 'file' : 'files'}<ChevronRight class="changed-caret" size={12} /></button>
+          {#if changesOpen[i]}{@render diffs(changed)}{/if}
+        </div>
+      {/if}
     {/each}
+    {#if activity}<p class="activity" data-testid="ai-activity" aria-live="polite">{activity}</p>{/if}
     {#if thinking}<div class="thinking" data-testid="ai-thinking" aria-label="Thinking"><span></span><span></span><span></span></div>{/if}
   </div>
 
@@ -550,9 +593,9 @@
               {:else if plusSheet === Sheet.Mode}
                 {@render back(`${current?.label ?? 'Agent'} mode`, () => (plusSheet = Sheet.Root))}
                 <div class="group">
-                  {#each ai.modes as mode (mode.id)}
+                  {#each store.modes as mode (mode.id)}
                     <button type="button" class="row stacked" data-testid="ai-mode-option" data-mode={mode.id} onclick={() => setMode(mode.id)}>
-                      <span class="check">{#if mode.id === ai.mode}<Check size={12} />{/if}</span>
+                      <span class="check">{#if mode.id === store.mode}<Check size={12} />{/if}</span>
                       <span class="stack"><span>{mode.name}</span>{#if mode.description}<span class="hint">{mode.description}</span>{/if}</span>
                     </button>
                   {/each}
@@ -562,7 +605,7 @@
                 <div class="group">
                   {#each available as agent (agent.id)}
                     <button type="button" class="row" data-testid="ai-agent-row" data-agent={agent.id} onclick={() => ((plus = false), pick(agent.id))}>
-                      <span class="check">{#if agent.id === ai.agent}<Check size={12} />{/if}</span><span class="grow">{agent.label}</span>
+                      <span class="check">{#if agent.id === store.agent}<Check size={12} />{/if}</span><span class="grow">{agent.label}</span>
                     </button>
                   {/each}
                 </div>
@@ -720,6 +763,7 @@
   }
 
   .titled {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -750,8 +794,17 @@
     border-bottom: 1px solid var(--ui-divider);
   }
 
-  header :global(.history) {
-    margin-left: auto;
+  header > :global(.agent-trigger[data-testid='ai-agent']) {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+
+  header :global(.agent-title),
+  header :global(.agent-name) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .chat-row {
@@ -1054,14 +1107,7 @@
   }
 
   .reply {
-    display: grid;
-    grid-template-columns: 14px 1fr;
-    gap: 8px;
-  }
-
-  .reply-mark {
-    padding-top: 2px;
-    color: var(--ui-text-2);
+    min-width: 0;
   }
 
   .agent {
@@ -1072,7 +1118,14 @@
 
   .agent :global(p),
   .agent :global(ul),
-  .agent :global(h4) {
+  .agent :global(ol),
+  .agent :global(blockquote),
+  .agent :global(h3),
+  .agent :global(h4),
+  .agent :global(h5),
+  .agent :global(h6),
+  .agent :global(.table-wrap),
+  .agent :global(.code) {
     margin: 0 0 8px;
   }
 
@@ -1080,12 +1133,16 @@
     margin-bottom: 0;
   }
 
-  .agent :global(h4) {
+  .agent :global(h3),
+  .agent :global(h4),
+  .agent :global(h5),
+  .agent :global(h6) {
     font-size: var(--ui-text-md);
     font-weight: 600;
   }
 
-  .agent :global(ul) {
+  .agent :global(ul),
+  .agent :global(ol) {
     padding-left: 18px;
   }
 
@@ -1093,12 +1150,72 @@
     color: var(--ui-accent);
   }
 
+  .agent :global(blockquote) {
+    padding-left: 10px;
+    border-left: 2px solid var(--ui-divider);
+    color: var(--ui-text-2);
+  }
+
+  .agent :global(hr) {
+    margin: 12px 0;
+    border: 0;
+    border-top: 1px solid var(--ui-divider);
+  }
+
+  .agent :global(.table-wrap) {
+    overflow-x: auto;
+  }
+
+  .agent :global(table) {
+    border-collapse: collapse;
+    font-size: var(--ui-text-xs);
+  }
+
+  .agent :global(th),
+  .agent :global(td) {
+    padding: 3px 8px;
+    border: 1px solid var(--ui-divider);
+    overflow-wrap: normal;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .agent :global(th) {
+    color: var(--ui-text-2);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .agent :global(.code) {
+    position: relative;
+  }
+
+  .agent :global(.copy) {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 1px 6px;
+    border: 0;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-input-hover);
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+    opacity: 0;
+  }
+
+  .agent :global(.code:hover .copy),
+  .agent :global(.copy:focus-visible) {
+    opacity: 1;
+  }
+
   .agent :global(pre) {
     background: var(--ui-input);
     border-radius: var(--ui-radius-sm);
     padding: 8px;
     overflow-x: auto;
-    margin: 0 0 8px;
+    margin: 0;
   }
 
   .agent :global(code) {
@@ -1264,6 +1381,47 @@
 
   .tool summary::-webkit-details-marker {
     display: none;
+  }
+
+  .tool.flat summary {
+    cursor: default;
+    pointer-events: none;
+  }
+
+  .tool.flat :global(.tool-caret) {
+    display: none;
+  }
+
+  .changed {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+
+  .changed-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+
+  .changed-chip[aria-expanded='true'] :global(.changed-caret) {
+    transform: rotate(90deg);
+  }
+
+  .activity {
+    margin: 0;
+    padding: 4px 0 4px 22px;
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
   }
 
   .tool-title {

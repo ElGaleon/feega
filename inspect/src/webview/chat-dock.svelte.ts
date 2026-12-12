@@ -1,0 +1,80 @@
+import { ToHost, type ChatRow, type HostMessage } from '../messages';
+import type { AgentDef } from '../agents/agent-def';
+import { openAgent } from './agent-open';
+import { chatState, claimNext, forget, type ChatState } from './ai-state.svelte';
+import { MAX_COLUMNS, closeColumn, openColumn } from './chat-columns';
+
+export type DockDeps = { tohost: (message: HostMessage) => void; chats: () => ChatRow[]; cap?: () => number };
+
+export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS }: DockDeps) {
+  let slugs = $state<string[]>([]);
+  let focus = $state<string | null>(null);
+  const stores = new Map<string, ChatState>();
+
+  const claimed = (store: ChatState) => (message: HostMessage) => (claimNext(store), tohost(message));
+
+  function release(slug: string) {
+    const store = stores.get(slug);
+    if (!store) {
+      return;
+    }
+    if (store.chat) {
+      tohost({ kind: ToHost.AiRelease, chat: store.chat });
+    }
+    forget(store);
+    stores.delete(slug);
+  }
+
+  function show(def: AgentDef) {
+    const next = openColumn(slugs, def.slug, cap());
+    slugs.filter((slug) => !next.slugs.includes(slug)).forEach(release);
+    if (!stores.has(def.slug)) {
+      const store = chatState();
+      stores.set(def.slug, store);
+      openAgent(def, chats(), claimed(store));
+    }
+    slugs = next.slugs;
+    focus = next.focus;
+  }
+
+  function close(slug: string) {
+    release(slug);
+    slugs = closeColumn(slugs, slug);
+    focus = slugs.includes(focus ?? '') ? focus : (slugs.at(-1) ?? null);
+  }
+
+  function fresh(def: AgentDef) {
+    show(def);
+    const store = stores.get(def.slug);
+    if (store) {
+      claimed(store)({ kind: ToHost.AiStart, agent: def.provider as never, slug: def.slug });
+    }
+  }
+
+  function trim() {
+    slugs.slice(0, Math.max(0, slugs.length - cap())).forEach(release);
+    slugs = slugs.slice(-cap());
+    focus = slugs.includes(focus ?? '') ? focus : (slugs.at(-1) ?? null);
+  }
+
+  function clear() {
+    [...slugs].forEach(release);
+    slugs = [];
+    focus = null;
+  }
+
+  return {
+    get slugs() {
+      return slugs;
+    },
+    get focus() {
+      return focus;
+    },
+    store: (slug: string) => stores.get(slug) ?? null,
+    show,
+    trim,
+    close,
+    fresh,
+    clear
+  };
+}

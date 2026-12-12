@@ -14,7 +14,7 @@ import type { Template } from '../../../cli/lib/scaffold/templates';
 import { Step } from '../../../cli/lib/scaffold/step';
 import { githubRowOf } from '../../../inspect/src/webview/github-view';
 import { el, pill, run, type View } from '../../../packages/home-ui/src/dom';
-import { mark } from './brand';
+import { ICON_HOME } from './nav-icons';
 import type { AcpAgent } from '../../../inspect/src/host/ai/acp-agents';
 import type { SignInProvider } from '../../../inspect/src/messages';
 import { onboardingView, skipOnboarding, type OnboardingDeps } from './onboarding';
@@ -343,7 +343,8 @@ const renderBar = (state: ShellState) => {
   const known = rendered;
   rendered = new Set(state.tabs.flatMap((t) => [t.id, ...t.views.map((v) => `${t.id}/${v.id}`)]));
   const atMarket = route === Route.Marketplace && state.active === null;
-  const home = el('button', { class: `home${state.active === null && !atMarket ? ' on' : ''}`, html: mark(), title: 'projects', on: goHome });
+  const home = el('button', { class: `home${state.active === null && !atMarket ? ' on' : ''}`, html: ICON_HOME, title: 'home', on: goHome });
+  home.setAttribute('aria-label', 'Home');
   const market = el('button', { class: `market${atMarket ? ' on' : ''}`, html: BAG, title: 'marketplace', on: goMarketplace });
   const add = el('button', { class: 'add', html: PLUS, title: 'new project or open folder', on: run(() => bridge.activate(null)) });
   bar.replaceChildren(home, market, ...state.tabs.flatMap((tab) => tabChips(tab, tab.id === state.active, known)), add, el('span', { class: 'grow' }), ...invitePill(state), ...updatePill(state), accountChip(state));

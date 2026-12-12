@@ -87,7 +87,8 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     configured: (category, value) => void configured.push([category, value]),
     alerts: { raise: async (alert) => void raised.push(alert), clear: (id) => void cleared.push(id) },
     images: imageStore({ dir: imagesDir, maxBytes: IMAGE_CAP_BYTES }),
-    mcp: () => [{ name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: root } }]
+    mcp: () => [{ name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: root } }],
+    agents: async () => []
   });
   const rows = (): ChatRow[] => sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1) ?? [];
   const snapshot = () => sent.flatMap((m) => (m.kind === ToView.AiChat ? [m] : [])).at(-1);
@@ -135,7 +136,7 @@ describe('the context the agent receives', () => {
   it('prepends the role prompt once, on the first message of an agent chat', async () => {
     const t = setup();
 
-    await t.chat.start(AcpId.OpenCode, { slug: 'copy-editor', prompt: 'You are Copy Editor: tightens words.' });
+    await t.chat.start(AcpId.OpenCode, { slug: 'copy-editor', prompt: 'You are Copy Editor: tightens words.', team: '' });
     await t.chat.send('echo', null);
     await done(t, 1);
     await t.chat.send('echo', null);
@@ -610,6 +611,43 @@ describe('alerts for the user who is away', () => {
 
     expect(t.cleared).toEqual(['chat-1']);
     await done(t, 1);
+    t.chat.close();
+  });
+});
+
+describe('several chats at once', () => {
+  const textOf = (t: ReturnType<typeof setup>, chat: string) => t.sent.flatMap((m) => (m.kind === ToView.AiEvent && m.chat === chat && m.event.kind === AgentEventKind.Text ? [m.event.text] : [])).join('');
+
+  it('streams each chat into its own id without crosstalk', async () => {
+    const t = setup();
+
+    await t.chat.start(AcpId.OpenCode);
+    const first = t.snapshot()!.chat!;
+    await t.chat.start(AcpId.OpenCode);
+    const second = t.snapshot()!.chat!;
+    await Promise.all([t.chat.send('echo alpha', null, [], first), t.chat.send('echo beta', null, [], second)]);
+    await done(t, 2);
+
+    expect(textOf(t, first)).toContain('alpha');
+    expect(textOf(t, first)).not.toContain('beta');
+    expect(textOf(t, second)).toContain('beta');
+    expect(textOf(t, second)).not.toContain('alpha');
+    t.chat.close();
+  });
+
+  it('frees the session of a chat when its column closes, and reconnects on the next send', async () => {
+    const t = setup();
+
+    await t.chat.start(AcpId.OpenCode);
+    const id = t.snapshot()!.chat!;
+    await t.chat.send('echo one', null, [], id);
+    await done(t, 1);
+    const sessions = t.opened.length;
+    t.chat.release(id);
+    await t.chat.send('echo two', null, [], id);
+    await done(t, 2);
+
+    expect(t.opened.length).toBe(sessions + 1);
     t.chat.close();
   });
 });

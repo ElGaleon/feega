@@ -1,4 +1,5 @@
 import { POLICY_ROWS, Policy } from './host/ai/permission-policy';
+import { ChatDetail, DETAIL_DEFAULT, DETAIL_RULES } from './chat-detail';
 
 export enum SettingKey {
   Telemetry = 'feegaInspect.telemetry',
@@ -14,7 +15,8 @@ export enum SettingKey {
   NotifyFinished = 'feegaInspect.notifyFinished',
   NotifyPermission = 'feegaInspect.notifyPermission',
   RouteGenerators = 'feegaInspect.routeGenerators',
-  Motion = 'feegaInspect.motion'
+  Motion = 'feegaInspect.motion',
+  ChatDetail = 'feegaInspect.chatDetail'
 }
 
 export enum StylingChoice {
@@ -115,6 +117,13 @@ export const SETTINGS: SettingRow[] = [
     label: 'Run route generators to find examples',
     hint: 'Pages calls entries and getStaticPaths through your dev server to list example pages of dynamic routes. SvelteKit and Astro. This runs your project code.',
     fallback: true
+  },
+  {
+    key: SettingKey.ChatDetail, group: SettingGroup.Agents,
+    label: 'Chat detail',
+    hint: 'Conversation: messages only, with one line saying what the agent is doing. Steps: adds one row per tool call. Full: everything the agent does, with its output.',
+    fallback: DETAIL_DEFAULT,
+    choices: Object.values(ChatDetail).map((level) => ({ value: level, label: DETAIL_RULES[level].label }))
   },
   {
     key: SettingKey.Motion, group: SettingGroup.General,

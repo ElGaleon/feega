@@ -23,15 +23,16 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const overlay = (pinned = false) => {
+const overlay = (pinned = false, width?: number) => {
+  const onwidth = vi.fn();
   const onclose = vi.fn();
   const onpin = vi.fn();
   const onsave = vi.fn();
   const onremove = vi.fn();
-  mounted = mount(AgentOverlay, { target: document.body, props: { def: DEFAULT_AGENTS[1], pinned, settings: false, onsave, onremove, onpin, onclose, context: null, tohost: vi.fn(), capture: async () => null, onconnect: vi.fn() } });
+  mounted = mount(AgentOverlay, { target: document.body, props: { def: DEFAULT_AGENTS[1], pinned, settings: false, width, onwidth, onsave, onremove, onpin, onclose, context: null, tohost: vi.fn(), capture: async () => null, onconnect: vi.fn() } });
   flushSync();
 
-  return { onclose, onpin, onsave };
+  return { onclose, onpin, onsave, onwidth };
 };
 
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
@@ -181,5 +182,48 @@ describe('the provider picker in the agent header', () => {
 
     expect(q('ai-agent')?.querySelector('svg.lucide-chevron-down')).toBeNull();
     expect(q('ai-agent')?.hasAttribute('data-switchable')).toBe(false);
+  });
+});
+
+describe('the header icons and the pinned column', () => {
+  const tipOf = async (id: string) => {
+    (q(id)!.closest('.tip-anchor') as HTMLElement).dispatchEvent(new FocusEvent('focus'));
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    return q('rail-tip')?.textContent ?? '';
+  };
+
+  it('labels every header icon with a tooltip', async () => {
+    overlay();
+
+    expect(await tipOf('ai-history')).toContain('History');
+    document.body.querySelectorAll('[data-testid=rail-tip]').forEach((tip) => tip.remove());
+    expect(await tipOf('overlay-settings')).toContain('Agent settings');
+  });
+
+  it('says Pin to side, then Unpin', () => {
+    overlay();
+    expect(q('overlay-pin')!.getAttribute('aria-label')).toBe('Pin to side');
+    unmount(mounted!);
+    mounted = null;
+    overlay(true);
+
+    expect(q('overlay-pin')!.getAttribute('aria-label')).toBe('Unpin');
+  });
+
+  it('takes the saved width while pinned, with a handle to resize it, and no scrim', () => {
+    overlay(true, 520);
+
+    expect(q('agent-overlay')!.style.getPropertyValue('--overlay-w')).toBe('520px');
+    expect(q('overlay-resize')).not.toBeNull();
+    expect(q('overlay-scrim')).toBeNull();
+  });
+
+  it('has no resize handle while floating, and keeps its own width', () => {
+    overlay(false, 520);
+
+    expect(q('overlay-resize')).toBeNull();
+    expect(q('agent-overlay')!.style.getPropertyValue('--overlay-w')).toBe('400px');
   });
 });

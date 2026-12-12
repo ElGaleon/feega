@@ -101,6 +101,9 @@
   import ModeRail from './ModeRail.svelte';
   import RailTip from './RailTip.svelte';
   import PersonasScreen from './PersonasScreen.svelte';
+  import ChatDock from './ChatDock.svelte';
+  import { chatDock } from './chat-dock.svelte';
+  import { columnsFit } from './chat-columns';
   import { viewContext } from './view-context';
   import { viewFacts } from './view-facts.svelte';
   import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
@@ -168,6 +171,8 @@
   import SwarmTests from './SwarmTests.svelte';
   import AgentRail from './AgentRail.svelte';
   import { focus as agentFocus, seen as agentSeen, track } from './agent-focus.svelte';
+  import { detailOf } from '../chat-detail';
+  import { chatDetail, saveDetailWith } from './chat-detail.svelte';
   import { openAgent } from './agent-open';
   import { QUICK_ASK_SLUG, newAgent, type AgentDef } from '../agents/agent-def';
   import { ItemKind } from '../host/ai/transcript';
@@ -734,6 +739,7 @@
   const rowShown = $derived(rowShownOf(viewsAt, tabRow, viewTabs, inCloud ? Embedding.Cloud : Embedding.Standalone));
   const rowPx = $derived(rowShown ? rowH : 0);
   let settings = $state<Settings | null>(null);
+  saveDetailWith((level) => toHost({ kind: ToHost.Setting, key: SettingKey.ChatDetail, value: level }));
   let facts = $state<ReportFacts | null>(null);
   let account = $state<AccountView>({ state: AccountState.SignedOut });
   const role = $derived(roleOfVisitor(account.visitor?.role));
@@ -756,8 +762,8 @@
     [RightPanel.None]: () => 0
   };
   const PANEL_PX = 400;
-  const PANEL_GAP_PX = 4;
-  const docked = $derived(agentFocus.overlay && agentFocus.pinned);
+  const RAIL_PX = 48;
+  let agentWidth = $state(PANEL_PX);
   const RESULTS_PX = 380;
   const resultsOn = $derived(swarmDock.panel && shown === ViewKind.PagesCanvas);
   const rightPx = $derived(resultsOn ? RESULTS_PX : RIGHT_COLUMN[row.right]());
@@ -768,6 +774,32 @@
   let askSlug = $state(QUICK_ASK_SLUG);
   const askDefs = $derived([...roster.defs].sort((a, b) => Number(b.slug === QUICK_ASK_SLUG) - Number(a.slug === QUICK_ASK_SLUG)));
   let agentSettings = $state(false);
+  let windowW = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
+  const dockSpace = $derived(columnsFit({ viewport: windowW, rail: RAIL_PX, panels: LEFT_COLUMN[row.left]() + rightPx, width: agentWidth }));
+  const dock = chatDock({ tohost: (message) => toHost(message), chats: () => ai.chats, cap: () => dockSpace.count });
+  $effect(() => {
+    dockSpace.count;
+    untrack(() => dock.trim());
+  });
+  const dockColumns = $derived(dock.slugs.map((slug) => ({ slug, def: roster.defs.find((def) => def.slug === slug) ?? null, store: dock.store(slug)! })));
+  const dockOpen = $derived(agentFocus.pinned && agentFocus.overlay ? dock.slugs : []);
+
+  $effect(() => {
+    if (!agentFocus.pinned || !agentFocus.overlay || dock.slugs.length > 0) {
+      return;
+    }
+    const def = roster.defs.find((each) => each.slug === agentFocus.slug);
+    if (def) {
+      untrack(() => dock.show(def));
+    }
+  });
+
+  function closeColumn(slug: string) {
+    dock.close(slug);
+    if (dock.slugs.length === 0) {
+      agentFocus.overlay = false;
+    }
+  }
 
   $effect(() => track(ai.chats));
 
@@ -791,6 +823,12 @@
   });
 
   function pickRailAgent(def: AgentDef) {
+    if (agentFocus.pinned) {
+      agentFocus.slug = def.slug;
+      agentFocus.overlay = true;
+      dock.show(def);
+      return;
+    }
     if (agentFocus.overlay && agentFocus.slug === def.slug && !agentSettings) {
       agentFocus.overlay = false;
       return;
@@ -812,6 +850,18 @@
 
   function pinOverlay() {
     agentFocus.pinned = !agentFocus.pinned;
+    const def = roster.defs.find((each) => each.slug === (agentFocus.slug ?? dock.focus));
+    if (agentFocus.pinned && def) {
+      dock.show(def);
+    }
+    if (!agentFocus.pinned) {
+      const focus = roster.defs.find((each) => each.slug === dock.focus);
+      dock.clear();
+      agentFocus.slug = focus?.slug ?? agentFocus.slug;
+      if (focus) {
+        openAgent(focus, ai.chats, toHost);
+      }
+    }
     savePrefs();
   }
   const contentPages = $derived(pageEntries(listedPages, linked, route, localeCodes));
@@ -1727,7 +1777,7 @@
   }
 
   function savePrefs() {
-    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, agentPinned: agentFocus.pinned, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
+    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, agentPinned: agentFocus.pinned, agentWidth, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
   }
 
   function restore(prefs: Prefs | null) {
@@ -1739,6 +1789,7 @@
     custom = prefs.custom;
     barClosed = prefs.barClosed;
     agentFocus.pinned = prefs.agentPinned ?? false;
+    agentWidth = prefs.agentWidth ?? PANEL_PX;
     flowsHintDismissed = prefs.flowsHintDismissed ?? false;
     flowsView = parseFlowsView(prefs.flowsView);
     swarmDock.restore(flowsView.runs);
@@ -1781,6 +1832,7 @@
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
     [ToView.Settings]: (m) => {
       settings = m.values;
+      chatDetail.level = detailOf(m.values[SettingKey.ChatDetail]);
       facts = m.facts;
       const preset = m.values[SettingKey.DefaultSize] as Size;
       if (!savedPrefs && PRESETS.includes(preset)) {
@@ -1986,6 +2038,10 @@
     agentFocus.slug = def.slug;
     agentFocus.overlay = true;
     agentSettings = false;
+    if (agentFocus.pinned) {
+      dock.fresh(def);
+      return;
+    }
     toHost({ kind: ToHost.AiStart, agent: def.provider as never, slug: def.slug });
   }
 
@@ -1993,10 +2049,12 @@
     agentFocus.slug = def.slug;
     agentFocus.overlay = true;
     agentSettings = false;
-    openAgent(def, ai.chats, toHost);
-    if (!agentFocus.pinned) {
-      pinOverlay();
+    if (agentFocus.pinned) {
+      dock.show(def);
+      return;
     }
+    openAgent(def, ai.chats, toHost);
+    pinOverlay();
   }
 
   function allChats() {
@@ -3163,7 +3221,7 @@
   const fileName = (s: Source) => `${s.file.split('/').pop()}:${s.line}`;
 </script>
 
-<svelte:window onmessage={noteLoader} onkeydowncapture={noteEscape} onkeydown={onKey} onpaste={pasted} onfocusout={fieldBlurred} />
+<svelte:window bind:innerWidth={windowW} onmessage={noteLoader} onkeydowncapture={noteEscape} onkeydown={onKey} onpaste={pasted} onfocusout={fieldBlurred} />
 
 {#if rowShown}<TabBar tabs={rowTabsOf(project || VIEWS[ViewKind.Editor].title(''), viewTabs)} onselect={showView} onclose={closeView} bind:height={rowH} />{/if}
 {#snippet seoEditor()}
@@ -3173,13 +3231,16 @@
 <div class="shell" class:phone style={`--row: ${rowPx}px`}>
 <ModeRail mode={active} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} badges={railBadges}>
   {#snippet agents()}
-  <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} />
+  <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} open={dockOpen} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} />
   {/snippet}
   {#snippet top()}
   <RailTip label="Feega menu: settings and account"><FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : sandboxCloudOf({ cloudProject: share?.cloudProject, visitorRole: account.visitor?.role })} oncloud={(action) => (!inCloud && action === CloudAction.EnvVars && share?.cloudProject ? window.open(envPageUrlOf(share.cloudProject), '_blank', 'noopener') : toHost({ kind: ToHost.CloudAction, action }))} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} /></RailTip>
   {/snippet}
 </ModeRail>
-<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${docked ? PANEL_PX + PANEL_GAP_PX : LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
+{#if agentFocus.overlay && agentFocus.pinned}
+  <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
+{/if}
+<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <SideToggle side={Side.Left} on={cms ? !cmsLeftClosed : !leftClosed} title={cms ? 'Collections' : 'Layers (⇧⌘\\)'} label="Toggle sidebar" testid="left-toggle" onclick={() => ((cms ? (cmsLeftClosed = !cmsLeftClosed) : (leftClosed = !leftClosed)), savePrefs())} />
@@ -3223,7 +3284,7 @@
     {#if row.right !== RightPanel.None}<SideToggle side={Side.Right} on={cms ? showPreview : !barClosed} disabled={cms && !canTogglePreview(cmsAt)} title={cms ? 'Preview' : 'Sidebar (⌘\\)'} testid="bar-toggle" onclick={() => (cms ? ((previewChoice = togglePreview(cmsAt, previewChoice)), savePrefs()) : toggleBar())} />{/if}
     </div>
   </header>
-  <aside class="left" class:closed={cms ? cmsLeftClosed : leftClosed} class:covered={docked}>
+  <aside class="left" class:closed={cms ? cmsLeftClosed : leftClosed}>
     {#if row.left === LeftPanel.Collections}
       <CollectionsBar pages={contentPages} views={dataViews} dots={pageDotsNow} selection={cmsAt} sets={collectionSets} onset={(id) => (cmsAt = { kind: CollectionKind.Entries, id })} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
     {:else if row.left === LeftPanel.Changes}
@@ -3554,8 +3615,12 @@
 </main>
 </div>
 
-{#if agentFocus.overlay}
-  <AgentOverlay cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
+{#snippet chat()}
+  <AgentOverlay cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentWidth} onwidth={(px) => ((agentWidth = px), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
+{/snippet}
+
+{#if agentFocus.overlay && !agentFocus.pinned}
+  {@render chat()}
 {/if}
 
 {#if sessionEnded}<SessionEnded />{/if}
@@ -3652,10 +3717,6 @@
   main[data-left='collections'] > .left {
     grid-column: 1;
     grid-row: 2;
-  }
-
-  .left.covered {
-    visibility: hidden;
   }
 
   .cms-main {
