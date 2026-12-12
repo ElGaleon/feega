@@ -51,6 +51,12 @@ export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS }: DockDeps) {
     }
   }
 
+  function trim() {
+    slugs.slice(0, Math.max(0, slugs.length - cap())).forEach(release);
+    slugs = slugs.slice(-cap());
+    focus = slugs.includes(focus ?? '') ? focus : (slugs.at(-1) ?? null);
+  }
+
   function clear() {
     [...slugs].forEach(release);
     slugs = [];
@@ -66,6 +72,7 @@ export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS }: DockDeps) {
     },
     store: (slug: string) => stores.get(slug) ?? null,
     show,
+    trim,
     close,
     fresh,
     clear

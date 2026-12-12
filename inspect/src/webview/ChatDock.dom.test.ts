@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiState, ToView } from '../messages';
 import { AgentEventKind } from '../host/ai/agent-session';
 import { DEFAULT_AGENTS } from '../agents/agent-def';
+import { ConfigCategory } from '../host/ai/agent-session';
 import { aiHeard, chatState, claimNext, forget } from './ai-state.svelte';
 import ChatDock from './ChatDock.svelte';
 import { chatDock } from './chat-dock.svelte';
@@ -63,6 +64,18 @@ describe('the chat dock', () => {
     expect(right.textContent).not.toContain('alpha reply');
     forget(first);
     forget(second);
+  });
+
+  it('shows each chat the model and effort of its own provider, and none when the provider has no choice', () => {
+    const [first, second, third] = [chatState(), chatState(), chatState()];
+    const pick = (id: string, name: string) => ({ id, name, category: ConfigCategory.Model, current: id, values: [{ id, name }] });
+    first.configs = [pick('gemini-pro', 'Gemini Pro')];
+    second.configs = [pick('qwen-coder', 'Qwen Coder'), { id: 'effort', name: 'Effort', category: ConfigCategory.Effort, current: 'high', values: [{ id: 'high', name: 'High' }] }];
+    mountDock([DEFAULT_AGENTS[0], DEFAULT_AGENTS[1], DEFAULT_AGENTS[2]].map((def, at) => ({ slug: def.slug, def, store: [first, second, third][at] })));
+
+    const chips = [...document.querySelectorAll('[data-testid="agent-overlay"]')].map((column) => column.querySelector('[data-testid="ai-model-chip"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null);
+
+    expect(chips).toEqual(['Gemini Pro', 'Qwen CoderHigh', null]);
   });
 
   it('gives its space back when the last column closes', () => {
