@@ -7,9 +7,8 @@
   import Segmented from './Segmented.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import GitBranch from '@lucide/svelte/icons/git-branch';
-  import type { Snippet } from 'svelte';
 
-  let { changes, onai, onscm, trailing }: { changes: ChangeRow[]; onai: () => void; onscm: () => void; trailing: Snippet } = $props();
+  let { changes, onai, onscm }: { changes: ChangeRow[]; onai: () => void; onscm: () => void } = $props();
 
   const GITHUB_MARK = 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z';
 
@@ -105,30 +104,24 @@
 
 {#if ui && git.view && git.view.state !== GitState.Off}
   <section class="git" data-testid="git-commit">
-    <div class="bar">
-      <span class="mark" data-testid="git-mark" data-host={git.view.host} aria-hidden="true">
-        {#if git.view.host === GitHost.GitHub}
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d={GITHUB_MARK} /></svg>
-        {:else}
-          <GitBranch size={14} />
-        {/if}
-      </span>
-      <span class="branch" data-testid="git-branch" title={ui.branchLine}>{git.view.branch ?? ui.notice?.text ?? ui.branchLine}</span>
-      {#if git.view.ahead}<span class="count" title="{git.view.ahead} ahead">↑{git.view.ahead}</span>{/if}
-      {#if git.view.behind}<span class="count" title="{git.view.behind} behind">↓{git.view.behind}</span>{/if}
-      <span class="spacer"></span>
-      {@render trailing()}
-      {#if git.view.state === GitState.Ready}
-        <button type="button" class="primary" data-testid="git-quick" disabled={!ui.canCommit || git.pending} onclick={() => commit(ui.primary)}>{ui.primary === GitAfter.Push ? 'Commit & push' : 'Commit'}</button>
-      {/if}
-      <button type="button" class="icon" class:open={expanded} aria-expanded={expanded} aria-label={expanded ? 'Collapse commit area' : 'Expand commit area'} data-testid="git-toggle" disabled={forced} onclick={toggle}><ChevronDown size={14} /></button>
-    </div>
     {#if expanded}
       <div class="body">
+        <div class="branchline">
+          <span class="mark" data-testid="git-mark" data-host={git.view.host} aria-hidden="true">
+            {#if git.view.host === GitHost.GitHub}
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d={GITHUB_MARK} /></svg>
+            {:else}
+              <GitBranch size={14} />
+            {/if}
+          </span>
+          <span class="branch" data-testid="git-branch" title={ui.branchLine}>{git.view.branch ?? ui.notice?.text ?? ui.branchLine}</span>
+          {#if git.view.ahead}<span class="count" title="{git.view.ahead} ahead">↑{git.view.ahead}</span>{/if}
+          {#if git.view.behind}<span class="count" title="{git.view.behind} behind">↓{git.view.behind}</span>{/if}
+        </div>
         {#if git.view.state === GitState.Ready}
           <h3 data-testid="git-header">{ui.header}</h3>
-          <textarea bind:value={message} oninput={() => (typed = true)} rows="2" placeholder="Commit message" aria-label="Commit message" data-testid="git-message"></textarea>
-          <Segmented options={SCOPES} bind:value={scope} label="Files to commit" />
+          <textarea bind:value={message} oninput={() => (typed = true)} rows="3" placeholder="Commit message" aria-label="Commit message" data-testid="git-message"></textarea>
+          <div data-testid="git-scope"><Segmented options={SCOPES} bind:value={scope} label="Files to commit" /></div>
           {#if scope === GitScope.All && others}<p class="hint">Includes {others} {others === 1 ? 'file' : 'files'} you edited outside Feega.</p>{/if}
           {#if ui.files.length}
             <ul class="files" data-testid="git-files">
@@ -148,12 +141,22 @@
       </div>
     {/if}
     {#if git.result?.ok}<p class="ok" role="status" data-testid="git-result">{git.result.text}</p>{/if}
+    <div class="bar">
+      {#if git.view.state === GitState.Ready}
+        {#if !expanded}<input class="line" bind:value={message} oninput={() => (typed = true)} onkeydown={(e) => e.key === 'Enter' && ui.canCommit && !git.pending && commit(ui.primary)} placeholder="Commit message" aria-label="Commit message" data-testid="git-message" />{:else}<span class="spacer"></span>{/if}
+        <button type="button" class="primary" data-testid="git-quick" disabled={!ui.canCommit || git.pending} onclick={() => commit(ui.primary)}>{ui.primary === GitAfter.Push ? 'Commit & push' : 'Commit'}</button>
+      {:else}
+        <span class="branch" data-testid="git-branch" title={ui.branchLine}>{ui.notice?.text ?? ui.branchLine}</span>
+        <span class="spacer"></span>
+      {/if}
+      <button type="button" class="icon" class:open={expanded} aria-expanded={expanded} aria-label={expanded ? 'Collapse commit area' : 'Expand commit area'} data-testid="git-toggle" disabled={forced} onclick={toggle}><ChevronDown size={14} /></button>
+    </div>
   </section>
 {/if}
 
 <style>
   .git {
-    border-bottom: 1px solid var(--ui-divider);
+    border-top: 1px solid var(--ui-divider);
     font-size: var(--ui-text-sm);
   }
 
@@ -161,8 +164,18 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 32px;
-    padding: 0 8px 0 12px;
+    padding: 6px 8px 6px 12px;
+  }
+
+  .branchline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .line {
+    flex: 1;
+    min-width: 0;
   }
 
   .mark {
@@ -194,7 +207,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 4px 12px 8px;
+    padding: 8px 12px 0;
   }
 
   h3 {
