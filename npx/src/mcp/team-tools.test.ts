@@ -67,7 +67,7 @@ describe('feega_message_agent', () => {
 
     expect(result).toEqual({ reply: 'Shorter.' });
     expect(calls[0]).toEqual({ path: '/team/message', body: { from: 'chat-1', to: 'copy-editor', text: 'Tighten the hero', wait: true } });
-    expect(calls.slice(1).map((call) => call.path)).toEqual(['/team/reply?handle=h1', '/team/reply?handle=h1', '/team/reply?handle=h1']);
+    expect(calls.slice(1).map((call) => call.path)).toEqual(Array(3).fill(`/team/reply?handle=h1&waitMs=${POLL_MS}`));
   });
 
   it('returns a handle without waiting and says the reply comes later', async () => {
