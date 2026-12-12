@@ -16,6 +16,7 @@
   const ALL = -1;
   const REVERT_TIMEOUT_MS = 30_000;
   let reverting = $state<number | null>(null);
+  let confirming = $state<number | null>(null);
   let seen: ChangeRow[] | null = null;
 
   $effect(() => {
@@ -39,7 +40,12 @@
     return () => clearTimeout(timer);
   });
 
+  const fileCount = $derived(new Set(changes.flatMap((change) => change.files)).size || changes.length);
+
+  const focusOnMount = (node: HTMLElement) => node.focus();
+
   function revert(id: number) {
+    confirming = null;
     reverting = id;
     if (id === ALL) {
       onrevertall();
@@ -65,7 +71,13 @@
         <div class="actions">
           {#if source}<button type="button" class="link" onclick={() => onopen(source)}>Open</button>{/if}
           <button type="button" class="link" onclick={() => ondiff(change.id)}>Show diff</button>
-          <button type="button" class="link" data-testid="revert-one" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => revert(change.id)}>{#if reverting === change.id}{@render spinner()}Reverting…{:else}Revert{/if}</button>
+          {#if confirming === change.id}
+            <span class="ask">Revert this edit?</span>
+            <button type="button" class="link danger" data-testid="revert-one-yes" onclick={() => revert(change.id)}>Revert</button>
+            <button type="button" class="link" data-testid="revert-one-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
+          {:else}
+            <button type="button" class="link" data-testid="revert-one" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => (confirming = change.id)}>{#if reverting === change.id}{@render spinner()}Reverting…{:else}Revert{/if}</button>
+          {/if}
         </div>
       </div>
     {/each}
@@ -73,7 +85,17 @@
   <div class="dock" data-testid="changes-dock">
     <GitCommit {changes} {onai} {onscm} />
     <div class="footer">
-      <button type="button" class="discard" data-testid="discard-all" disabled={!changes.length || reverting !== null} aria-busy={reverting === ALL} onclick={() => revert(ALL)}>{#if reverting === ALL}{@render spinner()}Discarding…{:else}Discard all changes{/if}</button>
+      {#if confirming === ALL}
+        <div class="confirm" role="alertdialog" aria-label="Discard all changes" data-testid="discard-confirm">
+          <p>Discard changes in {fileCount} {fileCount === 1 ? 'file' : 'files'}? This can't be undone.</p>
+          <div class="confirm-actions">
+            <button type="button" class="discard" data-testid="discard-yes" onclick={() => revert(ALL)}>Discard</button>
+            <button type="button" class="cancel" data-testid="discard-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
+          </div>
+        </div>
+      {:else}
+        <button type="button" class="discard" data-testid="discard-all" disabled={!changes.length || reverting !== null} aria-busy={reverting === ALL} onclick={() => (confirming = ALL)}>{#if reverting === ALL}{@render spinner()}Discarding…{:else}Discard all changes{/if}</button>
+      {/if}
     </div>
   </div>
 </div>
@@ -114,6 +136,43 @@
     font-size: var(--ui-text-xs);
     opacity: 0.8;
     cursor: pointer;
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .confirm p {
+    margin: 0;
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+  }
+
+  .confirm-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cancel {
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--ui-text);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+
+  .ask {
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+  }
+
+  .link.danger {
+    color: var(--ui-danger, #e5484d);
   }
 
   .discard:hover:not(:disabled) {

@@ -54,12 +54,54 @@ describe('the changes panel', () => {
     expect(document.querySelector('header')).toBeNull();
   });
 
-  it('discards everything through the existing path', () => {
+  it('discards everything only after an inline confirm that counts the files', () => {
     const { onrevertall } = show();
 
     click('discard-all');
 
+    expect(onrevertall).not.toHaveBeenCalled();
+    expect(byId('discard-confirm')!.textContent).toContain('2 files');
+    expect(byId('discard-confirm')!.textContent).toContain("can't be undone");
+  });
+
+  it('does nothing when the confirm is cancelled', () => {
+    const { onrevertall } = show();
+
+    click('discard-all');
+    click('discard-cancel');
+
+    expect(onrevertall).not.toHaveBeenCalled();
+    expect(byId('discard-confirm')).toBeNull();
+  });
+
+  it('focuses Cancel when the confirm opens', () => {
+    show();
+
+    click('discard-all');
+
+    expect(document.activeElement).toBe(byId('discard-cancel'));
+  });
+
+  it('reverts everything through the existing path on confirm', () => {
+    const { onrevertall } = show();
+
+    click('discard-all');
+    click('discard-yes');
+
     expect(onrevertall).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before reverting a single edit', () => {
+    const { onrevert } = show();
+
+    (document.querySelectorAll('.row')[0].querySelector('[data-testid="revert-one"]') as HTMLElement).click();
+    flushSync();
+
+    expect(onrevert).not.toHaveBeenCalled();
+
+    byId('revert-one-yes')!.click();
+
+    expect(onrevert).toHaveBeenCalledWith(1);
   });
 
   it('keeps the composer collapsed to one line until expanded', () => {
