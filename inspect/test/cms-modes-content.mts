@@ -28,9 +28,8 @@ function prepared(): string {
   return root;
 }
 
-const MAINS: Record<string, string> = { cms: 'cms-main', agents: 'agents-main', personas: 'personas-main', 'design-system': 'design-system-main' };
 const CMS_ONLY = ['cms-main', 'collections-bar', 'page-form'];
-const NOT_CMS = ['agents-main', 'personas-main', 'design-system-main', 'flows-side', 'pages-canvas', 'layers'];
+const NOT_CMS = ['personas-main', 'design-system-main', 'flows-side', 'pages-canvas', 'layers'];
 
 const panel = await openPanel(prepared(), DARK);
 const { page } = panel;
@@ -76,15 +75,36 @@ const SEQUENCES: Record<string, string[]> = {
   'design-cms': ['cms'],
   'cms-flows-cms': ['cms', 'flows', 'cms'],
   'cms-personas-cms': ['cms', 'personas', 'cms'],
-  'cms-agents-cms': ['cms', 'agents', 'cms'],
   'cms-design-cms': ['cms', 'design', 'cms'],
   'cms-ds-cms': ['cms', 'design-system', 'cms'],
   'cms-changes-cms': ['cms', 'changes', 'cms'],
   'cms-collection-flows-cms': ['cms', 'collection', 'flows', 'cms'],
-  'rapid': ['cms', 'agents', 'cms', 'flows', 'cms', 'personas', 'design', 'cms']
+  'rapid': ['cms', 'personas', 'cms', 'flows', 'cms', 'personas', 'design', 'cms']
 };
 
+async function flowsKeyLeavesCms() {
+  await click('design');
+  await click('cms');
+  await page.keyboard.press('g');
+  await page.waitForTimeout(SETTLE_MS);
+  await page.screenshot({ path: join(SHOTS, 'cms-g-flows.png') });
+  assert.equal(await page.locator('[data-mode=flows]').first().getAttribute('aria-checked'), 'true', 'g: rail shows Flows');
+  await expectGone('cms-g-flows');
+  assert.ok(await shown('flows-side'), 'g: flows list visible');
+  await page.keyboard.press('g');
+  await page.waitForTimeout(SETTLE_MS);
+  await page.screenshot({ path: join(SHOTS, 'cms-g-g.png') });
+  assert.equal(await page.locator('[data-mode=cms]').first().getAttribute('aria-checked'), 'false', 'g g: leaving Flows does not fall back into CMS');
+  assert.equal(await page.locator('[data-mode=design]').first().getAttribute('aria-checked'), 'true', 'g g: back in Design');
+  await expectGone('cms-g-g');
+}
+
 const failures: string[] = [];
+try {
+  await flowsKeyLeavesCms();
+} catch (error) {
+  failures.push(`cms-g-g: ${(error as Error).message}`);
+}
 for (const [name, steps] of Object.entries(SEQUENCES)) {
   try {
     await click('design');

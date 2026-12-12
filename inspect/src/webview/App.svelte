@@ -101,7 +101,7 @@
   import ModeRail from './ModeRail.svelte';
   import RailTip from './RailTip.svelte';
   import PersonasScreen from './PersonasScreen.svelte';
-  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, editorModeOf, switchOf, tabsOfSwitch } from './editor-mode';
+  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
   import { nextKindAfter, type BlockKind } from '../host/content/blocks';
   import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
@@ -616,7 +616,7 @@
   let contentAdded = false;
   let probeId = 0;
   const probes = new Map<number, (probe: Probe) => void>();
-  const shows = (t: Tab) => tabsOfSwitch(editorMode, shown === ViewKind.PagesCanvas).includes(t);
+  const shows = (t: Tab) => tabsOfSwitch(editorMode).includes(t);
   let runsSaved = swarmDock.recorded;
   $effect(() => {
     if (swarmDock.recorded === runsSaved) {
@@ -736,7 +736,7 @@
   const role = $derived(roleOfVisitor(account.visitor?.role));
   const look = $derived(looksOf(editorMode, role));
   const hides = (part: Part) => look.hidden.includes(part);
-  const active = $derived(switchOf(editorMode, shown === ViewKind.PagesCanvas));
+  const active = $derived(switchOf(editorMode));
   const row = $derived(MODES[active]);
   const cms = $derived(active === SwitchMode.Cms);
   const railBadges = $derived({ ...(changes.length ? { [SwitchMode.Changes]: String(changes.length) } : {}) });
@@ -1956,17 +1956,9 @@
     agentFocus.overlay = false;
     modeSwitching = true;
     requestAnimationFrame(() => requestAnimationFrame(() => (modeSwitching = false)));
-    if (next === SwitchMode.Flows) {
-      showView(ViewKind.PagesCanvas);
-      return;
-    }
-    const wanted = EDITOR_OF[next];
-    if (!wanted) {
-      return;
-    }
-    showView(ViewKind.Editor);
-    if (wanted !== editorMode) {
-      setEditorMode(wanted);
+    showView(MODES[next].lands);
+    if (EDITOR_OF[next] !== editorMode) {
+      setEditorMode(EDITOR_OF[next]);
     }
   }
 
@@ -2787,6 +2779,9 @@
 
   const CANVAS_VIEW: Record<CanvasKind, ViewKind> = { [CanvasKind.Pages]: ViewKind.PagesCanvas, [CanvasKind.Components]: ViewKind.ComponentsCanvas };
   const shown = $derived(canvasShown ? CANVAS_VIEW[canvasShown] : focus && viewing === View.Focus ? ViewKind.Focus : ViewKind.Editor);
+  $effect.pre(() => {
+    editorMode = modeAfterView(shown, editorMode);
+  });
   const bare = $derived(chromeOf(shown) === Chrome.Bare);
   const beside = $derived(besideOf(shown));
   const viewTabs = $derived(tabsOf({ focus: focus?.name ?? null, components: componentsOpen }, shown));
@@ -3167,7 +3162,7 @@
 {/snippet}
 
 <div class="shell" class:phone style={`--row: ${rowPx}px`}>
-<ModeRail mode={switchOf(editorMode, shown === ViewKind.PagesCanvas)} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} badges={railBadges}>
+<ModeRail mode={active} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} badges={railBadges}>
   {#snippet agents()}
   <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} />
   {/snippet}
