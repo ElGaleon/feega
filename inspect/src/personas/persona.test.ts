@@ -28,9 +28,9 @@ describe('persona files', () => {
     expect(parsePersona('x', text)).toMatchObject({ device: Device.Desktop, patience: 5, techSavvy: 1 });
   });
 
-  it('refuses a file without a name', () => {
-    expect(parsePersona('x', '---\nrole: Founder\n---\n')).toBeNull();
-    expect(parsePersona('x', 'just text')).toBeNull();
+  it('names a file without a name after its slug', () => {
+    expect(parsePersona('the-founder', '---\nrole: Founder\n---\n')?.name).toBe('The Founder');
+    expect(parsePersona('x', 'just text')).toMatchObject({ name: 'X', notes: 'just text' });
   });
 
   it('makes a slug from a name', () => {
@@ -64,5 +64,33 @@ describe('avatar seed', () => {
   it('falls back on the slug', () => {
     expect(avatarSeedOf(mia)).toBe('mia');
     expect(avatarSeedOf({ ...mia, seed: 'abc' })).toBe('abc');
+  });
+
+  it('takes the name from the heading when the file has no frontmatter', () => {
+    const found = parsePersona('mia-rossi', '# Mia Rossi\n\nHead of design at an agency.\n');
+
+    expect(found).toMatchObject({ slug: 'mia-rossi', name: 'Mia Rossi', notes: 'Head of design at an agency.' });
+  });
+
+  it('takes the name from the slug when there is no frontmatter and no heading', () => {
+    expect(parsePersona('leo-k', 'Likes short pages.')).toMatchObject({ name: 'Leo K', notes: 'Likes short pages.' });
+  });
+
+  it('takes the name from the heading when the frontmatter has none', () => {
+    expect(parsePersona('x', '---\nrole: Founder\n---\n# Leo\nShort pages.')).toMatchObject({ name: 'Leo', role: 'Founder', notes: 'Short pages.' });
+  });
+
+  it('maps the keys agents write to the persona fields', () => {
+    const text = '---\nname: Leo\ntitle: Founder\ncompany: Two person studio\nwouldPay: 10 a month\ntech-savvy: 5\nPrice Sensitivity: 4/5\ndevice: Mobile\n---\n';
+
+    expect(parsePersona('leo', text)).toMatchObject({ role: 'Founder', companyType: 'Two person studio', wouldPay: '10 a month', techSavvy: 5, priceSensitivity: 4, device: Device.Phone });
+  });
+
+  it('maps pay to would pay', () => {
+    expect(parsePersona('leo', '---\nname: Leo\npay: 20 euro\n---\n')?.wouldPay).toBe('20 euro');
+  });
+
+  it('cannot read an empty file', () => {
+    expect(parsePersona('leo', '  \n')).toBeNull();
   });
 });

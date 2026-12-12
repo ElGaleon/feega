@@ -11,7 +11,7 @@ export function personasHost({ root, post }: Deps) {
   const personas = () => personasStore(root());
   const reviews = () => reviewsStore(root());
 
-  const showPersonas = async () => post({ kind: ToView.Personas, personas: await personas().list() });
+  const showPersonas = async () => post({ kind: ToView.Personas, ...(await personas().read()) });
   const showReviews = async () => post({ kind: ToView.Reviews, notes: await reviews().list() });
 
   return {

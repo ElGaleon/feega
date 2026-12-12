@@ -45,9 +45,8 @@ describe('personas store', () => {
     expect((await store.list())[0]).toMatchObject({ name: 'Mia R', role: 'Lead' });
   });
 
-  it('skips files that are not personas', async () => {
+  it('ignores files that are not markdown', async () => {
     await mkdir(join(root, PERSONAS_DIR), { recursive: true });
-    await writeFile(join(root, PERSONAS_DIR, 'notes.md'), 'just text');
     await writeFile(join(root, PERSONAS_DIR, 'readme.txt'), 'x');
 
     expect(await personasStore(root).list()).toEqual([]);
@@ -74,5 +73,23 @@ describe('personas store', () => {
 
     expect((await seen).map((p) => p.slug)).toEqual(['leo']);
     clearInterval(keepWriting);
+  });
+
+  it('lists a hand written persona without frontmatter', async () => {
+    await mkdir(join(root, PERSONAS_DIR), { recursive: true });
+    await writeFile(join(root, PERSONAS_DIR, 'ana.md'), '# Ana Bianchi\n\nBuys for a studio.\n');
+
+    expect((await personasStore(root).list()).map((p) => p.name)).toEqual(['Ana Bianchi']);
+  });
+
+  it('reports a file it cannot read instead of dropping it', async () => {
+    await mkdir(join(root, PERSONAS_DIR), { recursive: true });
+    await writeFile(join(root, PERSONAS_DIR, 'empty.md'), '');
+    await writeFile(join(root, PERSONAS_DIR, 'ana.md'), '# Ana\n');
+
+    const { personas, unreadable } = await personasStore(root).read();
+
+    expect(personas.map((p) => p.slug)).toEqual(['ana']);
+    expect(unreadable).toEqual([{ file: 'empty.md', reason: 'The file is empty' }]);
   });
 });

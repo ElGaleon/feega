@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 async function get(path: string, token?: string) {
-  open ??= await startBridge({ selection: () => 'Feega selection\nsource: src/Card.svelte:4:2', changes: () => [row], screenshot: async (selection) => (selection ? 'cropped' : 'whole'), context: async () => 'Feega page\npage: /', where: () => ({ mode: 'cms', collection: 'posts' }) });
+  open ??= await startBridge({ selection: () => 'Feega selection\nsource: src/Card.svelte:4:2', changes: () => [row], screenshot: async (selection) => (selection ? 'cropped' : 'whole'), context: async () => 'Feega page\npage: /', root: () => '/work/app', where: () => ({ mode: 'cms', collection: 'posts' }) });
   return fetch(`http://127.0.0.1:${open.port}${path}`, { headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
 }
 
@@ -22,6 +22,14 @@ describe('bridge where route', () => {
     const reply = await get('/where', (await get('/where')).status === 401 ? open!.token : '');
 
     expect(await reply.json()).toEqual({ mode: 'cms', collection: 'posts' });
+  });
+});
+
+describe('bridge root route', () => {
+  it('serves the folder the editor has open', async () => {
+    const reply = await get('/root', (await get('/root')).status === 401 ? open!.token : '');
+
+    expect(await reply.json()).toEqual({ root: '/work/app' });
   });
 });
 

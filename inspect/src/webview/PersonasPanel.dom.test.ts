@@ -196,4 +196,19 @@ describe('personas cards', () => {
     expect(saved[0].seed).toBeTruthy();
     expect(saved[0].seed).not.toBe('mia');
   });
+
+  it('tells quietly which files could not be read', () => {
+    const { view } = show([mia]);
+    view.listed([mia], [{ file: 'a.md', reason: 'The file is empty' }, { file: 'b.md', reason: 'The file is empty' }]);
+    flushSync();
+
+    expect(one('personas-unreadable').textContent).toContain("2 files in .feega/personas couldn't be read");
+    expect(one('personas-unreadable').textContent).toContain('a.md');
+  });
+
+  it('shows no notice when every file was read', () => {
+    show([mia]);
+
+    expect(one('personas-unreadable')).toBeNull();
+  });
 });

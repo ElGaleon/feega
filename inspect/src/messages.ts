@@ -1,5 +1,5 @@
 import type { AgentDef } from './agents/agent-def';
-import type { BuyerPersona } from './personas/persona';
+import type { BuyerPersona, UnreadablePersona } from './personas/persona';
 import type { ReviewNote } from './personas/reviews';
 import type { ReviewPatch } from './host/reviews-store';
 import type { Cmd as SwarmCmd, CmdReply as SwarmCmdReply } from './swarm/command';
@@ -1073,7 +1073,7 @@ export type ViewMessage =
   | { kind: ToView.AgentFile; id: number; text: string | null; error: string | null }
   | { kind: ToView.SwarmAct; persona: string; action: SwarmAction }
   | { kind: ToView.SwarmCmd; id: number; cmd: SwarmCmd }
-  | { kind: ToView.Personas; personas: BuyerPersona[] }
+  | { kind: ToView.Personas; personas: BuyerPersona[]; unreadable: UnreadablePersona[] }
   | { kind: ToView.Reviews; notes: ReviewNote[] }
   | { kind: ToView.RemoteWrite; path: string; agent: string }
   | { kind: ToView.Adapters; rows: AdapterRow[] }
