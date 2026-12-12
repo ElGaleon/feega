@@ -39,6 +39,9 @@
   import { BLOCK_MESSAGES, SUGGESTIONS, SendBlock, agoOf, byPreference, defaultAgent, isThinking, MenuRowId, Sheet, markOf, menuRows, modelChip, pickerOf, placeholderOf, sendBlock, statusOf, valueName } from './ai-view';
   import { POLICY_ROWS, type Policy } from '../host/ai/permission-policy';
   import { ItemKind } from '../host/ai/transcript';
+  import { DETAIL_RULES, ToolRows } from '../chat-detail';
+  import { chatDetail } from './chat-detail.svelte';
+  import { activityOf, changesAt } from './chat-activity';
   import { lineDiff } from './ai-diff';
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
@@ -69,6 +72,19 @@
       claimNext(store);
     }
     host(PER_CHAT.has(message.kind) && store.chat ? ({ ...message, chat: store.chat } as HostMessage) : message);
+  }
+
+  const COPIED_MS = 1200;
+
+  function copyCode(event: MouseEvent) {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-copy]');
+    const source = button?.parentElement?.querySelector('code');
+    if (!button || !source) {
+      return;
+    }
+    void navigator.clipboard?.writeText(source.textContent ?? '');
+    button.textContent = 'Copied';
+    setTimeout(() => (button.textContent = 'Copy'), COPIED_MS);
   }
 
   let menu = $state(false);
@@ -103,7 +119,11 @@
   const block = $derived(attempted ? sendBlock({ agent: store.agent, detected: available.length, state: store.state }) : null);
   const installHints = $derived(byPreference(missing).slice(0, INSTALL_HINTS));
   const mark = $derived(current ? markOf(current.id, current.label) : null);
-  const thinking = $derived(isThinking(busy, store.items));
+  const rules = $derived(DETAIL_RULES[chatDetail.level]);
+  const thinking = $derived(isThinking(busy, store.items) && !rules.activity);
+  const activity = $derived(busy && rules.activity ? activityOf(store.items) : null);
+  const changes = $derived(rules.changes ? changesAt(store.items) : new Map());
+  let changesOpen = $state<Record<number, boolean>>({});
   const model = $derived(pickerOf(store.configs, ConfigCategory.Model));
   const effort = $derived(pickerOf(store.configs, ConfigCategory.Effort));
   const chipParts = $derived(modelChip(store.configs));
@@ -461,16 +481,15 @@
           <p>{item.text}</p>
         </div>
       {:else if item.kind === ItemKind.Peer}
-        <PeerMessage from={item.from} peer={item.peer} text={item.text} />
+        <PeerMessage from={item.from} peer={item.peer} text={item.text} open={rules.peerOpen} />
       {:else if item.kind === ItemKind.Agent}
         <div class="reply">
-          <span class="reply-mark">{#if current}{@render glyph(current.id, current.label, 14)}{/if}</span>
-          <div class="agent">{@html markdown(item.text)}</div>
+          <div class="agent" role="presentation" onclick={copyCode}>{@html markdown(item.text)}</div>
         </div>
       {:else if item.kind === ItemKind.Thought}
-        <details class="thought"><summary>Thinking</summary><div>{item.text}</div></details>
+        {#if rules.thoughts}<details class="thought"><summary>Thinking</summary><div>{item.text}</div></details>{/if}
       {:else if item.kind === ItemKind.Tool}
-        <details class="tool" data-status={item.tool.status} data-testid="ai-tool">
+        {#if rules.tools !== ToolRows.Hidden}<details class="tool" class:flat={rules.tools === ToolRows.Row} data-status={item.tool.status} data-testid="ai-tool">
           <summary>
             <span class="tool-status">
               {#if item.tool.status === ToolStatus.Done}<Check size={12} />{:else if item.tool.status === ToolStatus.Failed}<X size={12} />{:else}<span class="spin"><LoaderCircle size={12} /></span>{/if}
@@ -478,10 +497,10 @@
             <span class="tool-title">{item.tool.title}</span>
             <ChevronRight class="tool-caret" size={12} />
           </summary>
-          {@render diffs(item.tool.diffs)}
-        </details>
+          {#if rules.tools === ToolRows.Full}{@render diffs(item.tool.diffs)}{/if}
+        </details>{/if}
       {:else if item.kind === ItemKind.Plan}
-        <ul class="plan">{#each item.entries as entry, e (e)}<li data-status={entry.status}>{entry.content}</li>{/each}</ul>
+        {#if rules.plans}<ul class="plan">{#each item.entries as entry, e (e)}<li data-status={entry.status}>{entry.content}</li>{/each}</ul>{/if}
       {:else if item.kind === ItemKind.Permission}
         <div class="permission" data-testid="ai-permission">
           <div class="permission-head"><ShieldQuestion size={14} /><span>{item.tool.title}</span></div>
@@ -498,7 +517,15 @@
       {:else}
         <p class="note">{item.text}</p>
       {/if}
+      {@const changed = changes.get(i)}
+      {#if changed && !(busy && i === store.items.length - 1)}
+        <div class="changed">
+          <button type="button" class="changed-chip" data-testid="ai-changed" aria-expanded={Boolean(changesOpen[i])} onclick={() => (changesOpen[i] = !changesOpen[i])}>Changed {changed.length} {changed.length === 1 ? 'file' : 'files'}<ChevronRight class="changed-caret" size={12} /></button>
+          {#if changesOpen[i]}{@render diffs(changed)}{/if}
+        </div>
+      {/if}
     {/each}
+    {#if activity}<p class="activity" data-testid="ai-activity" aria-live="polite">{activity}</p>{/if}
     {#if thinking}<div class="thinking" data-testid="ai-thinking" aria-label="Thinking"><span></span><span></span><span></span></div>{/if}
   </div>
 
@@ -1080,14 +1107,7 @@
   }
 
   .reply {
-    display: grid;
-    grid-template-columns: 14px 1fr;
-    gap: 8px;
-  }
-
-  .reply-mark {
-    padding-top: 2px;
-    color: var(--ui-text-2);
+    min-width: 0;
   }
 
   .agent {
@@ -1098,7 +1118,14 @@
 
   .agent :global(p),
   .agent :global(ul),
-  .agent :global(h4) {
+  .agent :global(ol),
+  .agent :global(blockquote),
+  .agent :global(h3),
+  .agent :global(h4),
+  .agent :global(h5),
+  .agent :global(h6),
+  .agent :global(.table-wrap),
+  .agent :global(.code) {
     margin: 0 0 8px;
   }
 
@@ -1106,12 +1133,16 @@
     margin-bottom: 0;
   }
 
-  .agent :global(h4) {
+  .agent :global(h3),
+  .agent :global(h4),
+  .agent :global(h5),
+  .agent :global(h6) {
     font-size: var(--ui-text-md);
     font-weight: 600;
   }
 
-  .agent :global(ul) {
+  .agent :global(ul),
+  .agent :global(ol) {
     padding-left: 18px;
   }
 
@@ -1119,12 +1150,72 @@
     color: var(--ui-accent);
   }
 
+  .agent :global(blockquote) {
+    padding-left: 10px;
+    border-left: 2px solid var(--ui-divider);
+    color: var(--ui-text-2);
+  }
+
+  .agent :global(hr) {
+    margin: 12px 0;
+    border: 0;
+    border-top: 1px solid var(--ui-divider);
+  }
+
+  .agent :global(.table-wrap) {
+    overflow-x: auto;
+  }
+
+  .agent :global(table) {
+    border-collapse: collapse;
+    font-size: var(--ui-text-xs);
+  }
+
+  .agent :global(th),
+  .agent :global(td) {
+    padding: 3px 8px;
+    border: 1px solid var(--ui-divider);
+    overflow-wrap: normal;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .agent :global(th) {
+    color: var(--ui-text-2);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .agent :global(.code) {
+    position: relative;
+  }
+
+  .agent :global(.copy) {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 1px 6px;
+    border: 0;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-input-hover);
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+    opacity: 0;
+  }
+
+  .agent :global(.code:hover .copy),
+  .agent :global(.copy:focus-visible) {
+    opacity: 1;
+  }
+
   .agent :global(pre) {
     background: var(--ui-input);
     border-radius: var(--ui-radius-sm);
     padding: 8px;
     overflow-x: auto;
-    margin: 0 0 8px;
+    margin: 0;
   }
 
   .agent :global(code) {
@@ -1290,6 +1381,47 @@
 
   .tool summary::-webkit-details-marker {
     display: none;
+  }
+
+  .tool.flat summary {
+    cursor: default;
+    pointer-events: none;
+  }
+
+  .tool.flat :global(.tool-caret) {
+    display: none;
+  }
+
+  .changed {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+
+  .changed-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+
+  .changed-chip[aria-expanded='true'] :global(.changed-caret) {
+    transform: rotate(90deg);
+  }
+
+  .activity {
+    margin: 0;
+    padding: 4px 0 4px 22px;
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
   }
 
   .tool-title {

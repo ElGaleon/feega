@@ -182,6 +182,16 @@
           "default": true,
           "description": "Run route generators (entries, getStaticPaths) through the dev server to find example pages of dynamic routes. SvelteKit and Astro. This runs your project code."
         },
+        "feegaInspect.chatDetail": {
+          "type": "string",
+          "default": "conversation",
+          "enum": [
+            "conversation",
+            "steps",
+            "full"
+          ],
+          "description": "How much of the agent's work the chat shows: Conversation (messages and one activity line), Steps (adds one row per tool call) or Full (everything, with output)."
+        },
         "feegaInspect.motion": {
           "type": "boolean",
           "default": false,
