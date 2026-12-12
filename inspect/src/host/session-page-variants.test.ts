@@ -36,6 +36,9 @@ function setup() {
   return { sent, send: (ask: EditAsk) => deliver({ kind: ToHost.Edit, ask }), ask: (m: HostMessage) => deliver(m), root };
 }
 
+const WATCHER_ARMED_MS = 300;
+const watcherArmed = () => new Promise((done) => setTimeout(done, WATCHER_ARMED_MS));
+
 const shown = (sent: ViewMessage[]) => sent.filter((m) => m.kind === ToView.PageVariants) as Extract<ViewMessage, { kind: ToView.PageVariants }>[];
 
 describe('page variants through the session', () => {
@@ -76,6 +79,7 @@ describe('page variants through the session', () => {
 
   it('refreshes the list on its own when a variant lands in the folder', async () => {
     const { sent, root } = setup();
+    await watcherArmed();
 
     await createVariant(root, { name: 'Pulled', routes: ['/'], shared: true });
 
