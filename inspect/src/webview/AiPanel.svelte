@@ -5,6 +5,7 @@
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
   import AgentAvatar from './AgentAvatar.svelte';
+  import RailTip from './RailTip.svelte';
   import SideCard from './SideCard.svelte';
   import MicButton from './MicButton.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -391,7 +392,7 @@
       </Popover.Portal>
     </Popover.Root>
     {/if}
-    <button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="Chats" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button>
+    <RailTip label="History" side="bottom"><button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="History" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button></RailTip>
     {@render actions?.()}
   </header>
 

@@ -9,10 +9,36 @@
   import AiPanel from './AiPanel.svelte';
   import CloudSteps from './CloudSteps.svelte';
   import type { CloudAgent } from './cloud-agent';
+  import RailTip from './RailTip.svelte';
+  import { Tooltip } from 'bits-ui';
 
-  type Props = Pick<ComponentProps<typeof AiPanel>, 'context' | 'tohost' | 'capture' | 'onconnect'> & { cloud?: CloudAgent | null; onundo?: (id: string) => void; def: AgentDef | null; pinned: boolean; settings: boolean; onsave: (def: AgentDef) => void; onremove: (def: AgentDef) => void; onpin: () => void; onclose: () => void };
+  const PANEL_PX = 400;
+  const NARROWEST_PX = 320;
+  const WIDEST_PX = 720;
 
-  let { cloud = null, onundo = () => undefined, def, pinned, settings = $bindable(), onsave, onremove, onpin, onclose, context, tohost, capture, onconnect }: Props = $props();
+  type Props = Pick<ComponentProps<typeof AiPanel>, 'context' | 'tohost' | 'capture' | 'onconnect'> & { cloud?: CloudAgent | null; onundo?: (id: string) => void; def: AgentDef | null; pinned: boolean; settings: boolean; onsave: (def: AgentDef) => void; onremove: (def: AgentDef) => void; onpin: () => void; onclose: () => void; width?: number; onwidth?: (px: number) => void };
+
+  let { width = PANEL_PX, onwidth = () => undefined, cloud = null, onundo = () => undefined, def, pinned, settings = $bindable(), onsave, onremove, onpin, onclose, context, tohost, capture, onconnect }: Props = $props();
+
+  let sizing = $state<{ x: number; width: number } | null>(null);
+  let dragged = $state<number | null>(null);
+  const shownWidth = $derived(pinned ? (dragged ?? width) : PANEL_PX);
+
+  const clamp = (px: number) => Math.min(WIDEST_PX, Math.max(NARROWEST_PX, px));
+
+  function drag(event: PointerEvent) {
+    if (sizing) {
+      dragged = clamp(sizing.width + event.clientX - sizing.x);
+    }
+  }
+
+  function drop() {
+    if (dragged !== null) {
+      onwidth(dragged);
+    }
+    sizing = null;
+    dragged = null;
+  }
 
   let history = $state(false);
 
@@ -40,7 +66,8 @@
 <svelte:window onkeydown={keydown} />
 
 {#if !pinned}<button type="button" class="scrim" aria-label="Close agent chat" data-testid="overlay-scrim" onclick={onclose}></button>{/if}
-<section class="overlay" class:pinned data-testid="agent-overlay" aria-label={def ? `${def.name} chat` : 'Agent chat'}>
+<Tooltip.Provider delayDuration={250}>
+<section class="overlay" class:pinned style:--overlay-w="{shownWidth}px" data-testid="agent-overlay" aria-label={def ? `${def.name} chat` : 'Agent chat'}>
   <AiPanel title={def?.name ?? 'All chats'} seed={def?.slug} slug={def ? def.slug : null} panelOpen={settings && def !== null} bind:historyOpen={history} onpanelclose={() => (settings = false)} onprovider={(provider) => def && onsave({ ...def, provider })} {context} {tohost} {capture} {onconnect}>
     {#snippet extra()}
       {#if cloud}<CloudSteps agent={cloud} {onundo} />{/if}
@@ -49,12 +76,14 @@
       {#if def}<AgentSettings {def} {onsave} {onremove} />{/if}
     {/snippet}
     {#snippet actions()}
-      {#if def}<button type="button" class="icon" class:on={settings} aria-label="Agent settings" aria-pressed={settings} title="Agent settings" data-testid="overlay-settings" onclick={() => (settings = !settings)}><Settings size={14} /></button>{/if}
-      <button type="button" class="icon" class:on={pinned} aria-label={pinned ? 'Unpin' : 'Pin in place of the left bar'} aria-pressed={pinned} title={pinned ? 'Unpin' : 'Pin in place of the left bar'} data-testid="overlay-pin" onclick={onpin}>{#if pinned}<PinOff size={14} />{:else}<Pin size={14} />{/if}</button>
-      <button type="button" class="icon" aria-label="Close" title="Close (Esc)" data-testid="overlay-close" onclick={onclose}><X size={14} /></button>
+      {#if def}<RailTip label="Agent settings" side="bottom"><button type="button" class="icon" class:on={settings} aria-label="Agent settings" aria-pressed={settings} data-testid="overlay-settings" onclick={() => (settings = !settings)}><Settings size={14} /></button></RailTip>{/if}
+      <RailTip label={pinned ? 'Unpin' : 'Pin to side'} side="bottom"><button type="button" class="icon" class:on={pinned} aria-label={pinned ? 'Unpin' : 'Pin to side'} aria-pressed={pinned} data-testid="overlay-pin" onclick={onpin}>{#if pinned}<PinOff size={14} />{:else}<Pin size={14} />{/if}</button></RailTip>
+      <RailTip label="Close (Esc)" side="bottom"><button type="button" class="icon" aria-label="Close" data-testid="overlay-close" onclick={onclose}><X size={14} /></button></RailTip>
     {/snippet}
   </AiPanel>
+  {#if pinned}<span class="edge" role="separator" aria-orientation="vertical" aria-label="Resize the chat" data-testid="overlay-resize" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (sizing = { x: e.clientX, width }))} onpointermove={drag} onpointerup={drop}></span>{/if}
 </section>
+</Tooltip.Provider>
 
 <style>
   .scrim {
@@ -101,7 +130,29 @@
   }
 
   .overlay.pinned {
+    position: relative;
+    top: auto;
+    left: auto;
+    bottom: auto;
+    flex: none;
+    height: 100%;
     box-shadow: none;
+    animation: none;
+  }
+
+  .edge {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    bottom: 0;
+    z-index: 2;
+    width: 6px;
+    cursor: col-resize;
+  }
+
+  .edge:hover {
+    background: var(--ui-accent);
+    opacity: 0.4;
   }
 
   .icon {
