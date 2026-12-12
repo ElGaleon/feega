@@ -80,6 +80,7 @@ svg {
   min-width: 0;
   gap: 4px;
   padding: 0 14px 0 var(--titlebar-inset, 14px);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
   -webkit-app-region: drag;
 }
 

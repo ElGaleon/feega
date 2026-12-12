@@ -8,9 +8,10 @@ import { type PidFile } from './pid-file';
 import { OpenStep, openStep } from './open-plan';
 import { frameworkOf } from './project-info';
 import { ViewKind } from '../../../inspect/src/webview/views';
+import { TAB_BAR_HEIGHT } from './platform';
 import { Channel, TabStatus, type AppOption, type TabInfo, type ViewInfo } from './types';
 
-export const CHROME_HEIGHT = 44;
+export const CHROME_HEIGHT = TAB_BAR_HEIGHT;
 const MAX_LOG_LINES = 200;
 const VIEW_PRELOAD = join(__dirname, 'view-preload.cjs');
 const OPAQUE_BACKGROUND = '#121212';
