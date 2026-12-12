@@ -7,12 +7,14 @@
   let { seed, size = 22, label = '', idle = Idle.Off, index }: Props = $props();
 
   const character = $derived(characterOf(seed, index ?? animalBook.indexOf(seed)));
-  const radius = $derived(size * 0.22);
   const BOB_PX = 2;
+  const SPRITE_SHARE = 0.6;
+  const VIEW = SPRITE_GRID / SPRITE_SHARE;
+  const PAD = (VIEW - SPRITE_GRID) / 2;
   const animated = $derived(idle === Idle.On);
 </script>
 
-<svg class="persona-avatar" class:idle={animated} width={size} height={size} viewBox={`0 0 ${SPRITE_GRID} ${SPRITE_GRID}`} role={label ? 'img' : 'presentation'} aria-label={label || undefined} data-testid="persona-avatar" data-animal={character.animal} style:border-radius="{radius}px" style:background={character.background} style:--bob="{BOB_PX / (size / SPRITE_GRID)}px" shape-rendering="crispEdges">
+<svg class="persona-avatar" class:idle={animated} width={size} height={size} viewBox={`${-PAD} ${-PAD} ${VIEW} ${VIEW}`} role={label ? 'img' : 'presentation'} aria-label={label || undefined} data-testid="persona-avatar" data-animal={character.animal} style:border-radius="50%" style:background={character.background} style:--bob="{BOB_PX / (size / VIEW)}px" shape-rendering="crispEdges">
   <g class="bob">
     <g class="frame base">{#each character.frames.base as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
     {#if animated}
