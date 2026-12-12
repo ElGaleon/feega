@@ -63,3 +63,42 @@ describe('the provider picker', () => {
     expect(tohost).toHaveBeenCalledWith(expect.objectContaining({ kind: ToHost.AiStart, agent: 'codex' }));
   });
 });
+
+describe('a switched chat on screen', () => {
+  it('never shows the handoff header or the selection block', () => {
+    const selection = ['Feega selection', 'source: src/a.svelte:1:1', 'selector: h1.title', 'page: /'].join('\n');
+    ai.items = [
+      { kind: ItemKind.User, text: 'Make the heading smaller', context: selection },
+      { kind: ItemKind.Agent, text: 'Done.' },
+      { kind: ItemKind.Note, text: 'Switched to Codex' },
+      { kind: ItemKind.User, text: 'And bolder', context: selection },
+      { kind: ItemKind.Agent, text: 'Bolder now.' }
+    ];
+    open();
+    (document.querySelector('[data-agent="codex"]') as HTMLButtonElement).click();
+    flushSync();
+
+    const shown = document.body.textContent ?? '';
+    expect(shown).toContain('Switched to Codex');
+    expect(shown).toContain('Bolder now.');
+    expect(shown).not.toContain('This chat continues');
+    expect(shown).not.toContain('Feega selection');
+  });
+});
+
+describe('the chat header', () => {
+  it('shows avatar and name on the left and the provider logo with a chevron before the history icon', () => {
+    open();
+
+    const header = document.querySelector('header')!;
+    const trigger = header.querySelector('[data-testid="ai-agent"]')!;
+    expect(header.querySelector('[data-testid="overlay-provider"]')).toBeNull();
+    expect(header.querySelector('.sub')).toBeNull();
+    expect(header.querySelector('[data-testid="agent-avatar"]')).not.toBeNull();
+    expect(trigger.querySelector('svg.glyph')?.getAttribute('width')).toBe('16');
+    expect(trigger.querySelector('svg.lucide-chevron-down')?.getAttribute('width')).toBe('10');
+    expect(trigger.querySelector('[data-testid="ai-state"]')).not.toBeNull();
+    const order = [...header.querySelectorAll('[data-testid="ai-agent"], [data-testid="ai-history"]')].map((el) => el.getAttribute('data-testid'));
+    expect(order).toEqual(['ai-agent', 'ai-history']);
+  });
+});

@@ -124,6 +124,26 @@ describe('switching the provider mid-chat', () => {
   });
 });
 
+describe('what a switched chat stores', () => {
+  it('keeps the handoff and the selection out of the visible transcript', async () => {
+    const t = setup();
+    const selection = ['Feega selection', 'source: src/a.svelte:1:1', 'page: /'].join('\n');
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('hello', selection);
+    await done(t, 1);
+
+    await t.chat.switchAgent(AcpId.Grok);
+    await t.chat.send('hello', selection);
+    await done(t, 2);
+
+    const stored = JSON.stringify(t.saved().length ? t.saved() : t.snapshot()!.items);
+    const users = t.snapshot()!.items.flatMap((i) => (i.kind === ItemKind.User ? [i.text] : []));
+    expect(users).toEqual(['hello', 'hello']);
+    expect(stored).not.toContain('This chat continues');
+    t.chat.close();
+  });
+});
+
 describe('the context the agent receives', () => {
   it('attaches the view on every send, even with nothing selected', async () => {
     const t = setup();
