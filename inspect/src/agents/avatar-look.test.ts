@@ -15,6 +15,12 @@ describe('avatar looks', () => {
     expect(new Set(looks.map((look) => `${look.face}:${look.color}`)).size).toBe(LOOK_COUNT);
   });
 
+  it('gives the first faces-many seeds different faces', () => {
+    const looks = assignLooks(Array.from({ length: AVATAR_FACES.length }, (_, at) => `seed-${at}`));
+
+    expect(new Set(looks.map((look) => look.face)).size).toBe(AVATAR_FACES.length);
+  });
+
   it('moves a colliding seed to the next free slot', () => {
     const [first, second] = assignLooks(['same', 'same']);
 

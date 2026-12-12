@@ -350,7 +350,7 @@
 <div class="ai" data-testid="ai-panel">
   <header>
     {#snippet who(chevron: boolean)}
-      {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} />{/if}
+      {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} alive {busy} />{/if}
       {#if title}
         <span class="titled"><span class="agent-title" data-testid="overlay-name">{title}</span><span class="sub"><span class="agent-name" data-testid="overlay-provider">{current ? current.label : 'Choose an agent'}</span><span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>{#if chevron}<ChevronDown size={12} />{/if}</span></span>
       {:else}

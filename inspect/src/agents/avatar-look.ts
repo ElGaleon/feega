@@ -31,13 +31,16 @@ export const homeLookOf = (seed: string): AvatarLook => lookAt(homeOf(seed));
 
 export function assignLooks(seeds: string[]): AvatarLook[] {
   const taken = new Set<number>();
+  const faces = new Set<string>();
 
   return seeds.map((seed) => {
+    const wantsNewFace = faces.size < AVATAR_FACES.length;
     let slot = homeOf(seed);
-    while (taken.has(slot) && taken.size < LOOK_COUNT) {
+    while ((taken.has(slot) || (wantsNewFace && faces.has(AVATAR_FACES[slot % AVATAR_FACES.length]))) && taken.size < LOOK_COUNT) {
       slot = (slot + 1) % LOOK_COUNT;
     }
     taken.add(slot);
+    faces.add(AVATAR_FACES[slot % AVATAR_FACES.length]);
 
     return lookAt(slot);
   });

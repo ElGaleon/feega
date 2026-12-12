@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LOADING_FACE_CYCLE, LOADING_FACE_MS, loadingFaceAt } from './avatar-faces';
+import { LOADING_FACE_CYCLE, LOADING_FACE_MS, loadingFaceAt, cycleFaceAt } from './avatar-faces';
 
 describe('loading face cycle', () => {
   it('a istanti crescenti la faccia CAMBIA, nell\'ordine del ciclo', () => {
@@ -22,5 +22,24 @@ describe('loading face cycle', () => {
   it('istanti negativi o strani non rompono mai il loop', () => {
     expect(LOADING_FACE_CYCLE).toContain(loadingFaceAt(-100));
     expect(LOADING_FACE_CYCLE).toContain(loadingFaceAt(1e12));
+  });
+});
+
+describe('cycle from the resting face', () => {
+  it('starts on the face of the avatar', () => {
+    expect(cycleFaceAt('grin', 0)).toBe('grin');
+    expect(cycleFaceAt('sad', LOADING_FACE_MS * 0.5)).toBe('sad');
+  });
+
+  it('never leaves two avatars with different faces on the same face at the same time', () => {
+    for (let at = 1; at < LOADING_FACE_CYCLE.length; at++) {
+      const shown = new Set(['wide', 'dot', 'wink', 'sleepy', 'squint'].map((rest) => cycleFaceAt(rest as never, at * LOADING_FACE_MS)));
+
+      expect(shown.size).toBe(5);
+    }
+  });
+
+  it('only shows faces of the cycle after the first step', () => {
+    expect(LOADING_FACE_CYCLE).toContain(cycleFaceAt('grin', LOADING_FACE_MS));
   });
 });

@@ -20,6 +20,20 @@ describe('agent definitions', () => {
     expect(agentFromMarkdown('copy-editor', agentToMarkdown(agent))).toEqual(agent);
   });
 
+  it('reads and writes an optional face and colour from the palette', () => {
+    const agent = { slug: 'ux', name: 'UX', role: 'r', provider: 'claude', instructions: 'Go.', face: 'wink' as const, color: '#2563eb' };
+
+    expect(agentToMarkdown(agent)).toContain('face: wink\ncolor: #2563eb\n');
+    expect(agentFromMarkdown('ux', agentToMarkdown(agent))).toEqual(agent);
+  });
+
+  it('ignores a face or colour outside the palette', () => {
+    const parsed = agentFromMarkdown('ux', '---\nname: UX\nface: robot\ncolor: #8b5cf6\n---\nGo.');
+
+    expect(parsed?.face).toBeUndefined();
+    expect(parsed?.color).toBeUndefined();
+  });
+
   it('refuses a file without a name', () => {
     expect(agentFromMarkdown('x', 'just text')).toBeNull();
   });
