@@ -29,11 +29,11 @@ const rail = (props: Partial<Parameters<typeof mount<typeof AgentRail>>[1]['prop
 const agent = (slug: string) => document.querySelector(`[data-testid="rail-agent"][data-slug="${slug}"]`) as HTMLElement;
 
 describe('the agents in the rail', () => {
-  it('shows one avatar per agent, with the provider badge, and a plus', () => {
+  it('shows one avatar per agent, without a provider badge, and a plus', () => {
     rail();
 
     expect(document.querySelectorAll('[data-testid="rail-agent"]')).toHaveLength(DEFAULT_AGENTS.length);
-    expect(agent('ux-reviewer').querySelector('[data-testid="provider-badge"]')).not.toBeNull();
+    expect(agent('ux-reviewer').querySelector('[data-testid="provider-badge"]')).toBeNull();
     expect(document.querySelector('[data-testid="rail-agent-new"]')).not.toBeNull();
   });
 

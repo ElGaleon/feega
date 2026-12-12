@@ -1,32 +1,33 @@
 <script lang="ts">
   import PersonaAvatar from './PersonaAvatar.svelte';
-  import { Idle } from './avatar-motion';
+  import { Idle, emblemOf } from './pixel-animals';
+  import { Badge } from './agent-badge';
   import { markOf } from './ai-view';
 
   const BADGE_RATIO = 0.4;
-  const BADGE_MIN_PX = 16;
-  const LOGO_INSET_PX = 5;
-  const SMALL_PX = 30;
-  const SMALL_BADGE_PX = 14;
+  const BADGE_MIN_PX = 11;
+  const LOGO_INSET_PX = 4;
 
-  type Props = { seed: string; provider: string; label: string; size?: number; alive?: boolean; busy?: boolean };
+  type Props = { seed: string; provider: string; label: string; size?: number; badge?: Badge };
 
-  let { seed, provider, label, size = 32, alive = false, busy = false }: Props = $props();
+  let { seed, provider, label, size = 32, badge = Badge.Shown }: Props = $props();
 
   const mark = $derived(markOf(provider, label));
-  const chip = $derived(size < SMALL_PX ? SMALL_BADGE_PX : Math.max(BADGE_MIN_PX, Math.round(size * BADGE_RATIO)));
+  const chip = $derived(Math.max(BADGE_MIN_PX, Math.round(size * BADGE_RATIO)));
   const logo = $derived(chip - LOGO_INSET_PX);
 </script>
 
 <span class="agent-avatar" style:width="{size}px" style:height="{size}px" data-testid="agent-avatar">
-  <PersonaAvatar {seed} {size} {busy} idle={alive ? Idle.Alive : Idle.On} />
-  <span class="chip" style:width="{chip}px" style:height="{chip}px" data-testid="provider-badge" title={mark.logo?.label ?? label}>
-    {#if mark.logo}
-      <svg width={logo} height={logo} viewBox={mark.logo.viewBox} fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={mark.logo.path} /></svg>
-    {:else}
-      <span class="initial" style:font-size="{chip * 0.6}px">{mark.initial}</span>
-    {/if}
-  </span>
+  <PersonaAvatar {seed} {size} index={emblemOf(seed)} idle={Idle.On} />
+  {#if badge === Badge.Shown}
+    <span class="chip" style:width="{chip}px" style:height="{chip}px" data-testid="provider-badge" title={mark.logo?.label ?? label}>
+      {#if mark.logo}
+        <svg width={logo} height={logo} viewBox={mark.logo.viewBox} fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={mark.logo.path} /></svg>
+      {:else}
+        <span class="initial" style:font-size="{chip * 0.6}px">{mark.initial}</span>
+      {/if}
+    </span>
+  {/if}
 </span>
 
 <style>
@@ -38,15 +39,15 @@
 
   .chip {
     position: absolute;
-    right: -2px;
-    bottom: -2px;
+    right: 0;
+    bottom: 0;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
     line-height: 0;
     border-radius: 50%;
-    border: 1.5px solid var(--ui-panel);
+    border: 1px solid var(--ui-panel);
     background: var(--ui-input);
     color: var(--ui-text);
   }
