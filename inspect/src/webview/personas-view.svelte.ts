@@ -1,5 +1,5 @@
 import { avatarSeedOf, blankPersona, duplicateOf, type BuyerPersona, type UnreadablePersona } from '../personas/persona';
-import { animalBook } from './animal-book.svelte';
+import { lookBook } from './look-book.svelte';
 import type { ReviewNote } from '../personas/reviews';
 import type { ReviewPatch } from '../host/reviews-store';
 
@@ -25,7 +25,7 @@ export function personasView() {
     },
     show: () => actions.reveal(),
     connect: (next: PersonasActions) => (actions = next),
-    listed: (list: BuyerPersona[], skipped: UnreadablePersona[] = []) => (animalBook.assign(list.map(avatarSeedOf)), (unreadable = skipped), (personas = list)),
+    listed: (list: BuyerPersona[], skipped: UnreadablePersona[] = []) => (lookBook.assignPersonas(list.map(avatarSeedOf)), (unreadable = skipped), (personas = list)),
     noted: (list: ReviewNote[]) => (notes = list),
     save: (persona: BuyerPersona) => actions.save(persona),
     remove: (slug: string) => actions.remove(slug),
