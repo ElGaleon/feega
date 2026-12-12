@@ -3695,7 +3695,6 @@
     align-items: center;
     min-width: 0;
     min-height: 0;
-    border-top: 1px solid var(--ui-divider);
     background: var(--ui-panel);
   }
 
@@ -3724,7 +3723,6 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    border-top: 1px solid var(--ui-divider);
     background: var(--ui-panel);
   }
 
@@ -3866,6 +3864,11 @@
   main.bare:not(.flows) .toolbar,
   main.no-bar .toolbar {
     display: none;
+  }
+
+  main.no-bar > .agents-main,
+  main.no-bar > .cms-main {
+    border-top: 1px solid var(--ui-divider);
   }
 
   main.flows .tb-center,

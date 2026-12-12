@@ -29,12 +29,15 @@ function prepared(): string {
 }
 
 const CMS_ONLY = ['cms-main', 'collections-bar', 'page-form'];
-const NOT_CMS = ['personas-main', 'design-system-main', 'flows-side', 'pages-canvas', 'layers'];
+const NOT_CMS = ['personas-main', 'personas-panel', 'personas-title', 'persona-editor', 'design-system-main', 'flows-side', 'pages-canvas', 'layers'];
 
 const panel = await openPanel(prepared(), DARK);
 const { page } = panel;
 await page.setViewportSize({ width: Number(process.env.WIDTH ?? 1440), height: 900 });
 await page.waitForTimeout(SETTLE_MS);
+
+const PERSONAS = ['mia', 'leo'].map((slug) => ({ slug, name: slug, role: 'Founder', companyType: 'Agency', goals: 'Ship', frustrations: 'Handoffs', techSavvy: 4, device: 'desktop', patience: 2, priceSensitivity: 5, wouldPay: '20', notes: 'Notes' }));
+await page.evaluate((personas) => window.postMessage({ kind: 'personas', personas, unreadable: [] }, '*'), PERSONAS);
 
 const shown = (id: string) =>
   page.evaluate((testid) => {
@@ -72,6 +75,10 @@ async function expectGone(label: string) {
 }
 
 const SEQUENCES: Record<string, string[]> = {
+  'personas-cms': ['personas', 'cms'],
+  'ds-cms': ['design-system', 'cms'],
+  'flows-cms': ['flows', 'cms'],
+  'changes-cms': ['changes', 'cms'],
   'design-cms': ['cms'],
   'cms-flows-cms': ['cms', 'flows', 'cms'],
   'cms-personas-cms': ['cms', 'personas', 'cms'],
@@ -99,13 +106,41 @@ async function flowsKeyLeavesCms() {
   await expectGone('cms-g-g');
 }
 
+const STACKED_DIVIDERS = `(() => {
+  const bar = document.querySelector('[data-testid=toolbar]');
+  const edge = bar ? bar.getBoundingClientRect() : null;
+  if (!edge || edge.height === 0) {
+    return [];
+  }
+  return [...document.querySelectorAll('main > *')]
+    .filter((el) => el !== bar && getComputedStyle(el).display !== 'none')
+    .filter((el) => Math.abs(el.getBoundingClientRect().top - edge.bottom) <= 1 && parseFloat(getComputedStyle(el).borderTopWidth) > 0)
+    .map((el) => el.className || el.tagName);
+})()`;
+
+async function oneDivider(mode: string) {
+  await click(mode);
+  const stacked = await page.evaluate(STACKED_DIVIDERS);
+  assert.deepEqual(stacked, [], `${mode}: a second border under the top bar`);
+}
+
 const failures: string[] = [];
+for (const mode of ['design', 'design-system', 'flows', 'cms', 'personas', 'changes']) {
+  try {
+    await oneDivider(mode);
+  } catch (error) {
+    failures.push(`divider ${mode}: ${(error as Error).message}`);
+  }
+}
 try {
   await flowsKeyLeavesCms();
 } catch (error) {
   failures.push(`cms-g-g: ${(error as Error).message}`);
 }
 for (const [name, steps] of Object.entries(SEQUENCES)) {
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) {
+    continue;
+  }
   try {
     await click('design');
     for (const [i, step] of steps.entries()) {
@@ -123,6 +158,10 @@ for (const [name, steps] of Object.entries(SEQUENCES)) {
         continue;
       } else {
         await click(step);
+        if (step === 'personas') {
+          await page.locator('[data-testid=persona-card]').first().click();
+          await page.waitForTimeout(300);
+        }
       }
       if (step === 'cms' && (name !== 'rapid' || i === steps.length - 1)) {
         await expectCms(label);
