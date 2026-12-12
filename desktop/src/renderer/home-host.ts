@@ -1,7 +1,7 @@
 import { GUTTER } from '../../../packages/home-ui/src/chrome';
 import type { HomeHost } from '../../../packages/home-ui/src/host';
 
-const MAC_TITLEBAR_INSET = 88;
+const MAC_TITLEBAR_INSET = 80;
 
 const INSET: Record<string, number> = { darwin: MAC_TITLEBAR_INSET };
 

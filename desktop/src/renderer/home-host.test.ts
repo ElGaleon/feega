@@ -46,7 +46,7 @@ describe('the desktop home host is the electron bridge', () => {
   });
 
   it.each([
-    ['darwin', 88],
+    ['darwin', 80],
     ['win32', 14],
     ['linux', 14]
   ])('leaves room for the title bar buttons only on macOS (%s: %ipx)', (platform, inset) => {

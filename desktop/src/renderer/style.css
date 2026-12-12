@@ -4,7 +4,7 @@
   --card-hover: #272727;
   --surface: var(--app);
   --danger: #ff453a;
-  --bar: 52px;
+  --bar: 38px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
@@ -105,8 +105,8 @@ html[data-platform='linux'] #bar {
   display: grid;
   flex: none;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   color: var(--sx-ink-3);
 }
@@ -118,16 +118,25 @@ html[data-platform='linux'] #bar {
   color: #fff;
 }
 
+.home svg {
+  width: 16px;
+  height: 16px;
+}
+
+.home.on {
+  color: #fff;
+}
+
 .market {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   margin-right: 4px;
   box-shadow: inset 0 0 0 1px var(--sx-pill);
 }
 
 .market svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
 }
 
 .home.on,
@@ -136,16 +145,25 @@ html[data-platform='linux'] #bar {
 }
 
 .add svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
+}
+
+#bar .tab {
+  height: 28px;
+  padding: 0 12px;
+}
+
+#bar .tab.on:has(.x) {
+  padding-right: 30px;
 }
 
 .chip {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 0 14px 0 5px;
+  height: 28px;
+  padding: 0 12px 0 4px;
   border-radius: 999px;
   flex-shrink: 0;
   color: var(--sx-ink-2);
