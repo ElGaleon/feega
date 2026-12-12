@@ -113,6 +113,7 @@ import { dictation } from './dictation/dictation';
 import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
 import { loadAgents, removeAgent, saveAgent } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
+import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
 import { alerts } from './ai/agent-alert';
 import { policyOf } from './ai/permission-policy';
@@ -301,9 +302,10 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   });
   const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await loadAgents(root) });
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
-    const agent = slug ? (await loadAgents(root)).find((each) => each.slug === slug) : undefined;
+    const agents = await loadAgents(root);
+    const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
 
-    return agent ? { slug: agent.slug, prompt: rolePrompt(agent) } : null;
+    return agent ? { slug: agent.slug, prompt: rolePrompt(agent, agents), team: teamRoster(agents, agent.slug) } : null;
   };
 
   const ai = aiChat({
@@ -322,7 +324,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     newId: randomUUID,
     created: (chats, liveCount) => usage?.track(UsageKind.AiChatCreated, { chat_count: chats, live_count: liveCount }),
     configured: (category, value) => aiStats?.configured(category, value),
-    mcp: () => [editorMcp(platform.launcher, root)],
+    mcp: (chat) => [editorMcp(platform.launcher, root, chat)],
+    agents: () => loadAgents(root),
     policy: {
       get: () => policyOf(platform.stored(Stored.AiPolicy), platform.settings()[SettingKey.AiPermissions]),
       set: (policy) => void platform.store(Stored.AiPolicy, policy)
@@ -957,6 +960,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
       screenshot: async (selection) => (await viewAsks.ask(AgentAsk.Screenshot, selection))?.png ?? null,
       context: async () => (await viewAsks.ask(AgentAsk.Context, false))?.text ?? null,
       swarm: { next: swarmBox.next, act: swarmBox.act, command: swarmCmds.ask },
+      team: { list: ai.team, message: ai.message, reply: ai.reply },
       loop: designLoop.loop
     })
     ?.catch(() => null);

@@ -6,6 +6,7 @@ import { CmdKind, parseStart, type Cmd, type CmdReply } from '../../swarm/comman
 import type { ActReply, NextReply } from '../../swarm/mailbox';
 import type { AgentLoop } from '../agent-loop/loop-host';
 import { loopRoutes } from '../agent-loop/loop-routes';
+import { teamRoutes, type TeamState } from './team-routes';
 
 const HOST = '127.0.0.1';
 const HTTP_OK = 200;
@@ -19,7 +20,7 @@ const NO_SWARM = 'Feega is not running a swarm test. Click Test with agents in t
 
 export type SwarmState = { next: () => Promise<NextReply>; act: (persona: string, action: NonNullable<ReturnType<typeof parseAction>>) => ActReply; command: (cmd: Cmd) => Promise<CmdReply> };
 
-export type BridgeState = { selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState };
+export type BridgeState = { selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState; team?: TeamState };
 
 export type Bridge = { host: string; port: number; token: string; close: () => Promise<void> };
 
@@ -27,9 +28,22 @@ const sameToken = (given: string, token: string) => given.length === token.lengt
 
 const bearerOf = (request: IncomingMessage) => (request.headers.authorization ?? '').replace(/^Bearer /, '');
 
+async function bodyOf(request: IncomingMessage): Promise<unknown> {
+  const parts: Buffer[] = [];
+  for await (const part of request) {
+    parts.push(part as Buffer);
+  }
+  const text = Buffer.concat(parts).toString('utf8');
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function startBridge(state: BridgeState): Promise<Bridge> {
   const token = randomBytes(TOKEN_BYTES).toString('hex');
-  const routes: Record<string, (query: URLSearchParams) => unknown> = {
+  const routes: Record<string, (query: URLSearchParams, body: unknown) => unknown> = {
     '/selection': () => ({ context: state.selection() }),
     '/where': () => state.where?.() ?? { mode: null },
     '/changes': () => ({ changes: state.changes() }),
@@ -49,7 +63,8 @@ export async function startBridge(state: BridgeState): Promise<Bridge> {
     },
     '/swarm/stop': async () => (state.swarm ? state.swarm.command({ kind: CmdKind.Stop }) : { ok: false, error: NO_SWARM }),
     '/swarm/report': async () => (state.swarm ? state.swarm.command({ kind: CmdKind.Report }) : { ok: false, error: NO_SWARM }),
-    ...(state.loop ? loopRoutes(state.loop) : {})
+    ...(state.loop ? loopRoutes(state.loop) : {}),
+    ...teamRoutes(state.team)
   };
 
   const server = createServer(async (request, response) => {
@@ -63,7 +78,7 @@ export async function startBridge(state: BridgeState): Promise<Bridge> {
       response.writeHead(HTTP_NOT_FOUND).end();
       return;
     }
-    response.writeHead(HTTP_OK, { 'content-type': 'application/json' }).end(JSON.stringify(await route(url.searchParams)));
+    response.writeHead(HTTP_OK, { 'content-type': 'application/json' }).end(JSON.stringify(await route(url.searchParams, await bodyOf(request))));
   });
 
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, HOST, resolve));

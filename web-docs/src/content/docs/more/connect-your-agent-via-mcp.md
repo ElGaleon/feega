@@ -90,6 +90,7 @@ They need no sign-in. Open Feega in the project first, with `npx feega` or the V
 | `feega_session` | Where you edit: `local`, or `cloud` with the repo, branch, folder and people of a [Feega Cloud session](/more/cloud-with-local-agent/). |
 | `feega_where` | Where you are right now: the mode (design, design-system, flows, cms, personas or changes) and what it has open: the page, the CMS collection and entry, the Flows frame and device, or the selected persona. Every Agents chat message already carries the same "Feega view" block. |
 | `feega_editors` | The Feega editors running on this machine, with their project. |
+| `feega_team`, `feega_message_agent` | List the agents of the project and message one. Only inside an agent chat opened from Feega. See [Agent team](/more/agent-team/). |
 | `feega_look`, `feega_check`, `feega_compare`, `feega_design_brief` | See a page on desktop, tablet or phone, find its problems, compare a variant with the base and read the design tokens. See [Let your agent see the page](/more/agent-design-loop/). |
 
 `feega_selection`, `feega_screenshot`, `feega_context`, `feega_changes`, `feega_where` and `feega_session` take an optional `project` folder to ask another editor. With several editors on one project, the one used last answers. When none is running, the tool says to open Feega in the project first, and names the projects that have it open.
