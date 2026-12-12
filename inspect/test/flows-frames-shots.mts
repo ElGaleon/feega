@@ -69,7 +69,31 @@ const headGap = async () => {
 
   return { dx: Math.round(head.x - frame.x), dy: Math.round(frame.y - (head.y + head.height)) };
 };
+const offFlush = () =>
+  page.evaluate(() => {
+    const frames = [...document.querySelectorAll<HTMLElement>('[data-testid=canvas-frame]')];
+    const bad: string[] = [];
+    for (const frame of frames) {
+      const label = frame.querySelector('.frame-label');
+      if (label && Math.abs(label.getBoundingClientRect().left - frame.getBoundingClientRect().left) > 1) {
+        bad.push(`frame-label ${frame.dataset.key}`);
+      }
+    }
+    for (const row of document.querySelectorAll<HTMLElement>('[data-testid=canvas-row]')) {
+      const name = row.querySelector('.name, [data-testid=example-picker]') ?? row;
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      const text = range.getBoundingClientRect().left;
+      const frame = frames.filter((f) => f.dataset.key?.endsWith('::desktop')).sort((a, b) => Math.abs(a.getBoundingClientRect().left - text) - Math.abs(b.getBoundingClientRect().left - text))[0];
+      if (frame && Math.abs(text - frame.getBoundingClientRect().left) > 1) {
+        bad.push(`row ${name.textContent?.trim()} ${Math.round(text - frame.getBoundingClientRect().left)}`);
+      }
+    }
+
+    return bad;
+  });
 const headBefore = await headGap();
+assert.deepEqual(await offFlush(), [], 'every label starts flush with its frame');
 const snapSrc = () => frameOf(KEY).locator('img.shot').evaluate((el) => el.getAttribute('src')?.slice(-64) ?? null).catch(() => null);
 const snapBefore = await snapSrc();
 const before = await worldBox(KEY);
@@ -78,6 +102,7 @@ await dragBy(grab, 180, 120);
 const moved = await worldBox(KEY);
 assert.ok(moved.x > before.x + 20 && moved.y > before.y + 20, `moved ${JSON.stringify(before)} -> ${JSON.stringify(moved)}`);
 assert.deepEqual(await headGap(), headBefore, 'the header moves with the frame');
+assert.deepEqual(await offFlush(), [], 'labels stay flush after a drag');
 await page.waitForTimeout(2500);
 assert.equal(await snapSrc(), snapBefore, 'moving keeps the snapshot as it was');
 console.log('loaded during drag', await loadKeys());
@@ -93,6 +118,7 @@ for (let i = 1; i <= 20; i++) {
   await page.mouse.move(seAt.x + i * 6, seAt.y + i * 4);
   await frames();
 }
+assert.deepEqual(await offFlush(), [], 'labels stay flush while resizing');
 assert.match(await page.locator('[data-testid=frame-dims]').innerText(), /^\d+ × \d+$/, 'the W × H label shows while dragging');
 await still('04-resizing-label');
 await page.mouse.up();
@@ -125,30 +151,76 @@ const reloaded = await worldBox(KEY);
 assert.deepEqual(reloaded, narrower, 'the position and size survive a reload');
 await still('06-after-reload');
 
+const plusOf = (key: string) => slotOf(key).locator('[data-testid=frame-plus]');
+const choose = async (key: string, id: string) => {
+  await plusOf(key).click();
+  await page.locator(`[data-testid=frame-menu-${id}]`).click();
+};
 const again = centre(await boxOf(KEY));
 await page.mouse.click(again.x, again.y);
-await page.locator(`[data-testid=frame-slot][data-key="${KEY}"] [data-testid=frame-device][data-size=tablet]`).click();
+assert.equal(await page.locator('[data-testid=frame-device]').count(), 0, 'no device icons in any header');
+await plusOf(KEY).waitFor();
+await still('09-selected-plus');
+
+const plusAt = centre((await plusOf(KEY).boundingBox())!);
+const pullOf = async (key: string) => centre((await plusOf(key).boundingBox())!).x - plusAt.x;
+await page.mouse.move(plusAt.x + 70, plusAt.y);
+await page.waitForTimeout(500);
+assert.ok(Math.abs(await pullOf(KEY)) < 0.05, 'far from the button there is no pull');
+await page.mouse.move(plusAt.x + 36, plusAt.y, { steps: 8 });
+await page.waitForTimeout(500);
+const pulled = await pullOf(KEY);
+assert.ok(pulled > 0.3 && pulled <= 6.5, `the button leans toward the pointer (${pulled})`);
+await still('10-magnet-pull');
+await page.mouse.move(plusAt.x + 400, plusAt.y + 300, { steps: 6 });
+await page.waitForTimeout(600);
+assert.ok(Math.abs(await pullOf(KEY)) < 0.05, 'the button springs back');
+
+await plusOf(KEY).click();
+await page.locator('[data-testid=frame-menu]').waitFor();
+assert.equal(await page.locator('[data-testid=frame-menu-desktop]').count(), 1, 'a frame that is not desktop size offers Desktop view');
+await still('11-plus-menu');
+await page.locator('[data-testid=frame-menu-tablet]').click();
 await frameOf('/about::tablet').waitFor();
 const tablet = await worldBox('/about::tablet');
 assert.deepEqual([tablet.w, tablet.h], [768, 1024], 'the tablet frame has the preset size');
 assert.ok(tablet.x >= reloaded.x + reloaded.w || tablet.y >= reloaded.y + reloaded.h, 'the new frame sits beside the source');
-const overlaps = async () => {
+const overlaps = async (frameKeyToCheck: string) => {
   const all = await page.evaluate(() => [...document.querySelectorAll('[data-testid=canvas-frame]')].map((f) => ({ k: f.getAttribute('data-key'), x: parseFloat((f as HTMLElement).style.left), y: parseFloat((f as HTMLElement).style.top), w: parseFloat((f as HTMLElement).style.width), h: parseFloat((f as HTMLElement).style.height) })));
-  const mine = all.find((f) => f.k === '/about::tablet')!;
+  const mine = all.find((f) => f.k === frameKeyToCheck)!;
 
   return all.filter((o) => o.k !== mine.k && mine.x < o.x + o.w && o.x < mine.x + mine.w && mine.y < o.y + o.h && o.y < mine.y + mine.h).map((o) => o.k);
 };
-assert.deepEqual(await overlaps(), [], 'a new device frame overlaps nothing');
+assert.deepEqual(await overlaps('/about::tablet'), [], 'a new device frame overlaps nothing');
 await still('06b-new-tablet');
+assert.deepEqual(await offFlush(), [], 'labels are flush on device frames too');
 assert.equal(await page.locator('[data-testid=canvas-device]').count(), 0, 'no second set of device buttons in the page header');
-await slotOf('/about::tablet').locator('[data-testid=frame-device][data-size=phone]').click();
-assert.deepEqual([(await worldBox('/about::tablet')).w, (await worldBox('/about::tablet')).h], [390, 844], 'a frame snaps to a preset from its own buttons');
-await slotOf('/about::tablet').locator('[data-testid=frame-device][data-size=desktop]').click();
+await choose('/about::tablet', 'phone');
+assert.deepEqual([(await worldBox('/about::tablet')).w, (await worldBox('/about::tablet')).h], [390, 844], 'a frame snaps to a preset from its menu');
+await plusOf('/about::tablet').click();
+await page.locator('[data-testid=frame-menu-desktop]').waitFor();
+await page.locator('[data-testid=frame-menu-desktop]').click();
 assert.equal((await worldBox('/about::tablet')).w, 1440, 'a phone frame can become desktop again');
 await still('07-device-frames');
-await slotOf(KEY).locator('[data-testid=frame-device][data-size=tablet]').click();
-assert.equal(await frameOf('/about::tablet').count(), 1, 'a device with a frame selects it instead of a duplicate');
+await frameOf(KEY).locator('[data-testid=canvas-open]').dispatchEvent('click');
+await choose(KEY, 'tablet');
+assert.equal(await frameOf('/about::tablet').count(), 1, 'a view that has a frame selects it instead of a duplicate');
 
+await frameOf(KEY).locator('[data-testid=canvas-open]').dispatchEvent('click');
+await choose(KEY, 'variant');
+await frameOf('/about::copy-1').waitFor();
+assert.deepEqual(await overlaps('/about::copy-1'), [], 'a new variant overlaps nothing');
+assert.match(await slotOf('/about::copy-1').locator('[data-testid=frame-copy-tag]').innerText(), /variant 1/, 'the variant is labelled');
+assert.deepEqual(await offFlush(), [], 'labels are flush with variants too');
+await page.locator('[data-testid=canvas-fit]').click();
+await page.waitForTimeout(900);
+await still('12-variant');
+await page.waitForTimeout(PERSIST_WAIT_MS);
+assert.deepEqual(layoutFile().copies, ['/about::copy-1'], 'the variant is saved in the layout file');
+await choose('/about::copy-1', 'delete');
+assert.equal(await frameOf('/about::copy-1').count(), 0, 'Delete in the menu removes the variant');
+
+await frameOf('/about::tablet').locator('[data-testid=canvas-open]').dispatchEvent('click');
 await page.keyboard.press('Delete');
 await page.waitForTimeout(400);
 assert.equal(await frameOf('/about::tablet').count(), 0, 'Delete removes the selected frame');
