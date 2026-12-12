@@ -60,7 +60,7 @@ describe('Share menu in the top bar', () => {
   it.each([
     ['Share project', ShareItem.Share],
     ['Invite people', ShareItem.Invite],
-    ['Handoff', ShareItem.Handoff]
+    ['Hand off to client', ShareItem.Handoff]
   ])('reports %s', async (label, item) => {
     const onpick = shown([ShareItem.Share, ShareItem.Invite, ShareItem.Handoff]);
     await open();

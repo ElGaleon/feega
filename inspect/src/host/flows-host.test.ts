@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToView, type ViewMessage } from '../messages';
 import { flowsHost } from './flows-host';
 import type { CachedSnap } from './flows-cache';
+import { emptyFlowLayout } from './flow-layout-file';
 import { StepKind, newNote, type Flow } from './flow-record';
 
 const flow: Flow = { name: 'F', slug: 'f', start: '/', viewport: { w: 1280, h: 800 }, steps: [{ url: '/', kind: StepKind.Click, label: "Click 'a'", src: null, rect: null, image: 'f/01.webp' }] };
@@ -24,7 +25,7 @@ describe('flowsHost', () => {
 
     await h.show();
 
-    expect(posted).toEqual([{ kind: ToView.Flows, flows: [], notes: [], swarm: null }]);
+    expect(posted).toEqual([{ kind: ToView.Flows, flows: [], notes: [], layout: emptyFlowLayout(), swarm: null }]);
   });
 
   it('sends the swarm scenario the project keeps, as written', async () => {
@@ -34,7 +35,7 @@ describe('flowsHost', () => {
 
     await h.show();
 
-    expect(posted).toEqual([{ kind: ToView.Flows, flows: [], notes: [], swarm: '{"personas":[]}' }]);
+    expect(posted).toEqual([{ kind: ToView.Flows, flows: [], notes: [], layout: emptyFlowLayout(), swarm: '{"personas":[]}' }]);
   });
 
   it('saves a flow and tells the view what is on disk now', async () => {
@@ -42,7 +43,7 @@ describe('flowsHost', () => {
 
     await h.save(flow, [{ path: 'f/01.webp', data: 'data:image/webp;base64,AAAA' }]);
 
-    expect(posted).toEqual([{ kind: ToView.Flows, flows: [{ flow, images: { 'f/01.webp': 'data:image/webp;base64,AAAA' } }], notes: [], swarm: null }]);
+    expect(posted).toEqual([{ kind: ToView.Flows, flows: [{ flow, images: { 'f/01.webp': 'data:image/webp;base64,AAAA' } }], notes: [], layout: emptyFlowLayout(), swarm: null }]);
   });
 
   it('keeps notes for the next time', async () => {

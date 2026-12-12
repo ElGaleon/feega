@@ -41,7 +41,7 @@
 
   onMount(() => {
     if (data.autoProvider) {
-      document.getElementById(`oauth-${data.autoProvider}`)?.requestSubmit();
+      (document.getElementById(`oauth-${data.autoProvider}`) as HTMLFormElement | null)?.requestSubmit();
     }
 
     const detected = detectInAppBrowser();
