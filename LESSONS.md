@@ -1880,3 +1880,8 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 ## A fresh worktree cannot build the webview
 
 **Signal:** `node inspect/build.mjs` ends in `Cannot find module './.svelte-kit/tsconfig.json'` and `inspect/dist/webview` is missing, so the harness shots fail. **Move:** run `npx svelte-kit sync` at the repo root, then rebuild. Enums cannot live in a `.svelte` script (`CompileError: TypeScript language features like enums`): put them in a `.ts` file next to the component.
+
+### Su macOS un watcher ricorsivo perde gli eventi nei primi millisecondi
+Segnale: un test che crea o cancella un file subito dopo `watch(...)` fallisce in locale su macOS
+(FSEvents) e passa su Linux; aggiungere un `console.log` lo fa passare. Mossa: nel test attendere
+che il watcher sia armato (`WATCHER_ARMED_MS`) prima di toccare il filesystem.
