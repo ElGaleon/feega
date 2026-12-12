@@ -293,6 +293,8 @@ export enum OpensIn {
   Webview = 'webview'
 }
 
+export type ViewContext = Record<string, string>;
+
 export enum ToHost {
   AgentPause = 'agent-pause',
   AgentUndo = 'agent-undo',
@@ -457,9 +459,13 @@ export enum ToHost {
   AgentDefRemove = 'agent-def-remove',
   AiStart = 'ai-start',
   AiSend = 'ai-send',
+  Where = 'where',
   AiPickImage = 'ai-pick-image',
   AiImageGet = 'ai-image-get',
   AiCancel = 'ai-cancel',
+  DictateProbe = 'dictate-probe',
+  DictateStart = 'dictate-start',
+  DictateStop = 'dictate-stop',
   AiAnswer = 'ai-answer',
   AiMode = 'ai-mode',
   AiConfig = 'ai-config',
@@ -549,7 +555,7 @@ export type LaterEdit = { file: string; text: string };
 
 export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string };
 
-export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentWidth?: number; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
@@ -570,6 +576,15 @@ export enum AdapterState {
 }
 
 export type AdapterRow = { agent: AcpId; label: string; state: AdapterState; reason?: string };
+
+export enum DictationState {
+  Unavailable = 'unavailable',
+  Ready = 'ready',
+  Preparing = 'preparing',
+  Listening = 'listening',
+  Denied = 'denied',
+  Failed = 'failed'
+}
 
 export enum AiState {
   Idle = 'idle',
@@ -652,6 +667,7 @@ export enum ToView {
   AgentStep = 'agent-step',
   AgentPause = 'agent-pause',
   AiState = 'ai-state',
+  Dictation = 'dictation',
   AiEvent = 'ai-event',
   AiPolicy = 'ai-policy',
   AiChats = 'ai-chats',
@@ -915,10 +931,14 @@ export type HostMessage =
   | { kind: ToHost.AgentDefSave; agent: AgentDef }
   | { kind: ToHost.AgentDefRemove; slug: string }
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
+  | { kind: ToHost.Where; where: ViewContext }
   | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[] }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
   | { kind: ToHost.AiCancel }
+  | { kind: ToHost.DictateProbe }
+  | { kind: ToHost.DictateStart }
+  | { kind: ToHost.DictateStop }
   | { kind: ToHost.Usage; event: WebviewUsage; dims?: WebviewUsageDims }
   | { kind: ToHost.AiAnswer; id: string; optionId: string | null }
   | { kind: ToHost.AiMode; id: string }
@@ -1037,6 +1057,7 @@ export type ViewMessage =
   | { kind: ToView.AgentDefs; agents: AgentDef[] }
   | { kind: ToView.AgentStep; entry: AgentEntry }
   | { kind: ToView.AgentPause; paused: boolean }
+  | { kind: ToView.Dictation; state: DictationState; text?: string; final?: boolean; level?: number }
   | { kind: ToView.AiState; state: AiState; agent?: AcpId; chat?: string; images?: boolean }
   | { kind: ToView.AiEvent; event: AgentEvent; chat?: string }
   | { kind: ToView.AiPolicy; policy: Policy }

@@ -1,4 +1,7 @@
 vi.hoisted(() => {
+  globalThis.PointerEvent = class extends MouseEvent {
+    pointerType = 'mouse';
+  } as never;
   globalThis.WebSocket = class {
     close() {}
     send() {}
@@ -10,6 +13,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENTS } from '../agents/agent-def';
 import AgentOverlay from './AgentOverlay.svelte';
+import { ai } from './ai-state.svelte';
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -19,15 +23,16 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const overlay = (pinned = false) => {
+const overlay = (pinned = false, width?: number) => {
+  const onwidth = vi.fn();
   const onclose = vi.fn();
   const onpin = vi.fn();
   const onsave = vi.fn();
   const onremove = vi.fn();
-  mounted = mount(AgentOverlay, { target: document.body, props: { def: DEFAULT_AGENTS[1], pinned, settings: false, onsave, onremove, onpin, onclose, context: null, tohost: vi.fn(), capture: async () => null, onconnect: vi.fn() } });
+  mounted = mount(AgentOverlay, { target: document.body, props: { def: DEFAULT_AGENTS[1], pinned, settings: false, width, onwidth, onsave, onremove, onpin, onclose, context: null, tohost: vi.fn(), capture: async () => null, onconnect: vi.fn() } });
   flushSync();
 
-  return { onclose, onpin };
+  return { onclose, onpin, onsave, onwidth };
 };
 
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
@@ -77,15 +82,61 @@ describe('the agent overlay', () => {
     expect(onclose).not.toHaveBeenCalled();
   });
 
-  it('swaps the chat for the agent settings from the gear', () => {
+  it('opens the settings as a card beside the chat, which stays visible', () => {
     overlay();
 
     q('overlay-settings')!.click();
     flushSync();
 
-    expect(q('agent-settings')).not.toBeNull();
-    expect(q('ai-thread')).toBeNull();
+    expect(q('settings-card')).not.toBeNull();
+    expect(q('settings-card')!.textContent).toContain('Settings · UI Polisher');
+    expect(q('ai-thread')).not.toBeNull();
     expect(q('def-name') as HTMLInputElement | null).toHaveProperty('value', 'UI Polisher');
+  });
+
+  it('opens one card at a time, history after settings', () => {
+    overlay();
+
+    q('overlay-settings')!.click();
+    flushSync();
+    q('ai-history')!.click();
+    flushSync();
+
+    expect(q('history-card')).not.toBeNull();
+    expect(q('settings-card')).toBeNull();
+    expect(q('ai-thread')).not.toBeNull();
+  });
+
+  it('closes only the card on Escape and on its close button, then the panel', () => {
+    const { onclose } = overlay();
+
+    q('overlay-settings')!.click();
+    flushSync();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    flushSync();
+    expect(q('settings-card')).toBeNull();
+    expect(onclose).not.toHaveBeenCalled();
+
+    q('ai-history')!.click();
+    flushSync();
+    q('side-card-close')!.click();
+    flushSync();
+    expect(q('history-card')).toBeNull();
+    expect(onclose).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onclose).toHaveBeenCalled();
+  });
+
+  it('toggles the settings card from the gear', () => {
+    overlay();
+
+    q('overlay-settings')!.click();
+    flushSync();
+    q('overlay-settings')!.click();
+    flushSync();
+
+    expect(q('settings-card')).toBeNull();
   });
 
   it('toggles the pin', () => {
@@ -94,5 +145,85 @@ describe('the agent overlay', () => {
     q('overlay-pin')!.click();
 
     expect(onpin).toHaveBeenCalled();
+  });
+});
+
+describe('the provider picker in the agent header', () => {
+  const PROVIDERS = [{ id: 'claude', label: 'Claude Code', installed: true }, { id: 'opencode', label: 'OpenCode', installed: true }];
+
+  it('opens a menu of the providers when the title block is clicked', async () => {
+    Object.assign(ai, { agents: PROVIDERS, agent: 'opencode' });
+    overlay();
+
+    q('ai-agent')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
+    q('ai-agent')!.click();
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect([...document.querySelectorAll('[data-testid="ai-agent-option"]')].map((o) => o.getAttribute('data-agent'))).toEqual(['claude', 'opencode']);
+  });
+
+  it('saves the chosen provider on the agent', async () => {
+    Object.assign(ai, { agents: PROVIDERS, agent: 'opencode' });
+    const { onsave } = overlay();
+
+    q('ai-agent')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
+    q('ai-agent')!.click();
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    (document.querySelector('[data-agent="claude"]') as HTMLElement).click();
+
+    expect(onsave).toHaveBeenCalledWith({ ...DEFAULT_AGENTS[1], provider: 'claude' });
+  });
+
+  it('is not a button, and has no chevron, when there is nothing to switch to', () => {
+    Object.assign(ai, { agents: [PROVIDERS[0]], agent: 'claude' });
+    overlay();
+
+    expect(q('ai-agent')?.querySelector('svg.lucide-chevron-down')).toBeNull();
+    expect(q('ai-agent')?.hasAttribute('data-switchable')).toBe(false);
+  });
+});
+
+describe('the header icons and the pinned column', () => {
+  const tipOf = async (id: string) => {
+    (q(id)!.closest('.tip-anchor') as HTMLElement).dispatchEvent(new FocusEvent('focus'));
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    return q('rail-tip')?.textContent ?? '';
+  };
+
+  it('labels every header icon with a tooltip', async () => {
+    overlay();
+
+    expect(await tipOf('ai-history')).toContain('History');
+    document.body.querySelectorAll('[data-testid=rail-tip]').forEach((tip) => tip.remove());
+    expect(await tipOf('overlay-settings')).toContain('Agent settings');
+  });
+
+  it('says Pin to side, then Unpin', () => {
+    overlay();
+    expect(q('overlay-pin')!.getAttribute('aria-label')).toBe('Pin to side');
+    unmount(mounted!);
+    mounted = null;
+    overlay(true);
+
+    expect(q('overlay-pin')!.getAttribute('aria-label')).toBe('Unpin');
+  });
+
+  it('takes the saved width while pinned, with a handle to resize it, and no scrim', () => {
+    overlay(true, 520);
+
+    expect(q('agent-overlay')!.style.getPropertyValue('--overlay-w')).toBe('520px');
+    expect(q('overlay-resize')).not.toBeNull();
+    expect(q('overlay-scrim')).toBeNull();
+  });
+
+  it('has no resize handle while floating, and keeps its own width', () => {
+    overlay(false, 520);
+
+    expect(q('overlay-resize')).toBeNull();
+    expect(q('agent-overlay')!.style.getPropertyValue('--overlay-w')).toBe('400px');
   });
 });

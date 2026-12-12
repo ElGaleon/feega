@@ -50,6 +50,7 @@ function realHost(installed: boolean) {
     open: (_launch, deps) => openAcpAgent({ command: process.execPath, args: [FAKE] }, deps),
     confirm: async () => true,
     where: () => 'project: /work/app',
+    view: () => null,
     adapters: { ready: () => true, install: async () => undefined, launch: () => ({ command: '/node', args: [] }) },
     post: (message) => (sent.push(message), aiHeard(message)),
     write: async () => undefined,

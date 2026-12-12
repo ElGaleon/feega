@@ -41,16 +41,34 @@ export const boxOfFrame = (frame: CanvasFrame): FrameBox => ({ x: frame.x, y: fr
 
 export const isPage = (frame: CanvasFrame) => frame.variant === undefined;
 
-export function placedFrames(frames: CanvasFrame[], boxes: Record<string, FrameBox>, hidden: string[]): CanvasFrame[] {
-  const gone = new Set(hidden);
+const COPY_MARK = '::copy-';
 
-  return frames
+export const isCopy = (key: string) => key.includes(COPY_MARK);
+
+export const copyKey = (route: string, copies: string[]) => `${route}${COPY_MARK}${Math.max(0, ...copies.filter((key) => key.startsWith(`${route}${COPY_MARK}`)).map((key) => Number(key.split(COPY_MARK)[1]))) + 1}`;
+
+export const copyNumber = (key: string) => Number(key.split(COPY_MARK)[1]);
+
+const withBox = (frame: CanvasFrame, box: FrameBox): CanvasFrame => ({ ...frame, x: box.x, y: box.y, width: box.w, height: box.h, pageHeight: box.h });
+
+export function placedFrames(frames: CanvasFrame[], boxes: Record<string, FrameBox>, hidden: string[], copies: string[] = []): CanvasFrame[] {
+  const gone = new Set(hidden);
+  const own = frames
     .filter((frame) => !isPage(frame) || !gone.has(frame.key))
     .map((frame) => {
       const box = isPage(frame) ? boxes[frame.key] : undefined;
 
-      return box ? { ...frame, x: box.x, y: box.y, width: box.w, height: box.h, pageHeight: box.h } : frame;
+      return box ? withBox(frame, box) : frame;
     });
+  const made = copies.flatMap((key) => {
+    const route = key.split(COPY_MARK)[0];
+    const base = frames.find((frame) => isPage(frame) && frame.key === frameKey(route, Size.Desktop));
+    const box = boxes[key];
+
+    return base && box ? [withBox({ ...base, key }, box)] : [];
+  });
+
+  return [...own, ...made];
 }
 
 export function resizedBox(box: FrameBox, handle: Handle, dx: number, dy: number): FrameBox {
@@ -79,8 +97,7 @@ const meets = (a: FrameBox, b: FrameBox) => a.x < b.x + b.w + NEIGHBOUR_GAP && b
 
 const SCAN_LIMIT = 200;
 
-export function freeBox(source: FrameBox, size: Size, others: FrameBox[]): FrameBox {
-  const dims = presetOf(size);
+export function freeBox(source: FrameBox, dims: { w: number; h: number }, others: FrameBox[]): FrameBox {
   const right = { x: source.x + source.w + NEIGHBOUR_GAP, y: source.y };
   const spots = [right, { x: source.x, y: source.y + source.h + NEIGHBOUR_GAP }, { x: source.x - dims.w - NEIGHBOUR_GAP, y: source.y }];
   for (const spot of spots) {
@@ -119,4 +136,4 @@ export function pickDevice(source: Sibling, siblings: Sibling[], size: Size, tak
   return { kind: PickKind.Snap, key: source.key, size };
 }
 
-export const layoutOf = (boxes: Record<string, FrameBox>, devices: Record<string, string[]>, hidden: string[]): FlowLayout => ({ v: 1, boxes, devices, hidden });
+export const layoutOf = (boxes: Record<string, FrameBox>, devices: Record<string, string[]>, hidden: string[], copies: string[]): FlowLayout => ({ v: 1, boxes, devices, hidden, copies });

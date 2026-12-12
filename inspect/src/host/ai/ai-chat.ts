@@ -71,6 +71,7 @@ export type AiChatDeps = {
   open: OpenAgent;
   confirm: (question: string, yes: string) => Promise<boolean>;
   where: () => string;
+  view: () => string | null;
   adapters: Adapters;
   post: (message: ViewMessage) => unknown;
   write: (path: string, content: string, agent: string) => Promise<unknown>;
@@ -371,7 +372,7 @@ export function aiChat(deps: AiChatDeps) {
       state(chat);
       return { error: `${labelOf(record.agent)} could not start.` };
     }
-    const body = peer ? peerPrompt(PEER_PREFIX[peer.kind], peer.from.name, text) : context ? `${context}\n${deps.where()}\n\n${text}` : text;
+    const body = peer ? peerPrompt(PEER_PREFIX[peer.kind], peer.from.name, text) : [context ? `${context}\n${deps.where()}` : null, deps.view(), text].filter((part) => part !== null).join('\n\n');
     const prompted = await framed(chat, body);
     const from = record.items.length;
     record.items = peer ? peerSaid(record.items, peer.from, peer.kind, text) : said(record.items, text, context, refs);

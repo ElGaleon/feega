@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { WhereField } from './editor-mode';
+  import { viewFacts } from './view-facts.svelte';
   import CanvasShell from './CanvasShell.svelte';
   import { replayOnFrame, shotOf } from './canvas-shot';
   import SwarmLayer from './SwarmLayer.svelte';
@@ -50,11 +52,10 @@
   import StickyNote from '@lucide/svelte/icons/sticky-note';
   import MessageSquare from '@lucide/svelte/icons/message-square';
   import FlowArrows from './FlowArrows.svelte';
-  import Monitor from '@lucide/svelte/icons/monitor';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Plus from '@lucide/svelte/icons/plus';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import { emptyFlowLayout, isEmptyLayout, type FlowLayout, type FrameBox } from '../host/flow-layout-file';
-  import { DEVICE_SIZES, GestureKind, Handle, PickKind, freeBox, boxOfFrame, frameKey, isPage, layoutOf, movedBox, pickDevice, placedFrames, resizedBox, sizeOfBox, snappedBox } from './flow-boxes';
+  import { GestureKind, Handle, PickKind, copyKey, copyNumber, freeBox, isCopy, presetOf, boxOfFrame, frameKey, isPage, layoutOf, movedBox, pickDevice, placedFrames, resizedBox, sizeOfBox, snappedBox } from './flow-boxes';
   import { FLOW_ROW_HEAD, columnsOfPages, layoutFlows, shownDevices, toggleDevice, type Devices } from './flow-layout';
   import { NodeKind, chipOf, toggleAll, treeEdgesOf, treeOf } from './flow-tree';
   import { arrowsOf, edgesOf, isErrorPage, type Arrow } from './flows';
@@ -91,6 +92,8 @@
   let devices = $state<Devices>(untrack(() => (Object.keys(layoutIn.devices).length > 0 ? (layoutIn.devices as Devices) : restored.devices)));
   let boxes = $state<Record<string, FrameBox>>(untrack(() => layoutIn.boxes));
   let hidden = $state<string[]>(untrack(() => layoutIn.hidden));
+  let copies = $state<string[]>(untrack(() => layoutIn.copies));
+  let menuOpen = $state(false);
   let selected = $state<string | null>(null);
   let gesture = $state<{ key: string; kind: GestureKind; box: FrameBox } | null>(null);
   let navOpen = $state<string[]>(untrack(() => restored.navOpen));
@@ -143,7 +146,7 @@
   const withTree = $derived(rows.map((r) => r.route).filter((route) => trees[route].length > 0));
   const shownTrees = $derived(Object.fromEntries(open.filter((route) => trees[route]).map((route) => [route, trees[route]])));
   const auto = $derived(layoutFlows(rows, columns, devices, heights, shownTrees));
-  const placed = $derived(placedFrames(auto.frames, boxes, hidden));
+  const placed = $derived(placedFrames(auto.frames, boxes, hidden, copies));
   const boxedBounds = $derived(Object.values(boxes).reduce<Bounds>((all, box) => unionOf(all, { x: box.x, y: box.y, width: box.w, height: box.h }), auto.bounds));
   const layout = $derived({ ...auto, frames: gesture ? placed.map((f) => (f.key === gesture!.key ? { ...f, x: gesture!.box.x, y: gesture!.box.y, width: gesture!.box.w, height: gesture!.box.h, pageHeight: gesture!.box.h } : f)) : placed, bounds: boxedBounds });
   const RECORDED_OFFSET = 700;
@@ -585,16 +588,13 @@
 
   const LAYOUT_QUIET_MS = 300;
   const DRAG_THRESHOLD_PX = 3;
-  const PILL_MIN_SCREEN_PX = 120;
+  const PLUS_RANGE_PX = 60;
+  const PLUS_PULL_PX = 6;
+  const PLUS_EASE = 0.2;
   const HANDLES = [Handle.NorthWest, Handle.North, Handle.NorthEast, Handle.East, Handle.SouthEast, Handle.South, Handle.SouthWest, Handle.West];
-  const DEVICE_ICONS = [
-    { size: Size.Desktop, icon: Monitor },
-    { size: Size.Tablet, icon: Tablet },
-    { size: Size.Phone, icon: Smartphone }
-  ];
   let layoutTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const planLayout = () => (clearTimeout(layoutTimer), (layoutTimer = setTimeout(() => onlayout(layoutOf($state.snapshot(boxes), $state.snapshot(devices), $state.snapshot(hidden))), LAYOUT_QUIET_MS)));
+  const planLayout = () => (clearTimeout(layoutTimer), (layoutTimer = setTimeout(() => onlayout(layoutOf($state.snapshot(boxes), $state.snapshot(devices), $state.snapshot(hidden), $state.snapshot(copies))), LAYOUT_QUIET_MS)));
 
   $effect(() => {
     const incoming = layoutIn;
@@ -604,6 +604,7 @@
       }
       boxes = incoming.boxes;
       hidden = incoming.hidden;
+      copies = incoming.copies;
       if (Object.keys(incoming.devices).length > 0) {
         devices = incoming.devices as Devices;
       }
@@ -615,18 +616,31 @@
   $effect(() => {
     if (layoutResets !== seenResets) {
       seenResets = layoutResets;
-      untrack(() => ((boxes = {}), (hidden = [])));
+      untrack(() => ((boxes = {}), (hidden = []), (copies = [])));
     }
   });
 
   function resetLayout() {
     boxes = {};
     hidden = [];
+    copies = [];
     planLayout();
   }
 
   const pageFrames = $derived(layout.frames.filter(isPage));
   const pickedFrame = $derived(selected ? (pageFrames.find((f) => f.key === selected) ?? null) : null);
+
+  $effect(() => {
+    viewFacts.set(WhereField.Frame, pickedFrame?.route ?? null);
+    viewFacts.set(WhereField.Device, pickedFrame?.size ?? null);
+
+    return () => (viewFacts.set(WhereField.Frame, null), viewFacts.set(WhereField.Device, null));
+  });
+
+  $effect(() => {
+    void selected;
+    untrack(() => (menuOpen = false));
+  });
 
   $effect(() => {
     if (selected && !pickedFrame) {
@@ -689,7 +703,7 @@
       selected = pick.key;
       return;
     }
-    const box = pick.kind === PickKind.Create ? freeBox(boxOfFrame(frame), size, pageFrames.map(boxOfFrame)) : snappedBox(boxOfFrame(frame), size);
+    const box = pick.kind === PickKind.Create ? freeBox(boxOfFrame(frame), presetOf(size), pageFrames.map(boxOfFrame)) : snappedBox(boxOfFrame(frame), size);
     if (pick.kind === PickKind.Create) {
       devices = toggleDevice(devices, frame.route, size);
     }
@@ -701,7 +715,9 @@
 
   function removeFrame(frame: CanvasFrame) {
     selected = null;
-    if (frame.key === frameKey(frame.route, Size.Desktop)) {
+    if (isCopy(frame.key)) {
+      copies = copies.filter((key) => key !== frame.key);
+    } else if (frame.key === frameKey(frame.route, Size.Desktop)) {
       hidden = [...hidden, frame.key];
     } else {
       devices = toggleDevice(devices, frame.route, frame.size);
@@ -713,7 +729,71 @@
 
   const sizeLabel = (box: FrameBox) => `${Math.round(box.w)} × ${Math.round(box.h)}`;
 
+  const PLUS_GAP_PX = 14;
+  const PLUS_SIZE_PX = 28;
+
+  function addCopy(frame: CanvasFrame) {
+    const key = copyKey(frame.route, copies);
+    const box = freeBox(boxOfFrame(frame), { w: frame.width, h: frame.height }, pageFrames.map(boxOfFrame));
+    copies = [...copies, key];
+    boxes = { ...boxes, [key]: box };
+    selected = key;
+    planLayout();
+  }
+
+  const MENU_ITEMS = [
+    { id: 'tablet', label: 'Tablet view' },
+    { id: 'phone', label: 'Phone view' },
+    { id: 'desktop', label: 'Desktop view' },
+    { id: 'variant', label: 'New variant' }
+  ];
+
+  const menuItemsFor = (frame: CanvasFrame) => MENU_ITEMS.filter((item) => item.id !== 'desktop' || sizeOfBox(boxOfFrame(frame)) !== Size.Desktop);
+
+  function chooseItem(frame: CanvasFrame, id: string) {
+    menuOpen = false;
+    if (id === 'variant') {
+      addCopy(frame);
+      return;
+    }
+    if (id === 'delete') {
+      removeFrame(frame);
+      return;
+    }
+    pickSize(frame, id as Size);
+  }
+
+  let plusEl = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    const el = plusEl;
+    if (!el) {
+      return;
+    }
+    let pull = { x: 0, y: 0 };
+    let id = 0;
+    const tick = () => {
+      const box = el.parentElement!.getBoundingClientRect();
+      const centre = { x: box.right + PLUS_GAP_PX + PLUS_SIZE_PX / 2, y: box.top + box.height / 2 };
+      const at = untrack(() => pointer);
+      const dx = at ? at.x - centre.x : 0;
+      const dy = at ? at.y - centre.y : 0;
+      const away = Math.hypot(dx, dy);
+      const strength = at && away > 0 && away < PLUS_RANGE_PX ? Math.min(PLUS_PULL_PX, away * 0.25) : 0;
+      const goal = strength === 0 ? { x: 0, y: 0 } : { x: (dx / away) * strength, y: (dy / away) * strength };
+      pull = { x: pull.x + (goal.x - pull.x) * PLUS_EASE, y: pull.y + (goal.y - pull.y) * PLUS_EASE };
+      el.style.transform = `translate(${pull.x / view.scale}px, ${pull.y / view.scale}px)`;
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(id);
+  });
+
   function onpointerdown(e: PointerEvent) {
+    if (!(e.target instanceof Element && e.target.closest('.frame-menu, .plus'))) {
+      menuOpen = false;
+    }
     const root = document.querySelector<HTMLElement>('[data-testid=pages-canvas]');
     if (e.target === root || (e.target instanceof Element && e.target.classList.contains('world'))) {
       selected = null;
@@ -721,6 +801,10 @@
   }
 
   function closeOrDeselect() {
+    if (menuOpen) {
+      menuOpen = false;
+      return;
+    }
     if (selected) {
       selected = null;
       return;
@@ -814,30 +898,31 @@
     <FlowArrows lit={swarmNow.lit} arrows={[...arrows, ...recordedLines]} {active} {ring} quiet={open.length > 0} onhover={watchArrow} ontoggle={toggleNav} />
     <SwarmLayer cursors={swarmNow.cursors} notes={swarmNow.notes} trails={liveOn ? live.trails : []} boxOf={swarmFrame} onfocus={focusPersona} />
     <div class="frame-tools" data-testid="frame-tools">
-      {#each pageFrames as f (f.key)}
-        {#if f.target !== null && (f.key === selected || f.width * view.scale >= PILL_MIN_SCREEN_PX)}
-          <div class="slot" class:picked={f.key === selected} style={`left:${f.x}px;top:${f.y}px;width:${f.width}px;height:${f.height}px`} data-testid="frame-slot" data-key={f.key}>
-            <div class="pill" data-testid="frame-pill">
-              {#each DEVICE_ICONS as { size, icon: Icon } (size)}
-                <button type="button" class:on={sizeOfBox(boxOfFrame(f)) === size} data-testid="frame-device" data-size={size} title={`${SIZES[size].label}: ${SIZES[size].width} × ${SIZES[size].height}`} aria-label={`${SIZES[size].label} frame`} onpointerdown={(e) => e.stopPropagation()} onclick={() => pickSize(f, size)}><Icon size="1em" /></button>
-              {/each}
-              {#if f.key === selected}
-              <button type="button" class="delete" data-testid="frame-delete" title="Delete this frame (Delete)" aria-label="Delete frame" onpointerdown={(e) => e.stopPropagation()} onclick={() => removeFrame(f)}><Trash2 size="1em" /></button>
-              {/if}
-            </div>
-            {#if f.key === selected}
-              <div class="outline" data-testid="frame-outline"></div>
-              {#each HANDLES as handle (handle)}
-                <span class={`handle h-${handle}`} data-testid="frame-handle" data-handle={handle} onpointerdown={(e) => pressHandle(f, handle, e)}></span>
-              {/each}
-              {#if gesture?.kind === GestureKind.Resize}
-                <span class="dims" data-testid="frame-dims">{sizeLabel(gesture.box)}</span>
-              {:else}
-                <button type="button" class="edit" data-testid="frame-edit" onpointerdown={(e) => e.stopPropagation()} onclick={() => openFrame(f)}>Edit</button>
+      {#each pageFrames.filter((f) => f.target !== null && (f.key === selected || isCopy(f.key))) as f (f.key)}
+        <div class="slot" class:picked={f.key === selected} style={`left:${f.x}px;top:${f.y}px;width:${f.width}px;height:${f.height}px`} data-testid="frame-slot" data-key={f.key}>
+          {#if isCopy(f.key)}<span class="copy-tag" data-testid="frame-copy-tag">{externalLabel(f.route)}<em>variant {copyNumber(f.key)}</em></span>{/if}
+          {#if f.key === selected}
+            <div class="outline" data-testid="frame-outline"></div>
+            {#each HANDLES as handle (handle)}
+              <span class={`handle h-${handle}`} data-testid="frame-handle" data-handle={handle} onpointerdown={(e) => pressHandle(f, handle, e)}></span>
+            {/each}
+            {#if gesture?.kind === GestureKind.Resize}
+              <span class="dims" data-testid="frame-dims">{sizeLabel(gesture.box)}</span>
+            {:else}
+              <button type="button" class="edit" data-testid="frame-edit" onpointerdown={(e) => e.stopPropagation()} onclick={() => openFrame(f)}>Edit</button>
+              <button type="button" class="plus" bind:this={plusEl} data-testid="frame-plus" aria-label="Frame options" aria-expanded={menuOpen} onpointerdown={(e) => e.stopPropagation()} onclick={() => (menuOpen = !menuOpen)}><Plus size="1.1em" strokeWidth={2} /></button>
+              {#if menuOpen}
+                <div class="frame-menu" role="menu" data-testid="frame-menu">
+                  {#each menuItemsFor(f) as item (item.id)}
+                    <button type="button" role="menuitem" data-testid={`frame-menu-${item.id}`} onpointerdown={(e) => e.stopPropagation()} onclick={() => chooseItem(f, item.id)}>{item.label}</button>
+                  {/each}
+                  <span class="menu-sep"></span>
+                  <button type="button" role="menuitem" class="danger" data-testid="frame-menu-delete" onpointerdown={(e) => e.stopPropagation()} onclick={() => chooseItem(f, 'delete')}>Delete</button>
+                </div>
               {/if}
             {/if}
-          </div>
-        {/if}
+          {/if}
+        </div>
       {/each}
     </div>
   {/snippet}
@@ -905,44 +990,87 @@
     font-size: calc(12px / var(--zoom));
   }
 
-  .pill {
+  .plus {
     position: absolute;
-    right: 0;
-    bottom: calc(100% + 0.5em);
+    top: 50%;
+    left: calc(100% + 14px / var(--zoom));
+    display: grid;
+    place-items: center;
+    width: calc(28px / var(--zoom));
+    height: calc(28px / var(--zoom));
+    margin-top: calc(-14px / var(--zoom));
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ui-accent);
+    color: #fff;
+    font-size: calc(14px / var(--zoom));
+    cursor: pointer;
+    pointer-events: auto;
+    will-change: transform;
+  }
+
+  .frame-menu {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 52px / var(--zoom));
     display: flex;
-    gap: 0.1em;
-    padding: 0.1em;
-    border-radius: var(--ui-radius-full);
-    background: var(--ui-input);
+    flex-direction: column;
+    min-width: 11em;
+    padding: 0.3em;
+    border-radius: calc(10px / var(--zoom));
+    background: var(--ui-panel);
+    box-shadow:
+      0 0 0 calc(1px / var(--zoom)) color-mix(in srgb, var(--ui-text) 12%, transparent),
+      0 calc(8px / var(--zoom)) calc(24px / var(--zoom)) color-mix(in srgb, #000 35%, transparent);
+    font-size: calc(13px / var(--zoom));
+    transform: translateY(-50%);
     pointer-events: auto;
   }
 
-  .pill button {
-    display: grid;
-    place-items: center;
-    width: 1.7em;
-    height: 1.7em;
-    padding: 0;
+  .frame-menu button {
+    padding: 0.45em 0.8em;
     border: 0;
-    border-radius: var(--ui-radius-full);
+    border-radius: calc(6px / var(--zoom));
     background: none;
-    color: var(--ui-text-2);
-    font-size: 0.9em;
+    color: var(--ui-text);
+    font: inherit;
+    text-align: left;
     cursor: pointer;
   }
 
-  .pill button:hover {
+  .frame-menu button:hover {
     background: var(--ui-input);
-    color: var(--ui-text);
   }
 
-  .pill button.on {
-    background: var(--ui-accent);
-    color: #fff;
-  }
-
-  .pill .delete:hover {
+  .frame-menu .danger {
     color: var(--ui-danger, #e5484d);
+  }
+
+  .menu-sep {
+    height: calc(1px / var(--zoom));
+    margin: 0.3em 0;
+    background: var(--ui-divider);
+  }
+
+  .copy-tag {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 0.5em);
+    color: var(--ui-text-2);
+    font-size: calc(var(--label) * 1.15);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .copy-tag em {
+    margin-left: 0.6em;
+    padding: 0.1em 0.6em;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    font-size: 0.7em;
+    font-style: normal;
+    font-weight: 500;
   }
 
   .outline {
@@ -1034,6 +1162,7 @@
     overflow: hidden;
     padding: 0;
     border: 0;
+    text-align: left;
     background: none;
     color: inherit;
     font: inherit;

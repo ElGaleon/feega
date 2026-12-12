@@ -1,3 +1,4 @@
+import { viewBlock } from './view-block';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +74,7 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     open,
     confirm: async () => confirmed,
     where: () => 'project: /work/app\ndev server: http://localhost:5173',
+    view: () => viewShown,
     adapters,
     post: (message) => void sent.push(message),
     write: async () => undefined,
@@ -96,7 +98,25 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
 
 const done = (t: ReturnType<typeof setup>, count: number) => eventually(() => t.events().filter((e) => e.kind === AgentEventKind.Done).length >= count);
 
+let viewShown: string | null = null;
+
 describe('the context the agent receives', () => {
+  it('attaches the view on every send, even with nothing selected', async () => {
+    const t = setup();
+    viewShown = viewBlock({ mode: 'cms', collection: 'posts', entry: 'Launch day' });
+
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('echo', null);
+    await done(t, 1);
+
+    const reply = t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+    expect(reply).toContain('Feega view');
+    expect(reply).toContain('collection: posts');
+    expect(reply).toContain('entry: Launch day');
+    viewShown = null;
+    t.chat.close();
+  });
+
   it('carries the page, the focused component, the project and the dev server', async () => {
     const t = setup();
     const context = ['Feega page', 'page: /pricing', 'focused component: InstallCta (src/InstallCta.svelte:12:1)'].join('\n');

@@ -13,9 +13,17 @@ afterEach(async () => {
 });
 
 async function get(path: string, token?: string) {
-  open ??= await startBridge({ selection: () => 'Feega selection\nsource: src/Card.svelte:4:2', changes: () => [row], screenshot: async (selection) => (selection ? 'cropped' : 'whole'), context: async () => 'Feega page\npage: /' });
+  open ??= await startBridge({ selection: () => 'Feega selection\nsource: src/Card.svelte:4:2', changes: () => [row], screenshot: async (selection) => (selection ? 'cropped' : 'whole'), context: async () => 'Feega page\npage: /', where: () => ({ mode: 'cms', collection: 'posts' }) });
   return fetch(`http://127.0.0.1:${open.port}${path}`, { headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
 }
+
+describe('bridge where route', () => {
+  it('serves where the user is', async () => {
+    const reply = await get('/where', (await get('/where')).status === 401 ? open!.token : '');
+
+    expect(await reply.json()).toEqual({ mode: 'cms', collection: 'posts' });
+  });
+});
 
 describe('bridge swarm routes', () => {
   async function swarmGet(path: string) {

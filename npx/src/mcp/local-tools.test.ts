@@ -70,6 +70,14 @@ describe('local tools', () => {
     expect(asked[0].url).toBe('http://127.0.0.1:4001/session');
   });
 
+  it('feega_where returns where the user is, live', async () => {
+    const where = { mode: 'flows', frame: '/pricing', device: 'phone' };
+    const { tools, asked } = rig([shop], { 4001: where });
+
+    expect(await tools.feega_where.run({})).toEqual(where);
+    expect(asked).toEqual([{ url: 'http://127.0.0.1:4001/where', auth: 'Bearer tk-shop' }]);
+  });
+
   it('feega_changes returns the visual edits with their files', async () => {
     const change = { id: 1, at: 'src/Card.svelte:4:2', prop: 'padding', value: '16px', scope: 'element', files: ['src/Card.svelte'], time: 3 };
     const { tools } = rig([shop], { 4001: { changes: [change] } });

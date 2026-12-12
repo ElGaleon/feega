@@ -63,7 +63,8 @@ function setup(team: AgentDef[] = TEAM) {
     alerts: { raise: async (alert) => void raised.push(alert), clear: () => undefined },
     images: imageStore({ dir: join(root, 'images'), maxBytes: IMAGE_CAP_BYTES }),
     mcp: () => [],
-    agents: async () => members
+    agents: async () => members,
+    view: () => null
   });
   writeFileSync(join(root, 'a.txt'), 'x');
   const rows = (): ChatRow[] => sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1) ?? [];
