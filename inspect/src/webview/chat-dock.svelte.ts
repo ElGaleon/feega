@@ -4,9 +4,9 @@ import { openAgent } from './agent-open';
 import { chatState, claimNext, forget, type ChatState } from './ai-state.svelte';
 import { MAX_COLUMNS, closeColumn, openColumn } from './chat-columns';
 
-export type DockDeps = { tohost: (message: HostMessage) => void; chats: () => ChatRow[]; cap?: () => number };
+export type DockDeps = { tohost: (message: HostMessage) => void; chats: () => ChatRow[]; cap?: () => number; changed?: () => void };
 
-export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS }: DockDeps) {
+export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS, changed = () => undefined }: DockDeps) {
   let slugs = $state<string[]>([]);
   let focus = $state<string | null>(null);
   const stores = new Map<string, ChatState>();
@@ -35,12 +35,14 @@ export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS }: DockDeps) {
     }
     slugs = next.slugs;
     focus = next.focus;
+    changed();
   }
 
   function close(slug: string) {
     release(slug);
     slugs = closeColumn(slugs, slug);
     focus = slugs.includes(focus ?? '') ? focus : (slugs.at(-1) ?? null);
+    changed();
   }
 
   function fresh(def: AgentDef) {
@@ -52,15 +54,20 @@ export function chatDock({ tohost, chats, cap = () => MAX_COLUMNS }: DockDeps) {
   }
 
   function trim() {
+    if (slugs.length <= cap()) {
+      return;
+    }
     slugs.slice(0, Math.max(0, slugs.length - cap())).forEach(release);
     slugs = slugs.slice(-cap());
     focus = slugs.includes(focus ?? '') ? focus : (slugs.at(-1) ?? null);
+    changed();
   }
 
   function clear() {
     [...slugs].forEach(release);
     slugs = [];
     focus = null;
+    changed();
   }
 
   return {

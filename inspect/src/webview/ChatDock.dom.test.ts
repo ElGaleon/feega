@@ -87,7 +87,8 @@ describe('the chat dock', () => {
 
 describe('the dock state', () => {
   const sent: HostMessage[] = [];
-  const dock = chatDock({ tohost: (message) => void sent.push(message), chats: () => [] });
+  let changes = 0;
+  const dock = chatDock({ tohost: (message) => void sent.push(message), chats: () => [], changed: () => void changes++ });
   const [polisher, reviewer, third, fourth] = [DEFAULT_AGENTS[1], DEFAULT_AGENTS[0], { ...DEFAULT_AGENTS[0], slug: 'third' }, { ...DEFAULT_AGENTS[0], slug: 'fourth' }];
 
   it('opens a column per agent and focuses a re-click instead of duplicating it', () => {
@@ -119,5 +120,13 @@ describe('the dock state', () => {
 
     dock.clear();
     expect(dock.slugs).toEqual([]);
+  });
+
+  it('tells the app each time the set of columns changes, so it can be saved', () => {
+    const before = changes;
+    dock.show(polisher);
+    dock.close(polisher.slug);
+
+    expect(changes).toBe(before + 2);
   });
 });
