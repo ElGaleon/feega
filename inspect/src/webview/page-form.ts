@@ -56,8 +56,14 @@ export function formItems(outline: OutlineItem[], probes: Record<string, Probe>)
   const items: FormItem[] = [];
   let section = UNTITLED;
 
+  const seen = new Set<string>();
+
   for (const each of outline) {
     const found = probes[outlineKey(each)];
+    if (seen.has(outlineKey(each))) {
+      continue;
+    }
+    seen.add(outlineKey(each));
     section = each.kind === OutlineKind.Heading ? (found?.text ?? each.label) : section;
     if (!found || !FIELD.has(found.editability) || (found.text !== undefined && found.text.replace(ENTITY, '').trim() === '')) {
       continue;
