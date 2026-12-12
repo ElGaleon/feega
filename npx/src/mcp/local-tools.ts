@@ -70,6 +70,11 @@ export function localTools({ registry, send, cwd, git, cloud }: LocalDeps): Reco
       input: { project: PROJECT },
       run: async (input: Ask) => ({ context: (await answer('/context', wantOf(input))).context })
     },
+    feega_where: {
+      description: 'Where the user is in the running Feega editor, live: the mode (design, design-system, flows, cms, personas, changes) and what that mode has open, such as the page, the CMS collection and entry, the Flows frame and device, or the selected persona. Call it mid-task to check the user has not moved. Needs Feega open in this project; no sign-in.',
+      input: { project: PROJECT },
+      run: (input: Ask) => answer('/where', wantOf(input))
+    },
     feega_changes: {
       description: 'The visual edits made in the running Feega editor this session: property, value, scope and the source files each one touched. Needs Feega open in this project; no sign-in.',
       input: { project: PROJECT },

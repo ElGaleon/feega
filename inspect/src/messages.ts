@@ -293,6 +293,8 @@ export enum OpensIn {
   Webview = 'webview'
 }
 
+export type ViewContext = Record<string, string>;
+
 export enum ToHost {
   AgentPause = 'agent-pause',
   AgentUndo = 'agent-undo',
@@ -457,6 +459,7 @@ export enum ToHost {
   AgentDefRemove = 'agent-def-remove',
   AiStart = 'ai-start',
   AiSend = 'ai-send',
+  Where = 'where',
   AiPickImage = 'ai-pick-image',
   AiImageGet = 'ai-image-get',
   AiCancel = 'ai-cancel',
@@ -915,6 +918,7 @@ export type HostMessage =
   | { kind: ToHost.AgentDefSave; agent: AgentDef }
   | { kind: ToHost.AgentDefRemove; slug: string }
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
+  | { kind: ToHost.Where; where: ViewContext }
   | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[] }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }

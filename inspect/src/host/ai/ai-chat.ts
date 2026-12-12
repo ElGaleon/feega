@@ -39,6 +39,7 @@ export type AiChatDeps = {
   open: OpenAgent;
   confirm: (question: string, yes: string) => Promise<boolean>;
   where: () => string;
+  view: () => string | null;
   adapters: Adapters;
   post: (message: ViewMessage) => unknown;
   write: (path: string, content: string, agent: string) => Promise<unknown>;
@@ -298,7 +299,7 @@ export function aiChat(deps: AiChatDeps) {
       state(chat);
       return;
     }
-    const prompted = withRole(record.role, record.items, context ? `${context}\n${deps.where()}\n\n${text}` : text);
+    const prompted = withRole(record.role, record.items, [context ? `${context}\n${deps.where()}` : null, deps.view(), text].filter((part) => part !== null).join('\n\n'));
     record.items = said(record.items, text, context, refs);
     record.title ||= titleOf(text);
     record.updatedAt = deps.now();

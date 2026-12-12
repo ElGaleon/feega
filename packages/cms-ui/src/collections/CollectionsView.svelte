@@ -6,9 +6,9 @@
   import type { CollectionsPort } from './port';
   import { ORDER_LABEL, Order, entriesIn, firstLocale, shown } from './model';
 
-  type Props = { port: CollectionsPort; collection: CollectionView; previewBase: string | null };
+  type Props = { port: CollectionsPort; collection: CollectionView; previewBase: string | null; onopen?: (title: string | null) => void };
 
-  let { port, collection, previewBase }: Props = $props();
+  let { port, collection, previewBase, onopen = () => undefined }: Props = $props();
 
   let query = $state('');
   let order = $state<Order>(Order.Newest);
@@ -22,6 +22,12 @@
   const inLocale = $derived(entriesIn(collection, collection.entries, locale));
   const list = $derived(shown(inLocale, query, order));
   const entry = $derived(collection.entries.find((one) => one.path === opened) ?? null);
+
+  $effect(() => {
+    onopen(opened ? (entry?.title || opened) : null);
+
+    return () => onopen(null);
+  });
   const drafts = $derived(inLocale.filter((one) => one.draft === true).length);
 
   async function make() {

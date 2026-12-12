@@ -14,8 +14,24 @@
 
   let { cloud = null, onundo = () => undefined, def, pinned, settings = $bindable(), onsave, onremove, onpin, onclose, context, tohost, capture, onconnect }: Props = $props();
 
+  let history = $state(false);
+
+  $effect(() => {
+    if (history) {
+      settings = false;
+    }
+  });
+
   function keydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && !pinned) {
+    if (event.key !== 'Escape' || event.defaultPrevented) {
+      return;
+    }
+    if (settings || history) {
+      settings = false;
+      history = false;
+      return;
+    }
+    if (!pinned) {
       onclose();
     }
   }
@@ -25,7 +41,7 @@
 
 {#if !pinned}<button type="button" class="scrim" aria-label="Close agent chat" data-testid="overlay-scrim" onclick={onclose}></button>{/if}
 <section class="overlay" class:pinned data-testid="agent-overlay" aria-label={def ? `${def.name} chat` : 'Agent chat'}>
-  <AiPanel title={def?.name ?? 'All chats'} seed={def?.slug} slug={def ? def.slug : null} panelOpen={settings && def !== null} {context} {tohost} {capture} {onconnect}>
+  <AiPanel title={def?.name ?? 'All chats'} seed={def?.slug} slug={def ? def.slug : null} panelOpen={settings && def !== null} bind:historyOpen={history} onpanelclose={() => (settings = false)} onprovider={(provider) => def && onsave({ ...def, provider })} {context} {tohost} {capture} {onconnect}>
     {#snippet extra()}
       {#if cloud}<CloudSteps agent={cloud} {onundo} />{/if}
     {/snippet}
