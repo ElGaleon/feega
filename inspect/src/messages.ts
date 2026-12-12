@@ -458,6 +458,7 @@ export enum ToHost {
   AgentDefSave = 'agent-def-save',
   AgentDefRemove = 'agent-def-remove',
   AiStart = 'ai-start',
+  AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
   Where = 'where',
   AiPickImage = 'ai-pick-image',
@@ -932,6 +933,7 @@ export type HostMessage =
   | { kind: ToHost.AgentDefSave; agent: AgentDef }
   | { kind: ToHost.AgentDefRemove; slug: string }
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
+  | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
   | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string }
   | { kind: ToHost.AiPickImage }

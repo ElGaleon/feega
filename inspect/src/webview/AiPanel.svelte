@@ -56,7 +56,8 @@
   const ROW_SHEETS: Record<MenuRowId, Sheet> = { [MenuRowId.Approvals]: Sheet.Approvals, [MenuRowId.Mode]: Sheet.Mode, [MenuRowId.Agent]: Sheet.Agent };
   const ROW_ICONS = { [MenuRowId.Approvals]: ShieldCheck, [MenuRowId.Mode]: ListChecks, [MenuRowId.Agent]: Bot };
 
-  const PER_CHAT = new Set<ToHost>([ToHost.AiSend, ToHost.AiCancel, ToHost.AiAnswer, ToHost.AiMode, ToHost.AiConfig, ToHost.AiRetry]);
+  const PER_CHAT = new Set<ToHost>([ToHost.AiSend, ToHost.AiCancel, ToHost.AiAnswer, ToHost.AiMode, ToHost.AiConfig, ToHost.AiRetry, ToHost.AiSwitch]);
+  const PICKER_LOGO_PX = 18;
   const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen]);
 
   let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, store = ai, actions, context, tohost: host, capture, onconnect = () => undefined }: Props = $props();
@@ -163,6 +164,10 @@
       return;
     }
     onprovider?.(id);
+    if (store.items.length) {
+      tohost({ kind: ToHost.AiSwitch, agent: id as never });
+      return;
+    }
     tohost({ kind: ToHost.AiStart, agent: id as never, slug: slug ?? undefined });
   }
 
@@ -404,7 +409,7 @@
         <Popover.Content class="agent-menu" align="start" sideOffset={4} data-testid="ai-agent-menu">
           {#each available as agent (agent.id)}
             <button type="button" class="agent-option" data-testid="ai-agent-option" data-agent={agent.id} onclick={() => pick(agent.id)}>
-              <AgentAvatar seed={agent.id} provider={agent.id} label={agent.label} size={22} />
+              {@render glyph(agent.id, agent.label, PICKER_LOGO_PX)}
               <span class="agent-name">{agent.label}</span>
               {#if agent.id === store.agent}<Check size={12} />{/if}
               <span class="dot {agent.id === store.agent ? status.dot : 'green'}"></span>
@@ -415,7 +420,7 @@
             <p class="menu-label">Not installed ({missing.length})</p>
             {#each missing as agent (agent.id)}
               <div class="agent-option off" data-testid="ai-agent-missing">
-                {@render glyph(agent.id, agent.label, 14)}
+                {@render glyph(agent.id, agent.label, PICKER_LOGO_PX)}
                 <span class="agent-name">{agent.label}</span>
                 <code class="install" title={agent.install}>Install</code>
               </div>

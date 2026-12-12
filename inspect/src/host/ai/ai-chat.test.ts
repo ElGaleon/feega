@@ -100,6 +100,30 @@ const done = (t: ReturnType<typeof setup>, count: number) => eventually(() => t.
 
 let viewShown: string | null = null;
 
+describe('switching the provider mid-chat', () => {
+  it('keeps the chat, marks the switch and hands the new provider the earlier conversation', async () => {
+    const t = setup();
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('make the title shorter', null);
+    await done(t, 1);
+    const chatId = t.rows()[0]!.id;
+
+    await t.chat.switchAgent(AcpId.Grok);
+    await t.chat.send('echo', null);
+    await done(t, 2);
+
+    expect(t.rows()).toHaveLength(1);
+    expect(t.rows()[0]).toMatchObject({ id: chatId, agent: AcpId.Grok });
+    const items = t.snapshot()!.items;
+    expect(items.some((i) => i.kind === ItemKind.User && i.text === 'make the title shorter')).toBe(true);
+    expect(items.flatMap((i) => (i.kind === ItemKind.Note ? [i.text] : []))).toEqual(['Switched to Grok Build']);
+    const reply = t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+    expect(reply).toContain('make the title shorter');
+    expect(t.launched.at(-1)?.command).toBe('grok');
+    t.chat.close();
+  });
+});
+
 describe('the context the agent receives', () => {
   it('attaches the view on every send, even with nothing selected', async () => {
     const t = setup();
