@@ -5,7 +5,7 @@ import { personasStore } from '../../../inspect/src/host/personas-store';
 import { listRoutes } from '../../../inspect/src/host/project-routes';
 import { reviewsStore } from '../../../inspect/src/host/reviews-store';
 import { briefOf } from '../../../inspect/src/personas/mapping';
-import { Device, slugOf, type BuyerPersona } from '../../../inspect/src/personas/persona';
+import { Device, PERSONAS_DIR, slugOf, type BuyerPersona } from '../../../inspect/src/personas/persona';
 import { ReviewStatus } from '../../../inspect/src/personas/reviews';
 import { Severity } from '../../../inspect/src/webview/swarm-scenario';
 import { Shots } from './shots';
@@ -41,14 +41,18 @@ const readText = async (file: string) => (await readFile(file, 'utf8').catch(() 
 const unknownPersona = (slug: string, known: BuyerPersona[]) => new Error(`No persona ${slug}. Saved personas: ${known.map((p) => p.slug).join(', ') || 'none'}. Ask the user, or draft some with feega_personas_suggest.`);
 
 export function personaTools(answer: Answer, cwd: string): Record<string, Tool> {
-  const rootOf = (project?: string) => project ?? cwd;
+  async function rootOf(project?: string): Promise<string> {
+    const reply = await answer('/root', { project }).catch(() => ({}) as Record<string, unknown>);
+
+    return typeof reply.root === 'string' && reply.root !== '' ? reply.root : (project ?? cwd);
+  }
 
   return {
     feega_personas_suggest: {
       description: 'The material to draft buyer personas from: the README, the copy of the home page and the route list of this project, plus the personas already saved. Draft 3 or 4 personas from it and save them with feega_personas_write. Reads the project folder; no editor needed.',
       input: { project: PROJECT },
       run: async ({ project }: { project?: string }) => {
-        const root = rootOf(project);
+        const root = await rootOf(project);
         const routes = await listRoutes(root).catch(() => []);
         const home = routes.find((page) => page.route === HOME);
 
@@ -65,17 +69,18 @@ export function personaTools(answer: Answer, cwd: string): Record<string, Tool> 
       description: 'Save buyer personas as markdown files in .feega/personas of the project, shared through git. A persona with the same name is replaced. The Feega editor shows them in the Personas screen at once.',
       input: { project: PROJECT, personas: z.array(PERSONA).min(1).max(12) },
       run: async ({ project, personas }: { project?: string; personas: Omit<BuyerPersona, 'slug' | 'notes'>[] & { notes?: string }[] }) => {
-        const store = personasStore(rootOf(project));
+        const root = await rootOf(project);
+        const store = personasStore(root);
         const saved = await Promise.all(personas.map((persona) => store.save({ ...(persona as Omit<BuyerPersona, 'slug' | 'notes'>), notes: persona.notes ?? '', slug: slugOf(persona.name) })));
 
-        return { saved: saved.map((persona) => persona.slug) };
+        return { saved: saved.map((persona) => persona.slug), folder: join(root, PERSONAS_DIR), message: `Saved ${saved.length} personas in ${join(root, PERSONAS_DIR)}, the folder of the open editor.` };
       }
     },
     feega_review_screen: {
       description: `Review one screen as a saved persona. Returns feega_look (screenshot and outline) at the persona device, the persona profile, and the notes already open for this persona on this page. ${REVIEW_INSTRUCTIONS} Needs Feega open in this project and at least one saved persona.`,
       input: { project: PROJECT, route: z.string().describe('Route of the page, like /pricing'), persona: z.string().describe('Persona slug from .feega/personas'), device: z.nativeEnum(Device).optional().describe('Default: the device of the persona') },
       run: async ({ project, route, persona, device }: { project?: string; route: string; persona: string; device?: Device }) => {
-        const root = rootOf(project);
+        const root = await rootOf(project);
         const known = await personasStore(root).list();
         const found = known.find((one) => one.slug === persona);
         if (!found) {
@@ -105,7 +110,7 @@ export function personaTools(answer: Answer, cwd: string): Record<string, Tool> 
         status: z.nativeEnum(ReviewStatus).optional()
       },
       run: async ({ project, id, route, persona, selector, source, text, severity, status }: Record<string, any>) => {
-        const store = reviewsStore(rootOf(project));
+        const store = reviewsStore(await rootOf(project));
         if (id) {
           const patch = Object.fromEntries(Object.entries({ text, severity, status }).filter(([, value]) => value !== undefined));
           const next = await store.update(id, patch);

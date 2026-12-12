@@ -954,6 +954,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   const designLoop = sessionLoop({ root: () => root, appUrl: () => running?.url ?? null, variants: () => pageVariantsNow.view(), pages: routesNow });
   const published = platform
     .localBridge?.(workspace, {
+      root: () => root,
       selection: () => agentContext,
       where: () => viewNow,
       changes: () => edits.history(),

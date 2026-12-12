@@ -19,7 +19,7 @@ const mia: BuyerPersona = { slug: '', name: 'Mia', role: 'Designer', companyType
 
 function rig(look: Record<string, unknown> = { png: 'UE5H', look: { elements: ['h1 "Pricing"'] } }) {
   const asked: string[] = [];
-  const tools = personaTools(async (path) => (asked.push(path), look), root);
+  const tools = personaTools(async (path) => (path === '/root' ? {} : (asked.push(path), look)), root);
 
   return { asked, tools };
 }
@@ -57,8 +57,32 @@ describe('feega_personas_write', () => {
 
     const out = await rig().tools.feega_personas_write.run({ personas: [fields, { ...fields, name: 'Leo K' }] });
 
-    expect(out).toEqual({ saved: ['mia', 'leo-k'] });
+    expect(out).toMatchObject({ saved: ['mia', 'leo-k'] });
     expect((await personasStore(root).list()).map((p) => p.slug)).toEqual(['leo-k', 'mia']);
+  });
+});
+
+describe('the root of the personas', () => {
+  it('writes where the editor reads, even when the agent runs in a subfolder', async () => {
+    const editorRoot = join(root, 'landing');
+    mkdirSync(editorRoot);
+    const tools = personaTools(async (path) => (path === '/root' ? { root: editorRoot } : {}), join(root, 'elsewhere'));
+    const { slug: _slug, ...fields } = mia;
+
+    const out = (await tools.feega_personas_write.run({ personas: [fields] })) as Record<string, unknown>;
+
+    expect((await personasStore(editorRoot).list()).map((p) => p.slug)).toEqual(['mia']);
+    expect(out.folder).toBe(join(editorRoot, '.feega/personas'));
+  });
+
+  it('falls back to the folder of the agent when no editor answers', async () => {
+    const tools = personaTools(async () => { throw new Error('No Feega editor is running.'); }, root);
+    const { slug: _slug, ...fields } = mia;
+
+    const out = (await tools.feega_personas_write.run({ personas: [fields] })) as Record<string, unknown>;
+
+    expect(out.folder).toBe(join(root, '.feega/personas'));
+    expect((await personasStore(root).list()).map((p) => p.slug)).toEqual(['mia']);
   });
 });
 

@@ -20,7 +20,7 @@ const NO_SWARM = 'Feega is not running a swarm test. Click Test with agents in t
 
 export type SwarmState = { next: () => Promise<NextReply>; act: (persona: string, action: NonNullable<ReturnType<typeof parseAction>>) => ActReply; command: (cmd: Cmd) => Promise<CmdReply> };
 
-export type BridgeState = { selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState; team?: TeamState };
+export type BridgeState = { root?: () => string; selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState; team?: TeamState };
 
 export type Bridge = { host: string; port: number; token: string; close: () => Promise<void> };
 
@@ -45,6 +45,7 @@ export async function startBridge(state: BridgeState): Promise<Bridge> {
   const token = randomBytes(TOKEN_BYTES).toString('hex');
   const routes: Record<string, (query: URLSearchParams, body: unknown) => unknown> = {
     '/selection': () => ({ context: state.selection() }),
+    '/root': () => ({ root: state.root?.() ?? null }),
     '/where': () => state.where?.() ?? { mode: null },
     '/changes': () => ({ changes: state.changes() }),
     '/screenshot': async (query) => ({ png: await state.screenshot(query.get('selection') === '1') }),

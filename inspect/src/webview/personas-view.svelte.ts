@@ -1,4 +1,4 @@
-import { avatarSeedOf, blankPersona, duplicateOf, type BuyerPersona } from '../personas/persona';
+import { avatarSeedOf, blankPersona, duplicateOf, type BuyerPersona, type UnreadablePersona } from '../personas/persona';
 import { animalBook } from './animal-book.svelte';
 import type { ReviewNote } from '../personas/reviews';
 import type { ReviewPatch } from '../host/reviews-store';
@@ -9,6 +9,7 @@ const NO_ACTIONS: PersonasActions = { save: () => undefined, remove: () => undef
 
 export function personasView() {
   let personas = $state.raw<BuyerPersona[]>([]);
+  let unreadable = $state.raw<UnreadablePersona[]>([]);
   let notes = $state.raw<ReviewNote[]>([]);
   let actions = NO_ACTIONS;
 
@@ -16,12 +17,15 @@ export function personasView() {
     get personas() {
       return personas;
     },
+    get unreadable() {
+      return unreadable;
+    },
     get notes() {
       return notes;
     },
     show: () => actions.reveal(),
     connect: (next: PersonasActions) => (actions = next),
-    listed: (list: BuyerPersona[]) => (animalBook.assign(list.map(avatarSeedOf)), (personas = list)),
+    listed: (list: BuyerPersona[], skipped: UnreadablePersona[] = []) => (animalBook.assign(list.map(avatarSeedOf)), (unreadable = skipped), (personas = list)),
     noted: (list: ReviewNote[]) => (notes = list),
     save: (persona: BuyerPersona) => actions.save(persona),
     remove: (slug: string) => actions.remove(slug),
