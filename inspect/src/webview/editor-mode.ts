@@ -46,15 +46,28 @@ export enum RightPanel {
   None = 'none'
 }
 
-type ModeSpec = { label: string; icon: RailIcon; left: LeftPanel; right: RightPanel; tabs: Tab[]; shortcut?: string; released: boolean };
+export enum Centre {
+  Page = 'page',
+  Cms = 'cms',
+  DesignSystem = 'design-system',
+  Personas = 'personas'
+}
+
+export enum ViewRole {
+  Main = 'main',
+  Preview = 'preview',
+  Hidden = 'hidden'
+}
+
+type ModeSpec = { label: string; icon: RailIcon; left: LeftPanel; centre: Centre; view: ViewRole; right: RightPanel; rightAside: boolean; tabs: Tab[]; shortcut?: string; released: boolean };
 
 export const MODES: Record<SwitchMode, ModeSpec> = {
-  [SwitchMode.Design]: { label: 'Design', icon: RailIcon.Design, left: LeftPanel.Editor, right: RightPanel.Style, tabs: [Tab.Properties], released: true },
-  [SwitchMode.DesignSystem]: { label: 'Design system', icon: RailIcon.DesignSystem, left: LeftPanel.None, right: RightPanel.None, tabs: [], released: true },
-  [SwitchMode.Flows]: { label: 'Flows', icon: RailIcon.Flows, left: LeftPanel.Flows, right: RightPanel.None, tabs: [], shortcut: 'G', released: true },
-  [SwitchMode.Cms]: { label: 'CMS', icon: RailIcon.Cms, left: LeftPanel.Collections, right: RightPanel.Preview, tabs: [], released: true },
-  [SwitchMode.Personas]: { label: 'Personas', icon: RailIcon.Personas, left: LeftPanel.None, right: RightPanel.None, tabs: [], released: true },
-  [SwitchMode.Changes]: { label: 'Changes', icon: RailIcon.Changes, left: LeftPanel.Changes, right: RightPanel.Style, tabs: [Tab.Properties], released: true }
+  [SwitchMode.Design]: { label: 'Design', icon: RailIcon.Design, left: LeftPanel.Editor, centre: Centre.Page, view: ViewRole.Main, right: RightPanel.Style, rightAside: true, tabs: [Tab.Properties], released: true },
+  [SwitchMode.DesignSystem]: { label: 'Design system', icon: RailIcon.DesignSystem, left: LeftPanel.None, centre: Centre.DesignSystem, view: ViewRole.Hidden, right: RightPanel.None, rightAside: false, tabs: [], released: true },
+  [SwitchMode.Flows]: { label: 'Flows', icon: RailIcon.Flows, left: LeftPanel.Flows, centre: Centre.Page, view: ViewRole.Main, right: RightPanel.None, rightAside: true, tabs: [], shortcut: 'G', released: true },
+  [SwitchMode.Cms]: { label: 'CMS', icon: RailIcon.Cms, left: LeftPanel.Collections, centre: Centre.Cms, view: ViewRole.Preview, right: RightPanel.Preview, rightAside: false, tabs: [], released: true },
+  [SwitchMode.Personas]: { label: 'Personas', icon: RailIcon.Personas, left: LeftPanel.None, centre: Centre.Personas, view: ViewRole.Hidden, right: RightPanel.None, rightAside: false, tabs: [], released: true },
+  [SwitchMode.Changes]: { label: 'Changes', icon: RailIcon.Changes, left: LeftPanel.Changes, centre: Centre.Page, view: ViewRole.Main, right: RightPanel.Style, rightAside: true, tabs: [Tab.Properties], released: true }
 };
 
 export const SWITCH_LABEL: Record<SwitchMode, string> = Object.fromEntries(Object.entries(MODES).map(([mode, spec]) => [mode, spec.label])) as Record<SwitchMode, string>;
