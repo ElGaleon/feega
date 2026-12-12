@@ -101,7 +101,7 @@
   import ModeRail from './ModeRail.svelte';
   import RailTip from './RailTip.svelte';
   import PersonasScreen from './PersonasScreen.svelte';
-  import { DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, RightPanel, SwitchMode, editorModeOf, switchOf, tabsOfSwitch, modeOn, panelsOf } from './editor-mode';
+  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
   import { nextKindAfter, type BlockKind } from '../host/content/blocks';
   import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
@@ -616,7 +616,7 @@
   let contentAdded = false;
   let probeId = 0;
   const probes = new Map<number, (probe: Probe) => void>();
-  const shows = (t: Tab) => tabsOfSwitch(editorMode, shown === ViewKind.PagesCanvas).includes(t);
+  const shows = (t: Tab) => tabsOfSwitch(editorMode).includes(t);
   let runsSaved = swarmDock.recorded;
   $effect(() => {
     if (swarmDock.recorded === runsSaved) {
@@ -660,7 +660,7 @@
   let changes = $state<ChangeRow[]>([]);
   $effect(() => {
     changes.length;
-    if (dsOn) {
+    if (row.centre === Centre.DesignSystem) {
       toHost({ kind: ToHost.DesignRead });
     }
   });
@@ -736,12 +736,17 @@
   const role = $derived(roleOfVisitor(account.visitor?.role));
   const look = $derived(looksOf(editorMode, role));
   const hides = (part: Part) => look.hidden.includes(part);
-  const cms = $derived(modeOn(SwitchMode.Cms, editorMode, shown === ViewKind.PagesCanvas));
-  const changesOn = $derived(modeOn(SwitchMode.Changes, editorMode, shown === ViewKind.PagesCanvas));
-  const dsOn = $derived(modeOn(SwitchMode.DesignSystem, editorMode, shown === ViewKind.PagesCanvas));
-  const personasOn = $derived(modeOn(SwitchMode.Personas, editorMode, shown === ViewKind.PagesCanvas));
+  const active = $derived(switchOf(editorMode));
+  const row = $derived(MODES[active]);
+  const cms = $derived(active === SwitchMode.Cms);
   const railBadges = $derived({ ...(changes.length ? { [SwitchMode.Changes]: String(changes.length) } : {}) });
-  const panels = $derived(panelsOf(editorMode, shown === ViewKind.PagesCanvas));
+  const LEFT_COLUMN: Record<LeftPanel, () => number> = {
+    [LeftPanel.Collections]: () => (cmsLeftClosed ? 0 : CMS_LEFT_PX),
+    [LeftPanel.Editor]: () => (bare && !beside ? 0 : leftPx),
+    [LeftPanel.Flows]: () => (bare && !beside ? 0 : leftPx),
+    [LeftPanel.Changes]: () => (bare && !beside ? 0 : leftPx),
+    [LeftPanel.None]: () => 0
+  };
   const RIGHT_COLUMN: Record<RightPanel, () => number> = {
     [RightPanel.Style]: () => (bare && !beside ? 0 : barPx),
     [RightPanel.Preview]: () => previewPx,
@@ -752,7 +757,7 @@
   const docked = $derived(agentFocus.overlay && agentFocus.pinned);
   const RESULTS_PX = 380;
   const resultsOn = $derived(swarmDock.panel && shown === ViewKind.PagesCanvas);
-  const rightPx = $derived(resultsOn ? RESULTS_PX : RIGHT_COLUMN[panels.right]());
+  const rightPx = $derived(resultsOn ? RESULTS_PX : RIGHT_COLUMN[row.right]());
   const overlayDef = $derived(roster.defs.find((def) => def.slug === agentFocus.slug) ?? null);
   const pendingItem = $derived(ai.items.at(-1));
   const needsReply = $derived(pendingItem?.kind === ItemKind.Permission && pendingItem.answer === undefined ? (ai.chats.find((chat) => chat.id === ai.chat)?.slug ?? null) : null);
@@ -1951,17 +1956,9 @@
     agentFocus.overlay = false;
     modeSwitching = true;
     requestAnimationFrame(() => requestAnimationFrame(() => (modeSwitching = false)));
-    if (next === SwitchMode.Flows) {
-      showView(ViewKind.PagesCanvas);
-      return;
-    }
-    const wanted = EDITOR_OF[next];
-    if (!wanted) {
-      return;
-    }
-    showView(ViewKind.Editor);
-    if (wanted !== editorMode) {
-      setEditorMode(wanted);
+    showView(MODES[next].lands);
+    if (EDITOR_OF[next] !== editorMode) {
+      setEditorMode(EDITOR_OF[next]);
     }
   }
 
@@ -2782,6 +2779,9 @@
 
   const CANVAS_VIEW: Record<CanvasKind, ViewKind> = { [CanvasKind.Pages]: ViewKind.PagesCanvas, [CanvasKind.Components]: ViewKind.ComponentsCanvas };
   const shown = $derived(canvasShown ? CANVAS_VIEW[canvasShown] : focus && viewing === View.Focus ? ViewKind.Focus : ViewKind.Editor);
+  $effect.pre(() => {
+    editorMode = modeAfterView(shown, editorMode);
+  });
   const bare = $derived(chromeOf(shown) === Chrome.Bare);
   const beside = $derived(besideOf(shown));
   const viewTabs = $derived(tabsOf({ focus: focus?.name ?? null, components: componentsOpen }, shown));
@@ -3162,7 +3162,7 @@
 {/snippet}
 
 <div class="shell" class:phone style={`--row: ${rowPx}px`}>
-<ModeRail mode={switchOf(editorMode, shown === ViewKind.PagesCanvas)} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} badges={railBadges}>
+<ModeRail mode={active} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} badges={railBadges}>
   {#snippet agents()}
   <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} />
   {/snippet}
@@ -3170,7 +3170,7 @@
   <RailTip label="Feega menu: settings and account"><FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : sandboxCloudOf({ cloudProject: share?.cloudProject, visitorRole: account.visitor?.role })} oncloud={(action) => (!inCloud && action === CloudAction.EnvVars && share?.cloudProject ? window.open(envPageUrlOf(share.cloudProject), '_blank', 'noopener') : toHost({ kind: ToHost.CloudAction, action }))} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} /></RailTip>
   {/snippet}
 </ModeRail>
-<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${docked ? PANEL_PX + PANEL_GAP_PX : cms ? (cmsLeftClosed ? 0 : CMS_LEFT_PX) : (bare && !beside) || panels.left === LeftPanel.None ? 0 : leftPx}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:beside class:flows={shown === ViewKind.PagesCanvas} class:cms class:personas={personasOn || dsOn} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
+<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${docked ? PANEL_PX + PANEL_GAP_PX : LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <SideToggle side={Side.Left} on={cms ? !cmsLeftClosed : !leftClosed} title={cms ? 'Collections' : 'Layers (⇧⌘\\)'} label="Toggle sidebar" testid="left-toggle" onclick={() => ((cms ? (cmsLeftClosed = !cmsLeftClosed) : (leftClosed = !leftClosed)), savePrefs())} />
@@ -3211,18 +3211,18 @@
     <ShareMenu bind:anchor={shareAnchor} items={shareItems} onpick={(item) => SHARE_ACTION[item]()} />
     {#if canShare(account)}<SharePopover bind:this={shareMenu} {...sharePopover} anchor={shareAnchor} />{/if}
     {#if !account.visitor}<HandoffMenu bind:this={handoffPopover} anchor={shareAnchor} menu={handoffMenu} onshow={() => toHost({ kind: ToHost.HandoffFacts })} onsignin={() => toHost({ kind: ToHost.SignIn })} oninvite={(handoff) => { inviteRequest = { site: handoff.site, emails: parseEmails(handoff.emails).valid, uploadKeys: handoff.uploadKeys }; inviteOpen = true; }} onstudio={() => handoffFacts?.studio && external.link(handoffFacts.studio)} onagent={askAgentToHandoff} ondocs={(url) => external.link(url)} />{/if}
-    {#if panels.right !== RightPanel.None}<SideToggle side={Side.Right} on={cms ? showPreview : !barClosed} disabled={cms && !canTogglePreview(cmsAt)} title={cms ? 'Preview' : 'Sidebar (⌘\\)'} testid="bar-toggle" onclick={() => (cms ? ((previewChoice = togglePreview(cmsAt, previewChoice)), savePrefs()) : toggleBar())} />{/if}
+    {#if row.right !== RightPanel.None}<SideToggle side={Side.Right} on={cms ? showPreview : !barClosed} disabled={cms && !canTogglePreview(cmsAt)} title={cms ? 'Preview' : 'Sidebar (⌘\\)'} testid="bar-toggle" onclick={() => (cms ? ((previewChoice = togglePreview(cmsAt, previewChoice)), savePrefs()) : toggleBar())} />{/if}
     </div>
   </header>
   <aside class="left" class:closed={cms ? cmsLeftClosed : leftClosed} class:covered={docked}>
-    {#if cms}
+    {#if row.left === LeftPanel.Collections}
       <CollectionsBar pages={contentPages} views={dataViews} dots={pageDotsNow} selection={cmsAt} sets={collectionSets} onset={(id) => (cmsAt = { kind: CollectionKind.Entries, id })} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
-    {:else if changesOn}
+    {:else if row.left === LeftPanel.Changes}
       <ChangesList {changes} asking={revertNeeds?.id ?? null} onselect={select} onopen={(at) => toHost({ kind: ToHost.Open, at })} ondiff={(id) => toHost({ kind: ToHost.Diff, id })} onrevert={(id) => toHost({ kind: ToHost.Revert, id })} onrevertall={() => toHost({ kind: ToHost.Revert, id: null })} onscm={() => toHost({ kind: ToHost.SourceControl })} onai={openAgents} />
-    {:else if beside}
+    {:else if row.left === LeftPanel.Flows}
       <FlowsSidebar flows={flows.state.flows} rows={pages} marks={flowMarks} onfocus={(focus) => (landing = focus)} problems={siteChecks.problems(pages)} order={siteChecks.order} fileOf={(route) => pages.find((row) => row.route === route)?.file ?? null} onissue={openIssue} onfix={askAiAbout} onorder={(order) => (siteChecks.order = order)} onreset={resetFlowsLayout} />
       <AddWebPage added={flowsView.externals} offers={externalOffers} oncheck={() => toHost({ kind: ToHost.ExternalOffersList })} onadd={addExternal} onremove={removeExternal} onopen={landOnExternal} />
-    {:else}
+    {:else if row.left === LeftPanel.Editor}
     <Tabs.Root bind:value={leftTab} onValueChange={(value) => (savePrefs(), listTab(value))}>
     <div class="left-head">
     <ScrollTabs class="tab-list left-tabs">
@@ -3496,7 +3496,7 @@
       {/each}
     </Tabs.Root>
   </aside>
-  {#if cms}
+  {#if row.centre === Centre.Cms}
     <div class="cms-main" data-testid="cms-main">
       <div class="cms-bar">
         <span class="spacer"></span>
@@ -3534,14 +3534,12 @@
       {/if}
       {#if showPreview}<span class="preview-edge" role="separator" aria-orientation="vertical" aria-label="Resize preview" title="Drag to resize" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (previewSizing = { x: e.clientX, width: previewPx }))} onpointermove={(e) => previewSizing && (previewWidth = previewSizing.width - (e.clientX - previewSizing.x))} onpointerup={() => (previewSizing = null)}></span>{/if}
     </div>
-  {/if}
-  {#if dsOn}
+  {:else if row.centre === Centre.DesignSystem}
     <div class="agents-main" data-testid="design-system-main"><div class="ds-page">
       <button type="button" class="figma-import" data-testid="figma-open" onclick={openFigma}>Import from Figma</button>
       <DesignPanel items={design} {palette} theme={shownScheme ?? themeName} onedit={(edit) => toHost({ kind: ToHost.DesignApply, ...edit })} onopen={(at) => toHost({ kind: ToHost.Open, at })} onpreview={bridge.token} onsettle={bridge.settleToken} />
     </div></div>
-  {/if}
-  {#if personasOn}
+  {:else if row.centre === Centre.Personas}
     <div class="agents-main" data-testid="personas-main"><PersonasScreen onask={askAiAbout} onstart={() => (pickSwitch(SwitchMode.Flows), swarmDock.open())} /></div>
   {/if}
 </main>
@@ -3593,11 +3591,10 @@
     --canvas-top: 0px;
   }
 
-  main.cms > .right,
-  main.cms > .view,
-  main.personas > .right,
-  main.personas > .view,
-  main.personas > .left {
+  main[data-aside='off'] > .right,
+  main[data-view='preview'] > .view,
+  main[data-view='hidden'] > .view,
+  main[data-left='none'] > .left {
     display: none;
   }
 
@@ -3637,13 +3634,13 @@
     min-height: 0;
   }
 
-  main.cms.preview > .view {
+  main[data-view='preview'].preview > .view {
     display: grid;
     grid-column: 3;
     grid-row: 2;
   }
 
-  main.cms > .left {
+  main[data-left='collections'] > .left {
     grid-column: 1;
     grid-row: 2;
   }
