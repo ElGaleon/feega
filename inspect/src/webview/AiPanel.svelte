@@ -736,6 +736,7 @@
   }
 
   .titled {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -766,8 +767,17 @@
     border-bottom: 1px solid var(--ui-divider);
   }
 
-  header :global(.history) {
-    margin-left: auto;
+  header > :global(.agent-trigger[data-testid='ai-agent']) {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+
+  header :global(.agent-title),
+  header :global(.agent-name) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .chat-row {
