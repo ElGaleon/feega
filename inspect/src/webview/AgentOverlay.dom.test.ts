@@ -50,7 +50,7 @@ describe('the agent overlay', () => {
 
     expect(document.querySelectorAll('header')).toHaveLength(1);
     expect(document.querySelectorAll('[data-testid="ai-agent"]')).toHaveLength(1);
-    expect(q('overlay-provider')).not.toBeNull();
+    expect(q('overlay-provider')).toBeNull();
   });
 
   it('closes on Escape, and from the close button', () => {

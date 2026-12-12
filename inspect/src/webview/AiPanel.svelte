@@ -58,6 +58,8 @@
 
   const PER_CHAT = new Set<ToHost>([ToHost.AiSend, ToHost.AiCancel, ToHost.AiAnswer, ToHost.AiMode, ToHost.AiConfig, ToHost.AiRetry, ToHost.AiSwitch]);
   const PICKER_LOGO_PX = 18;
+  const HEADER_LOGO_PX = 16;
+  const HEADER_CHEVRON_PX = 10;
   const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen]);
 
   let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, store = ai, actions, context, tohost: host, capture, onconnect = () => undefined }: Props = $props();
@@ -388,25 +390,27 @@
 <div class="ai" data-testid="ai-panel">
   <Tooltip.Provider delayDuration={250}>
   <header>
-    {#snippet who(chevron: boolean)}
-      {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} badge={Badge.Hidden} />{/if}
-      {#if title}
-        <span class="titled"><span class="agent-title" data-testid="overlay-name">{title}</span><span class="sub"><span class="agent-name" data-testid="overlay-provider">{current ? current.label : 'Choose an agent'}</span><span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>{#if chevron}<ChevronDown size={12} />{/if}</span></span>
-      {:else}
-        <span class="agent-name">{current ? current.label : 'Choose an agent'}</span>
+    {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} badge={Badge.Hidden} />{/if}
+    <span class="agent-title" data-testid="overlay-name">{title ?? (current ? current.label : 'Choose an agent')}</span>
+    <span class="spacer"></span>
+    {#snippet picked(chevron: boolean)}
+      <span class="provider-logo">
+        {#if current}{@render glyph(current.id, current.label, HEADER_LOGO_PX)}{:else}<Bot size={HEADER_LOGO_PX} />{/if}
         <span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>
-        {#if chevron}<ChevronDown size={12} />{/if}
-      {/if}
+      </span>
+      {#if chevron}<ChevronDown size={HEADER_CHEVRON_PX} />{/if}
     {/snippet}
     {#if !switchable}
-      <div class="agent-trigger static" data-testid="ai-agent">{@render who(false)}</div>
+      <div class="agent-trigger static" data-testid="ai-agent">{@render picked(false)}</div>
     {:else}
     <Popover.Root bind:open={menu}>
-      <Popover.Trigger class="agent-trigger" data-testid="ai-agent" data-switchable="" aria-label="Switch agent">
-        {@render who(true)}
-      </Popover.Trigger>
+      <RailTip label={`${current?.label ?? 'Agent'} · change provider`} side="bottom">
+        <Popover.Trigger class="agent-trigger" data-testid="ai-agent" data-switchable="" aria-label="Change provider">
+          {@render picked(true)}
+        </Popover.Trigger>
+      </RailTip>
       <Popover.Portal>
-        <Popover.Content class="agent-menu" align="start" sideOffset={4} data-testid="ai-agent-menu">
+        <Popover.Content class="agent-menu" align="end" sideOffset={4} data-testid="ai-agent-menu">
           {#each available as agent (agent.id)}
             <button type="button" class="agent-option" data-testid="ai-agent-option" data-agent={agent.id} onclick={() => pick(agent.id)}>
               {@render glyph(agent.id, agent.label, PICKER_LOGO_PX)}
@@ -768,24 +772,25 @@
     font-size: var(--ui-text-sm);
   }
 
-  .titled {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    line-height: 1.2;
-  }
-
   .agent-title {
     font-weight: 600;
+    min-width: 0;
+    margin-left: 6px;
   }
 
-  .sub {
+  .spacer {
+    flex: 1;
+  }
+
+  .provider-logo {
+    position: relative;
     display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: var(--ui-text-xs);
-    color: var(--ui-text-3);
+  }
+
+  .provider-logo .dot {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
   }
 
   header {
@@ -800,14 +805,7 @@
     border-bottom: 1px solid var(--ui-divider);
   }
 
-  header > :global(.agent-trigger[data-testid='ai-agent']) {
-    flex: 1;
-    min-width: 0;
-    justify-content: flex-start;
-  }
-
-  header :global(.agent-title),
-  header :global(.agent-name) {
+  header :global(.agent-title) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
