@@ -264,11 +264,17 @@ export function aiChat(deps: AiChatDeps) {
       .filter((r) => r.agent === agent && Object.keys(r.chosen).length)
       .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.chosen ?? {};
 
-  async function start(agent: AcpId, role: RoleStart | null = null) {
+  function created(agent: AcpId, role: RoleStart | null): Chat {
     load();
     const now = deps.now();
     const chat: Chat = { record: { id: deps.newId(), agent, slug: role?.slug ?? null, role: role?.prompt ?? null, title: '', createdAt: now, updatedAt: now, sessionId: null, mode: null, modes: [], configs: [], chosen: { ...lastChosen(agent) }, items: [] }, live: null, busy: false, opening: true, watch: null, settling: Promise.resolve() };
     chats.set(chat.record.id, chat);
+
+    return chat;
+  }
+
+  async function start(agent: AcpId, role: RoleStart | null = null) {
+    const chat = created(agent, role);
     active = chat.record.id;
     snapshot(chat);
     if (!(await connect(chat))) {
@@ -291,6 +297,11 @@ export function aiChat(deps: AiChatDeps) {
       failed(NOT_STARTED);
       return;
     }
+
+    return sendIn(chat, text, context, images);
+  }
+
+  async function sendIn(chat: Chat, text: string, context: string | null, images: Picture[]) {
     const { record } = chat;
     const refs = await deps.images.save(images);
     const resumedFresh = !chat.live;
