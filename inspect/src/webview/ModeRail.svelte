@@ -6,7 +6,7 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Users from '@lucide/svelte/icons/users';
   import Palette from '@lucide/svelte/icons/palette';
-  import History from '@lucide/svelte/icons/history';
+  import FileDiff from '@lucide/svelte/icons/file-diff';
   import { Tooltip } from 'bits-ui';
   import RailTip from './RailTip.svelte';
   import { MODES, RailIcon, SWITCH_SHOWN, SwitchMode } from './editor-mode';
@@ -21,7 +21,7 @@
     [RailIcon.Cms]: Database,
     [RailIcon.Personas]: Users,
     [RailIcon.DesignSystem]: Palette,
-    [RailIcon.Changes]: History
+    [RailIcon.Changes]: FileDiff
   };
 </script>
 
