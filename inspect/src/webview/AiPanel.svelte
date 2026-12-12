@@ -5,6 +5,7 @@
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
   import AgentAvatar from './AgentAvatar.svelte';
+  import PeerMessage from './PeerMessage.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -430,6 +431,8 @@
           {/if}
           <p>{item.text}</p>
         </div>
+      {:else if item.kind === ItemKind.Peer}
+        <PeerMessage from={item.from} peer={item.peer} text={item.text} />
       {:else if item.kind === ItemKind.Agent}
         <div class="reply">
           <span class="reply-mark">{#if current}{@render glyph(current.id, current.label, 14)}{/if}</span>
