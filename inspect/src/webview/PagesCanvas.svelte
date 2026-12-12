@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { WhereField } from './editor-mode';
+  import { viewFacts } from './view-facts.svelte';
   import CanvasShell from './CanvasShell.svelte';
   import { replayOnFrame, shotOf } from './canvas-shot';
   import SwarmLayer from './SwarmLayer.svelte';
@@ -627,6 +629,13 @@
 
   const pageFrames = $derived(layout.frames.filter(isPage));
   const pickedFrame = $derived(selected ? (pageFrames.find((f) => f.key === selected) ?? null) : null);
+
+  $effect(() => {
+    viewFacts.set(WhereField.Frame, pickedFrame?.route ?? null);
+    viewFacts.set(WhereField.Device, pickedFrame?.size ?? null);
+
+    return () => (viewFacts.set(WhereField.Frame, null), viewFacts.set(WhereField.Device, null));
+  });
 
   $effect(() => {
     void selected;

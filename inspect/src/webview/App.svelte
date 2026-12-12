@@ -101,7 +101,9 @@
   import ModeRail from './ModeRail.svelte';
   import RailTip from './RailTip.svelte';
   import PersonasScreen from './PersonasScreen.svelte';
-  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
+  import { viewContext } from './view-context';
+  import { viewFacts } from './view-facts.svelte';
+  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
   import { nextKindAfter, type BlockKind } from '../host/content/blocks';
   import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
@@ -2908,6 +2910,11 @@
 
   let aiContext = $state<string | null>(null);
 
+  $effect(() => {
+    const facts = { [WhereField.Page]: shownRoute, [WhereField.Collection]: cmsAt.kind === CollectionKind.Entries ? cmsAt.id : cmsAt.kind, ...viewFacts.all };
+    toHost({ kind: ToHost.Where, where: viewContext(active, facts) });
+  });
+
   const shoot = (selection: boolean) => bridge.capture(selection && picked ? picked.source : null, picked?.instanceIndex);
 
   async function agentText(): Promise<string | null> {
@@ -3519,7 +3526,7 @@
           {/if}
         {:else if cmsAt.kind === CollectionKind.Entries}
           {#if openSet}
-            <CollectionsView port={mdEntries.port} collection={openSet} previewBase={url} />
+            <CollectionsView port={mdEntries.port} collection={openSet} previewBase={url} onopen={(title) => viewFacts.set(WhereField.Entry, title)} />
           {:else if !collectionsListed}
             <CollectionSkeleton shape={SkeletonShape.Rows} />
           {:else}

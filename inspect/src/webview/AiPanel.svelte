@@ -5,10 +5,10 @@
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
   import AgentAvatar from './AgentAvatar.svelte';
+  import SideCard from './SideCard.svelte';
   import MicButton from './MicButton.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import History from '@lucide/svelte/icons/history';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
@@ -41,7 +41,7 @@
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
 
-  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
+  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
 
   const COMPOSER_MAX_PX = 160;
   const INSTALL_HINTS = 2;
@@ -50,7 +50,7 @@
   const ROW_SHEETS: Record<MenuRowId, Sheet> = { [MenuRowId.Approvals]: Sheet.Approvals, [MenuRowId.Mode]: Sheet.Mode, [MenuRowId.Agent]: Sheet.Agent };
   const ROW_ICONS = { [MenuRowId.Approvals]: ShieldCheck, [MenuRowId.Mode]: ListChecks, [MenuRowId.Agent]: Bot };
 
-  let { extra, slug, panel, panelOpen = false, title, seed, actions, context, tohost, capture, onconnect = () => undefined }: Props = $props();
+  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, actions, context, tohost, capture, onconnect = () => undefined }: Props = $props();
 
   let text = $state('');
   let dropped = $state<string | null>(null);
@@ -67,7 +67,6 @@
   let plusSheet = $state(Sheet.Root);
   let chipOpen = $state(false);
   let chipSheet = $state(Sheet.Models);
-  let chatsOpen = $state(false);
   let chatQuery = $state('');
   const listed = $derived(ai.chats.filter((chat) => (slug === undefined || chat.slug === slug) && chat.title.toLowerCase().includes(chatQuery.trim().toLowerCase())));
   let renaming = $state<string | null>(null);
@@ -81,6 +80,13 @@
   const current = $derived(ai.agents.find((a) => a.id === ai.agent));
   const available = $derived(ai.agents.filter((a) => a.installed));
   const missing = $derived(ai.agents.filter((a) => !a.installed));
+  const switchable = $derived(ai.agents.length > 1 || (ai.agents.length === 1 && current === undefined));
+
+  $effect(() => {
+    if (panelOpen) {
+      chatsOpen = false;
+    }
+  });
   const status = $derived(statusOf(ai.state));
   const block = $derived(attempted ? sendBlock({ agent: ai.agent, detected: available.length, state: ai.state }) : null);
   const installHints = $derived(byPreference(missing).slice(0, INSTALL_HINTS));
@@ -123,7 +129,8 @@
     if (id === ai.agent) {
       return;
     }
-    tohost({ kind: ToHost.AiStart, agent: id as never });
+    onprovider?.(id);
+    tohost({ kind: ToHost.AiStart, agent: id as never, slug: slug ?? undefined });
   }
 
   function newChat() {
@@ -314,7 +321,6 @@
 {#snippet historyView()}
   <div class="history-view" data-testid="ai-chats-menu">
     <div class="history-bar">
-      <button type="button" class="back" aria-label="Back to the chat" data-testid="ai-history-back" onclick={() => (chatsOpen = false)}><ArrowLeft size={14} /></button>
       <input type="search" class="chat-search" placeholder="Search chats" aria-label="Search chats" data-testid="ai-chat-search" bind:value={chatQuery} />
       <button type="button" class="new-chat" data-testid="ai-new-chat" onclick={newChat}><Plus size={14} />New chat</button>
     </div>
@@ -343,16 +349,22 @@
 
 <div class="ai" data-testid="ai-panel">
   <header>
+    {#snippet who(chevron: boolean)}
+      {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} />{/if}
+      {#if title}
+        <span class="titled"><span class="agent-title" data-testid="overlay-name">{title}</span><span class="sub"><span class="agent-name" data-testid="overlay-provider">{current ? current.label : 'Choose an agent'}</span><span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>{#if chevron}<ChevronDown size={12} />{/if}</span></span>
+      {:else}
+        <span class="agent-name">{current ? current.label : 'Choose an agent'}</span>
+        <span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>
+        {#if chevron}<ChevronDown size={12} />{/if}
+      {/if}
+    {/snippet}
+    {#if !switchable}
+      <div class="agent-trigger static" data-testid="ai-agent">{@render who(false)}</div>
+    {:else}
     <Popover.Root bind:open={menu}>
-      <Popover.Trigger class="agent-trigger" data-testid="ai-agent" aria-label="Agent">
-        {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} />{/if}
-        {#if title}
-          <span class="titled"><span class="agent-title" data-testid="overlay-name">{title}</span><span class="sub"><span class="agent-name" data-testid="overlay-provider">{current ? current.label : 'Choose an agent'}</span><span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span><ChevronDown size={12} /></span></span>
-        {:else}
-          <span class="agent-name">{current ? current.label : 'Choose an agent'}</span>
-          <span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>
-          <ChevronDown size={12} />
-        {/if}
+      <Popover.Trigger class="agent-trigger" data-testid="ai-agent" data-switchable="" aria-label="Switch agent">
+        {@render who(true)}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content class="agent-menu" align="start" sideOffset={4} data-testid="ai-agent-menu">
@@ -360,7 +372,8 @@
             <button type="button" class="agent-option" data-testid="ai-agent-option" data-agent={agent.id} onclick={() => pick(agent.id)}>
               <AgentAvatar seed={agent.id} provider={agent.id} label={agent.label} size={22} />
               <span class="agent-name">{agent.label}</span>
-              {#if agent.id === ai.agent}<span class="dot {status.dot}"></span>{/if}
+              {#if agent.id === ai.agent}<Check size={12} />{/if}
+              <span class="dot {agent.id === ai.agent ? status.dot : 'green'}"></span>
             </button>
           {/each}
           {#if !available.length}<p class="menu-note">No coding agent found on this machine.</p>{/if}
@@ -377,15 +390,17 @@
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+    {/if}
     <button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="Chats" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button>
     {@render actions?.()}
   </header>
 
   {#if panelOpen && panel}
-    {@render panel()}
-  {:else if chatsOpen}
-    {@render historyView()}
-  {:else}
+    <SideCard title={`Settings${title ? ` · ${title}` : ''}`} testid="settings-card" onclose={() => onpanelclose()}>{@render panel()}</SideCard>
+  {/if}
+  {#if chatsOpen}
+    <SideCard title={`History${title ? ` · ${title}` : ''}`} testid="history-card" onclose={() => (chatsOpen = false)}>{@render historyView()}</SideCard>
+  {/if}
   {@render extra?.()}
   <div class="thread" data-testid="ai-thread">
     {#if ai.state === AiState.Starting && !ai.items.length}
@@ -607,7 +622,6 @@
       </div>
     </div>
   </div>
-  {/if}
 </div>
 
 {#if zoomed}
@@ -832,7 +846,11 @@
     cursor: pointer;
   }
 
-  :global(.agent-trigger:hover),
+  :global(.agent-trigger.static) {
+    cursor: default;
+  }
+
+  :global(.agent-trigger:hover:not(.static)),
   :global(.agent-trigger[data-state='open']) {
     background: var(--ui-input-hover);
   }
@@ -842,7 +860,7 @@
   }
 
   :global(.agent-menu) {
-    z-index: 20;
+    z-index: 40;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -1104,8 +1122,8 @@
     height: 20px;
     padding: 0 6px;
     border-radius: var(--ui-radius-sm);
-    background: var(--ui-input);
-    color: var(--ui-text-2);
+    background: color-mix(in srgb, var(--ui-accent) 15%, transparent);
+    color: var(--ui-accent);
     font-size: var(--ui-text-xs);
   }
 
@@ -1201,18 +1219,14 @@
     cursor: pointer;
   }
 
-  .chip.static {
-    background: color-mix(in srgb, var(--ui-text) 8%, transparent);
-  }
-
   .chip-name {
-    color: var(--ui-text);
+    color: var(--ui-accent);
     white-space: nowrap;
   }
 
   .chip-place {
     overflow: hidden;
-    color: var(--ui-text-3);
+    color: color-mix(in srgb, var(--ui-accent) 70%, transparent);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1224,13 +1238,12 @@
     width: 14px;
     height: 14px;
     border-radius: var(--ui-radius-xs);
-    color: var(--ui-text-3);
+    color: var(--ui-accent);
     cursor: pointer;
   }
 
   .chip button:hover {
-    background: var(--ui-input-hover);
-    color: var(--ui-text);
+    background: color-mix(in srgb, var(--ui-accent) 25%, transparent);
   }
 
   .tool {

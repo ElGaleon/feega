@@ -3,7 +3,9 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import { avatarSeedOf } from '../personas/persona';
   import { suggestPrompt } from '../personas/prompts';
+  import { WhereField } from './editor-mode';
   import { personasShared } from './personas-view.svelte';
+  import { viewFacts } from './view-facts.svelte';
   import PersonaCard from './PersonaCard.svelte';
   import PersonaEditor from './PersonaEditor.svelte';
 
@@ -18,6 +20,12 @@
   let selectedSlug = $state<string | null>(null);
 
   const selected = $derived(view.personas.find((one) => one.slug === selectedSlug) ?? null);
+
+  $effect(() => {
+    viewFacts.set(WhereField.Persona, selected?.name ?? null);
+
+    return () => viewFacts.set(WhereField.Persona, null);
+  });
 
   const generate = () => (onask ? onask(suggestPrompt()) : void navigator.clipboard.writeText(suggestPrompt()));
 
