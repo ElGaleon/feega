@@ -6,21 +6,19 @@
 
   let { seed, size = 22, label = '', idle = Idle.Off, index }: Props = $props();
 
-  const character = $derived(characterOf(seed, index ?? animalBook.indexOf(seed)));
-  const BOB_PX = 2;
-  const SPRITE_SHARE = 0.6;
+  const BOB_PX = 1;
+  const SPRITE_SHARE = 0.74;
   const VIEW = SPRITE_GRID / SPRITE_SHARE;
   const PAD = (VIEW - SPRITE_GRID) / 2;
-  const animated = $derived(idle === Idle.On);
+
+  const character = $derived(characterOf(seed, index ?? animalBook.indexOf(seed)));
 </script>
 
-<svg class="persona-avatar" class:idle={animated} width={size} height={size} viewBox={`${-PAD} ${-PAD} ${VIEW} ${VIEW}`} role={label ? 'img' : 'presentation'} aria-label={label || undefined} data-testid="persona-avatar" data-animal={character.animal} style:border-radius="50%" style:background={character.background} style:--bob="{BOB_PX / (size / VIEW)}px" shape-rendering="crispEdges">
+<svg class="persona-avatar" class:idle={idle === Idle.On} class:hover={idle === Idle.Hover} width={size} height={size} viewBox={`${-PAD} ${-PAD} ${VIEW} ${VIEW}`} role={label ? 'img' : 'presentation'} aria-label={label || undefined} data-testid="persona-avatar" data-animal={character.animal} style:--bob="{BOB_PX / (size / VIEW)}px" shape-rendering="crispEdges">
   <g class="bob">
-    <g class="frame base">{#each character.frames.base as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
-    {#if animated}
-      <g class="frame blink">{#each character.frames.blink as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
-      <g class="frame flap">{#each character.frames.flap as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
-    {/if}
+    {#each character.frames as pixels, k (k)}
+      <g class="frame" style:--k={k}>{#each pixels as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
+    {/each}
   </g>
 </svg>
 
@@ -29,27 +27,40 @@
     flex: none;
     display: block;
     overflow: hidden;
+    border-radius: 50%;
+    background: var(--ui-input);
+    box-shadow: inset 0 0 0 1px var(--ui-divider);
   }
 
-  .blink,
-  .flap {
+  .frame {
     visibility: hidden;
   }
 
-  .idle .bob {
+  .frame:first-child {
+    visibility: visible;
+  }
+
+  .idle .frame,
+  .hover:hover .frame {
+    animation: cycle 3.2s steps(1, end) infinite;
+    animation-delay: calc(var(--k) * 0.4s - 3.2s);
+  }
+
+  .idle .bob,
+  .hover:hover .bob {
     animation: bob 1.6s steps(1, end) infinite;
   }
 
-  .idle .base {
-    animation: base 3.2s steps(1, end) infinite;
-  }
-
-  .idle .blink {
-    animation: blink 3.2s steps(1, end) infinite;
-  }
-
-  .idle .flap {
-    animation: flap 3.2s steps(1, end) infinite;
+  @keyframes cycle {
+    0% {
+      visibility: visible;
+    }
+    12.5% {
+      visibility: hidden;
+    }
+    100% {
+      visibility: hidden;
+    }
   }
 
   @keyframes bob {
@@ -61,72 +72,12 @@
     }
   }
 
-  @keyframes base {
-    0% {
-      visibility: visible;
-    }
-    18% {
-      visibility: hidden;
-    }
-    26% {
-      visibility: visible;
-    }
-    32% {
-      visibility: hidden;
-    }
-    40% {
-      visibility: visible;
-    }
-    62% {
-      visibility: hidden;
-    }
-    76% {
-      visibility: visible;
-    }
-  }
-
-  @keyframes blink {
-    0%,
-    100% {
-      visibility: hidden;
-    }
-    18% {
-      visibility: visible;
-    }
-    26% {
-      visibility: hidden;
-    }
-    32% {
-      visibility: visible;
-    }
-    40% {
-      visibility: hidden;
-    }
-  }
-
-  @keyframes flap {
-    0%,
-    100% {
-      visibility: hidden;
-    }
-    62% {
-      visibility: visible;
-    }
-    76% {
-      visibility: hidden;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
+    .idle .frame,
+    .hover:hover .frame,
     .idle .bob,
-    .idle .base,
-    .idle .blink,
-    .idle .flap {
+    .hover:hover .bob {
       animation: none;
-    }
-
-    .idle .base {
-      visibility: visible;
     }
   }
 </style>

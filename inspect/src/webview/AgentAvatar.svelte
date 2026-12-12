@@ -13,15 +13,13 @@
 
   let { seed, provider, label, size = 32 }: Props = $props();
 
-  let hovered = $state(false);
-
   const mark = $derived(markOf(provider, label));
   const chip = $derived(size < SMALL_PX ? SMALL_BADGE_PX : Math.max(BADGE_MIN_PX, Math.round(size * BADGE_RATIO)));
   const logo = $derived(chip - LOGO_INSET_PX);
 </script>
 
-<span class="agent-avatar" role="presentation" onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)} style:width="{size}px" style:height="{size}px" data-testid="agent-avatar">
-  <PersonaAvatar {seed} {size} index={emblemOf(seed)} idle={hovered ? Idle.On : Idle.Off} />
+<span class="agent-avatar" style:width="{size}px" style:height="{size}px" data-testid="agent-avatar">
+  <PersonaAvatar {seed} {size} index={emblemOf(seed)} idle={Idle.On} />
   <span class="chip" style:width="{chip}px" style:height="{chip}px" data-testid="provider-badge" title={mark.logo?.label ?? label}>
     {#if mark.logo}
       <svg width={logo} height={logo} viewBox={mark.logo.viewBox} fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={mark.logo.path} /></svg>
