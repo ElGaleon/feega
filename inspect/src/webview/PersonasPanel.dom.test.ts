@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Device, type BuyerPersona } from '../personas/persona';
 import { personasView } from './personas-view.svelte';
 import PersonasPanel from './PersonasPanel.svelte';
-import { ANIMAL_COUNT } from './pixel-animals';
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -35,7 +34,8 @@ const open = (at = 0) => {
   flushSync();
 };
 
-const animals = () => all('persona-card').map((card) => card.querySelector('[data-testid=persona-avatar]')?.getAttribute('data-animal'));
+const PROJECT_SIZE = 30;
+const looks = () => all('persona-card').map((card) => card.querySelector('[data-testid=persona-avatar]')).map((avatar) => `${avatar?.getAttribute('data-face')}:${avatar?.getAttribute('data-color')}`);
 
 describe('personas cards', () => {
   it('shows a card per persona with its fields', () => {
@@ -69,11 +69,11 @@ describe('personas cards', () => {
     expect(one('persona-editor')).toBeNull();
   });
 
-  it('gives each persona its own animal', () => {
-    const many = Array.from({ length: ANIMAL_COUNT }, (_, at) => ({ ...mia, slug: `p${at}`, name: `P${at}` }));
+  it('gives each persona its own face and colour', () => {
+    const many = Array.from({ length: PROJECT_SIZE }, (_, at) => ({ ...mia, slug: `p${at}`, name: `P${at}` }));
     show(many);
 
-    expect(new Set(animals()).size).toBe(ANIMAL_COUNT);
+    expect(new Set(looks()).size).toBe(PROJECT_SIZE);
   });
 
   it('starts testing from the hero button and links to the docs', () => {
@@ -178,11 +178,11 @@ describe('personas cards', () => {
     expect(copied[0]).toContain('feega_personas_write');
   });
 
-  it('shows the animal of the persona seed, or of its slug', () => {
+  it('shows the look of the persona seed, or of its slug', () => {
     show([mia, { ...mia, slug: 'leo', name: 'Leo', seed: 'x1y2' }]);
 
-    expect(animals().every(Boolean)).toBe(true);
-    expect(animals()[0]).not.toBe(animals()[1]);
+    expect(looks().every(Boolean)).toBe(true);
+    expect(looks()[0]).not.toBe(looks()[1]);
   });
 
   it('regenerates the avatar by saving a new seed, and nothing else', () => {
@@ -195,5 +195,20 @@ describe('personas cards', () => {
     expect(saved[0]).toMatchObject({ ...mia });
     expect(saved[0].seed).toBeTruthy();
     expect(saved[0].seed).not.toBe('mia');
+  });
+
+  it('tells quietly which files could not be read', () => {
+    const { view } = show([mia]);
+    view.listed([mia], [{ file: 'a.md', reason: 'The file is empty' }, { file: 'b.md', reason: 'The file is empty' }]);
+    flushSync();
+
+    expect(one('personas-unreadable').textContent).toContain("2 files in .feega/personas couldn't be read");
+    expect(one('personas-unreadable').textContent).toContain('a.md');
+  });
+
+  it('shows no notice when every file was read', () => {
+    show([mia]);
+
+    expect(one('personas-unreadable')).toBeNull();
   });
 });

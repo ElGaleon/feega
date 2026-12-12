@@ -60,6 +60,12 @@
     {#if view.personas.length === 0}
       <p class="empty" data-testid="personas-empty">No personas yet. Add one, or let your agent draft some from your site.</p>
     {/if}
+    {#if view.unreadable.length > 0}
+      <p class="unreadable" data-testid="personas-unreadable">
+        {view.unreadable.length === 1 ? "1 file in .feega/personas couldn't be read" : `${view.unreadable.length} files in .feega/personas couldn't be read`}:
+        {view.unreadable.map((one) => `${one.file} (${one.reason.toLowerCase()})`).join(', ')}
+      </p>
+    {/if}
     <div class="grid">
       {#each view.personas as persona (persona.slug)}
         <PersonaCard {persona} selected={persona.slug === selectedSlug} onselect={() => (selectedSlug = persona.slug)} />
@@ -82,6 +88,13 @@
     min-height: 0;
     color: var(--ui-text);
     font-size: var(--ui-text-sm);
+  }
+
+  .unreadable {
+    margin: 0;
+    color: var(--ui-text-muted, inherit);
+    opacity: 0.7;
+    text-align: center;
   }
 
   .gallery {

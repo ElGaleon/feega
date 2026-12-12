@@ -171,6 +171,8 @@
   import SwarmTests from './SwarmTests.svelte';
   import AgentRail from './AgentRail.svelte';
   import { focus as agentFocus, seen as agentSeen, track } from './agent-focus.svelte';
+  import { detailOf } from '../chat-detail';
+  import { chatDetail, saveDetailWith } from './chat-detail.svelte';
   import { openAgent } from './agent-open';
   import { QUICK_ASK_SLUG, newAgent, type AgentDef } from '../agents/agent-def';
   import { ItemKind } from '../host/ai/transcript';
@@ -737,6 +739,7 @@
   const rowShown = $derived(rowShownOf(viewsAt, tabRow, viewTabs, inCloud ? Embedding.Cloud : Embedding.Standalone));
   const rowPx = $derived(rowShown ? rowH : 0);
   let settings = $state<Settings | null>(null);
+  saveDetailWith((level) => toHost({ kind: ToHost.Setting, key: SettingKey.ChatDetail, value: level }));
   let facts = $state<ReportFacts | null>(null);
   let account = $state<AccountView>({ state: AccountState.SignedOut });
   const role = $derived(roleOfVisitor(account.visitor?.role));
@@ -1829,6 +1832,7 @@
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
     [ToView.Settings]: (m) => {
       settings = m.values;
+      chatDetail.level = detailOf(m.values[SettingKey.ChatDetail]);
       facts = m.facts;
       const preset = m.values[SettingKey.DefaultSize] as Size;
       if (!savedPrefs && PRESETS.includes(preset)) {
@@ -1954,7 +1958,7 @@
     [ToView.AiImagePicked]: aiHeard,
     [ToView.AiImageData]: aiHeard,
     [ToView.SwarmAct]: (m) => swarmLink.pilot.deliver(m.persona, m.action),
-    [ToView.Personas]: (m) => personasShared.listed(m.personas),
+    [ToView.Personas]: (m) => personasShared.listed(m.personas, m.unreadable),
     [ToView.Reviews]: (m) => personasShared.noted(m.notes),
     [ToView.SwarmCmd]: (m) => toHost({ kind: ToHost.SwarmCmdDone, id: m.id, reply: runCmd(swarmDock, m.cmd) }),
     [ToView.AgentAsk]: (m) => void answerAsk(m, { capture: shoot, context: () => (aiContext === null ? null : withImpact(aiContext, impact)), changes: () => changes, file: fileAsks.ask }).then(toHost),

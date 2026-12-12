@@ -22,6 +22,8 @@ export type BuyerPersona = {
   seed?: string;
 };
 
+export type UnreadablePersona = { file: string; reason: string };
+
 export const LEVELS: Level[] = [1, 2, 3, 4, 5];
 export const PERSONAS_DIR = '.feega/personas';
 
@@ -32,6 +34,33 @@ const FALLBACK_SLUG = 'persona';
 const TEXT_KEYS = { role: 'role', companyType: 'company_type', goals: 'goals', frustrations: 'frustrations', wouldPay: 'would_pay' } as const;
 const LEVEL_KEYS = { techSavvy: 'tech_savvy', patience: 'patience', priceSensitivity: 'price_sensitivity' } as const;
 
+const KEY_ALIASES: Record<string, string> = {
+  full_name: 'name',
+  persona: 'name',
+  title: 'role',
+  job_title: 'role',
+  job: 'role',
+  company: 'company_type',
+  company_size: 'company_type',
+  organization: 'company_type',
+  goal: 'goals',
+  needs: 'goals',
+  jobs_to_be_done: 'goals',
+  frustration: 'frustrations',
+  pain_points: 'frustrations',
+  pains: 'frustrations',
+  pay: 'would_pay',
+  willingness_to_pay: 'would_pay',
+  budget: 'would_pay',
+  tech: 'tech_savvy',
+  tech_level: 'tech_savvy',
+  price: 'price_sensitivity'
+};
+
+const DEVICE_ALIASES: Record<string, Device> = { mobile: Device.Phone, smartphone: Device.Phone, laptop: Device.Desktop, computer: Device.Desktop, ipad: Device.Tablet };
+
+const HEADING = /^#\s+(.+)$/m;
+
 export const avatarSeedOf = (persona: Pick<BuyerPersona, 'slug' | 'seed'>): string => persona.seed || persona.slug;
 
 export const slugOf = (name: string): string =>
@@ -41,12 +70,33 @@ export const slugOf = (name: string): string =>
     .replace(/^-+|-+$/g, '') || FALLBACK_SLUG;
 
 const levelOf = (raw: string | undefined): Level => {
-  const value = Math.round(Number(raw));
+  const value = Math.round(parseFloat(raw ?? ''));
 
   return (Number.isFinite(value) ? Math.min(Math.max(value, 1), 5) : MIDDLE_LEVEL) as Level;
 };
 
-const deviceOf = (raw: string | undefined): Device => Object.values(Device).find((one) => one === raw) ?? Device.Desktop;
+const deviceOf = (raw: string | undefined): Device => {
+  const word = (raw ?? '').trim().toLowerCase();
+
+  return Object.values(Device).find((one) => one === word) ?? DEVICE_ALIASES[word] ?? Device.Desktop;
+};
+
+const keyOf = (raw: string): string => {
+  const key = raw
+    .trim()
+    .replace(/([a-z])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+
+  return KEY_ALIASES[key] ?? key;
+};
+
+const nameOfSlug = (slug: string): string =>
+  slug
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ');
 
 function valueOf(raw: string): string {
   if (!raw.startsWith('"')) {
@@ -64,7 +114,7 @@ function fieldsOf(block: string): Record<string, string> {
   for (const line of block.split('\n')) {
     const at = line.indexOf(':');
     if (at > 0) {
-      fields[line.slice(0, at).trim()] = valueOf(line.slice(at + 1).trim());
+      fields[keyOf(line.slice(0, at))] = valueOf(line.slice(at + 1).trim());
     }
   }
 
@@ -72,19 +122,20 @@ function fieldsOf(block: string): Record<string, string> {
 }
 
 export function parsePersona(slug: string, text: string): BuyerPersona | null {
-  const match = FRONT.exec(text.replace(/\r\n/g, '\n'));
-  if (!match) {
+  const clean = text.replace(/\r\n/g, '\n');
+  if (clean.trim() === '') {
     return null;
   }
-  const fields = fieldsOf(match[1]);
-  if (!fields.name) {
-    return null;
-  }
+  const match = FRONT.exec(clean);
+  const fields = match ? fieldsOf(match[1]) : {};
+  const body = match ? match[2] : clean;
+  const heading = HEADING.exec(body);
+  const notes = (fields.name || !heading ? body : body.replace(heading[0], '')).trim();
   const text_ = (key: string) => fields[key] ?? '';
 
   return {
     slug,
-    name: fields.name,
+    name: fields.name || heading?.[1].trim() || nameOfSlug(slug) || slug,
     role: text_(TEXT_KEYS.role),
     companyType: text_(TEXT_KEYS.companyType),
     goals: text_(TEXT_KEYS.goals),
@@ -94,7 +145,7 @@ export function parsePersona(slug: string, text: string): BuyerPersona | null {
     patience: levelOf(fields[LEVEL_KEYS.patience]),
     priceSensitivity: levelOf(fields[LEVEL_KEYS.priceSensitivity]),
     wouldPay: text_(TEXT_KEYS.wouldPay),
-    notes: match[2].trim(),
+    notes,
     ...(fields.seed ? { seed: fields.seed } : {})
   };
 }

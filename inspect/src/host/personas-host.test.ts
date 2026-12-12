@@ -90,4 +90,14 @@ describe('personas host', () => {
 
     expect(last(sent, ToView.Personas).personas.map((p) => p.slug)).toEqual(['leo']);
   });
+
+  it('tells the view which files could not be read', async () => {
+    await mkdir(join(root, PERSONAS_DIR), { recursive: true });
+    await writeFile(join(root, PERSONAS_DIR, 'empty.md'), '');
+    const { sent, host } = rig();
+
+    await host.show();
+
+    expect(last(sent, ToView.Personas).unreadable).toEqual([{ file: 'empty.md', reason: 'The file is empty' }]);
+  });
 });
