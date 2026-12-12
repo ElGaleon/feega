@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { cpSync, readFileSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ symlinkSync(MODULES, join(root, 'node_modules'));
 
 const use = (file: string, line: number, text: string) => ({ file, line, col: 3, text, part: '' });
 const colour = (token: string, value: string, dark: string, count: number): DesignItem => ({ id: token, kind: Kind.Colour, token, value, modes: { Light: value, Dark: dark }, count, uses: [use('src/routes/+page.svelte', 12, `color: var(${token})`), use('src/lib/Hero.svelte', 40, `background: var(${token})`)].slice(0, Math.min(count, 2)) });
-const items: DesignItem[] = [
+const fixture: DesignItem[] = [
   colour('--brand', '#ff6a1a', '#ff8a4a', 14),
   colour('--accent', '#1f6bff', '#5b92ff', 9),
   colour('--surface', '#ffffff', '#1a1a1a', 22),
@@ -36,6 +36,8 @@ const items: DesignItem[] = [
   { id: 'sh-1', kind: Kind.Shadow, token: '--shadow-card', value: '0 4px 16px rgba(0,0,0,0.25)', count: 4, uses: [use('src/lib/Card.svelte', 30, 'box-shadow: var(--shadow-card)')] }
 ];
 
+const items: DesignItem[] = process.env.ITEMS ? JSON.parse(readFileSync(process.env.ITEMS, 'utf8')) : fixture;
+
 const panel = await openPanel(root, DARK);
 const { page } = panel;
 await page.setViewportSize({ width: 1440, height: 900 });
@@ -50,10 +52,10 @@ await panel.reply({ kind: ToView.Design, items });
 await shot('list');
 
 if (PHASE === 'after') {
-  await page.locator('[data-testid=design-card][data-id="--brand"]').click();
+  await page.locator('[data-testid=design-card]').first().click();
   await shot('colour');
   await page.keyboard.press('Escape');
-  await page.locator('[data-testid=design-card][data-id=ts-h1]').click();
+  await page.locator('[data-testid=design-group][data-kind=text-style] [data-testid=design-card], [data-testid=design-group][data-kind=font] [data-testid=design-card]').first().click();
   await shot('typography');
 } else {
   await page.locator('[data-testid=design-token]').first().click();

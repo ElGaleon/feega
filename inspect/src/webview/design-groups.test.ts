@@ -23,6 +23,14 @@ describe('groupsOf', () => {
   });
 });
 
+describe('raw colours', () => {
+  it('go in their own group after the tokens when both exist', () => {
+    const groups = groupsOf([item('colour:#fff', Kind.Colour), item('--ink', Kind.Colour, { token: '--ink' }), item('radius:8px', Kind.Radius)]);
+
+    expect(groups.map((g) => [g.title, g.items.map((i) => i.id)])).toEqual([['Colours', ['--ink']], ['Raw colours', ['colour:#fff']], ['Radii', ['radius:8px']]]);
+  });
+});
+
 describe('placesLabel', () => {
   it('counts places', () => {
     expect([placesLabel(0), placesLabel(1), placesLabel(12)]).toEqual(['unused', '1 place', '12 places']);

@@ -2,12 +2,12 @@
   import type { DesignItem } from '../messages';
   import { sampleStyleOf, sampleTextOf } from './design-look';
 
-  type Props = { item: DesignItem; value: string };
+  type Props = { item: DesignItem; value: string; height: number };
 
-  let { item, value }: Props = $props();
+  let { item, value, height }: Props = $props();
 </script>
 
-<span class="sample" data-kind={item.kind} data-testid="design-sample" style={sampleStyleOf(item, value)}>{sampleTextOf(item.kind)}</span>
+<span class="sample" data-kind={item.kind} data-testid="design-sample" style={sampleStyleOf(item, value, height)}>{sampleTextOf(item.kind)}</span>
 
 <style>
   .sample {
@@ -16,13 +16,6 @@
     overflow: hidden;
     color: var(--ui-text);
     white-space: nowrap;
-  }
-
-  .sample[data-kind='colour'],
-  .sample[data-kind='radius'],
-  .sample[data-kind='shadow'],
-  .sample[data-kind='spacing'] {
-    height: 100%;
   }
 
   .sample[data-kind='radius'] {
@@ -49,6 +42,7 @@
   }
 
   .sample[data-kind='colour'] {
+    flex: none;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-text) 12%, transparent);
   }
 </style>
