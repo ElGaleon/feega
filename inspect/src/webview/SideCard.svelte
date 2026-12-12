@@ -17,20 +17,22 @@
 
 <style>
   .card {
-    position: fixed;
+    position: absolute;
     z-index: 32;
-    top: 8px;
-    bottom: 8px;
-    left: max(48px, min(calc(48px + var(--overlay-w, 400px) + 8px), calc(100vw - 368px)));
-    width: 360px;
+    top: 48px;
+    left: max(0px, min(calc(100% - 50px), calc(100vw - 368px)));
+    width: 320px;
     max-width: calc(100vw - 56px);
+    max-height: calc(100vh - 64px);
+    transform-origin: top left;
+    animation: pop 120ms ease-out both;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--ui-divider);
     border-radius: var(--ui-radius-lg, 12px);
     background: var(--ui-panel);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 16px 40px rgb(0 0 0 / 0.55);
     color: var(--ui-text);
   }
 
@@ -39,8 +41,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 40px;
-    padding: 0 8px 0 16px;
+    height: 36px;
+    padding: 0 6px 0 12px;
     border-bottom: 1px solid var(--ui-divider);
   }
 
@@ -69,11 +71,17 @@
   }
 
   .body {
-    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    padding: 12px 16px;
+    padding: 8px 12px 12px;
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
   }
 </style>
