@@ -55,7 +55,9 @@ await browser.locator('[data-testid=pages-canvas]').waitFor();
 await sleep(3000);
 await browser.waitForFunction(() => [...document.querySelectorAll('[data-testid=canvas-frame]')].filter((f) => f.querySelector('.manual') === null).every((f) => f.getAttribute('data-snap') === 'true'), undefined, { timeout: SNAP_TIMEOUT_MS }).catch(() => console.log('SNAP TIMEOUT'));
 await browser.locator('[data-testid=left-toggle]').click();
-await browser.locator('[data-testid=bar-toggle]').click();
+if ((await browser.locator('[data-testid=bar-toggle]').count()) > 0) {
+  await browser.locator('[data-testid=bar-toggle]').click();
+}
 await sleep(800);
 await browser.locator('[data-testid=canvas-fit]').click();
 await sleep(1200);

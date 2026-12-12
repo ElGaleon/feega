@@ -1,59 +1,114 @@
 import { QUICK_ASK_SLUG } from '../agents/agent-def';
 
-export const SPRITE_GRID = 10;
-const HALF = SPRITE_GRID / 2;
-const EYE = 'k';
-const EMPTY = '.';
-const INK = '#1c1c1e';
-const TILE = '#1c1c1e';
+export const SPRITE_GRID = 14;
+const EYE_COLOUR = '#ffffff';
+const FILLED = '#';
+const BLANK_ROW = '..............';
+const EYE_HEIGHT = 3;
+const EYE_ROW_SHARE = 0.35;
+const EYE_LEFT = 4;
+const EYE_RIGHT = 8;
+const EYE_WIDTH = 2;
+const NEAR_STEP = 1;
+const FAR_STEP = 2;
+const FAR_TRIM_MIN = 3;
 
 export enum Idle {
   Off = 'off',
-  On = 'on'
+  On = 'on',
+  Hover = 'hover'
 }
 
-enum Motion {
-  Flap = 'flap',
-  Nudge = 'nudge'
+export enum Pose {
+  Front = 'front',
+  Up = 'up',
+  Down = 'down',
+  Left = 'left',
+  Right = 'right',
+  UpLeft = 'up-left',
+  UpRight = 'up-right',
+  DownLeft = 'down-left',
+  DownRight = 'down-right'
 }
 
-const ORANGE = '#ff5100';
-const ORANGE_SOFT = '#ff8a3d';
-const BLUE = '#004dff';
-const NEUTRAL = '#8a8780';
-const LIGHT = '#f0eee9';
+export const LOOKS: Record<Pose, { dx: number; dy: number }> = {
+  [Pose.Front]: { dx: 0, dy: 0 },
+  [Pose.Up]: { dx: 0, dy: -1 },
+  [Pose.Down]: { dx: 0, dy: 1 },
+  [Pose.Left]: { dx: -1, dy: 0 },
+  [Pose.Right]: { dx: 1, dy: 0 },
+  [Pose.UpLeft]: { dx: -1, dy: -1 },
+  [Pose.UpRight]: { dx: 1, dy: -1 },
+  [Pose.DownLeft]: { dx: -1, dy: 1 },
+  [Pose.DownRight]: { dx: 1, dy: 1 }
+};
 
-type Palette = { p: string; s: string; w: string; k: string };
+export const poseToward = (dx: number, dy: number): Pose => Object.values(Pose).find((pose) => LOOKS[pose].dx === dx && LOOKS[pose].dy === dy) ?? Pose.Front;
 
-type Sprite = { name: string; agent?: string; palette: Palette; motion: Motion; flap: [number, number]; rows: string[] };
+enum Nub {
+  None = 'none',
+  Antenna = 'antenna',
+  Twin = 'twin',
+  Side = 'side'
+}
 
-const half = (rows: string[]): string[] => rows.map((row) => row + [...row].reverse().join(''));
+enum Shape {
+  Sphere = 'sphere',
+  Square = 'square',
+  Tall = 'tall',
+  Wide = 'wide',
+  Triangle = 'triangle',
+  Capsule = 'capsule',
+  Hexagon = 'hexagon',
+  Diamond = 'diamond',
+  Pill = 'pill',
+  Shield = 'shield',
+  Dome = 'dome',
+  Octagon = 'octagon'
+}
 
-const animal = (name: string, p: string, s: string, flap: [number, number], rows: string[]): Sprite => ({ name, palette: { p, s, w: LIGHT, k: INK }, motion: Motion.Flap, flap, rows: half(rows) });
+const BODIES: Record<Shape, string[]> = {
+  sphere: ['....######....', '..##########..', '.############.', '.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '....######....'],
+  square: Array.from({ length: 10 }, () => '..##########..'),
+  tall: Array.from({ length: 11 }, () => '...########...'),
+  wide: Array.from({ length: 8 }, () => '##############'),
+  triangle: ['......##......', '.....####.....', '....######....', '...########...', '..##########..', '.############.', '.############.', '##############', '##############'],
+  capsule: ['....######....', '...########...', '...########...', '...########...', '...########...', '...########...', '...########...', '...########...', '...########...', '....######....'],
+  hexagon: ['....######....', '...########...', '..##########..', '.############.', '##############', '##############', '.############.', '..##########..', '...########...', '....######....'],
+  diamond: ['......##......', '.....####.....', '....######....', '...########...', '..##########..', '..##########..', '...########...', '....######....', '.....####.....', '......##......'],
+  pill: ['..##########..', '.############.', '##############', '##############', '##############', '.############.', '..##########..'],
+  shield: ['.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '...########...', '....######....', '.....####.....'],
+  dome: ['....######....', '..##########..', '.############.', '##############', '##############', '##############', '##############'],
+  octagon: ['...########...', '..##########..', '.############.', '##############', '##############', '##############', '##############', '.############.', '..##########..', '...########...']
+};
 
-const emblem = (name: string, agent: string, rows: string[]): Sprite => ({ name, agent, palette: { p: ORANGE, s: BLUE, w: NEUTRAL, k: INK }, motion: Motion.Nudge, flap: [0, SPRITE_GRID], rows });
+const NUB_ROWS: Record<Nub, string[]> = { none: [], antenna: ['......##......', '......##......'], twin: ['..#........#..', '..#........#..'], side: [] };
 
-export const SPRITES: Sprite[] = [
-  animal('fox', ORANGE, ORANGE, [0, 2], ['p....', 'pp...', 'ppppp', 'pkppp', 'ppppp', 'pwwwk', '.wwww', '..www', '..ppp', '..p.p']),
-  animal('owl', NEUTRAL, ORANGE, [0, 2], ['p....', 'pp...', 'ppppp', 'pwwwp', 'pwkws', 'pwwwp', 'ppppp', 'ppwww', '.pwww', '..s.s']),
-  animal('cat', BLUE, BLUE, [0, 2], ['p....', 'pp...', 'ppppp', 'pkppp', 'ppppp', 'ppwwk', 'pppww', '.pppp', '..ppp', '..p.p']),
-  animal('bear', ORANGE_SOFT, ORANGE_SOFT, [0, 2], ['pp...', 'pp...', '.pppp', 'pkppp', 'ppppp', 'ppwww', 'ppwwk', '.pppp', '..ppp', '..p.p']),
-  animal('rabbit', LIGHT, ORANGE, [0, 4], ['..p..', '..ps.', '..ps.', '..ps.', '.pppp', 'pkppp', 'ppppp', 'ppppk', '..ppp', '.pp.p']),
-  animal('frog', BLUE, BLUE, [0, 2], ['.www.', '.wkw.', 'ppppp', 'ppppp', 'pkkkk', 'ppppp', 'pppww', '.pppw', '..ppp', '..p.p']),
-  animal('penguin', BLUE, ORANGE, [5, 8], ['..ppp', '.pppp', 'ppppp', 'pppkp', 'pppss', 'pwwww', 'pwwww', 'pwwww', '.pwww', '..sss']),
-  animal('mouse', NEUTRAL, ORANGE, [0, 2], ['ppp..', 'pss..', 'ppppp', 'pkppp', 'ppppp', 'pppww', 'ppwwk', '.pppp', '..ppp', '..p.p']),
-  animal('deer', ORANGE_SOFT, BLUE, [0, 2], ['s.s..', 'sss..', '.pppp', 'pkppp', 'ppppp', '.pwww', '.pwwk', '..ppp', '..ppp', '..p.p']),
-  animal('hedgehog', NEUTRAL, ORANGE_SOFT, [8, 9], ['.....', '..ppp', '.pppp', 'ppppp', 'pppss', 'ppsks', 'ppsss', 'pppss', '.pppp', '..s.s']),
-  animal('raccoon', NEUTRAL, NEUTRAL, [0, 2], ['pp...', 'ppp..', 'ppppp', 'pkwwp', 'ppppp', 'pppww', 'pppwk', '.pppp', '..ppp', '..p.p']),
-  animal('duck', LIGHT, ORANGE, [6, 8], ['.....', '..ppp', '.pppp', 'pkppp', 'ppppp', 'pppss', '.ppss', 'pppp.', 'ppppp', '..ss.']),
-  emblem('eye', 'ux-reviewer', ['..........', '...ssss...', '..s....s..', '.s..pp..s.', 's..pppp..s', 's..pppp..s', '.s..pp..s.', '..s....s..', '...ssss...', '..........']),
-  emblem('brush', QUICK_ASK_SLUG, ['.......ss.', '......sss.', '.....sss..', '....sss...', '...sss....', '..ppp.....', '.pppp.....', '.ppp......', '..........', '..........']),
-  emblem('pen', 'copy-editor', ['........ww', '.......www', '......www.', '.....www..', '....www...', '...www....', '..wwp.....', '.pp.......', 'p.........', '..........']),
-  emblem('flag', 'flow-tester', ['..w.......', '..wpp.....', '..wpppp...', '..wpppp...', '..wpp.....', '..w.......', '..w.......', '..w.......', '.www......', '..........'])
+type Bot = { name: string; agent?: string; shape: Shape; body: string; nub: Nub };
+
+const bot = (name: string, shape: Shape, body: string, nub: Nub, agent?: string): Bot => ({ name, agent, shape, body, nub });
+
+export const SPRITES: Bot[] = [
+  bot('sphere', Shape.Sphere, '#ff5100', Nub.Antenna),
+  bot('square', Shape.Square, '#004dff', Nub.None),
+  bot('tall', Shape.Tall, '#8a8780', Nub.Twin),
+  bot('wide', Shape.Wide, '#ff8a3d', Nub.None),
+  bot('triangle', Shape.Triangle, '#4d8dff', Nub.None),
+  bot('capsule', Shape.Capsule, '#5a5853', Nub.Antenna),
+  bot('hexagon', Shape.Hexagon, '#0a3fc4', Nub.Side),
+  bot('diamond', Shape.Diamond, '#e8651c', Nub.None),
+  bot('pill', Shape.Pill, '#6f6d68', Nub.Side),
+  bot('shield', Shape.Shield, '#2a62ff', Nub.Twin),
+  bot('dome', Shape.Dome, '#ffa05c', Nub.None),
+  bot('octagon', Shape.Octagon, '#c2410c', Nub.Antenna),
+  bot('scout', Shape.Sphere, '#0a3fc4', Nub.Twin, 'ux-reviewer'),
+  bot('polish', Shape.Square, '#ff8a3d', Nub.Antenna, QUICK_ASK_SLUG),
+  bot('scribe', Shape.Capsule, '#8a8780', Nub.Side, 'copy-editor'),
+  bot('runner', Shape.Hexagon, '#ff5100', Nub.None, 'flow-tester')
 ];
 
 export const ANIMAL_COUNT = SPRITES.filter((one) => !one.agent).length;
-const EMBLEMS = SPRITES.filter((one) => one.agent);
+const AGENTS = SPRITES.filter((one) => one.agent);
 const SEED_RADIX = 36;
 const FNV_OFFSET = 2166136261;
 const FNV_PRIME = 16777619;
@@ -61,10 +116,6 @@ const SEED_LENGTH = 6;
 const MAX_REROLLS = 32;
 
 export type Pixel = { x: number; y: number; fill: string };
-
-export type Frames = { base: Pixel[]; blink: Pixel[]; flap: Pixel[] };
-
-export type Character = { animal: string; background: string; frames: Frames };
 
 function hashOf(seed: string): number {
   let hash = FNV_OFFSET;
@@ -94,7 +145,7 @@ export function assignAnimals(seeds: string[]): number[] {
 export function emblemOf(seed: string): number {
   const named = SPRITES.findIndex((one) => one.agent === seed);
 
-  return named >= 0 ? named : ANIMAL_COUNT + (hashOf(seed) % EMBLEMS.length);
+  return named >= 0 ? named : ANIMAL_COUNT + (hashOf(seed) % AGENTS.length);
 }
 
 export function nextSeed(seeds: string[], at: number): string {
@@ -110,60 +161,116 @@ export function nextSeed(seeds: string[], at: number): string {
   return seed;
 }
 
-const gridOf = (sprite: Sprite): string[][] => sprite.rows.map((row) => [...row]);
+type Head = { top: number; rows: string[]; eyeTop: number };
 
-function flapped(grid: string[][], sprite: Sprite): string[][] {
-  if (sprite.motion === Motion.Nudge) {
-    return grid.map((row) => [EMPTY, ...row.slice(0, -1)]);
-  }
-  const [from, to] = sprite.flap;
-
-  return grid.map((row, y) => {
-    if (y < from || y >= to) {
-      return row;
+function headOf(one: Bot): Head {
+  const body = BODIES[one.shape];
+  const nubs = NUB_ROWS[one.nub];
+  const rows = [...nubs, ...body];
+  const top = Math.floor((SPRITE_GRID - rows.length) / 2);
+  const eyeTop = top + nubs.length + Math.round((body.length - EYE_HEIGHT) * EYE_ROW_SHARE) + 1;
+  if (one.nub === Nub.Side) {
+    const at = eyeTop - top;
+    for (let i = at; i < at + EYE_HEIGHT - 1; i++) {
+      const row = rows[i];
+      const first = row.indexOf(FILLED);
+      const last = row.lastIndexOf(FILLED);
+      const chars = [...row];
+      if (first > 0) {
+        chars[first - 1] = FILLED;
+      }
+      if (last < SPRITE_GRID - 1) {
+        chars[last + 1] = FILLED;
+      }
+      rows[i] = chars.join('');
     }
+  }
 
-    return row.map((cell, x) => {
-      if (x < HALF - 1) {
-        return row[x + 1];
-      }
-      if (x > HALF) {
-        return row[x - 1];
-      }
-
-      return cell;
-    });
-  });
+  return { top, rows, eyeTop };
 }
 
-const lidOf = (row: string[], x: number, sprite: Sprite): string => {
-  const near = [row[x - 1], row[x + 1]].find((cell) => cell && cell !== EYE && cell !== EMPTY) ?? 'p';
+function turnedRows(head: Head, dx: number, dy: number): { top: number; rows: string[] } {
+  let { top, rows } = head;
+  if (dy > 0) {
+    rows = rows.slice(1);
+    top += 2;
+  }
+  if (dy < 0) {
+    rows = rows.slice(0, -1);
+    top -= 1;
+  }
+  const sideways = rows.map((row) => {
+    if (dx === 0) {
+      return row;
+    }
+    const chars = [...row];
+    const moved = dx > 0 ? ['.', ...chars.slice(0, -1)] : [...chars.slice(1), '.'];
+    const count = moved.filter((cell) => cell === FILLED).length;
+    if (count > FAR_TRIM_MIN) {
+      const far = dx > 0 ? moved.indexOf(FILLED) : moved.lastIndexOf(FILLED);
+      moved[far] = '.';
+    }
 
-  return sprite.palette[near as keyof Palette];
-};
-
-function pixelsOf(grid: string[][], sprite: Sprite, blink: boolean): Pixel[] {
-  const pixels: Pixel[] = [];
-  grid.forEach((row, y) => {
-    row.forEach((cell, x) => {
-      if (cell === EMPTY) {
-        return;
-      }
-      const fill = cell === EYE && blink ? lidOf(row, x, sprite) : sprite.palette[cell as keyof Palette];
-      pixels.push({ x, y, fill });
-    });
+    return moved.join('');
   });
+
+  return { top, rows: sideways };
+}
+
+function eyesOf(head: Head, dx: number, dy: number, blink: boolean): { x: number; y: number }[] {
+  const along = dy === 0 ? FAR_STEP : NEAR_STEP;
+  const shiftX = dx * (dx !== 0 && dy === 0 ? along : NEAR_STEP);
+  const tall = dy === 0 ? EYE_HEIGHT : EYE_HEIGHT - 1;
+  const height = blink ? 1 : tall;
+  const rowOffset = blink ? Math.floor((tall - 1) / 2) : 0;
+  const pixels: { x: number; y: number }[] = [];
+  for (const [left, side] of [[EYE_LEFT, -1], [EYE_RIGHT, 1]] as const) {
+    const farEye = dx !== 0 && side === -dx;
+    for (let w = 0; w < EYE_WIDTH; w++) {
+      if (farEye && w === (dx > 0 ? 0 : EYE_WIDTH - 1)) {
+        continue;
+      }
+      for (let h = 0; h < height; h++) {
+        pixels.push({ x: left + w + shiftX, y: head.eyeTop + dy + rowOffset + h });
+      }
+    }
+  }
 
   return pixels;
 }
 
-export function characterOf(seed: string, index: number = homeOf(seed)): Character {
-  const sprite = SPRITES[index];
-  const grid = gridOf(sprite);
+const cache = new Map<string, Pixel[]>();
 
-  return {
-    animal: sprite.name,
-    background: TILE,
-    frames: { base: pixelsOf(grid, sprite, false), blink: pixelsOf(grid, sprite, true), flap: pixelsOf(flapped(grid, sprite), sprite, false) }
-  };
+export function poseOf(index: number, pose: Pose, blink: boolean): Pixel[] {
+  const key = `${index}:${pose}:${blink}`;
+  const held = cache.get(key);
+  if (held) {
+    return held;
+  }
+  const one = SPRITES[index];
+  const { dx, dy } = LOOKS[pose];
+  const head = headOf(one);
+  const turned = turnedRows(head, dx, dy);
+  const pixels = new Map<string, Pixel>();
+  turned.rows.forEach((row, at) => {
+    [...row].forEach((cell, x) => {
+      if (cell === FILLED) {
+        pixels.set(`${x}:${turned.top + at}`, { x, y: turned.top + at, fill: one.body });
+      }
+    });
+  });
+  for (const eye of eyesOf(head, dx, dy, blink)) {
+    const key2 = `${eye.x}:${eye.y}`;
+    if (pixels.has(key2)) {
+      pixels.set(key2, { ...eye, fill: EYE_COLOUR });
+    }
+  }
+  const drawn = [...pixels.values()];
+  cache.set(key, drawn);
+
+  return drawn;
 }
+
+export const nameOf = (index: number): string => SPRITES[index].name;
+
+export const homeIndexOf = homeOf;

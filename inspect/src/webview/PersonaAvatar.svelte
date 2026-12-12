@@ -1,27 +1,92 @@
 <script lang="ts">
   import { animalBook } from './animal-book.svelte';
-  import { Idle, SPRITE_GRID, characterOf } from './pixel-animals';
+  import { pointer } from './pointer-look.svelte';
+  import { Idle, Pose, SPRITE_GRID, homeIndexOf, nameOf, poseOf, poseToward } from './pixel-animals';
 
   type Props = { seed: string; size?: number; label?: string; idle?: Idle; index?: number };
 
   let { seed, size = 22, label = '', idle = Idle.Off, index }: Props = $props();
 
-  const character = $derived(characterOf(seed, index ?? animalBook.indexOf(seed)));
-  const BOB_PX = 2;
-  const SPRITE_SHARE = 0.6;
+  const SPRITE_SHARE = 0.74;
   const VIEW = SPRITE_GRID / SPRITE_SHARE;
   const PAD = (VIEW - SPRITE_GRID) / 2;
-  const animated = $derived(idle === Idle.On);
+  const LOOP: Pose[] = [Pose.Front, Pose.Right, Pose.DownRight, Pose.Front, Pose.Left, Pose.UpLeft];
+  const HOLD_MS = [600, 450, 550, 500, 600, 450];
+  const BLINK_EVERY_MS = 3400;
+  const BLINK_MS = 140;
+  const FOLLOW_RANGE_PX = 260;
+  const DEAD_ZONE_PX = 10;
+  const AXIS_SHARE = 0.38;
+
+  let element = $state<SVGSVGElement | null>(null);
+  let hovered = $state(false);
+  let step = $state(0);
+  let blinking = $state(false);
+  let reduced = $state(false);
+
+  const slot = $derived(index ?? animalBook.indexOf(seed) ?? homeIndexOf(seed));
+  const active = $derived(!reduced && (idle === Idle.On || (idle === Idle.Hover && hovered)));
+
+  const looked = $derived.by(() => {
+    if (!active || !element || Date.now() - pointer.at > pointer.seenFor) {
+      return null;
+    }
+    const box = element.getBoundingClientRect();
+    const vx = pointer.x - (box.left + box.width / 2);
+    const vy = pointer.y - (box.top + box.height / 2);
+    if (Math.hypot(vx, vy) > FOLLOW_RANGE_PX) {
+      return null;
+    }
+    const total = Math.abs(vx) + Math.abs(vy) || 1;
+    const dx = Math.abs(vx) > DEAD_ZONE_PX && Math.abs(vx) / total > AXIS_SHARE ? Math.sign(vx) : 0;
+    const dy = Math.abs(vy) > DEAD_ZONE_PX && Math.abs(vy) / total > AXIS_SHARE ? Math.sign(vy) : 0;
+
+    return poseToward(dx, dy);
+  });
+
+  const pose = $derived(!active ? Pose.Front : (looked ?? LOOP[step % LOOP.length]));
+  const pixels = $derived(poseOf(slot, pose, blinking && active));
+
+  $effect(() => {
+    reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  });
+
+  $effect(() => {
+    if (!active) {
+      step = 0;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const advance = () => {
+      step = (step + 1) % LOOP.length;
+      timer = setTimeout(advance, HOLD_MS[step % HOLD_MS.length]);
+    };
+    timer = setTimeout(advance, HOLD_MS[0]);
+
+    return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    if (!active) {
+      blinking = false;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const blink = () => {
+      blinking = true;
+      timer = setTimeout(() => {
+        blinking = false;
+        timer = setTimeout(blink, BLINK_EVERY_MS);
+      }, BLINK_MS);
+    };
+    timer = setTimeout(blink, BLINK_EVERY_MS);
+
+    return () => clearTimeout(timer);
+  });
 </script>
 
-<svg class="persona-avatar" class:idle={animated} width={size} height={size} viewBox={`${-PAD} ${-PAD} ${VIEW} ${VIEW}`} role={label ? 'img' : 'presentation'} aria-label={label || undefined} data-testid="persona-avatar" data-animal={character.animal} style:border-radius="50%" style:background={character.background} style:--bob="{BOB_PX / (size / VIEW)}px" shape-rendering="crispEdges">
-  <g class="bob">
-    <g class="frame base">{#each character.frames.base as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
-    {#if animated}
-      <g class="frame blink">{#each character.frames.blink as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
-      <g class="frame flap">{#each character.frames.flap as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}</g>
-    {/if}
-  </g>
+<svg bind:this={element} class="persona-avatar" width={size} height={size} viewBox={`${-PAD} ${-PAD} ${VIEW} ${VIEW}`} role={label ? 'img' : 'presentation'} aria-label={label || undefined} data-testid="persona-avatar" data-animal={nameOf(slot)} data-pose={pose} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)} shape-rendering="crispEdges">
+  {#each pixels as pixel (`${pixel.x}:${pixel.y}`)}<rect x={pixel.x} y={pixel.y} width="1" height="1" fill={pixel.fill} />{/each}
 </svg>
 
 <style>
@@ -29,104 +94,8 @@
     flex: none;
     display: block;
     overflow: hidden;
-  }
-
-  .blink,
-  .flap {
-    visibility: hidden;
-  }
-
-  .idle .bob {
-    animation: bob 1.6s steps(1, end) infinite;
-  }
-
-  .idle .base {
-    animation: base 3.2s steps(1, end) infinite;
-  }
-
-  .idle .blink {
-    animation: blink 3.2s steps(1, end) infinite;
-  }
-
-  .idle .flap {
-    animation: flap 3.2s steps(1, end) infinite;
-  }
-
-  @keyframes bob {
-    0% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(var(--bob));
-    }
-  }
-
-  @keyframes base {
-    0% {
-      visibility: visible;
-    }
-    18% {
-      visibility: hidden;
-    }
-    26% {
-      visibility: visible;
-    }
-    32% {
-      visibility: hidden;
-    }
-    40% {
-      visibility: visible;
-    }
-    62% {
-      visibility: hidden;
-    }
-    76% {
-      visibility: visible;
-    }
-  }
-
-  @keyframes blink {
-    0%,
-    100% {
-      visibility: hidden;
-    }
-    18% {
-      visibility: visible;
-    }
-    26% {
-      visibility: hidden;
-    }
-    32% {
-      visibility: visible;
-    }
-    40% {
-      visibility: hidden;
-    }
-  }
-
-  @keyframes flap {
-    0%,
-    100% {
-      visibility: hidden;
-    }
-    62% {
-      visibility: visible;
-    }
-    76% {
-      visibility: hidden;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .idle .bob,
-    .idle .base,
-    .idle .blink,
-    .idle .flap {
-      animation: none;
-    }
-
-    .idle .base {
-      visibility: visible;
-    }
+    border-radius: 50%;
+    background: var(--ui-input);
+    box-shadow: inset 0 0 0 1px var(--ui-divider);
   }
 </style>
