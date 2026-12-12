@@ -92,6 +92,10 @@ const handlers = {
     return 'end_turn';
   },
   wait: () => new Promise((resolve) => (cancelled = resolve)),
+  park: async (cx) => {
+    await cx.client.notify(methods.client.session.update, chunk('parked'));
+    return new Promise((resolve) => (cancelled = resolve));
+  },
   retune: async (cx) => {
     chosen.effort = 'high';
     await cx.client.notify(methods.client.session.update, { sessionId: SESSION, update: { sessionUpdate: 'config_option_update', configOptions: configOptions() } });
@@ -121,6 +125,8 @@ const receivedImages = (prompt) => {
   const types = images.map((block) => TYPE_NAMES[block.mimeType] ?? block.mimeType.split('/')[1]);
   return `Received ${images.length} images (${types.join(', ')})`;
 };
+
+const PEER_PREFIX = /^(Reply from|From) [^:]+: /;
 
 const textOf = (prompt) => prompt.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
 
@@ -205,7 +211,7 @@ const app = agent({ name: 'fake' })
       dieWith(flagValue('die'));
     }
     const text = textOf(cx.params.prompt);
-    const [name, arg] = text.split('\n').pop().split(' ');
+    const [name, arg] = text.split('\n').pop().replace(PEER_PREFIX, '').split(' ');
     const stopReason = await (handlers[name] ?? handlers.hello)(cx, arg);
     return { stopReason };
   })
