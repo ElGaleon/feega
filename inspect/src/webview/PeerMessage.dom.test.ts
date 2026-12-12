@@ -11,8 +11,8 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const panelWith = (peer: PeerKind, text: string) => {
-  mounted = mount(PeerMessage, { target: document.body, props: { from: { slug: 'ui-polisher', name: 'UI Polisher', provider: 'claude' }, peer, text } });
+const panelWith = (peer: PeerKind, text: string, open = true) => {
+  mounted = mount(PeerMessage, { target: document.body, props: { from: { slug: 'ui-polisher', name: 'UI Polisher', provider: 'claude' }, peer, text, open } });
   flushSync();
 
   return document.querySelector('[data-testid="ai-peer"]') as HTMLElement;
@@ -22,7 +22,7 @@ describe('a message from another agent', () => {
   it('shows who sent it, with their avatar, and what they said', () => {
     const bubble = panelWith(PeerKind.Message, 'Please tighten the hero copy');
 
-    expect(bubble.textContent).toContain('From UI Polisher');
+    expect(bubble.textContent).toContain('UI Polisher sent a message');
     expect(bubble.textContent).toContain('Please tighten the hero copy');
     expect(bubble.querySelector('[data-testid="agent-avatar"]')).not.toBeNull();
   });
@@ -30,12 +30,41 @@ describe('a message from another agent', () => {
   it('says reply when it answers a message of this agent', () => {
     const bubble = panelWith(PeerKind.Reply, 'Done, two lines shorter');
 
-    expect(bubble.textContent).toContain('Reply from UI Polisher');
+    expect(bubble.textContent).toContain('UI Polisher replied');
   });
 
   it('is not drawn as something the user typed', () => {
     panelWith(PeerKind.Message, 'hello');
 
     expect(document.querySelector('.user')).toBeNull();
+  });
+
+  it('starts as one line with an avatar and a chevron, the text hidden', () => {
+    const bubble = panelWith(PeerKind.Message, 'Please tighten the hero copy', false);
+
+    expect(bubble.textContent).toContain('UI Polisher sent a message');
+    expect(bubble.textContent).not.toContain('Please tighten');
+    expect(bubble.querySelector('[data-testid="agent-avatar"]')).not.toBeNull();
+    expect(bubble.querySelector('[data-testid="ai-peer-toggle"]')?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('expands on click and collapses on the next click', () => {
+    const bubble = panelWith(PeerKind.Reply, 'Done, two lines shorter', false);
+    const toggle = bubble.querySelector('[data-testid="ai-peer-toggle"]') as HTMLButtonElement;
+
+    toggle.click();
+    flushSync();
+    expect(bubble.textContent).toContain('Done, two lines shorter');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    toggle.click();
+    flushSync();
+    expect(bubble.textContent).not.toContain('Done, two lines shorter');
+  });
+
+  it('starts expanded when told to, as at the Full level', () => {
+    const bubble = panelWith(PeerKind.Message, 'Open from the start', true);
+
+    expect(bubble.textContent).toContain('Open from the start');
   });
 });
