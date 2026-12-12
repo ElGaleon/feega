@@ -1,0 +1,87 @@
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GitHost, GitState, ToHost, type ChangeRow } from '../messages';
+import ChangesList from './ChangesList.svelte';
+import { git } from './git-state.svelte';
+
+vi.mock('./host', () => ({
+  toHost: (message: { kind: ToHost; open?: boolean }) => {
+    if (message.kind === 'git-open' && git.view) {
+      git.view = { ...git.view, open: message.open ?? false };
+    }
+  }
+}));
+
+const ROWS: ChangeRow[] = [
+  { id: 1, at: 'src/Hero.svelte:4:2', prop: 'padding', value: '24px', scope: '', files: ['src/Hero.svelte'], time: 0 },
+  { id: 2, at: 'src/Hero.svelte:9:2', prop: 'color', value: 'red', scope: '', files: ['src/Hero.svelte'], time: 0 },
+  { id: 3, at: 'src/Nav.svelte:3:1', prop: 'gap', value: '8px', scope: '', files: ['src/Nav.svelte'], time: 0 }
+];
+
+let mounted: ReturnType<typeof mount> | null = null;
+
+beforeEach(() => {
+  git.view = { state: GitState.Ready, branch: 'main', upstream: 'origin/main', remote: 'origin', ahead: 0, behind: 0, feega: ['src/Hero.svelte', 'src/Nav.svelte'], others: [], message: 'Update padding', open: false, host: GitHost.Other };
+  git.result = null;
+  git.pending = false;
+});
+
+afterEach(() => {
+  mounted && unmount(mounted);
+  mounted = null;
+  document.body.innerHTML = '';
+});
+
+const show = () => {
+  const handlers = { onselect: vi.fn(), onopen: vi.fn(), ondiff: vi.fn(), onrevert: vi.fn(), onrevertall: vi.fn(), onscm: vi.fn(), onai: vi.fn() };
+  mounted = mount(ChangesList, { target: document.body, props: { changes: ROWS, ...handlers } });
+  flushSync();
+
+  return handlers;
+};
+
+const byId = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+const click = (id: string) => {
+  byId(id)!.click();
+  flushSync();
+};
+
+describe('the changes panel', () => {
+  it('has no revert icon in the header', () => {
+    show();
+
+    expect(document.querySelector('[aria-label="Revert all"]')).toBeNull();
+    expect(document.querySelector('header')).toBeNull();
+  });
+
+  it('discards everything through the existing path', () => {
+    const { onrevertall } = show();
+
+    click('discard-all');
+
+    expect(onrevertall).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the composer collapsed to one line until expanded', () => {
+    show();
+
+    expect(byId('git-message')!.tagName).toBe('INPUT');
+    expect(byId('git-files')).toBeNull();
+    expect(byId('git-scope')).toBeNull();
+
+    click('git-toggle');
+
+    expect(byId('git-message')!.tagName).toBe('TEXTAREA');
+  });
+
+  it('docks the composer after the list', () => {
+    show();
+
+    const list = byId('changes-list')!;
+    const dock = byId('changes-dock')!;
+
+    expect(list.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dock.contains(byId('git-commit'))).toBe(true);
+    expect(dock.contains(byId('discard-all'))).toBe(true);
+  });
+});
