@@ -1,17 +1,7 @@
-vi.hoisted(() => {
-  globalThis.WebSocket = class {
-    close() {}
-    send() {}
-    addEventListener() {}
-  } as never;
-});
-
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AiState } from '../messages';
-import { ItemKind, PeerKind } from '../host/ai/transcript';
-import AiPanel from './AiPanel.svelte';
-import { ai } from './ai-state.svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import { PeerKind } from '../host/ai/transcript';
+import PeerMessage from './PeerMessage.svelte';
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -19,13 +9,10 @@ afterEach(() => {
   mounted && unmount(mounted);
   mounted = null;
   document.body.innerHTML = '';
-  ai.items = [];
-  ai.state = AiState.Idle;
 });
 
 const panelWith = (peer: PeerKind, text: string) => {
-  ai.items = [{ kind: ItemKind.Peer, from: { slug: 'ui-polisher', name: 'UI Polisher', provider: 'claude' }, peer, text }];
-  mounted = mount(AiPanel, { target: document.body, props: { context: null, tohost: vi.fn(), capture: async () => null } });
+  mounted = mount(PeerMessage, { target: document.body, props: { from: { slug: 'ui-polisher', name: 'UI Polisher', provider: 'claude' }, peer, text } });
   flushSync();
 
   return document.querySelector('[data-testid="ai-peer"]') as HTMLElement;
