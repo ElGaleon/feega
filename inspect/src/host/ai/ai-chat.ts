@@ -12,12 +12,14 @@ import { AlertKind, alertOf, type Alert, type AlertSink } from './agent-alert';
 import { agentErrorClass, agentErrorText } from './agent-error';
 import { isPolicy, type Policy } from './permission-policy';
 import { AgentEventKind, type AgentEvent, type AgentFiles, type AgentSession, type ConfigView, type McpServerSpec, type ModeView, type OpenAgent, type ImageRef, type Picture } from './agent-session';
+import { handoffPrompt } from './handoff';
 import { turnWatch, type TurnWatch } from './turn-changes';
 import { answered, heard as transcribed, peerSaid, said, ItemKind, PeerKind, type Item, type PeerFrom } from './transcript';
 
 const OUTSIDE = 'is outside the workspace';
 const NOT_STARTED = 'start an agent first';
 const DELETE_ACTION = 'Delete';
+const SWITCHED = (label: string): string => `Switched to ${label}`;
 const FORGOT = "New session — the agent doesn't remember earlier messages";
 const TITLE_MAX = 40;
 const KEPT_CHATS = 50;
@@ -55,7 +57,7 @@ const introduced = (items: Item[]): boolean => items.some((item) => item.kind ==
 
 const withRole = (role: string | null | undefined, items: Item[]): string | null => (role && !introduced(items) ? role : null);
 
-export type ChatRecord = { id: string; agent: AcpId; slug?: string | null; role?: string | null; team?: string; title: string; createdAt: number; updatedAt: number; sessionId: string | null; mode: string | null; modes: ModeView[]; configs: ConfigView[]; chosen: Record<string, string>; items: Item[] };
+export type ChatRecord = { id: string; agent: AcpId; slug?: string | null; role?: string | null; team?: string; title: string; createdAt: number; updatedAt: number; sessionId: string | null; mode: string | null; modes: ModeView[]; configs: ConfigView[]; chosen: Record<string, string>; items: Item[]; handoff?: string | null };
 
 export type ImageStore = { save: (pictures: Picture[]) => Promise<ImageRef[]>; read: (ref: ImageRef) => Promise<Picture | null>; release: (keep: ImageRef[]) => Promise<void>; trim: (keep: ImageRef[]) => Promise<void> };
 
@@ -277,7 +279,7 @@ export function aiChat(deps: AiChatDeps) {
     try {
       const session = await deps.open(agent.adapter ? deps.adapters.launch(agent.id) : launchOf(agent.id)!, { cwd: deps.root(), resume: record.sessionId, preferred: record.chosen, mcp: deps.mcp(record.id), files: files(() => agent.label, () => chat.watch), policy: deps.policy.get, emit: (event) => heard(chat, event) });
       chat.live = session;
-      if (record.items.length && !session.resumed) {
+      if (record.items.length && !session.resumed && !record.handoff) {
         record.items = [...record.items, { kind: ItemKind.Note, text: FORGOT }];
       }
       record.sessionId = session.id;
@@ -332,6 +334,26 @@ export function aiChat(deps: AiChatDeps) {
     state(chat);
   }
 
+  async function switchAgent(agent: AcpId, id?: string) {
+    const chat = target(id);
+    if (!chat?.record.items.length) {
+      await start(agent);
+      return;
+    }
+    const { record } = chat;
+    if (agent === record.agent || chat.busy || chat.opening) {
+      return;
+    }
+    chat.live?.close();
+    chat.live = null;
+    Object.assign(record, { handoff: labelOf(record.agent), agent, sessionId: null, mode: null, modes: [], configs: [], chosen: { ...lastChosen(agent) }, updatedAt: deps.now() });
+    record.items = [...record.items, { kind: ItemKind.Note, text: SWITCHED(labelOf(agent)) }];
+    active = record.id;
+    snapshot(chat);
+    persist();
+    postChats();
+  }
+
   async function send(text: string, context: string | null, images: Picture[] = [], id?: string) {
     const chat = target(id);
     if (!chat) {
@@ -350,7 +372,11 @@ export function aiChat(deps: AiChatDeps) {
     const update = roster !== (record.team ?? '') ? teamUpdate(roster) : null;
     record.team = roster;
 
-    return [withRole(record.role, record.items), update, body].filter((part) => part !== null).join('\n\n');
+    const earlier = record.handoff ? handoffPrompt(record.handoff, record.items) : null;
+    const role = record.handoff ? record.role : withRole(record.role, record.items);
+    record.handoff = null;
+
+    return [role, update, earlier, body].filter((part) => part !== null && part !== undefined).join('\n\n');
   }
 
   const outcomeOf = (chat: Chat, items: Item[]): Outcome => {
@@ -647,6 +673,7 @@ export function aiChat(deps: AiChatDeps) {
     prepare,
     setMode: async (id: string, chat?: string) => void (await target(chat)?.live?.setMode(id)),
     start,
+    switchAgent,
     send,
     image,
     open,
