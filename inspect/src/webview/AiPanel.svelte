@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Popover } from 'bits-ui';
+  import { Popover, Tooltip } from 'bits-ui';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Camera from '@lucide/svelte/icons/camera';
   import Check from '@lucide/svelte/icons/check';
@@ -31,7 +31,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import X from '@lucide/svelte/icons/x';
   import { AiState, ToHost, type HostMessage } from '../messages';
-  import { ai, aiAnswered, aiSaid } from './ai-state.svelte';
+  import { ai, aiAnswered, aiSaid, claimNext, type ChatState } from './ai-state.svelte';
   import { ChipIcon, chipView } from './ai-chip';
   import { sendsOnKey } from './ai-keys';
   import { ACCEPT, REFUSALS, SCREENSHOT_MIME, addPictures, cameraShown, imageRowView, mimeOfName, removePicture, unseenImages, type Refusal } from './ai-images';
@@ -43,7 +43,7 @@
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
 
-  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
+  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; store?: ChatState; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
 
   const COMPOSER_MAX_PX = 160;
   const INSTALL_HINTS = 2;
@@ -52,7 +52,10 @@
   const ROW_SHEETS: Record<MenuRowId, Sheet> = { [MenuRowId.Approvals]: Sheet.Approvals, [MenuRowId.Mode]: Sheet.Mode, [MenuRowId.Agent]: Sheet.Agent };
   const ROW_ICONS = { [MenuRowId.Approvals]: ShieldCheck, [MenuRowId.Mode]: ListChecks, [MenuRowId.Agent]: Bot };
 
-  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, actions, context, tohost, capture, onconnect = () => undefined }: Props = $props();
+  const PER_CHAT = new Set<ToHost>([ToHost.AiSend, ToHost.AiCancel, ToHost.AiAnswer, ToHost.AiMode, ToHost.AiConfig, ToHost.AiRetry]);
+  const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen]);
+
+  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, store = ai, actions, context, tohost: host, capture, onconnect = () => undefined }: Props = $props();
 
   let text = $state('');
   let dropped = $state<string | null>(null);
@@ -61,6 +64,13 @@
   let zoomed = $state<Picture | null>(null);
   let fileInput = $state<HTMLInputElement>();
   let shooting = $state(false);
+  function tohost(message: HostMessage) {
+    if (CLAIMS.has(message.kind) && store !== ai) {
+      claimNext(store);
+    }
+    host(PER_CHAT.has(message.kind) && store.chat ? ({ ...message, chat: store.chat } as HostMessage) : message);
+  }
+
   let menu = $state(false);
   let input = $state<HTMLTextAreaElement>();
   let attempted = $state(false);
@@ -76,10 +86,10 @@
   const now = $derived(ai.chats.length ? Date.now() : 0);
 
   const chip = $derived(context !== null && dropped !== context ? chipView(context) : null);
-  const busy = $derived(ai.state === AiState.Busy);
-  const ready = $derived(ai.state === AiState.Ready || busy);
-  const camera = $derived(cameraShown(ai.images, ready));
-  const current = $derived(ai.agents.find((a) => a.id === ai.agent));
+  const busy = $derived(store.state === AiState.Busy);
+  const ready = $derived(store.state === AiState.Ready || busy);
+  const camera = $derived(cameraShown(store.images, ready));
+  const current = $derived(ai.agents.find((a) => a.id === store.agent));
   const available = $derived(ai.agents.filter((a) => a.installed));
   const missing = $derived(ai.agents.filter((a) => !a.installed));
   const switchable = $derived(ai.agents.length > 1 || (ai.agents.length === 1 && current === undefined));
@@ -89,24 +99,24 @@
       chatsOpen = false;
     }
   });
-  const status = $derived(statusOf(ai.state));
-  const block = $derived(attempted ? sendBlock({ agent: ai.agent, detected: available.length, state: ai.state }) : null);
+  const status = $derived(statusOf(store.state));
+  const block = $derived(attempted ? sendBlock({ agent: store.agent, detected: available.length, state: store.state }) : null);
   const installHints = $derived(byPreference(missing).slice(0, INSTALL_HINTS));
   const mark = $derived(current ? markOf(current.id, current.label) : null);
-  const thinking = $derived(isThinking(busy, ai.items));
-  const model = $derived(pickerOf(ai.configs, ConfigCategory.Model));
-  const effort = $derived(pickerOf(ai.configs, ConfigCategory.Effort));
-  const chipParts = $derived(modelChip(ai.configs));
-  const rows = $derived(menuRows({ modes: ai.modes, mode: ai.mode, policy: ai.policy, agent: current?.label ?? null }));
+  const thinking = $derived(isThinking(busy, store.items));
+  const model = $derived(pickerOf(store.configs, ConfigCategory.Model));
+  const effort = $derived(pickerOf(store.configs, ConfigCategory.Effort));
+  const chipParts = $derived(modelChip(store.configs));
+  const rows = $derived(menuRows({ modes: store.modes, mode: store.mode, policy: ai.policy, agent: current?.label ?? null }));
   const selectionOff = $derived(context !== null && chip === null);
-  const imageRow = $derived(imageRowView(ai.images));
+  const imageRow = $derived(imageRowView(store.images));
 
   $effect(() => {
     tohost({ kind: ToHost.AiList });
   });
 
   $effect(() => {
-    if (autoPicked || !ai.listed || ai.agent !== null) {
+    if (autoPicked || store !== ai || !ai.listed || store.agent !== null) {
       return;
     }
     const id = defaultAgent(ai.agents, ai.chats);
@@ -128,7 +138,7 @@
 
   function pick(id: string) {
     menu = false;
-    if (id === ai.agent) {
+    if (id === store.agent) {
       return;
     }
     onprovider?.(id);
@@ -136,7 +146,7 @@
   }
 
   function newChat() {
-    const agent = ai.agent ?? available[0]?.id;
+    const agent = store.agent ?? available[0]?.id;
     chatsOpen = false;
     if (agent) {
       tohost({ kind: ToHost.AiStart, agent: agent as never, slug: slug ?? undefined });
@@ -167,10 +177,10 @@
       return;
     }
     attempted = true;
-    if (sendBlock({ agent: ai.agent, detected: available.length, state: ai.state })) {
+    if (sendBlock({ agent: store.agent, detected: available.length, state: store.state })) {
       return;
     }
-    aiSaid(question, chip ? context : null);
+    aiSaid(question, chip ? context : null, store);
     tohost({ kind: ToHost.AiSend, text: question, context: chip ? context : null, images: pictures });
     text = '';
     pictures = [];
@@ -186,7 +196,7 @@
   }
 
   function attachPictures(incoming: Picture[]) {
-    const added = addPictures(pictures, incoming, ai.images);
+    const added = addPictures(pictures, incoming, store.images);
     pictures = added.pictures;
     refusal = added.refusal;
   }
@@ -237,7 +247,7 @@
   const asked = new Set<string>();
 
   $effect(() => {
-    unseenImages(ai.items, ai.pictures, asked).forEach((image) => {
+    unseenImages(store.items, ai.pictures, asked).forEach((image) => {
       asked.add(image.hash);
       tohost({ kind: ToHost.AiImageGet, image });
     });
@@ -253,11 +263,11 @@
   });
 
   $effect(() => {
-    if (ai.draft === null) {
+    if (store.draft === null) {
       return;
     }
-    text = ai.draft;
-    ai.draft = null;
+    text = store.draft;
+    store.draft = null;
     untrack(() => input?.focus());
   });
 
@@ -293,7 +303,7 @@
   }
 
   function answer(id: string, optionId: string | null, name: string) {
-    aiAnswered(id, name);
+    aiAnswered(id, name, store);
     tohost({ kind: ToHost.AiAnswer, id, optionId });
   }
 </script>
@@ -330,7 +340,7 @@
           {#if listed.length}<p class="menu-label">Chats</p>{:else}<p class="menu-note" data-testid="ai-chat-none">{chatQuery ? 'No match.' : 'No chats yet.'}</p>{/if}
       {#each listed as chat (chat.id)}
         {@const agent = ai.agents.find((a) => a.id === chat.agent)}
-        <div class="chat-row" class:current={chat.id === ai.chat} data-testid="ai-chat-row" data-chat={chat.id}>
+        <div class="chat-row" class:current={chat.id === store.chat} data-testid="ai-chat-row" data-chat={chat.id}>
           {#if renaming === chat.id}
             <input class="rename" aria-label="Chat name" data-testid="ai-chat-rename" bind:value={draft} onkeydown={(e) => (e.key === 'Enter' ? commitRename() : e.key === 'Escape' ? (renaming = null) : undefined)} onblur={commitRename} />
           {:else}
@@ -350,6 +360,7 @@
 {/snippet}
 
 <div class="ai" data-testid="ai-panel">
+  <Tooltip.Provider delayDuration={250}>
   <header>
     {#snippet who(chevron: boolean)}
       {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} />{/if}
@@ -374,8 +385,8 @@
             <button type="button" class="agent-option" data-testid="ai-agent-option" data-agent={agent.id} onclick={() => pick(agent.id)}>
               <AgentAvatar seed={agent.id} provider={agent.id} label={agent.label} size={22} />
               <span class="agent-name">{agent.label}</span>
-              {#if agent.id === ai.agent}<Check size={12} />{/if}
-              <span class="dot {agent.id === ai.agent ? status.dot : 'green'}"></span>
+              {#if agent.id === store.agent}<Check size={12} />{/if}
+              <span class="dot {agent.id === store.agent ? status.dot : 'green'}"></span>
             </button>
           {/each}
           {#if !available.length}<p class="menu-note">No coding agent found on this machine.</p>{/if}
@@ -396,6 +407,7 @@
     <RailTip label="History" side="bottom"><button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="History" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button></RailTip>
     {@render actions?.()}
   </header>
+  </Tooltip.Provider>
 
   {#if panelOpen && panel}
     <SideCard title={`Settings${title ? ` · ${title}` : ''}`} testid="settings-card" onclose={() => onpanelclose()}>{@render panel()}</SideCard>
@@ -405,7 +417,7 @@
   {/if}
   {@render extra?.()}
   <div class="thread" data-testid="ai-thread">
-    {#if ai.state === AiState.Starting && !ai.items.length}
+    {#if store.state === AiState.Starting && !store.items.length}
       <div class="empty" data-testid="ai-connecting">
         {#if current}<span class="empty-mark">{@render glyph(current.id, current.label, 20)}</span>{/if}
         <p>Connecting…</p>
@@ -420,7 +432,7 @@
           <button type="button" class="connect" data-testid="ai-install-agent" onclick={onconnect}>Install or connect an agent</button>
         {/if}
       </div>
-    {:else if !ai.items.length}
+    {:else if !store.items.length}
       <div class="empty" data-testid="ai-empty">
         {#if current}<span class="empty-mark">{@render glyph(current.id, current.label, 20)}</span>{/if}
         <p>{current ? `Ask ${current.label} to change what you selected.` : 'Ask an agent to change what you selected.'}</p>
@@ -429,7 +441,7 @@
         {/if}
       </div>
     {/if}
-    {#each ai.items as item, i (i)}
+    {#each store.items as item, i (i)}
       {#if item.kind === ItemKind.User}
         {@const view = chipView(item.context)}
         <div class="user">
@@ -482,7 +494,7 @@
         </div>
       {:else if item.kind === ItemKind.Error}
         <p class="error">{item.text}</p>
-        {#if item === ai.items.at(-1) && ai.state === AiState.Ready}<button type="button" class="connect" data-testid="ai-retry" onclick={retry}>Retry</button>{/if}
+        {#if item === store.items.at(-1) && store.state === AiState.Ready}<button type="button" class="connect" data-testid="ai-retry" onclick={retry}>Retry</button>{/if}
       {:else}
         <p class="note">{item.text}</p>
       {/if}
@@ -554,9 +566,9 @@
               {:else if plusSheet === Sheet.Mode}
                 {@render back(`${current?.label ?? 'Agent'} mode`, () => (plusSheet = Sheet.Root))}
                 <div class="group">
-                  {#each ai.modes as mode (mode.id)}
+                  {#each store.modes as mode (mode.id)}
                     <button type="button" class="row stacked" data-testid="ai-mode-option" data-mode={mode.id} onclick={() => setMode(mode.id)}>
-                      <span class="check">{#if mode.id === ai.mode}<Check size={12} />{/if}</span>
+                      <span class="check">{#if mode.id === store.mode}<Check size={12} />{/if}</span>
                       <span class="stack"><span>{mode.name}</span>{#if mode.description}<span class="hint">{mode.description}</span>{/if}</span>
                     </button>
                   {/each}
@@ -566,7 +578,7 @@
                 <div class="group">
                   {#each available as agent (agent.id)}
                     <button type="button" class="row" data-testid="ai-agent-row" data-agent={agent.id} onclick={() => ((plus = false), pick(agent.id))}>
-                      <span class="check">{#if agent.id === ai.agent}<Check size={12} />{/if}</span><span class="grow">{agent.label}</span>
+                      <span class="check">{#if agent.id === store.agent}<Check size={12} />{/if}</span><span class="grow">{agent.label}</span>
                     </button>
                   {/each}
                 </div>

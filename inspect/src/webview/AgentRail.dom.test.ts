@@ -53,4 +53,12 @@ describe('the agents in the rail', () => {
 
     expect(onpick).toHaveBeenCalledWith(DEFAULT_AGENTS[2]);
   });
+
+  it('marks the agents whose chat is open in a docked column', () => {
+    rail({ open: [DEFAULT_AGENTS[0].slug] });
+
+    const marked = [...document.querySelectorAll('[data-testid="rail-agent"][data-open]')].map((el) => el.getAttribute('data-slug'));
+
+    expect(marked).toEqual([DEFAULT_AGENTS[0].slug]);
+  });
 });

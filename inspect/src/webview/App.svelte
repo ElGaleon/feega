@@ -101,6 +101,9 @@
   import ModeRail from './ModeRail.svelte';
   import RailTip from './RailTip.svelte';
   import PersonasScreen from './PersonasScreen.svelte';
+  import ChatDock from './ChatDock.svelte';
+  import { chatDock } from './chat-dock.svelte';
+  import { columnsFit } from './chat-columns';
   import { viewContext } from './view-context';
   import { viewFacts } from './view-facts.svelte';
   import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
@@ -756,6 +759,7 @@
     [RightPanel.None]: () => 0
   };
   const PANEL_PX = 400;
+  const RAIL_PX = 48;
   let agentWidth = $state(PANEL_PX);
   const RESULTS_PX = 380;
   const resultsOn = $derived(swarmDock.panel && shown === ViewKind.PagesCanvas);
@@ -767,6 +771,26 @@
   let askSlug = $state(QUICK_ASK_SLUG);
   const askDefs = $derived([...roster.defs].sort((a, b) => Number(b.slug === QUICK_ASK_SLUG) - Number(a.slug === QUICK_ASK_SLUG)));
   let agentSettings = $state(false);
+  const dock = chatDock({ tohost: (message) => toHost(message), chats: () => ai.chats, cap: () => columnsFit(window.innerWidth, RAIL_PX, agentWidth) });
+  const dockColumns = $derived(dock.slugs.map((slug) => ({ slug, def: roster.defs.find((def) => def.slug === slug) ?? null, store: dock.store(slug)! })));
+  const dockOpen = $derived(agentFocus.pinned && agentFocus.overlay ? dock.slugs : []);
+
+  $effect(() => {
+    if (!agentFocus.pinned || !agentFocus.overlay || dock.slugs.length > 0) {
+      return;
+    }
+    const def = roster.defs.find((each) => each.slug === agentFocus.slug);
+    if (def) {
+      untrack(() => dock.show(def));
+    }
+  });
+
+  function closeColumn(slug: string) {
+    dock.close(slug);
+    if (dock.slugs.length === 0) {
+      agentFocus.overlay = false;
+    }
+  }
 
   $effect(() => track(ai.chats));
 
@@ -790,6 +814,12 @@
   });
 
   function pickRailAgent(def: AgentDef) {
+    if (agentFocus.pinned) {
+      agentFocus.slug = def.slug;
+      agentFocus.overlay = true;
+      dock.show(def);
+      return;
+    }
     if (agentFocus.overlay && agentFocus.slug === def.slug && !agentSettings) {
       agentFocus.overlay = false;
       return;
@@ -811,6 +841,18 @@
 
   function pinOverlay() {
     agentFocus.pinned = !agentFocus.pinned;
+    const def = roster.defs.find((each) => each.slug === (agentFocus.slug ?? dock.focus));
+    if (agentFocus.pinned && def) {
+      dock.show(def);
+    }
+    if (!agentFocus.pinned) {
+      const focus = roster.defs.find((each) => each.slug === dock.focus);
+      dock.clear();
+      agentFocus.slug = focus?.slug ?? agentFocus.slug;
+      if (focus) {
+        openAgent(focus, ai.chats, toHost);
+      }
+    }
     savePrefs();
   }
   const contentPages = $derived(pageEntries(listedPages, linked, route, localeCodes));
@@ -1986,6 +2028,10 @@
     agentFocus.slug = def.slug;
     agentFocus.overlay = true;
     agentSettings = false;
+    if (agentFocus.pinned) {
+      dock.fresh(def);
+      return;
+    }
     toHost({ kind: ToHost.AiStart, agent: def.provider as never, slug: def.slug });
   }
 
@@ -1993,10 +2039,12 @@
     agentFocus.slug = def.slug;
     agentFocus.overlay = true;
     agentSettings = false;
-    openAgent(def, ai.chats, toHost);
-    if (!agentFocus.pinned) {
-      pinOverlay();
+    if (agentFocus.pinned) {
+      dock.show(def);
+      return;
     }
+    openAgent(def, ai.chats, toHost);
+    pinOverlay();
   }
 
   function allChats() {
@@ -3173,14 +3221,14 @@
 <div class="shell" class:phone style={`--row: ${rowPx}px`}>
 <ModeRail mode={active} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} badges={railBadges}>
   {#snippet agents()}
-  <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} />
+  <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} open={dockOpen} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} />
   {/snippet}
   {#snippet top()}
   <RailTip label="Feega menu: settings and account"><FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : sandboxCloudOf({ cloudProject: share?.cloudProject, visitorRole: account.visitor?.role })} oncloud={(action) => (!inCloud && action === CloudAction.EnvVars && share?.cloudProject ? window.open(envPageUrlOf(share.cloudProject), '_blank', 'noopener') : toHost({ kind: ToHost.CloudAction, action }))} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} /></RailTip>
   {/snippet}
 </ModeRail>
 {#if agentFocus.overlay && agentFocus.pinned}
-  {@render chat()}
+  <ChatDock columns={dockColumns} focus={dock.focus} width={agentWidth} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
 {/if}
 <main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
