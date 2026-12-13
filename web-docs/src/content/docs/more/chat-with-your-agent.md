@@ -1,11 +1,11 @@
 ---
 title: Chat with your coding agent
-description: Talk to Claude Code, Codex, OpenCode, Gemini CLI, Grok Build and other ACP agents from the Agent tab, with the selected element attached.
+description: Talk to Claude Code, Codex, OpenCode, Gemini CLI, Grok Build and other ACP agents from the agent panel, with the selected element attached.
 sidebar:
   order: 7
 ---
 
-The **Agent** tab, first in the right bar, next to Style, Tokens and Changes, is a chat with the coding agent already installed on your machine. Feega uses your own subscription and login: it adds no model, key or billing.
+**Agents** mode, the sparkle icon in the rail at the far left, is a chat with the coding agent already installed on your machine. Feega uses your own subscription and login: it adds no model, key or billing.
 
 It works in the VS Code extension and in `npx feega`.
 
@@ -65,8 +65,17 @@ Images go straight from the editor to your own agent, the same way as screenshot
 - Before a tool that changes something, the agent asks: **Allow** or **Reject**. A file write shows its diff first.
 - The picker at the bottom left of the message box sets how much it may do without asking. It lists the modes the agent itself offers (for Claude Code: Default, Accept edits, Plan and so on), and Feega's own choice: **Ask every time**, **Allow edits, ask for commands** or **Allow all**. Each project remembers its choice, and the `feegaInspect.aiPermissions` setting sets the default. **Allow all** is tinted as a warning.
 - Next to it, the **Model** and **Effort** pickers show the choices the agent advertises, with its own names (for Codex, "Reasoning effort"). Agents that list their models separately, such as Gemini CLI, still get the **Model** picker; their effort picker appears only if they offer one. They are hidden when the agent offers none. Each chat remembers its choice and restores it when you reopen the chat; a new chat starts with what you last picked for that agent.
+- **Pin to side** docks the chat as a column next to the rail; drag its edge to resize it. Click another agent while pinned to open a second column, up to three. Clicking an agent that is already open focuses its column. Columns share the window with the page preview, so on a narrow window they get narrower and then the oldest one closes. Closing a column ends its session.
 - **Stop** cancels the current turn.
 - Files the agent writes land in the **Changes** tab as one change each, marked with the agent's name. [Undo them](/editing/undo-and-changes/) like any other change.
+
+Agent replies render Markdown: tables, headings, lists, links, quotes, inline code and code blocks with a copy button. Raw HTML is shown as text, never run.
+
+## Chat detail
+
+By default the chat shows the conversation: your messages, the agent's replies, messages between agents, permission prompts and errors. While the agent works, one line under the last message says what it is doing, such as "Editing +page.svelte…", and files it changed appear as one "Changed 2 files" chip that opens the diff. Messages from other agents collapse to one line; click it to read them.
+
+Change it with **Chat detail** in the agent settings (the gear in the chat header) or with `feegaInspect.chatDetail`: **Conversation**, **Steps** (adds one collapsed row per tool call, without output) or **Full** (everything the agent does, with its output).
 
 ## Notifications
 
@@ -84,7 +93,7 @@ Turn them off in the Feega menu under Settings, or with [`feegaInspect.notificat
 
 Every chat is saved on your machine, per project, with its agent, mode and messages. Close Feega and reopen it: the chats are still there.
 
-The clock icon at the top right of the Agent tab opens the list. Each row shows the agent, the first prompt as the title, how long ago it was active, and a green dot while the agent is working. **New chat** starts another one; hover a row to rename or delete it. Deleting asks first.
+The clock icon at the top right of the chat opens the list. Each row shows the agent, the first prompt as the title, how long ago it was active, and a green dot while the agent is working. **New chat** starts another one; hover a row to rename or delete it. Deleting asks first.
 
 Chats run in parallel. Switching to another chat does not stop the one that is working. At most four agents run at once; an idle one is parked to make room, and if all four are busy Feega says so.
 
@@ -93,3 +102,9 @@ When you write in an old chat, Feega asks the agent to load its earlier session,
 Feega signs in to agents that ask for it with the login method they offer (for example Cursor Agent after `agent login`).
 
 The agent runs in your project folder. It can only read and write files inside it.
+
+## Dictation
+
+On a Mac with Xcode command line tools, a mic button sits next to send. Click it, speak, click again or press Esc to stop. The words land in the input, in your system language, for you to edit before sending.
+
+Recognition runs on your computer with Apple's on-device speech. No audio leaves it. The first time, macOS asks to allow "Feega Dictation" microphone and speech access. The button is hidden where dictation is not available, such as Feega Cloud, Windows and Linux.

@@ -5,9 +5,19 @@ import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { dismissIntro } from './intro.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const APP = resolve(process.env.FEEGA_E2E_APP);
+const FEEGA_DIR = '.feega';
+const dropEditorState = () => {
+  const gitIn = (...args) => execFileSync('git', ['-C', APP, ...args], { encoding: 'utf8' });
+  const touched = gitIn('ls-files', '--modified', '--deleted', '--', FEEGA_DIR).split('\n').filter(Boolean);
+  if (touched.length) {
+    gitIn('checkout', '--', ...touched);
+  }
+  gitIn('clean', '-fdxq', '--', FEEGA_DIR);
+};
 const CLI = here('../dist/cli.cjs');
 const PORT = Number(process.env.FEEGA_E2E_PORT ?? 4721);
 const READY_MS = 120_000;
@@ -15,7 +25,6 @@ const SETTLE_MS = 2500;
 const TAILWIND = /tailwind/.test(APP);
 const NEXT = /next/.test(APP);
 const HAS_ICON = !TAILWIND || /react/.test(APP);
-const ONBOARDING_MS = 10_000;
 const NEW_TITLE = 'Ship faster than planned';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const MAX_UNDOS = 10;
@@ -30,6 +39,7 @@ const OPEN_POLL_MS = 250;
 const OUTLINE_TOLERANCE_PX = 2;
 const TITLE_ROW = /^\s*Plan your launch/;
 const LEAD_ROW = /^\s*Briefs, timelines/;
+const SELECT_MS = 10_000;
 const NEW_HEADING_ROW = /^\s*Heading/;
 const NEW_CONTAINER_ROW = /^\s*(Stack|Row|Grid|Frame|Page|App)/;
 const LINK_CRUMB = /^(Link|Start free|Read docs|Features)/;
@@ -91,9 +101,8 @@ try {
   await page.goto(url);
   const frame = page.frameLocator('[data-testid="app-frame"]');
   await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
-  await page.getByText('Loading the page').waitFor({ state: 'detached', timeout: READY_MS });
-  await page.getByRole('alertdialog').waitFor({ timeout: ONBOARDING_MS }).then(() => page.getByTestId('onboarding-close').click(), () => undefined);
-  await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+  await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
+  await dismissIntro(page);
   await page.waitForTimeout(SETTLE_MS);
   const undo = async () => {
     await page.getByRole('button', { name: /^Undo/ }).first().click();
@@ -117,7 +126,7 @@ try {
 
   await check('layers expand to the selected element', async () => {
     await frame.locator('h1').first().click();
-    await page.waitForTimeout(800);
+    await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').first().waitFor({ timeout: SELECT_MS });
     const picked = await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').count();
     assert.equal(picked, 1, 'the selected element has a visible layer row');
   });
@@ -429,7 +438,8 @@ try {
   await check('Add inserts a heading after the selected element with the project styling, selects it, and one undo removes it', async () => {
     await frame.locator('h1').first().click();
     await page.waitForTimeout(800);
-    await page.getByTestId('add-kind-heading').click();
+    await page.getByTestId('insert-button').click();
+    await page.getByTestId('add-menu').getByRole('menuitem', { name: 'Heading' }).click();
     await page.waitForTimeout(SETTLE_MS);
     assert.equal(await frame.locator('main > h2').count(), 1, 'the heading is on the page');
     assert.ok(/text-2xl|font-size|fontSize/.test(diffText()), 'the heading carries minimal styling');
@@ -668,7 +678,7 @@ try {
 
     await check('loop data: Add item appends a copy of the selected entry and one undo restores it', async () => {
       await selected(2);
-      await page.getByTestId('add-button').click();
+      await page.getByTestId('insert-button').click();
       await page.getByTestId('add-menu').getByRole('menuitem', { name: 'Add item' }).click();
       await page.waitForTimeout(SETTLE_MS);
       assert.deepEqual(await labels(), [...SITE_LINKS, 'Community'], 'the page shows the new item at the end');
@@ -785,7 +795,7 @@ try {
   if (left.length) {
     git('checkout', '--', ...left);
   }
-  rmSync(join(APP, '.feega'), { recursive: true, force: true });
+  dropEditorState();
   IMAGE_DIRS.forEach((dir) => rmSync(join(APP, dir, 'e2e-photo.png'), { force: true }));
   await browser.close();
   cli.stdin.end();

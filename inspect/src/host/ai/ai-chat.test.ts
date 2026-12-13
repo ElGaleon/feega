@@ -1,3 +1,4 @@
+import { viewBlock } from './view-block';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +74,7 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     open,
     confirm: async () => confirmed,
     where: () => 'project: /work/app\ndev server: http://localhost:5173',
+    view: () => viewShown,
     adapters,
     post: (message) => void sent.push(message),
     write: async () => undefined,
@@ -85,7 +87,8 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     configured: (category, value) => void configured.push([category, value]),
     alerts: { raise: async (alert) => void raised.push(alert), clear: (id) => void cleared.push(id) },
     images: imageStore({ dir: imagesDir, maxBytes: IMAGE_CAP_BYTES }),
-    mcp: () => [{ name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: root } }]
+    mcp: () => [{ name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: root } }],
+    agents: async () => []
   });
   const rows = (): ChatRow[] => sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1) ?? [];
   const snapshot = () => sent.flatMap((m) => (m.kind === ToView.AiChat ? [m] : [])).at(-1);
@@ -95,7 +98,69 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
 
 const done = (t: ReturnType<typeof setup>, count: number) => eventually(() => t.events().filter((e) => e.kind === AgentEventKind.Done).length >= count);
 
+let viewShown: string | null = null;
+
+describe('switching the provider mid-chat', () => {
+  it('keeps the chat, marks the switch and hands the new provider the earlier conversation', async () => {
+    const t = setup();
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('make the title shorter', null);
+    await done(t, 1);
+    const chatId = t.rows()[0]!.id;
+
+    await t.chat.switchAgent(AcpId.Grok);
+    await t.chat.send('echo', null);
+    await done(t, 2);
+
+    expect(t.rows()).toHaveLength(1);
+    expect(t.rows()[0]).toMatchObject({ id: chatId, agent: AcpId.Grok });
+    const items = t.snapshot()!.items;
+    expect(items.some((i) => i.kind === ItemKind.User && i.text === 'make the title shorter')).toBe(true);
+    expect(items.flatMap((i) => (i.kind === ItemKind.Note ? [i.text] : []))).toEqual(['Switched to Grok Build']);
+    const reply = t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+    expect(reply).toContain('make the title shorter');
+    expect(t.launched.at(-1)?.command).toBe('grok');
+    t.chat.close();
+  });
+});
+
+describe('what a switched chat stores', () => {
+  it('keeps the handoff and the selection out of the visible transcript', async () => {
+    const t = setup();
+    const selection = ['Feega selection', 'source: src/a.svelte:1:1', 'page: /'].join('\n');
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('hello', selection);
+    await done(t, 1);
+
+    await t.chat.switchAgent(AcpId.Grok);
+    await t.chat.send('hello', selection);
+    await done(t, 2);
+
+    const stored = JSON.stringify(t.saved().length ? t.saved() : t.snapshot()!.items);
+    const users = t.snapshot()!.items.flatMap((i) => (i.kind === ItemKind.User ? [i.text] : []));
+    expect(users).toEqual(['hello', 'hello']);
+    expect(stored).not.toContain('This chat continues');
+    t.chat.close();
+  });
+});
+
 describe('the context the agent receives', () => {
+  it('attaches the view on every send, even with nothing selected', async () => {
+    const t = setup();
+    viewShown = viewBlock({ mode: 'cms', collection: 'posts', entry: 'Launch day' });
+
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('echo', null);
+    await done(t, 1);
+
+    const reply = t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+    expect(reply).toContain('Feega view');
+    expect(reply).toContain('collection: posts');
+    expect(reply).toContain('entry: Launch day');
+    viewShown = null;
+    t.chat.close();
+  });
+
   it('carries the page, the focused component, the project and the dev server', async () => {
     const t = setup();
     const context = ['Feega page', 'page: /pricing', 'focused component: InstallCta (src/InstallCta.svelte:12:1)'].join('\n');
@@ -109,6 +174,21 @@ describe('the context the agent receives', () => {
     expect(reply).toContain('page: /pricing');
     expect(reply).toContain('project: /work/app');
     expect(reply).toContain('dev server: http://localhost:5173');
+    t.chat.close();
+  });
+
+  it('prepends the role prompt once, on the first message of an agent chat', async () => {
+    const t = setup();
+
+    await t.chat.start(AcpId.OpenCode, { slug: 'copy-editor', prompt: 'You are Copy Editor: tightens words.', team: '' });
+    await t.chat.send('echo', null);
+    await done(t, 1);
+    await t.chat.send('echo', null);
+    await done(t, 2);
+
+    const reply = t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+    expect(reply.split('You are Copy Editor: tightens words.')).toHaveLength(2);
+    expect(t.rows().find((row) => row.slug === 'copy-editor')).toBeDefined();
     t.chat.close();
   });
 
@@ -575,6 +655,43 @@ describe('alerts for the user who is away', () => {
 
     expect(t.cleared).toEqual(['chat-1']);
     await done(t, 1);
+    t.chat.close();
+  });
+});
+
+describe('several chats at once', () => {
+  const textOf = (t: ReturnType<typeof setup>, chat: string) => t.sent.flatMap((m) => (m.kind === ToView.AiEvent && m.chat === chat && m.event.kind === AgentEventKind.Text ? [m.event.text] : [])).join('');
+
+  it('streams each chat into its own id without crosstalk', async () => {
+    const t = setup();
+
+    await t.chat.start(AcpId.OpenCode);
+    const first = t.snapshot()!.chat!;
+    await t.chat.start(AcpId.OpenCode);
+    const second = t.snapshot()!.chat!;
+    await Promise.all([t.chat.send('echo alpha', null, [], first), t.chat.send('echo beta', null, [], second)]);
+    await done(t, 2);
+
+    expect(textOf(t, first)).toContain('alpha');
+    expect(textOf(t, first)).not.toContain('beta');
+    expect(textOf(t, second)).toContain('beta');
+    expect(textOf(t, second)).not.toContain('alpha');
+    t.chat.close();
+  });
+
+  it('frees the session of a chat when its column closes, and reconnects on the next send', async () => {
+    const t = setup();
+
+    await t.chat.start(AcpId.OpenCode);
+    const id = t.snapshot()!.chat!;
+    await t.chat.send('echo one', null, [], id);
+    await done(t, 1);
+    const sessions = t.opened.length;
+    t.chat.release(id);
+    await t.chat.send('echo two', null, [], id);
+    await done(t, 2);
+
+    expect(t.opened.length).toBe(sessions + 1);
     t.chat.close();
   });
 });

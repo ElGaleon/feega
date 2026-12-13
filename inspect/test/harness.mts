@@ -169,6 +169,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         alerts: { raise: async () => undefined, clear: () => undefined },
         confirm: async () => true,
         where: () => `project: ${appRoot}`,
+        view: () => null,
         adapters: { ready: (id) => installedAdapters.has(id), install: async (id) => void installedAdapters.add(id), launch: () => ({ command: process.execPath, args: [] }) },
         post: reply,
         policy: { get: () => aiPolicy, set: (next) => (aiPolicy = next) },
@@ -339,7 +340,12 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       ai?.list();
     }
     if (m.kind === ToHost.AiStart) {
-      await ai?.start((m as unknown as { agent: AcpId }).agent);
+      const slug = (m as unknown as { slug?: string }).slug;
+      await ai?.start((m as unknown as { agent: AcpId }).agent, slug ? { slug, prompt: '' } : null);
+    }
+    if (m.kind === ToHost.AiSwitch) {
+      const switching = m as unknown as { agent: AcpId; chat?: string };
+      await ai?.switchAgent(switching.agent, switching.chat);
     }
     if (m.kind === ToHost.AiSend) {
       const sending = m as unknown as { context: string | null; images: Picture[] };
@@ -507,6 +513,9 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
     if (m.kind === ToHost.NotesSave) {
       await flows.saveNotes(m.notes);
+    }
+    if (m.kind === ToHost.LayoutSave) {
+      await flows.saveLayout(m.layout);
     }
     if (m.kind === ToHost.CommentAdd) {
       await comments.add(m.draft!);

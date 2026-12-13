@@ -28,11 +28,12 @@
     previewLocked: boolean;
     preview: Extract<ViewMessage, { kind: ToView.ClientPreview }> | null;
     onpreview: (days: number) => void;
+    onhandoff?: () => void;
     onrevoke: (id: string) => void;
     anchor?: HTMLElement | null;
   };
 
-  let { share, account, onshow, onstart, onstop, onkick, onrole, onsignin, onopen, cloud, previewLocked, preview, onpreview, onrevoke, anchor }: SharePopoverProps = $props();
+  let { share, account, onshow, onstart, onstop, onkick, onrole, onsignin, onopen, cloud, previewLocked, preview, onpreview, onhandoff, onrevoke, anchor }: SharePopoverProps = $props();
 
   const PREVIEW_DAYS = [1, 7, 30];
   const DEFAULT_DAYS = 7;
@@ -75,10 +76,10 @@
 
 <Popover.Root bind:open onOpenChange={(next) => next && onshow()}>
   {#if anchor === undefined}
-    <Popover.Trigger class="review-trigger" title="Share this app" data-testid="share-button">Share</Popover.Trigger>
+    <Popover.Trigger class="review-trigger" title="Share project" data-testid="share-button">Share</Popover.Trigger>
   {/if}
   <Popover.Portal>
-    <Popover.Content class="review-popover" align="end" sideOffset={8} customAnchor={anchor ?? null} data-testid="share-popover">
+    <Popover.Content class="review-popover" side="right" align="end" sideOffset={8} customAnchor={anchor ?? null} data-testid="share-popover">
       {#if head === Head.Pitch}
         <ShareHero />
         <h3 class="pitch" data-testid="share-pitch-title">{pitch.title}</h3>
@@ -171,6 +172,9 @@
           </div>
         {/if}
       {/if}
+      {#if onhandoff}
+        <button type="button" class="text handoff" data-testid="share-handoff" onclick={() => ((open = false), onhandoff?.())}>Hand off to client</button>
+      {/if}
     </Popover.Content>
   </Popover.Portal>
 </Popover.Root>
@@ -193,6 +197,13 @@
   :global(.review-trigger:hover),
   :global(.review-trigger[data-state='open']) {
     background: color-mix(in srgb, var(--ui-accent) 85%, #fff);
+  }
+
+  .handoff {
+    align-self: flex-start;
+    margin-top: 4px;
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
   }
 
   :global(.review-popover) {

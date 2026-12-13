@@ -32,7 +32,7 @@ import { readVariants } from '@feega/live-edit/read-variants';
 import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
-import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type DevStop, type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage } from '../messages';
+import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type DevStop, type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
 import { addPlugin } from './add-plugin';
@@ -87,6 +87,7 @@ import { EditKind, UsageKind, usageSession, type EditDetails } from './usage';
 import { runContextOf } from './run-context';
 import type { AcpId } from './ai/acp-agents';
 import { aiUsage } from './ai/ai-usage';
+import { viewBlock } from './ai/view-block';
 import { breakpointOf, editCategoryOf, fileExtOf, identifierOf, linesOf, propCategoryOf, stateOf, targetOf, webviewDimsOf } from './usage-dims';
 import { editKindOf, editsElement } from './edit-kind';
 import { selectionSync } from './selection-sync';
@@ -107,7 +108,12 @@ import { install } from './dev-server';
 import { terminalLine } from '../source-missing';
 import { SUPPORT_ITEMS } from '../support';
 import { adapters, runNpm } from './ai/adapters';
-import { aiChat, type ChatRecord } from './ai/ai-chat';
+import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
+import { dictation } from './dictation/dictation';
+import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
+import { loadAgents, removeAgent, saveAgent } from './agent-files';
+import { rolePrompt } from '../agents/agent-def';
+import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
 import { alerts } from './ai/agent-alert';
 import { policyOf } from './ai/permission-policy';
@@ -115,6 +121,7 @@ import { openAcpAgent } from './ai/acp-session';
 import { editorMcp } from './ai/editor-mcp';
 import { viewAsker } from './view-ask';
 import { mailbox } from '../swarm/mailbox';
+import { personasHost } from './personas-host';
 import { swarmCommands } from './swarm-commands';
 import { machineEnv } from './agents';
 import { listRoutes, listedFiles } from './project-routes';
@@ -146,6 +153,7 @@ import { sessionLoop } from './agent-loop/session-loop';
 
 const ADAPTER_DIR = 'feega-adapters';
 const CHAT_IMAGES_DIR = 'feega-chat-images';
+const DICTATION_DIR = 'feega-dictation';
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
 const PICK_TIMEOUT_MS = 3000;
@@ -292,12 +300,21 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     settings: () => platform.settings(),
     opened: (chat) => (ai.open(chat), post({ kind: ToView.ShowChat, chat }))
   });
+  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await loadAgents(root) });
+  const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
+    const agents = await loadAgents(root);
+    const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
+
+    return agent ? { slug: agent.slug, prompt: rolePrompt(agent, agents), team: teamRoster(agents, agent.slug) } : null;
+  };
+
   const ai = aiChat({
     alerts: agentAlerts,
     root: () => root,
     env: platform.ai?.env ?? (() => machineEnv()),
     open: platform.ai?.open ?? openAcpAgent,
     confirm: (question, yes) => platform.confirm(question, yes),
+    view: () => (viewNow ? viewBlock(viewNow) : null),
     where: () => [`project: ${root}`, running ? `dev server: ${running.url}` : null].filter(Boolean).join('\n'),
     adapters: platform.ai?.adapters ?? adapters({ dir: platform.adapterDir ?? join(tmpdir(), ADAPTER_DIR), node: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } }, npm: runNpm }),
     post: (message) => (message.kind === ToView.AiEvent && aiStats?.heard(message.event), platform.send(message)),
@@ -307,7 +324,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     newId: randomUUID,
     created: (chats, liveCount) => usage?.track(UsageKind.AiChatCreated, { chat_count: chats, live_count: liveCount }),
     configured: (category, value) => aiStats?.configured(category, value),
-    mcp: () => [editorMcp(platform.launcher, root)],
+    mcp: (chat) => [editorMcp(platform.launcher, root, chat)],
+    agents: () => loadAgents(root),
     policy: {
       get: () => policyOf(platform.stored(Stored.AiPolicy), platform.settings()[SettingKey.AiPermissions]),
       set: (policy) => void platform.store(Stored.AiPolicy, policy)
@@ -336,6 +354,10 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   };
   const showServer = () => (running || !lastServer ? undefined : post(lastServer));
   const viewAsks = viewAsker(post);
+  const dictationPort = machinePort(platform.dictationDir ?? join(tmpdir(), DICTATION_DIR));
+  const voice = dictation({ supported: () => macSupported(dictationPort), locale: () => Intl.DateTimeFormat().resolvedOptions().locale, spawn: macSpawn(dictationPort), post });
+  const personasNow = personasHost({ root: () => root, post });
+  let personasWatching = personasNow.watch();
   const swarmCmds = swarmCommands({ send: (id, cmd) => void post({ kind: ToView.SwarmCmd, id, cmd }), waitMs: SWARM_WAIT_MS });
   const swarmBox = mailbox({ send: (persona, action) => void post({ kind: ToView.SwarmAct, persona, action }), waitMs: SWARM_WAIT_MS });
   let signedIn = false;
@@ -423,6 +445,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
 
   function agentEdited(out: Written & { ok: true }) {
     projects.edited();
+    void personasNow.edited(out.path);
     const id = edits.latest();
     if (id !== null) {
       aiWrites.add(id);
@@ -441,6 +464,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   async function edited(out: Written, ask: EditAsk | null, replay = Replay.Fresh) {
     if (out.ok) {
       projects.edited();
+      void personasNow.edited(out.path);
       usage?.edit(editKind, usage ? await editDetails(out, ask, replay) : {});
     }
     const written = edits.latest();
@@ -810,14 +834,14 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await postAccount(account ? AccountState.SignedIn : AccountState.SignedOut, account?.user.email);
   }
 
-  async function startSignIn(): Promise<boolean> {
+  async function startSignIn(provider?: SignInProvider): Promise<boolean> {
     if (signing) {
       return false;
     }
     usage?.track(UsageKind.SignInPrompted);
     signing = new AbortController();
     await postAccount(AccountState.Waiting);
-    const outcome = await signIn({ openBrowser: platform.openExternal, signal: signing.signal });
+    const outcome = await signIn({ openBrowser: platform.openExternal, signal: signing.signal, provider });
     signing = null;
     if (outcome.end !== SignInEnd.Done) {
       await postAccount(AccountState.Cancelled);
@@ -926,14 +950,18 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   });
 
   let agentContext: string | null = null;
+  let viewNow: ViewContext | null = null;
   const designLoop = sessionLoop({ root: () => root, appUrl: () => running?.url ?? null, variants: () => pageVariantsNow.view(), pages: routesNow });
   const published = platform
     .localBridge?.(workspace, {
+      root: () => root,
       selection: () => agentContext,
+      where: () => viewNow,
       changes: () => edits.history(),
       screenshot: async (selection) => (await viewAsks.ask(AgentAsk.Screenshot, selection))?.png ?? null,
       context: async () => (await viewAsks.ask(AgentAsk.Context, false))?.text ?? null,
       swarm: { next: swarmBox.next, act: swarmBox.act, command: swarmCmds.ask },
+      team: { list: ai.team, message: ai.message, reply: ai.reply },
       loop: designLoop.loop
     })
     ?.catch(() => null);
@@ -1127,6 +1155,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     classes = classesOf(root);
     variantsWatching.dispose();
     variantsWatching = pageVariantsNow.watch(() => void pageVariantsMoved());
+    personasWatching.dispose();
+    personasWatching = personasNow.watch();
     await platform.store(Stored.App, next);
   }
 
@@ -1419,7 +1449,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
+    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -1469,7 +1499,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.IconGet]: iconFetched,
     [ToHost.IconSearch]: (m) => iconsFound(m.id, m.query, m.at),
     [ToHost.IconPreviews]: (m) => iconPreviews(m.names),
-    [ToHost.SignIn]: startSignIn,
+    [ToHost.SignIn]: (m) => startSignIn(m.provider),
     [ToHost.CancelSignIn]: () => signing?.abort(),
     [ToHost.SignOut]: signOut,
     [ToHost.ChooseTeam]: (m) => teams.choose(m.id),
@@ -1499,6 +1529,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.Go]: (m) => edits.go(m.at, m.ask).then((out) => edited(out, null)),
     [ToHost.Selected]: (m) => (m.at && usage?.track(UsageKind.ElementSelected), void published?.then((bridge) => bridge?.touch()), sharing.hostSelected(m.at), syncSelection(m.at)),
     [ToHost.Context]: (m) => void (agentContext = m.text),
+    [ToHost.Where]: (m) => void (viewNow = m.where),
     [ToHost.Copy]: (m) => (m.text === MCP_COMMAND && usage?.track(UsageKind.OnboardingStep, { step: OnboardingStep.Agents, outcome: 'completed', choice: ONBOARDING_MCP_CHOICE }), platform.copyText?.(m.text)),
     [ToHost.GitRefresh]: () => gitChanges.refresh(),
     [ToHost.GitCommit]: (m) => gitChanges.commit(m.message, m.scope, m.after),
@@ -1520,6 +1551,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.Externals]: (m) => externalsShown(m.urls),
     [ToHost.ExternalOffersList]: externalOffersShown,
     [ToHost.NotesSave]: (m) => flowsNow.saveNotes(m.notes),
+    [ToHost.LayoutSave]: (m) => flowsNow.saveLayout(m.layout),
     [ToHost.CommentAdd]: (m) => (usage?.track(UsageKind.CloudAction, { action: 'comment_add' }), comments.add(m.draft, author)),
     [ToHost.CommentResolve]: (m) => comments.resolve(m.id, m.as),
     [ToHost.RevisionPublish]: (m) => (usage?.track(UsageKind.CloudAction, { action: 'revision_publish' }), comments.publish(m.summary)),
@@ -1599,8 +1631,12 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.Cursor]: (m) => sharing.hostPointed(m.at),
     [ToHost.View]: (m) => sharing.hostViewed(m.at),
     [ToHost.AiList]: ai.list,
-    [ToHost.AiStart]: (m) => ((aiAgent = m.agent), aiStats?.started(m.agent), ai.start(m.agent)),
-    [ToHost.AiSend]: (m) => (aiStats?.sent(), void ai.send(m.text, m.context, m.images)),
+    [ToHost.AiStart]: async (m) => ((aiAgent = m.agent), aiStats?.started(m.agent), ai.start(m.agent, await roleOf(m.slug))),
+    [ToHost.AiSwitch]: (m) => ((aiAgent = m.agent), void ai.switchAgent(m.agent, m.chat)),
+    [ToHost.AgentDefsList]: () => void sendAgentDefs(),
+    [ToHost.AgentDefSave]: async (m) => (await saveAgent(root, m.agent), sendAgentDefs()),
+    [ToHost.AgentDefRemove]: async (m) => (await removeAgent(root, m.slug), sendAgentDefs()),
+    [ToHost.AiSend]: (m) => (aiStats?.sent(), void ai.send(m.text, m.context, m.images, m.chat)),
     [ToHost.AiPickImage]: aiImagePicked,
     [ToHost.AiImageGet]: (m) => void ai.image(m.image),
     [ToHost.AgentAnswer]: viewAsks.answer,
@@ -1609,18 +1645,26 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.SwarmFinish]: (m) => swarmBox.finish(m.result),
     [ToHost.SwarmStop]: swarmBox.stop,
     [ToHost.SwarmCmdDone]: (m) => swarmCmds.answer(m.id, m.reply),
+    [ToHost.PersonaSave]: (m) => personasNow.save(m.persona),
+    [ToHost.PersonaRemove]: (m) => personasNow.remove(m.slug),
+    [ToHost.ReviewUpdate]: (m) => personasNow.updateNote(m.id, m.patch),
+    [ToHost.ReviewRemove]: (m) => personasNow.removeNote(m.id),
     [ToHost.AgentFile]: async (m) => {
       const { text, error } = await liveAnswers(FILE_ASKS[m.ask], m.file);
       await post({ kind: ToView.AgentFile, id: m.id, text, error: error ?? null });
     },
-    [ToHost.AiCancel]: () => (aiStats?.cancelled(), ai.cancel()),
-    [ToHost.AiAnswer]: (m) => (aiStats?.answered(m.id, m.optionId), ai.answer(m.id, m.optionId)),
-    [ToHost.AiMode]: (m) => void ai.setMode(m.id),
-    [ToHost.AiConfig]: (m) => void ai.setConfig(m.id, m.value),
+    [ToHost.AiCancel]: (m) => (aiStats?.cancelled(), ai.cancel(m.chat)),
+    [ToHost.DictateProbe]: () => void voice.probe(),
+    [ToHost.DictateStart]: () => void voice.start(),
+    [ToHost.DictateStop]: voice.stop,
+    [ToHost.AiAnswer]: (m) => (aiStats?.answered(m.id, m.optionId), ai.answer(m.id, m.optionId, m.chat)),
+    [ToHost.AiMode]: (m) => void ai.setMode(m.id, m.chat),
+    [ToHost.AiConfig]: (m) => void ai.setConfig(m.id, m.value, m.chat),
     [ToHost.AiOpen]: (m) => ai.open(m.chat),
     [ToHost.AiRename]: (m) => ai.rename(m.chat, m.title),
     [ToHost.AiDelete]: (m) => void ai.remove(m.chat),
-    [ToHost.AiRetry]: () => void ai.retry(),
+    [ToHost.AiRetry]: (m) => void ai.retry(m.chat),
+    [ToHost.AiRelease]: (m) => ai.release(m.chat),
     [ToHost.AiPolicy]: (m) => ai.setPolicy(m.policy)
   };
 
@@ -1702,6 +1746,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
       usages.dispose();
       classes.dispose();
       variantsWatching.dispose();
+      personasWatching.dispose();
       externalsNow.stop();
       externalsFront.stop();
       pluginList?.stop();

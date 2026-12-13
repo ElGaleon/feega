@@ -156,7 +156,9 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.Plugins]: Show.Nobody,
   [ToView.ClientPreview]: Show.Nobody,
   [ToView.AiAgents]: Show.Nobody,
+  [ToView.AgentDefs]: Show.Nobody,
   [ToView.AiState]: Show.Nobody,
+  [ToView.Dictation]: Show.Nobody,
   [ToView.AiEvent]: Show.Nobody,
   [ToView.AiPolicy]: Show.Nobody,
   [ToView.AiChats]: Show.Nobody,
@@ -170,6 +172,8 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.AgentFile]: Show.Nobody,
   [ToView.SwarmAct]: Show.Nobody,
   [ToView.SwarmCmd]: Show.Nobody,
+  [ToView.Personas]: Show.Nobody,
+  [ToView.Reviews]: Show.Nobody,
   [ToView.RemoteWrite]: Show.Nobody
 };
 

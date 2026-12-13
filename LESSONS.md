@@ -1876,3 +1876,46 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 ## Running an inspect e2e script from the shell
 
 **Signal:** `node inspect/test/x-e2e.mts` fails with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` (enum) or `ERR_MODULE_NOT_FOUND` for an extensionless import, and `EADDRINUSE` on `PANEL_PORT` when another agent runs one. **Move:** bundle the script with esbuild (`bundle`, `platform: node`, `format: esm`, externals `@playwright/test`, `vite`, `svelte`, `vscode`), keep the bundle next to the script so `import.meta.url` paths hold, run it with `PANEL_PORT` set to a free port, delete the bundle.
+
+## A fresh worktree cannot build the webview
+
+**Signal:** `node inspect/build.mjs` ends in `Cannot find module './.svelte-kit/tsconfig.json'` and `inspect/dist/webview` is missing, so the harness shots fail. **Move:** run `npx svelte-kit sync` at the repo root, then rebuild. Enums cannot live in a `.svelte` script (`CompileError: TypeScript language features like enums`): put them in a `.ts` file next to the component.
+
+### Su macOS un watcher ricorsivo perde gli eventi nei primi millisecondi
+Segnale: un test che crea o cancella un file subito dopo `watch(...)` fallisce in locale su macOS
+(FSEvents) e passa su Linux; aggiungere un `console.log` lo fa passare. Mossa: nel test attendere
+che il watcher sia armato (`WATCHER_ARMED_MS`) prima di toccare il filesystem.
+
+## Un e2e che nomina un testid di una UI spostata scade a 30 s, e i test dopo cadono a cascata
+Segnale: `locator.click: Timeout 30000ms exceeded` su un `getByTestId(...)` in `editing.e2e.mjs`,
+seguito da `undo` rossi in serie (lo stato sporco del test caduto resta). La PR che sposta un
+controllo (la riga Add è diventata il menu `insert-button`) deve cercare il testid vecchio in
+`npx/test/` nello stesso commit: la CI e2e gira solo su `dev` e sulla release. Mossa: `grep -rn
+"<testid>" npx/test` prima di togliere un controllo; e dopo un clic che deve selezionare, attendere
+lo stato (`waitFor` sulla riga selezionata) invece di `waitForTimeout(800)`, che sulle macchine
+lente della CI scade prima della selezione.
+
+## Uno swatch a larghezza 0 nella vera app, intero nell'harness
+
+- **Segnale:** i colori sono vuoti nell'app Electron, il fix passa nell'harness. Non è la CSP: `style-src` ha `'unsafe-inline'` e `getComputedStyle` mostra il `background` applicato, ma `.visual` e il campione sono larghi `0px`.
+- **Causa:** `<button>` ha `align-items: flex-start` nel foglio di stile del browser. In una card `flex-direction: column` il figlio con `width:100%` si restringe al contenuto, cioè 0.
+- **Mossa:** un contenitore `<button>` che usa flex dichiara `align-items` da sé. Per diagnosticare, leggi `getBoundingClientRect` e `getComputedStyle` dell'app vera con Playwright `_electron`, non solo il background.
+
+## Una pulizia `rm -rf .feega` in un e2e cancella i file che la fixture traccia
+Segnale: sveltekit-css rosso su tutti gli OS con `undo restores …` e `ENOENT … .feega/swarm.json`, in
+locale verde: `changedFiles()` contiene `.feega/swarm.json` cancellato. `editor.e2e.mjs` gira prima di
+`editing.e2e.mjs` sulla stessa fixture e nel `finally` faceva `rmSync(.feega)`, ma la fixture traccia
+`.feega/swarm.json`. Mossa: la pulizia ripristina i file tracciati (`git checkout`) e rimuove solo i
+non tracciati (`git clean -fdx -- .feega`); per riprodurre, lanciare i due e2e in sequenza sulla
+stessa fixture, come la CI. E un'attesa di prontezza su un testo (`getByText('Loading the page')`)
+passa a vuoto se il testo cambia (`phase ?? …`): attendere il `data-testid="preview-loading"`.
+
+## Su macOS un dialogo modale arriva dopo il caricamento e si mangia il primo clic
+Segnale: solo macOS, "select to source" in `frameworks.e2e` scade a 10 s su più stack mentre
+Ubuntu e Windows passano; l'artefatto mostra `elementFromPoint` sullo `.overlay`, nessuna selezione,
+e il primo clic della pagina cade su `.scrim` con il testo "Use your browser sign-in?". Causa: sui
+runner macOS c'è un browser installato, quindi `SignInDialog` (`dialogKind` = `First`) compare
+dopo l'onboarding; sugli altri OS `installed` è vuoto e non compare mai. Mossa: gli e2e chiudono
+l'intro con `dismissIntro` (`npx/test/intro.mjs`), che salta anche il dialogo di accesso; e per
+capire cosa copre un clic, registrare nel punto del fallimento `elementFromPoint` e il testo del
+bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.

@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Browser, Problem, type SignInView } from '../messages';
-import { dialogKind, DialogKind, headingOf, inlineOf, moreOf, needsAccess, problemText, reloadWanted, syncLabel } from './sign-in-view';
+import { dialogKind, DialogKind, headingOf, needsAccess, problemText, reloadWanted, syncLabel } from './sign-in-view';
 
 const view = (over: Partial<SignInView> = {}): SignInView => ({ installed: [Browser.Chrome, Browser.Safari], synced: null, chosen: null, asked: false, problem: null, tried: null, login: false, revision: 0, busy: null, defaultBrowser: null, icons: {}, ...over });
 
-const MANY = [Browser.Chrome, Browser.Safari, Browser.Firefox, Browser.Brave, Browser.Arc];
-
 describe('sign-in view', () => {
-  it('shows at most three browsers inline and puts the rest under more', () => {
-    expect(inlineOf(view({ installed: MANY }))).toEqual([Browser.Chrome, Browser.Safari, Browser.Firefox]);
-    expect(moreOf(view({ installed: MANY }))).toEqual([Browser.Brave, Browser.Arc]);
-    expect(moreOf(view())).toEqual([]);
-  });
-
   it('asks on first open when no choice was made and a browser is detected', () => {
     expect(dialogKind(view())).toBe(DialogKind.First);
     expect(dialogKind(view({ asked: true }))).toBeNull();

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { ChangeRow, Source } from '../messages';
   import GitCommit from './GitCommit.svelte';
-  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { git } from './git-state.svelte';
 
   let { changes, asking = null, onselect, onopen, ondiff, onrevert, onrevertall, onscm, onai }: { changes: ChangeRow[]; asking?: number | null; onselect: (source: Source) => void; onopen: (source: Source) => void; ondiff: (id: number) => void; onrevert: (id: number) => void; onrevertall: () => void; onscm: () => void; onai: () => void } = $props();
@@ -17,6 +16,7 @@
   const ALL = -1;
   const REVERT_TIMEOUT_MS = 30_000;
   let reverting = $state<number | null>(null);
+  let confirming = $state<number | null>(null);
   let seen: ChangeRow[] | null = null;
 
   $effect(() => {
@@ -40,7 +40,12 @@
     return () => clearTimeout(timer);
   });
 
+  const fileCount = $derived(new Set(changes.flatMap((change) => change.files)).size || changes.length);
+
+  const focusOnMount = (node: HTMLElement) => node.focus();
+
   function revert(id: number) {
+    confirming = null;
     reverting = id;
     if (id === ALL) {
       onrevertall();
@@ -52,71 +57,129 @@
 
 {#snippet spinner()}<span class="spinner" aria-hidden="true"></span>{/snippet}
 
-{#snippet revertAll()}
-  <button type="button" class="quiet" title="Revert all" aria-label="Revert all" disabled={!changes.length || reverting !== null} aria-busy={reverting === ALL} onclick={() => revert(ALL)}>{#if reverting === ALL}{@render spinner()}{:else}<RotateCcw size={14} />{/if}</button>
-{/snippet}
-
 <div class="changes" data-testid="changes">
-  <GitCommit {changes} {onai} {onscm} trailing={revertAll} />
-  {#if !git.view}
-    <header>
-      <span class="spacer"></span>
-      {@render revertAll()}
-    </header>
-  {/if}
-  {#if !changes.length}<p class="empty">No edits yet in this workspace.</p>{:else}<h4 class="list-title" data-testid="changes-title">{git.view?.feega.length ? 'Included in this commit' : 'Edits'}</h4>{/if}
-  {#each changes as change (change.id)}
-    {@const source = sourceOf(change.at)}
-    <div class="row">
-      <button type="button" class="what" onclick={() => source && onselect(source)}>
-        <strong>{change.prop}</strong>
-        <span class="value">{change.value}</span>
-        <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''} · {timeOf(change.time)}{change.by ? ` · by ${change.by}` : ''}</span>
-      </button>
-      <div class="actions">
-        {#if source}<button type="button" class="link" onclick={() => onopen(source)}>Open</button>{/if}
-        <button type="button" class="link" onclick={() => ondiff(change.id)}>Show diff</button>
-        <button type="button" class="link" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => revert(change.id)}>{#if reverting === change.id}{@render spinner()}Reverting…{:else}Revert{/if}</button>
+  <div class="list" data-testid="changes-list">
+    {#if !changes.length}<p class="empty">No edits yet in this workspace.</p>{:else}<h4 class="list-title" data-testid="changes-title">{git.view?.feega.length ? 'Included in this commit' : 'Edits'}</h4>{/if}
+    {#each changes as change (change.id)}
+      {@const source = sourceOf(change.at)}
+      <div class="row">
+        <button type="button" class="what" onclick={() => source && onselect(source)}>
+          <strong>{change.prop}</strong>
+          <span class="value">{change.value}</span>
+          <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''} · {timeOf(change.time)}{change.by ? ` · by ${change.by}` : ''}</span>
+        </button>
+        <div class="actions">
+          {#if source}<button type="button" class="link" onclick={() => onopen(source)}>Open</button>{/if}
+          <button type="button" class="link" onclick={() => ondiff(change.id)}>Show diff</button>
+          {#if confirming === change.id}
+            <span class="ask">Revert this edit?</span>
+            <button type="button" class="link danger" data-testid="revert-one-yes" onclick={() => revert(change.id)}>Revert</button>
+            <button type="button" class="link" data-testid="revert-one-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
+          {:else}
+            <button type="button" class="link" data-testid="revert-one" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => (confirming = change.id)}>{#if reverting === change.id}{@render spinner()}Reverting…{:else}Revert{/if}</button>
+          {/if}
+        </div>
       </div>
+    {/each}
+  </div>
+  <div class="dock" data-testid="changes-dock">
+    <GitCommit {changes} {onai} {onscm} />
+    <div class="footer">
+      {#if confirming === ALL}
+        <div class="confirm" role="alertdialog" aria-label="Discard all changes" data-testid="discard-confirm">
+          <p>Discard changes in {fileCount} {fileCount === 1 ? 'file' : 'files'}? This can't be undone.</p>
+          <div class="confirm-actions">
+            <button type="button" class="discard" data-testid="discard-yes" onclick={() => revert(ALL)}>Discard</button>
+            <button type="button" class="cancel" data-testid="discard-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
+          </div>
+        </div>
+      {:else}
+        <button type="button" class="discard" data-testid="discard-all" disabled={!changes.length || reverting !== null} aria-busy={reverting === ALL} onclick={() => (confirming = ALL)}>{#if reverting === ALL}{@render spinner()}Discarding…{:else}Discard all changes{/if}</button>
+      {/if}
     </div>
-  {/each}
+  </div>
 </div>
 
 <style>
   .changes {
     display: flex;
     flex-direction: column;
+    height: 100%;
+    min-height: 0;
     font-size: var(--ui-text-sm);
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 8px 0 12px;
-    border-bottom: 1px solid var(--ui-divider);
-  }
-
-  .spacer {
+  .list {
     flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
 
-  .quiet {
-    display: grid;
-    width: var(--ui-hit);
-    height: var(--ui-hit);
-    padding: 0;
-    place-items: center;
+  .dock {
+    flex: none;
+    background: var(--ui-panel);
+  }
+
+  .footer {
+    display: flex;
+    justify-content: center;
+    padding: 4px 12px 8px;
+    border-top: 1px solid var(--ui-divider);
+  }
+
+  .discard {
+    padding: 2px 4px;
     border: 0;
     background: none;
+    color: var(--ui-danger, #e5484d);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    opacity: 0.8;
+    cursor: pointer;
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .confirm p {
+    margin: 0;
     color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+  }
+
+  .confirm-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cancel {
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--ui-text);
     font: inherit;
     font-size: var(--ui-text-xs);
     cursor: pointer;
   }
 
-  .quiet:disabled {
+  .ask {
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+  }
+
+  .link.danger {
+    color: var(--ui-danger, #e5484d);
+  }
+
+  .discard:hover:not(:disabled) {
+    opacity: 1;
+  }
+
+  .discard:disabled {
     color: var(--ui-text-3);
     cursor: default;
   }

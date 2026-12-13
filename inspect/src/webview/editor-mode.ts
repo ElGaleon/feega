@@ -1,56 +1,103 @@
 import { Tab } from './tabs';
+import { ViewKind } from './views';
 
 export enum EditorMode {
   Design = 'design',
-  Cms = 'cms'
+  DesignSystem = 'design-system',
+  Flows = 'flows',
+  Cms = 'cms',
+  Personas = 'personas',
+  Changes = 'changes'
 }
 
 export const DEFAULT_EDITOR_MODE = EditorMode.Design;
 
-export const EDITOR_MODE_LABEL: Record<EditorMode, string> = {
-  [EditorMode.Design]: 'Design',
-  [EditorMode.Cms]: 'CMS'
-};
+const SAVED_AS: Record<string, EditorMode> = { content: EditorMode.Cms, data: EditorMode.Cms, [EditorMode.Flows]: EditorMode.Design };
 
-const TABS: Record<EditorMode, Tab[]> = {
-  [EditorMode.Design]: [Tab.Ai, Tab.Properties, Tab.Tokens, Tab.Seo, Tab.Changes],
-  [EditorMode.Cms]: [Tab.Ai]
-};
-
-const SAVED_BEFORE_CMS: Record<string, EditorMode> = { content: EditorMode.Cms, data: EditorMode.Cms };
-
-export const tabsOfMode = (mode: EditorMode): Tab[] => TABS[mode];
-
-export const editorModeOf = (saved: string | undefined): EditorMode => Object.values(EditorMode).find((m) => m === saved) ?? (saved !== undefined && Object.hasOwn(SAVED_BEFORE_CMS, saved) ? SAVED_BEFORE_CMS[saved] : DEFAULT_EDITOR_MODE);
+export const editorModeOf = (saved: string | undefined): EditorMode => (saved !== undefined && Object.hasOwn(SAVED_AS, saved) ? SAVED_AS[saved] : Object.values(EditorMode).find((m) => m === saved) ?? DEFAULT_EDITOR_MODE);
 
 export enum SwitchMode {
   Design = 'design',
+  DesignSystem = 'design-system',
   Flows = 'flows',
-  Cms = 'cms'
+  Cms = 'cms',
+  Personas = 'personas',
+  Changes = 'changes'
 }
 
-export const SWITCH_LABEL: Record<SwitchMode, string> = {
-  [SwitchMode.Design]: 'Design',
-  [SwitchMode.Flows]: 'Flows',
-  [SwitchMode.Cms]: 'CMS'
+export enum RailIcon {
+  Design = 'design',
+  DesignSystem = 'design-system',
+  Flows = 'flows',
+  Cms = 'cms',
+  Personas = 'personas',
+  Changes = 'changes'
+}
+
+export enum LeftPanel {
+  Editor = 'editor',
+  Flows = 'flows',
+  Collections = 'collections',
+  Changes = 'changes',
+  None = 'none'
+}
+
+export enum RightPanel {
+  Style = 'style',
+  Preview = 'preview',
+  None = 'none'
+}
+
+export enum Centre {
+  Page = 'page',
+  Cms = 'cms',
+  DesignSystem = 'design-system',
+  Personas = 'personas'
+}
+
+export enum ViewRole {
+  Main = 'main',
+  Preview = 'preview',
+  Hidden = 'hidden'
+}
+
+export enum WhereField {
+  Page = 'page',
+  Collection = 'collection',
+  Entry = 'entry',
+  Frame = 'frame',
+  Device = 'device',
+  Persona = 'persona'
+}
+
+type ModeSpec = { topBar: boolean; where: WhereField[]; label: string; icon: RailIcon; lands: ViewKind; left: LeftPanel; centre: Centre; view: ViewRole; right: RightPanel; rightAside: boolean; tabs: Tab[]; shortcut?: string; released: boolean };
+
+export const MODES: Record<SwitchMode, ModeSpec> = {
+  [SwitchMode.Design]: { topBar: true, where: [WhereField.Page], label: 'Design', icon: RailIcon.Design, lands: ViewKind.Editor, left: LeftPanel.Editor, centre: Centre.Page, view: ViewRole.Main, right: RightPanel.Style, rightAside: true, tabs: [Tab.Properties], released: true },
+  [SwitchMode.DesignSystem]: { topBar: false, where: [], label: 'Design system', icon: RailIcon.DesignSystem, lands: ViewKind.Editor, left: LeftPanel.None, centre: Centre.DesignSystem, view: ViewRole.Hidden, right: RightPanel.None, rightAside: false, tabs: [], released: true },
+  [SwitchMode.Flows]: { topBar: true, where: [WhereField.Frame, WhereField.Device], label: 'Flows', icon: RailIcon.Flows, lands: ViewKind.PagesCanvas, left: LeftPanel.Flows, centre: Centre.Page, view: ViewRole.Main, right: RightPanel.None, rightAside: true, tabs: [], shortcut: 'G', released: true },
+  [SwitchMode.Cms]: { topBar: true, where: [WhereField.Collection, WhereField.Entry], label: 'CMS', icon: RailIcon.Cms, lands: ViewKind.Editor, left: LeftPanel.Collections, centre: Centre.Cms, view: ViewRole.Preview, right: RightPanel.Preview, rightAside: false, tabs: [], released: true },
+  [SwitchMode.Personas]: { topBar: true, where: [WhereField.Persona], label: 'Personas', icon: RailIcon.Personas, lands: ViewKind.Editor, left: LeftPanel.None, centre: Centre.Personas, view: ViewRole.Hidden, right: RightPanel.None, rightAside: false, tabs: [], released: true },
+  [SwitchMode.Changes]: { topBar: true, where: [WhereField.Page], label: 'Changes', icon: RailIcon.Changes, lands: ViewKind.Editor, left: LeftPanel.Changes, centre: Centre.Page, view: ViewRole.Main, right: RightPanel.Style, rightAside: true, tabs: [Tab.Properties], released: true }
 };
 
-export const SWITCH_SHOWN: SwitchMode[] = [SwitchMode.Design, SwitchMode.Flows, SwitchMode.Cms];
+export const SWITCH_LABEL: Record<SwitchMode, string> = Object.fromEntries(Object.entries(MODES).map(([mode, spec]) => [mode, spec.label])) as Record<SwitchMode, string>;
 
-const SWITCH_OF: Record<EditorMode, SwitchMode> = { [EditorMode.Design]: SwitchMode.Design, [EditorMode.Cms]: SwitchMode.Cms };
+export const SWITCH_SHOWN: SwitchMode[] = Object.values(SwitchMode).filter((mode) => MODES[mode].released);
 
-export const switchOf = (mode: EditorMode, flowsShown: boolean): SwitchMode => (flowsShown ? SwitchMode.Flows : SWITCH_OF[mode]);
+const SWITCH_OF: Record<EditorMode, SwitchMode> = { [EditorMode.Design]: SwitchMode.Design, [EditorMode.DesignSystem]: SwitchMode.DesignSystem, [EditorMode.Flows]: SwitchMode.Flows, [EditorMode.Cms]: SwitchMode.Cms, [EditorMode.Personas]: SwitchMode.Personas, [EditorMode.Changes]: SwitchMode.Changes };
 
-export const EDITOR_OF: Record<Exclude<SwitchMode, SwitchMode.Flows>, EditorMode> = { [SwitchMode.Design]: EditorMode.Design, [SwitchMode.Cms]: EditorMode.Cms };
+export const switchOf = (mode: EditorMode): SwitchMode => SWITCH_OF[mode];
 
-const FLOWS_TABS = [Tab.Ai, Tab.Tests, Tab.Changes];
+export const EDITOR_OF: Record<SwitchMode, EditorMode> = { [SwitchMode.Design]: EditorMode.Design, [SwitchMode.DesignSystem]: EditorMode.DesignSystem, [SwitchMode.Flows]: EditorMode.Flows, [SwitchMode.Cms]: EditorMode.Cms, [SwitchMode.Personas]: EditorMode.Personas, [SwitchMode.Changes]: EditorMode.Changes };
 
-const SWITCH_TABS: Record<SwitchMode, Tab[]> = {
-  [SwitchMode.Design]: TABS[EditorMode.Design],
-  [SwitchMode.Flows]: FLOWS_TABS,
-  [SwitchMode.Cms]: TABS[EditorMode.Cms]
+const MODE_AFTER_VIEW: Record<ViewKind, (mode: EditorMode) => EditorMode> = {
+  [ViewKind.Editor]: (mode) => (mode === EditorMode.Flows ? EditorMode.Design : mode),
+  [ViewKind.PagesCanvas]: () => EditorMode.Flows,
+  [ViewKind.ComponentsCanvas]: () => EditorMode.Design,
+  [ViewKind.Focus]: () => EditorMode.Design
 };
 
-export const tabsOfSwitch = (mode: EditorMode, flowsShown: boolean): Tab[] => SWITCH_TABS[switchOf(mode, flowsShown)];
+export const modeAfterView = (view: ViewKind, mode: EditorMode): EditorMode => MODE_AFTER_VIEW[view](mode);
 
-export const modeOn = (mode: SwitchMode, editor: EditorMode, flowsShown: boolean): boolean => switchOf(editor, flowsShown) === mode;
+export const tabsOfSwitch = (mode: EditorMode): Tab[] => MODES[switchOf(mode)].tabs;

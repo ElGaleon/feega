@@ -1,6 +1,11 @@
+import type { AgentDef } from './agents/agent-def';
+import type { BuyerPersona, UnreadablePersona } from './personas/persona';
+import type { ReviewNote } from './personas/reviews';
+import type { ReviewPatch } from './host/reviews-store';
 import type { Cmd as SwarmCmd, CmdReply as SwarmCmdReply } from './swarm/command';
 import type { Action as SwarmAction, LivePersona, Result as SwarmResult, Turn } from './swarm/types';
 import type { Flow, FlowImage, LoadedFlow, Note } from './host/flow-record';
+import type { FlowLayout } from './host/flow-layout-file';
 import type { CachedSnap } from './host/flows-cache';
 import type { FlowsViewState } from './webview/flows-view-state';
 import type { ExternalOffer } from './host/external-offers';
@@ -288,6 +293,8 @@ export enum OpensIn {
   Webview = 'webview'
 }
 
+export type ViewContext = Record<string, string>;
+
 export enum ToHost {
   AgentPause = 'agent-pause',
   AgentUndo = 'agent-undo',
@@ -382,6 +389,7 @@ export enum ToHost {
   Externals = 'externals',
   ExternalOffersList = 'external-offers-list',
   NotesSave = 'notes-save',
+  LayoutSave = 'layout-save',
   CommentAdd = 'comment-add',
   CommentResolve = 'comment-resolve',
   RevisionPublish = 'revision-publish',
@@ -446,11 +454,19 @@ export enum ToHost {
   Cursor = 'cursor',
   View = 'view',
   AiList = 'ai-list',
+  AgentDefsList = 'agent-defs-list',
+  AgentDefSave = 'agent-def-save',
+  AgentDefRemove = 'agent-def-remove',
   AiStart = 'ai-start',
+  AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
+  Where = 'where',
   AiPickImage = 'ai-pick-image',
   AiImageGet = 'ai-image-get',
   AiCancel = 'ai-cancel',
+  DictateProbe = 'dictate-probe',
+  DictateStart = 'dictate-start',
+  DictateStop = 'dictate-stop',
   AiAnswer = 'ai-answer',
   AiMode = 'ai-mode',
   AiConfig = 'ai-config',
@@ -465,7 +481,12 @@ export enum ToHost {
   SwarmFinish = 'swarm-finish',
   SwarmStop = 'swarm-stop',
   SwarmCmdDone = 'swarm-cmd-done',
+  PersonaSave = 'persona-save',
+  PersonaRemove = 'persona-remove',
+  ReviewUpdate = 'review-update',
+  ReviewRemove = 'review-remove',
   AiRetry = 'ai-retry',
+  AiRelease = 'ai-release',
   Usage = 'usage',
   GitRefresh = 'git-refresh',
   GitCommit = 'git-commit',
@@ -536,9 +557,9 @@ export type LaterEdit = { file: string; text: string };
 
 export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string };
 
-export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
-export type ChatRow = { id: string; agent: AcpId; title: string; updatedAt: number; running: boolean };
+export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
 export enum AgentAsk {
   Screenshot = 'screenshot',
@@ -557,6 +578,15 @@ export enum AdapterState {
 }
 
 export type AdapterRow = { agent: AcpId; label: string; state: AdapterState; reason?: string };
+
+export enum DictationState {
+  Unavailable = 'unavailable',
+  Ready = 'ready',
+  Preparing = 'preparing',
+  Listening = 'listening',
+  Denied = 'denied',
+  Failed = 'failed'
+}
 
 export enum AiState {
   Idle = 'idle',
@@ -635,9 +665,11 @@ export enum ToView {
   AgentPresence = 'agent-presence',
   CloudState = 'cloud-state',
   AiAgents = 'ai-agents',
+  AgentDefs = 'agent-defs',
   AgentStep = 'agent-step',
   AgentPause = 'agent-pause',
   AiState = 'ai-state',
+  Dictation = 'dictation',
   AiEvent = 'ai-event',
   AiPolicy = 'ai-policy',
   AiChats = 'ai-chats',
@@ -651,6 +683,8 @@ export enum ToView {
   AgentFile = 'agent-file',
   SwarmAct = 'swarm-act',
   SwarmCmd = 'swarm-cmd',
+  Personas = 'personas',
+  Reviews = 'reviews',
   RemoteWrite = 'remote-write',
   Adapters = 'adapters',
   PageCreated = 'page-created',
@@ -688,6 +722,12 @@ export enum ShareState {
   Idle = 'idle',
   Starting = 'starting',
   Live = 'live'
+}
+
+export enum SignInProvider {
+  Google = 'google',
+  GitHub = 'github',
+  Email = 'email'
 }
 
 export enum OnboardingStep {
@@ -785,7 +825,7 @@ export type HostMessage =
   | { kind: ToHost.IconGet; at: string; name: string; size: number; stroke: number; inner?: string }
   | { kind: ToHost.IconSearch; id: number; query: string; at: string }
   | { kind: ToHost.IconPreviews; names: string[] }
-  | { kind: ToHost.SignIn }
+  | { kind: ToHost.SignIn; provider?: SignInProvider }
   | { kind: ToHost.CancelSignIn }
   | { kind: ToHost.SignOut }
   | { kind: ToHost.ChooseTeam; id: string }
@@ -824,6 +864,7 @@ export type HostMessage =
   | { kind: ToHost.Externals; urls: string[] }
   | { kind: ToHost.ExternalOffersList }
   | { kind: ToHost.NotesSave; notes: Note[] }
+  | { kind: ToHost.LayoutSave; layout: FlowLayout }
   | { kind: ToHost.CommentAdd; draft: CommentDraft }
   | { kind: ToHost.CommentResolve; id: string; as?: ResolveAs }
   | { kind: ToHost.RevisionPublish; summary: string }
@@ -888,20 +929,29 @@ export type HostMessage =
   | { kind: ToHost.Cursor; at: Point | null }
   | { kind: ToHost.View; at: ViewState }
   | { kind: ToHost.AiList }
-  | { kind: ToHost.AiStart; agent: AcpId }
-  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[] }
+  | { kind: ToHost.AgentDefsList }
+  | { kind: ToHost.AgentDefSave; agent: AgentDef }
+  | { kind: ToHost.AgentDefRemove; slug: string }
+  | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
+  | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
+  | { kind: ToHost.Where; where: ViewContext }
+  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
-  | { kind: ToHost.AiCancel }
+  | { kind: ToHost.AiCancel; chat?: string }
+  | { kind: ToHost.DictateProbe }
+  | { kind: ToHost.DictateStart }
+  | { kind: ToHost.DictateStop }
   | { kind: ToHost.Usage; event: WebviewUsage; dims?: WebviewUsageDims }
-  | { kind: ToHost.AiAnswer; id: string; optionId: string | null }
-  | { kind: ToHost.AiMode; id: string }
-  | { kind: ToHost.AiConfig; id: string; value: string }
+  | { kind: ToHost.AiAnswer; id: string; optionId: string | null; chat?: string }
+  | { kind: ToHost.AiMode; id: string; chat?: string }
+  | { kind: ToHost.AiConfig; id: string; value: string; chat?: string }
   | { kind: ToHost.AiPolicy; policy: Policy }
   | { kind: ToHost.AiOpen; chat: string }
   | { kind: ToHost.AiRename; chat: string; title: string }
   | { kind: ToHost.AiDelete; chat: string }
-  | { kind: ToHost.AiRetry }
+  | { kind: ToHost.AiRetry; chat?: string }
+  | { kind: ToHost.AiRelease; chat: string }
   | { kind: ToHost.GitRefresh }
   | { kind: ToHost.GitCommit; message: string; scope: GitScope; after: GitAfter }
   | { kind: ToHost.GitPush }
@@ -921,6 +971,10 @@ export type HostMessage =
   | { kind: ToHost.SwarmFinish; result: SwarmResult }
   | { kind: ToHost.SwarmStop }
   | { kind: ToHost.SwarmCmdDone; id: number; reply: SwarmCmdReply }
+  | { kind: ToHost.PersonaSave; persona: BuyerPersona }
+  | { kind: ToHost.PersonaRemove; slug: string }
+  | { kind: ToHost.ReviewUpdate; id: string; patch: ReviewPatch }
+  | { kind: ToHost.ReviewRemove; id: string }
   | { kind: ToHost.EmailAnswer; email: string | null };
 
 export type Authored = HostMessage & { by?: Author };
@@ -956,7 +1010,7 @@ export type ViewMessage =
   | { kind: ToView.Wiring; at: string; instance?: number; wiring: Wiring }
   | { kind: ToView.Classes; view: ClassesView }
   | { kind: ToView.Motion; model: MotionModel }
-  | { kind: ToView.Flows; flows: LoadedFlow[]; notes: Note[]; swarm: string | null }
+  | { kind: ToView.Flows; flows: LoadedFlow[]; notes: Note[]; layout: FlowLayout; swarm: string | null }
   | { kind: ToView.FlowsCache; entries: CachedSnap[] }
   | ({ kind: ToView.Externals } & ExternalSync)
   | { kind: ToView.ExternalOffers; offers: ExternalOffer[] }
@@ -1004,8 +1058,10 @@ export type ViewMessage =
   | { kind: ToView.AgentPresence; agents: AgentPresent[] }
   | { kind: ToView.CloudState; state: CloudState }
   | { kind: ToView.AiAgents; agents: AcpAgent[] }
+  | { kind: ToView.AgentDefs; agents: AgentDef[] }
   | { kind: ToView.AgentStep; entry: AgentEntry }
   | { kind: ToView.AgentPause; paused: boolean }
+  | { kind: ToView.Dictation; state: DictationState; text?: string; final?: boolean; level?: number }
   | { kind: ToView.AiState; state: AiState; agent?: AcpId; chat?: string; images?: boolean }
   | { kind: ToView.AiEvent; event: AgentEvent; chat?: string }
   | { kind: ToView.AiPolicy; policy: Policy }
@@ -1019,6 +1075,8 @@ export type ViewMessage =
   | { kind: ToView.AgentFile; id: number; text: string | null; error: string | null }
   | { kind: ToView.SwarmAct; persona: string; action: SwarmAction }
   | { kind: ToView.SwarmCmd; id: number; cmd: SwarmCmd }
+  | { kind: ToView.Personas; personas: BuyerPersona[]; unreadable: UnreadablePersona[] }
+  | { kind: ToView.Reviews; notes: ReviewNote[] }
   | { kind: ToView.RemoteWrite; path: string; agent: string }
   | { kind: ToView.Adapters; rows: AdapterRow[] }
   | { kind: ToView.Git; view: GitView }

@@ -83,7 +83,7 @@
     <p>{lead}</p>
   </header>
 
-  {#each sections as section (section.title)}
+  {#each sections as section, at (at)}
     <section data-section={section.title}>
       <h3>{section.title}</h3>
       {#each section.items as item (item.key)}

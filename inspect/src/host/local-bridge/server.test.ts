@@ -13,9 +13,25 @@ afterEach(async () => {
 });
 
 async function get(path: string, token?: string) {
-  open ??= await startBridge({ selection: () => 'Feega selection\nsource: src/Card.svelte:4:2', changes: () => [row], screenshot: async (selection) => (selection ? 'cropped' : 'whole'), context: async () => 'Feega page\npage: /' });
+  open ??= await startBridge({ selection: () => 'Feega selection\nsource: src/Card.svelte:4:2', changes: () => [row], screenshot: async (selection) => (selection ? 'cropped' : 'whole'), context: async () => 'Feega page\npage: /', root: () => '/work/app', where: () => ({ mode: 'cms', collection: 'posts' }) });
   return fetch(`http://127.0.0.1:${open.port}${path}`, { headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
 }
+
+describe('bridge where route', () => {
+  it('serves where the user is', async () => {
+    const reply = await get('/where', (await get('/where')).status === 401 ? open!.token : '');
+
+    expect(await reply.json()).toEqual({ mode: 'cms', collection: 'posts' });
+  });
+});
+
+describe('bridge root route', () => {
+  it('serves the folder the editor has open', async () => {
+    const reply = await get('/root', (await get('/root')).status === 401 ? open!.token : '');
+
+    expect(await reply.json()).toEqual({ root: '/work/app' });
+  });
+});
 
 describe('bridge swarm routes', () => {
   async function swarmGet(path: string) {
@@ -129,5 +145,63 @@ describe('bridge', () => {
     await get('/changes');
 
     expect(open!.host).toBe('127.0.0.1');
+  });
+});
+
+describe('bridge team routes', () => {
+  const sent: unknown[] = [];
+
+  async function teamCall(path: string, body?: unknown) {
+    open = await startBridge({
+      selection: () => null,
+      changes: () => [],
+      screenshot: async () => null,
+      context: async () => null,
+      team: {
+        list: async () => [{ slug: 'copy-editor', name: 'Copy Editor', role: 'Tightens words', provider: 'claude' }],
+        message: async (ask) => (sent.push(ask), { ok: true, handle: 'h1' }),
+        reply: async (handle, waitMs) => ({ reply: `${handle}:${waitMs}` })
+      }
+    });
+    const reply = await fetch(`http://127.0.0.1:${open.port}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${open.token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+    return reply.json();
+  }
+
+  it('lists the team', async () => {
+    expect(await teamCall('/team')).toEqual({ team: [{ slug: 'copy-editor', name: 'Copy Editor', role: 'Tightens words', provider: 'claude' }] });
+  });
+
+  it('delivers a long message sent in the body', async () => {
+    const text = 'x'.repeat(50_000);
+
+    expect(await teamCall('/team/message', { from: 'chat-1', to: 'copy-editor', text, wait: true })).toEqual({ ok: true, handle: 'h1' });
+    expect(sent).toEqual([{ from: 'chat-1', to: 'copy-editor', text, reply: 'poll' }]);
+  });
+
+  it('sends the answer to a sender that does not wait back to its own thread', async () => {
+    sent.length = 0;
+    await teamCall('/team/message', { from: 'chat-1', to: 'copy-editor', text: 'hi', wait: false });
+
+    expect(sent).toEqual([{ from: 'chat-1', to: 'copy-editor', text: 'hi', reply: 'thread' }]);
+  });
+
+  it('refuses a message that is not valid', async () => {
+    expect(await teamCall('/team/message', { to: 'copy-editor' })).toMatchObject({ ok: false });
+  });
+
+  it('polls for the reply with a bounded wait', async () => {
+    expect(await teamCall('/team/reply?handle=h1&waitMs=999999999')).toEqual({ reply: 'h1:30000' });
+  });
+
+  it('holds a poll without waitMs for the longest wait instead of answering pending at once', async () => {
+    expect(await teamCall('/team/reply?handle=h1')).toEqual({ reply: 'h1:30000' });
+  });
+
+  it('says so when the editor has no team', async () => {
+    open = await startBridge({ selection: () => null, changes: () => [], screenshot: async () => null, context: async () => null });
+    const reply = await fetch(`http://127.0.0.1:${open.port}/team`, { headers: { authorization: `Bearer ${open.token}` } });
+
+    expect(await reply.json()).toMatchObject({ error: expect.any(String) });
   });
 });

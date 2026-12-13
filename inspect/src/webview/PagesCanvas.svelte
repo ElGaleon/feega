@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { WhereField } from './editor-mode';
+  import { viewFacts } from './view-facts.svelte';
   import CanvasShell from './CanvasShell.svelte';
   import { replayOnFrame, shotOf } from './canvas-shot';
   import SwarmLayer from './SwarmLayer.svelte';
@@ -17,7 +19,10 @@
   import type { LivePersona, Observation } from '../swarm/types';
   import { LOCATE, OBSERVE, moveStep, replayOf } from './swarm-replay';
   import { Act, Screen, type Scenario } from './swarm-scenario';
+  import ClipboardList from '@lucide/svelte/icons/clipboard-list';
   import Users from '@lucide/svelte/icons/users';
+  import UserRound from '@lucide/svelte/icons/user-round';
+  import { personasShared } from './personas-view.svelte';
   import Crosshair from '@lucide/svelte/icons/crosshair';
   import { onDestroy, tick, untrack } from 'svelte';
   import { capturer } from './canvas-capture';
@@ -47,6 +52,10 @@
   import StickyNote from '@lucide/svelte/icons/sticky-note';
   import MessageSquare from '@lucide/svelte/icons/message-square';
   import FlowArrows from './FlowArrows.svelte';
+  import Plus from '@lucide/svelte/icons/plus';
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+  import { emptyFlowLayout, isEmptyLayout, type FlowLayout, type FrameBox } from '../host/flow-layout-file';
+  import { GestureKind, Handle, PickKind, copyKey, copyNumber, freeBox, isCopy, presetOf, boxOfFrame, frameKey, isPage, layoutOf, movedBox, pickDevice, placedFrames, resizedBox, sizeOfBox, snappedBox } from './flow-boxes';
   import { FLOW_ROW_HEAD, columnsOfPages, layoutFlows, shownDevices, toggleDevice, type Devices } from './flow-layout';
   import { NodeKind, chipOf, toggleAll, treeEdgesOf, treeOf } from './flow-tree';
   import { arrowsOf, edgesOf, isErrorPage, type Arrow } from './flows';
@@ -69,23 +78,24 @@
   import { bandOf, type BandCard } from './variant-band';
   import type { VariantsView } from '../host/page-variants';
 
-  type Props = { swarmLink?: ReturnType<typeof agentLink> | null; swarm?: Scenario | null; pageVariants?: VariantsView | null; onvariant?: (id: string | null, route: string) => void; restored?: FlowsViewState; onstate?: (state: FlowsViewState) => void; cacheStamp?: number; onsnaps?: (entries: CachedSnap[]) => void; landOn?: FlowsFocus | null; threads?: Thread[]; activePin?: string | null; commentsOn?: boolean; onsnapcomment?: (draft: CommentDraft) => void; onpin?: (id: string) => void; flows?: LoadedFlow[]; notes?: Note[]; results?: Results; marks?: Record<string, FlowMark>; replaying?: string | null; onask?: (prompt: string) => void; onexample?: (route: string, path: string) => void; onlinks?: (paths: string[]) => void; hintDismissed?: boolean; ondismisshint?: () => void; onrecord?: () => void; onreplay?: (slug: string) => void; onsignin?: () => void; signinIcon?: string; onreplayall?: () => void; onnotes?: (notes: Note[]) => void; rows: PageRow[]; base: string; onopen: (target: CanvasOpen) => void; onadd: (pattern: string, path: string) => void; oncomment: (page: PageTarget) => void; onclose: () => void; changed: FilesChange | null };
+  type Props = { swarmLink?: ReturnType<typeof agentLink> | null; swarm?: Scenario | null; pageVariants?: VariantsView | null; onvariant?: (id: string | null, route: string) => void; restored?: FlowsViewState; onstate?: (state: FlowsViewState) => void; cacheStamp?: number; onsnaps?: (entries: CachedSnap[]) => void; landOn?: FlowsFocus | null; threads?: Thread[]; activePin?: string | null; commentsOn?: boolean; onsnapcomment?: (draft: CommentDraft) => void; onpin?: (id: string) => void; flows?: LoadedFlow[]; notes?: Note[]; results?: Results; marks?: Record<string, FlowMark>; replaying?: string | null; onask?: (prompt: string) => void; onexample?: (route: string, path: string) => void; onlinks?: (paths: string[]) => void; hintDismissed?: boolean; ondismisshint?: () => void; onrecord?: () => void; onreplay?: (slug: string) => void; onsignin?: () => void; signinIcon?: string; onreplayall?: () => void; onnotes?: (notes: Note[]) => void; layout?: FlowLayout; layoutResets?: number; onlayout?: (layout: FlowLayout) => void; rows: PageRow[]; base: string; onopen: (target: CanvasOpen) => void; onadd: (pattern: string, path: string) => void; oncomment: (page: PageTarget) => void; onclose: () => void; changed: FilesChange | null };
 
-  let { swarmLink = null, swarm = null, pageVariants = null, onvariant = () => undefined, restored = emptyFlowsView(), onstate = () => undefined, cacheStamp = 0, onsnaps = () => undefined, landOn = null, threads = [], activePin = null, commentsOn = false, onsnapcomment = () => undefined, onpin = () => undefined, flows = [], notes = [], results = {}, marks = {}, replaying = null, onask = () => undefined, onexample = () => undefined, onlinks = () => undefined, hintDismissed = false, ondismisshint = () => undefined, onrecord = () => undefined, onreplay = () => undefined, onsignin = () => undefined, signinIcon, onreplayall = () => undefined, onnotes = () => undefined, rows: rowsIn, base, onopen, onadd, oncomment, onclose, changed }: Props = $props();
+  let { swarmLink = null, swarm = null, pageVariants = null, onvariant = () => undefined, restored = emptyFlowsView(), onstate = () => undefined, cacheStamp = 0, onsnaps = () => undefined, landOn = null, threads = [], activePin = null, commentsOn = false, onsnapcomment = () => undefined, onpin = () => undefined, flows = [], notes = [], results = {}, marks = {}, replaying = null, onask = () => undefined, onexample = () => undefined, onlinks = () => undefined, hintDismissed = false, ondismisshint = () => undefined, onrecord = () => undefined, onreplay = () => undefined, onsignin = () => undefined, signinIcon, onreplayall = () => undefined, onnotes = () => undefined, layout: layoutIn = emptyFlowLayout(), layoutResets = 0, onlayout = () => undefined, rows: rowsIn, base, onopen, onadd, oncomment, onclose, changed }: Props = $props();
   let pinned = $state<string[]>([]);
   let reached = $state<{ route: string; from: string }[]>([]);
   const rows = $derived(withReached(rowsIn, reached));
 
   const FLOWS_MIN_LIVE_WIDTH = 40;
 
-  const EXTRA_DEVICES = [
-    { size: Size.Tablet, icon: Tablet },
-    { size: Size.Phone, icon: Smartphone }
-  ];
-
   let snaps = $state<Record<string, { target: string; url: string; capped: boolean; height: number; anchors?: SnapAnchor[]; branches?: BranchSnap[] }>>({});
   let open = $state<string[]>(untrack(() => restored.open));
-  let devices = $state<Devices>(untrack(() => restored.devices));
+  let devices = $state<Devices>(untrack(() => (Object.keys(layoutIn.devices).length > 0 ? (layoutIn.devices as Devices) : restored.devices)));
+  let boxes = $state<Record<string, FrameBox>>(untrack(() => layoutIn.boxes));
+  let hidden = $state<string[]>(untrack(() => layoutIn.hidden));
+  let copies = $state<string[]>(untrack(() => layoutIn.copies));
+  let menuOpen = $state(false);
+  let selected = $state<string | null>(null);
+  let gesture = $state<{ key: string; kind: GestureKind; box: FrameBox } | null>(null);
   let navOpen = $state<string[]>(untrack(() => restored.navOpen));
   let touched = $state(false);
   let activeKey = $state<string | null>(null);
@@ -130,12 +140,15 @@
   });
 
   const heights = $derived(Object.fromEntries(Object.entries(snaps).filter(([, snap]) => snap.height > 0).map(([key, snap]) => [key, snap.height])));
-  const columns = $derived(columnsOfPages(rows.map((r) => r.route), edgesOf(rows)));
+  const columns = $derived(columnsOfPages(rows.map((r) => r.route)));
   const treeOfRow = (route: string, states: PageRow['states']) => treeOf(route, states, snaps[`${route}::${Size.Desktop}`]?.branches);
   const trees = $derived(Object.fromEntries(rows.map((r) => [r.route, treeOfRow(r.route, r.states)])));
   const withTree = $derived(rows.map((r) => r.route).filter((route) => trees[route].length > 0));
   const shownTrees = $derived(Object.fromEntries(open.filter((route) => trees[route]).map((route) => [route, trees[route]])));
-  const layout = $derived(layoutFlows(rows, columns, devices, heights, shownTrees));
+  const auto = $derived(layoutFlows(rows, columns, devices, heights, shownTrees));
+  const placed = $derived(placedFrames(auto.frames, boxes, hidden, copies));
+  const boxedBounds = $derived(Object.values(boxes).reduce<Bounds>((all, box) => unionOf(all, { x: box.x, y: box.y, width: box.w, height: box.h }), auto.bounds));
+  const layout = $derived({ ...auto, frames: gesture ? placed.map((f) => (f.key === gesture!.key ? { ...f, x: gesture!.box.x, y: gesture!.box.y, width: gesture!.box.w, height: gesture!.box.h, pageHeight: gesture!.box.h } : f)) : placed, bounds: boxedBounds });
   const RECORDED_OFFSET = 700;
   const recorded = $derived(layoutRecorded(flows, { x: layout.bounds.x, y: layout.bounds.y + layout.bounds.height + RECORDED_OFFSET }, results, marks));
   const VARIANTS_OFFSET = 700;
@@ -152,7 +165,8 @@
   const sourcesOf = (f: CanvasFrame): string[] => (f.size === Size.Desktop && !f.variant ? [...new Set(rows.find((r) => r.route === f.route)?.refs?.map((ref) => ref.file))] : []);
 
   const pathsOf = (f: CanvasFrame): string[] => (f.size === Size.Desktop && !f.variant ? [...new Set(rows.find((r) => r.route === f.route)?.refs?.map((ref) => ref.to))] : []);
-  const jobOf = (f: CanvasFrame): SnapJob => ({ key: f.key, target: f.target!, x: f.x, y: f.y, width: f.width, height: f.height, device: { w: SIZES[f.size].width ?? f.width, h: SIZES[f.size].height ?? f.height }, sources: sourcesOf(f), paths: pathsOf(f), ...extrasOf(f) });
+  const deviceOf = (f: CanvasFrame) => (boxes[f.key] && f.width !== SIZES[f.size].width ? { w: f.width, h: f.height } : { w: SIZES[f.size].width ?? f.width, h: SIZES[f.size].height ?? f.height });
+  const jobOf = (f: CanvasFrame): SnapJob => ({ key: f.key, target: f.target!, x: f.x, y: f.y, width: f.width, height: f.height, device: deviceOf(f), sources: sourcesOf(f), paths: pathsOf(f), ...extrasOf(f) });
 
   const WAYS: Record<string, StateWay> = { force: StateWay.Force, visit: StateWay.Visit, data: StateWay.Data };
 
@@ -222,7 +236,7 @@
 
   const watchArrow = (arrow: Arrow | null) => (activeKey = arrow?.key ?? null);
   const toggleNav = (id: string) => (navOpen = navOpen.includes(id) ? navOpen.filter((one) => one !== id) : [...navOpen, id]);
-  const toggle = (route: string, size: Size) => (devices = toggleDevice(devices, route, size));
+  const toggle = (route: string, size: Size) => ((devices = toggleDevice(devices, route, size)), planLayout());
   let shell = $state<{ remember: () => void; focusOn: (bounds: Bounds) => void; follow: (point: Point, scale: number) => void; track: (point: Point, scale: number) => void; unfocus: () => void; fitAll: () => void }>();
 
   async function toggleTree(route: string) {
@@ -571,9 +585,242 @@
     }
   }
 
+
+  const LAYOUT_QUIET_MS = 300;
+  const DRAG_THRESHOLD_PX = 3;
+  const PLUS_RANGE_PX = 60;
+  const PLUS_PULL_PX = 6;
+  const PLUS_EASE = 0.2;
+  const HANDLES = [Handle.NorthWest, Handle.North, Handle.NorthEast, Handle.East, Handle.SouthEast, Handle.South, Handle.SouthWest, Handle.West];
+  let layoutTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const planLayout = () => (clearTimeout(layoutTimer), (layoutTimer = setTimeout(() => onlayout(layoutOf($state.snapshot(boxes), $state.snapshot(devices), $state.snapshot(hidden), $state.snapshot(copies))), LAYOUT_QUIET_MS)));
+
+  $effect(() => {
+    const incoming = layoutIn;
+    untrack(() => {
+      if (isEmptyLayout(incoming)) {
+        return;
+      }
+      boxes = incoming.boxes;
+      hidden = incoming.hidden;
+      copies = incoming.copies;
+      if (Object.keys(incoming.devices).length > 0) {
+        devices = incoming.devices as Devices;
+      }
+    });
+  });
+
+  let seenResets = untrack(() => layoutResets);
+
+  $effect(() => {
+    if (layoutResets !== seenResets) {
+      seenResets = layoutResets;
+      untrack(() => ((boxes = {}), (hidden = []), (copies = [])));
+    }
+  });
+
+  function resetLayout() {
+    boxes = {};
+    hidden = [];
+    copies = [];
+    planLayout();
+  }
+
+  const pageFrames = $derived(layout.frames.filter(isPage));
+  const pickedFrame = $derived(selected ? (pageFrames.find((f) => f.key === selected) ?? null) : null);
+
+  $effect(() => {
+    viewFacts.set(WhereField.Frame, pickedFrame?.route ?? null);
+    viewFacts.set(WhereField.Device, pickedFrame?.size ?? null);
+
+    return () => (viewFacts.set(WhereField.Frame, null), viewFacts.set(WhereField.Device, null));
+  });
+
+  $effect(() => {
+    void selected;
+    untrack(() => (menuOpen = false));
+  });
+
+  $effect(() => {
+    if (selected && !pickedFrame) {
+      selected = null;
+    }
+  });
+
+  function track(frame: CanvasFrame, kind: GestureKind, start: PointerEvent, handle: Handle | null) {
+    const from = { x: start.clientX, y: start.clientY };
+    const origin = boxOfFrame(frame);
+    const key = frame.key;
+    shell?.claim();
+    const move = (e: PointerEvent) => {
+      if (!gesture && Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_THRESHOLD_PX) {
+        return;
+      }
+      const dx = (e.clientX - from.x) / view.scale;
+      const dy = (e.clientY - from.y) / view.scale;
+      gesture = { key, kind, box: handle ? resizedBox(origin, handle, dx, dy) : movedBox(origin, dx, dy) };
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!gesture) {
+        return;
+      }
+      const resized = kind === GestureKind.Resize;
+      boxes = { ...boxes, [key]: gesture.box };
+      gesture = null;
+      if (resized) {
+        queue.invalidate([key]);
+      }
+      planLayout();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+
+  function pressFrame(frame: CanvasFrame, e: PointerEvent) {
+    if (e.button !== 0 || !isPage(frame)) {
+      return;
+    }
+    selected = frame.key;
+    track(frame, GestureKind.Move, e, null);
+  }
+
+  function pressHandle(frame: CanvasFrame, handle: Handle, e: PointerEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    track(frame, GestureKind.Resize, e, handle);
+  }
+
+  function pickSize(frame: CanvasFrame, size: Size) {
+    const siblings = pageFrames.filter((f) => f.route === frame.route && f.key !== frame.key).map((f) => ({ key: f.key, box: boxOfFrame(f) }));
+    const taken = shownDevices(devices, frame.route).map((one) => frameKey(frame.route, one));
+    const pick = pickDevice({ key: frame.key, box: boxOfFrame(frame) }, siblings, size, taken, frame.route);
+    if (pick.kind === PickKind.Select) {
+      selected = pick.key;
+      return;
+    }
+    const box = pick.kind === PickKind.Create ? freeBox(boxOfFrame(frame), presetOf(size), pageFrames.map(boxOfFrame)) : snappedBox(boxOfFrame(frame), size);
+    if (pick.kind === PickKind.Create) {
+      devices = toggleDevice(devices, frame.route, size);
+    }
+    boxes = { ...boxes, [pick.key]: box };
+    selected = pick.key;
+    queue.invalidate([pick.key]);
+    planLayout();
+  }
+
+  function removeFrame(frame: CanvasFrame) {
+    selected = null;
+    if (isCopy(frame.key)) {
+      copies = copies.filter((key) => key !== frame.key);
+    } else if (frame.key === frameKey(frame.route, Size.Desktop)) {
+      hidden = [...hidden, frame.key];
+    } else {
+      devices = toggleDevice(devices, frame.route, frame.size);
+    }
+    const { [frame.key]: _gone, ...rest } = boxes;
+    boxes = rest;
+    planLayout();
+  }
+
+  const sizeLabel = (box: FrameBox) => `${Math.round(box.w)} × ${Math.round(box.h)}`;
+
+  const PLUS_GAP_PX = 14;
+  const PLUS_SIZE_PX = 28;
+
+  function addCopy(frame: CanvasFrame) {
+    const key = copyKey(frame.route, copies);
+    const box = freeBox(boxOfFrame(frame), { w: frame.width, h: frame.height }, pageFrames.map(boxOfFrame));
+    copies = [...copies, key];
+    boxes = { ...boxes, [key]: box };
+    selected = key;
+    planLayout();
+  }
+
+  const MENU_ITEMS = [
+    { id: 'tablet', label: 'Tablet view' },
+    { id: 'phone', label: 'Phone view' },
+    { id: 'desktop', label: 'Desktop view' },
+    { id: 'variant', label: 'New variant' }
+  ];
+
+  const menuItemsFor = (frame: CanvasFrame) => MENU_ITEMS.filter((item) => item.id !== 'desktop' || sizeOfBox(boxOfFrame(frame)) !== Size.Desktop);
+
+  function chooseItem(frame: CanvasFrame, id: string) {
+    menuOpen = false;
+    if (id === 'variant') {
+      addCopy(frame);
+      return;
+    }
+    if (id === 'delete') {
+      removeFrame(frame);
+      return;
+    }
+    pickSize(frame, id as Size);
+  }
+
+  let plusEl = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    const el = plusEl;
+    if (!el) {
+      return;
+    }
+    let pull = { x: 0, y: 0 };
+    let id = 0;
+    const tick = () => {
+      const box = el.parentElement!.getBoundingClientRect();
+      const centre = { x: box.right + PLUS_GAP_PX + PLUS_SIZE_PX / 2, y: box.top + box.height / 2 };
+      const at = untrack(() => pointer);
+      const dx = at ? at.x - centre.x : 0;
+      const dy = at ? at.y - centre.y : 0;
+      const away = Math.hypot(dx, dy);
+      const strength = at && away > 0 && away < PLUS_RANGE_PX ? Math.min(PLUS_PULL_PX, away * 0.25) : 0;
+      const goal = strength === 0 ? { x: 0, y: 0 } : { x: (dx / away) * strength, y: (dy / away) * strength };
+      pull = { x: pull.x + (goal.x - pull.x) * PLUS_EASE, y: pull.y + (goal.y - pull.y) * PLUS_EASE };
+      el.style.transform = `translate(${pull.x / view.scale}px, ${pull.y / view.scale}px)`;
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(id);
+  });
+
+  function onpointerdown(e: PointerEvent) {
+    if (!(e.target instanceof Element && e.target.closest('.frame-menu, .plus'))) {
+      menuOpen = false;
+    }
+    const root = document.querySelector<HTMLElement>('[data-testid=pages-canvas]');
+    if (e.target === root || (e.target instanceof Element && e.target.classList.contains('world'))) {
+      selected = null;
+    }
+  }
+
+  function closeOrDeselect() {
+    if (menuOpen) {
+      menuOpen = false;
+      return;
+    }
+    if (selected) {
+      selected = null;
+      return;
+    }
+    onclose();
+  }
+
   const COMMENT_KEY = 'KeyC';
+  const DELETE_CODES = ['Delete', 'Backspace'];
 
   function onkeydown(e: KeyboardEvent) {
+    if (DELETE_CODES.includes(e.code) && pickedFrame && !isTyping(e.target as HTMLElement | null)) {
+      e.preventDefault();
+      removeFrame(pickedFrame);
+      return;
+    }
     if (e.code === COMMENT_KEY && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target as HTMLElement | null)) {
       commenting = !commenting;
       return;
@@ -590,27 +837,27 @@
   const fileOf = (route: string) => rows.find((r) => r.route === route)?.file ?? null;
   const currentRoute = $derived(rows.find((r) => r.current)?.route ?? null);
 
-  const dimsOf = (f: CanvasFrame) => (f.variant ? f.variant.label : `${SIZES[f.size].label} · ${f.width} × ${f.pageHeight}`);
+  const dimsOf = (f: CanvasFrame) => (f.variant ? f.variant.label : `${SIZES[sizeOfBox({ w: f.width, h: f.height }) ?? f.size].label} · ${f.width} × ${f.pageHeight}`);
   const deskOf = (route: string) => layout.frames.find((f) => f.route === route && f.size === Size.Desktop && !f.variant);
   const frameTitle = (f: CanvasFrame) => (f.size === Size.Desktop && !f.variant ? '' : dimsOf(f));
 
   const noteOf = (f: CanvasFrame) => (f.variant?.way === null && f.variant.kind === NodeKind.State ? 'Cannot be shown from code' : 'Loading');
 
   const hitOf = (f: CanvasFrame) => ({
-    label: `Open ${f.target ?? f.route} at ${SIZES[f.size].label}`,
-    title: f.target === null ? 'Dynamic route: type a value to open it' : `Open ${f.target} at ${SIZES[f.size].label}`,
+    label: `Select ${f.target ?? f.route} at ${SIZES[f.size].label}`,
+    title: f.target === null ? 'Dynamic route: type a value to open it' : `Select ${f.target}. Double-click to edit it`,
     enabled: f.target !== null
   });
 
   function openFrame(frame: CanvasFrame) {
-    const target = openOf(frame);
+    const target = openOf({ ...frame, size: sizeOfBox(boxOfFrame(frame)) ?? frame.size });
     if (target) {
       onopen(target);
     }
   }
 </script>
 
-<svelte:window {onkeydown} {ondblclick} onmessage={heardCard} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} />
+<svelte:window {onkeydown} {ondblclick} {onpointerdown} onmessage={heardCard} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} />
 
 <CanvasShell
   bind:this={shell}
@@ -623,15 +870,17 @@
   frameLabel={frameTitle}
   snapshots={shown}
   srcOf={liveSrcOf}
-  pinned={pinned}
+  pinned={selected ? [...pinned, selected] : pinned}
   adaptive
   minLiveWidth={FLOWS_MIN_LIVE_WIDTH}
   {unrendered}
   startView={restored.view}
   onview={watch}
   {hitOf}
-  onopen={openFrame}
-  {onclose}
+  onopen={(frame) => (isPage(frame) ? (selected = frame.key) : openFrame(frame))}
+  ondblopen={openFrame}
+  onframedown={pressFrame}
+  onclose={closeOrDeselect}
   onhover={hoverFrame}
   onuser={() => turnCamera(CameraEvent.Gesture)}
   reload={reloads}
@@ -641,13 +890,41 @@
     <StickyNotes {notes} scale={view.scale} onchange={onnotes} />
     <VariantBand cards={band.cards} active={pageVariants?.active ?? null} onpick={pickedVariant} />
     {#each layout.rows as row (row.route)}
-      <h2 class="row-label" class:on={row.route === currentRoute} style={`left:${row.x}px;top:${row.y + FLOW_ROW_HEAD}px;width:${deskOf(row.route)?.width ?? 0}px`} data-testid="canvas-row" onmouseenter={() => hover.enter(row.route)} onmouseleave={() => hover.leave()}>{#if row.dynamic && (rows.find((r) => r.route === row.route)?.examples.length ?? 0) > 0}<ExamplePicker examples={rows.find((r) => r.route === row.route)!.examples} onpick={(path) => onexample(row.route, path)} />{:else}<button type="button" class="name" data-testid="canvas-row-name" title={deskOf(row.route) ? dimsOf(deskOf(row.route)!) : row.route} disabled={deskOf(row.route)?.target == null} onclick={() => deskOf(row.route) && openFrame(deskOf(row.route)!)}>{externalLabel(row.route)}</button>{/if}{#if isExternal(row.route)}<span class="tag" data-testid="canvas-external" title="A web page from outside this project">external</span>{/if}{#if problemsOf[row.route]}<IssueBadge problems={problemsOf[row.route]} />{/if}{#if chipOf(trees[row.route]) !== null}<button type="button" class="chip" class:on={open.includes(row.route)} data-testid="canvas-chip" title="Show what this page can become" onclick={() => toggleTree(row.route)}>{chipOf(trees[row.route])}</button>{/if}{#if row.dynamic && (rows.find((r) => r.route === row.route)?.examples.length ?? 0) === 0}<span class="tag" data-testid="canvas-example">dynamic</span>{/if}{#if hovered === row.route}<span class="tools" data-testid="canvas-tools">{#each EXTRA_DEVICES as { size, icon: Icon } (size)}<button type="button" class="tool" class:on={shownDevices(devices, row.route).includes(size)} data-testid="canvas-device" data-size={size} title={`Show ${SIZES[size].label}`} aria-label={`Show ${SIZES[size].label}`} onclick={() => toggle(row.route, size)}><Icon size="1em" /></button>{/each}{#if fileOf(row.route) !== null && !isErrorPage(row.route)}<button type="button" class="comment" data-testid="canvas-comment" title="Comment on this page" onclick={() => oncomment({ route: row.route, file: fileOf(row.route) })}>Comment</button>{/if}</span>{/if}</h2>
+      <h2 class="row-label" class:on={row.route === currentRoute} style={`left:${deskOf(row.route)?.x ?? row.x}px;top:${deskOf(row.route)?.y ?? row.y + FLOW_ROW_HEAD}px;width:${deskOf(row.route)?.width ?? 0}px`} data-testid="canvas-row" onmouseenter={() => hover.enter(row.route)} onmouseleave={() => hover.leave()}>{#if row.dynamic && (rows.find((r) => r.route === row.route)?.examples.length ?? 0) > 0}<ExamplePicker examples={rows.find((r) => r.route === row.route)!.examples} onpick={(path) => onexample(row.route, path)} />{:else}<button type="button" class="name" data-testid="canvas-row-name" title={deskOf(row.route) ? dimsOf(deskOf(row.route)!) : row.route} disabled={deskOf(row.route)?.target == null} onclick={() => deskOf(row.route) && openFrame(deskOf(row.route)!)}>{externalLabel(row.route)}</button>{/if}{#if isExternal(row.route)}<span class="tag" data-testid="canvas-external" title="A web page from outside this project">external</span>{/if}{#if problemsOf[row.route]}<IssueBadge problems={problemsOf[row.route]} />{/if}{#if chipOf(trees[row.route]) !== null}<button type="button" class="chip" class:on={open.includes(row.route)} data-testid="canvas-chip" title="Show what this page can become" onclick={() => toggleTree(row.route)}>{chipOf(trees[row.route])}</button>{/if}{#if row.dynamic && (rows.find((r) => r.route === row.route)?.examples.length ?? 0) === 0}<span class="tag" data-testid="canvas-example">dynamic</span>{/if}{#if hovered === row.route}<span class="tools" data-testid="canvas-tools">{#if fileOf(row.route) !== null && !isErrorPage(row.route)}<button type="button" class="comment" data-testid="canvas-comment" title="Comment on this page" onclick={() => oncomment({ route: row.route, file: fileOf(row.route) })}>Comment</button>{/if}</span>{/if}</h2>
     {/each}
   {/snippet}
   {#snippet overlay()}
     <PinLayer boxes={pinTargets.map((t) => t.box)} {threads} {commenting} active={activePin} oncompose={composeSnap} {onpin} />
     <FlowArrows lit={swarmNow.lit} arrows={[...arrows, ...recordedLines]} {active} {ring} quiet={open.length > 0} onhover={watchArrow} ontoggle={toggleNav} />
     <SwarmLayer cursors={swarmNow.cursors} notes={swarmNow.notes} trails={liveOn ? live.trails : []} boxOf={swarmFrame} onfocus={focusPersona} />
+    <div class="frame-tools" data-testid="frame-tools">
+      {#each pageFrames.filter((f) => f.target !== null && (f.key === selected || isCopy(f.key))) as f (f.key)}
+        <div class="slot" class:picked={f.key === selected} style={`left:${f.x}px;top:${f.y}px;width:${f.width}px;height:${f.height}px`} data-testid="frame-slot" data-key={f.key}>
+          {#if isCopy(f.key)}<span class="copy-tag" data-testid="frame-copy-tag">{externalLabel(f.route)}<em>variant {copyNumber(f.key)}</em></span>{/if}
+          {#if f.key === selected}
+            <div class="outline" data-testid="frame-outline"></div>
+            {#each HANDLES as handle (handle)}
+              <span class={`handle h-${handle}`} data-testid="frame-handle" data-handle={handle} onpointerdown={(e) => pressHandle(f, handle, e)}></span>
+            {/each}
+            {#if gesture?.kind === GestureKind.Resize}
+              <span class="dims" data-testid="frame-dims">{sizeLabel(gesture.box)}</span>
+            {:else}
+              <button type="button" class="edit" data-testid="frame-edit" onpointerdown={(e) => e.stopPropagation()} onclick={() => openFrame(f)}>Edit</button>
+              <button type="button" class="plus" bind:this={plusEl} data-testid="frame-plus" aria-label="Frame options" aria-expanded={menuOpen} onpointerdown={(e) => e.stopPropagation()} onclick={() => (menuOpen = !menuOpen)}><Plus size="1.1em" strokeWidth={2} /></button>
+              {#if menuOpen}
+                <div class="frame-menu" role="menu" data-testid="frame-menu">
+                  {#each menuItemsFor(f) as item (item.id)}
+                    <button type="button" role="menuitem" data-testid={`frame-menu-${item.id}`} onpointerdown={(e) => e.stopPropagation()} onclick={() => chooseItem(f, item.id)}>{item.label}</button>
+                  {/each}
+                  <span class="menu-sep"></span>
+                  <button type="button" role="menuitem" class="danger" data-testid="frame-menu-delete" onpointerdown={(e) => e.stopPropagation()} onclick={() => chooseItem(f, 'delete')}>Delete</button>
+                </div>
+              {/if}
+            {/if}
+          {/if}
+        </div>
+      {/each}
+    </div>
   {/snippet}
   {#snippet hud()}
     {#if hintShown({ flows: flows.length, pages: rows.length, dismissed: hintDismissed })}<FlowsEmpty {onask} ondismiss={ondismisshint} />{/if}
@@ -656,9 +933,12 @@
     <button type="button" class="record" class:labelled={flows.length === 0} aria-label="Record a flow" title="Record a flow: use the page, Feega draws each step" data-testid="canvas-record" onclick={onrecord}><span class="rec" aria-hidden="true"></span>{#if flows.length === 0}<span class="record-label" data-testid="canvas-record-first">Record a flow</span>{/if}</button>
     {#if flows.length > 0}<button type="button" class="replay-all" aria-label="Replay all flows" title="Replay every recorded flow and check each step" data-testid="canvas-replay-all" disabled={replaying !== null} onclick={onreplayall}><Play size={14} strokeWidth={1.5} /><span class="record-label">Replay all</span></button>{/if}
     {#if swarming}<button type="button" class="swarm-follow" class:on={cameraMode === CameraMode.Follow} aria-pressed={cameraMode === CameraMode.Follow} aria-label="Follow the active agent" title="Move the camera along with the active agent. Any pan or zoom turns it off" data-testid="swarm-follow" onclick={() => turnCamera(CameraEvent.Toggle)}><Crosshair size={14} strokeWidth={1.5} /><span class="record-label">Follow</span></button>{/if}
+    <button type="button" aria-label="Personas" title="Your buyer personas: agents play them in tests and reviews" data-testid="canvas-personas" onclick={personasShared.show}><UserRound size={16} strokeWidth={1.5} /></button>
+    {#if swarming || dock.runs.length > 0}<button type="button" class:on={dock.panel} aria-pressed={dock.panel} aria-label="Results" title="Test results" data-testid="canvas-results" onclick={() => dock.togglePanel()}><ClipboardList size={14} strokeWidth={1.5} /><span class="record-label">Results</span></button>{/if}
     <button type="button" class="swarm-run" class:on={swarming} aria-label="Test with agents" title="Test the site with a swarm of agents: each one has a goal, and leaves notes where it struggled" data-testid="canvas-swarm" onclick={toggleSwarm}><Users size={14} strokeWidth={1.5} /><span class="record-label">{swarming ? 'Stop test' : 'Test with agents'}</span></button>
     <button type="button" class:on={commenting} aria-label="Comment on a snapshot" title="Comment on a snapshot: drag an area, or click a point (C)" data-testid="canvas-snap-comment" onclick={() => (commenting = !commenting)}><MessageSquare size={16} strokeWidth={1.5} /></button>
     <button type="button" aria-label="Add a note" title="Add a sticky note (N)" data-testid="canvas-note" onclick={() => ((pointer = null), addNote())}><StickyNote size={16} strokeWidth={1.5} /></button>
+    <button type="button" aria-label="Reset layout" title="Reset layout: put every frame back in its automatic place" data-testid="canvas-reset-layout" onclick={resetLayout}><LayoutGrid size={16} strokeWidth={1.5} /></button>
     <button type="button" aria-label="Expand all" title="Expand or fold every page (E)" data-testid="canvas-expand-all" onclick={toggleEvery}><ChevronsUpDown size={16} strokeWidth={1.5} /></button>
   {/snippet}
   {#snippet card(frame: CanvasFrame)}
@@ -697,6 +977,155 @@
     padding: 0 10px 0 8px;
   }
 
+  .frame-tools {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+  }
+
+  .slot {
+    position: absolute;
+    pointer-events: none;
+    font-size: calc(12px / var(--zoom));
+  }
+
+  .plus {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 14px / var(--zoom));
+    display: grid;
+    place-items: center;
+    width: calc(28px / var(--zoom));
+    height: calc(28px / var(--zoom));
+    margin-top: calc(-14px / var(--zoom));
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ui-accent);
+    color: #fff;
+    font-size: calc(14px / var(--zoom));
+    cursor: pointer;
+    pointer-events: auto;
+    will-change: transform;
+  }
+
+  .frame-menu {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 52px / var(--zoom));
+    display: flex;
+    flex-direction: column;
+    min-width: 11em;
+    padding: 0.3em;
+    border-radius: calc(10px / var(--zoom));
+    background: var(--ui-panel);
+    box-shadow:
+      0 0 0 calc(1px / var(--zoom)) color-mix(in srgb, var(--ui-text) 12%, transparent),
+      0 calc(8px / var(--zoom)) calc(24px / var(--zoom)) color-mix(in srgb, #000 35%, transparent);
+    font-size: calc(13px / var(--zoom));
+    transform: translateY(-50%);
+    pointer-events: auto;
+  }
+
+  .frame-menu button {
+    padding: 0.45em 0.8em;
+    border: 0;
+    border-radius: calc(6px / var(--zoom));
+    background: none;
+    color: var(--ui-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .frame-menu button:hover {
+    background: var(--ui-input);
+  }
+
+  .frame-menu .danger {
+    color: var(--ui-danger, #e5484d);
+  }
+
+  .menu-sep {
+    height: calc(1px / var(--zoom));
+    margin: 0.3em 0;
+    background: var(--ui-divider);
+  }
+
+  .copy-tag {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 0.5em);
+    color: var(--ui-text-2);
+    font-size: calc(var(--label) * 1.15);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .copy-tag em {
+    margin-left: 0.6em;
+    padding: 0.1em 0.6em;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    font-size: 0.7em;
+    font-style: normal;
+    font-weight: 500;
+  }
+
+  .outline {
+    position: absolute;
+    inset: 0;
+    outline: calc(2px / var(--zoom)) solid var(--ui-accent);
+    pointer-events: none;
+  }
+
+  .handle {
+    --size: calc(10px / var(--zoom));
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+    border: calc(1.5px / var(--zoom)) solid var(--ui-accent);
+    border-radius: calc(2px / var(--zoom));
+    background: #fff;
+    pointer-events: auto;
+  }
+
+  .h-nw { left: 0; top: 0; cursor: nwse-resize; }
+  .h-n { left: 50%; top: 0; cursor: ns-resize; }
+  .h-ne { left: 100%; top: 0; cursor: nesw-resize; }
+  .h-e { left: 100%; top: 50%; cursor: ew-resize; }
+  .h-se { left: 100%; top: 100%; cursor: nwse-resize; }
+  .h-s { left: 50%; top: 100%; cursor: ns-resize; }
+  .h-sw { left: 0; top: 100%; cursor: nesw-resize; }
+  .h-w { left: 0; top: 50%; cursor: ew-resize; }
+
+  .edit,
+  .dims {
+    position: absolute;
+    top: calc(100% + 1.4em);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.35em 1.1em;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .edit {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .dims {
+    font-variant-numeric: tabular-nums;
+  }
+
   .rec {
     width: 8px;
     height: 8px;
@@ -705,6 +1134,7 @@
   }
 
   .record-label {
+    white-space: nowrap;
     color: var(--ui-text-2);
     font-size: var(--ui-text-sm);
     font-weight: 500;
@@ -732,6 +1162,7 @@
     overflow: hidden;
     padding: 0;
     border: 0;
+    text-align: left;
     background: none;
     color: inherit;
     font: inherit;

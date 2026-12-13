@@ -17,8 +17,19 @@ const TITLES: [Kind, string][] = [
   [Kind.Other, 'Other']
 ];
 
+const RAW_COLOURS = 'Raw colours';
+
+function splitRaw(group: Group): Group[] {
+  const tokens = group.items.filter((i) => i.token);
+  const raw = group.items.filter((i) => !i.token);
+
+  return group.kind === Kind.Colour && tokens.length && raw.length ? [{ ...group, items: tokens }, { ...group, title: RAW_COLOURS, items: raw }] : [group];
+}
+
 export const groupsOf = (items: DesignItem[]): Group[] =>
-  TITLES.map(([kind, title]) => ({ kind, title, items: items.filter((i) => i.kind === kind) })).filter((g) => g.items.length);
+  TITLES.map(([kind, title]) => ({ kind, title, items: items.filter((i) => i.kind === kind) }))
+    .filter((g) => g.items.length)
+    .flatMap(splitRaw);
 
 export const placesLabel = (count: number) => (count === 0 ? 'unused' : count === 1 ? '1 place' : `${count} places`);
 

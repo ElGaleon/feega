@@ -121,66 +121,67 @@ describe('the first-open dialog', () => {
   });
 });
 
-describe('the address bar icons', () => {
-  it('draws one icon per installed main browser and marks the synced one', () => {
-    menu(view({ synced: Browser.Safari }));
+describe('the address bar lock', () => {
+  const MANY = [Browser.Chrome, Browser.Safari, Browser.Firefox, Browser.Brave, Browser.Arc];
 
-    expect(q('sign-in-icon').map((i) => i.dataset.browser)).toEqual([Browser.Chrome, Browser.Safari]);
-    expect(q('sign-in-synced')).toHaveLength(1);
-    expect(q('sign-in-icon')[1].querySelector('[data-testid="sign-in-synced"]')).not.toBeNull();
+  it('draws one lock button and no per-browser icons', () => {
+    menu(view({ installed: MANY }));
+
+    expect(q('sign-in-lock')).toHaveLength(1);
+    expect(q('sign-in-lock')[0].getAttribute('title')).toBe('Sign in from a browser');
+    expect(q('sign-in-icon')).toHaveLength(0);
+    expect(q('sign-in-more')).toHaveLength(0);
+    expect(document.querySelectorAll('img')).toHaveLength(0);
   });
 
-  it('shows real icons and the default tag in the popover rows', () => {
-    menu(view({ installed: [Browser.Chrome, Browser.Safari, Browser.Firefox, Browser.Brave], defaultBrowser: Browser.Chrome }));
+  it('hides the button when no browser is installed', () => {
+    menu(view({ installed: [] }));
 
-    expect(q('sign-in-icon').map((i) => i.querySelector('img')?.getAttribute('src'))).toEqual([ICONS[Browser.Chrome], ICONS[Browser.Safari], ICONS[Browser.Firefox]]);
-    q('sign-in-icon')[0].click();
+    expect(q('sign-in-lock')).toHaveLength(0);
+  });
+
+  it('opens a menu listing every browser with its icon and name', () => {
+    menu(view({ installed: MANY, defaultBrowser: Browser.Chrome }));
+    q('sign-in-lock')[0].click();
     flushSync();
 
+    expect(q('sign-in-sync').map((b) => b.dataset.browser)).toEqual(MANY);
     expect(q('sign-in-sync')[0].querySelector('img')?.getAttribute('src')).toBe(ICONS[Browser.Chrome]);
+    expect(q('sign-in-sync')[1].textContent).toContain('Safari');
     expect(q('sign-in-sync')[0].querySelector('[data-testid="sign-in-default"]')).not.toBeNull();
   });
 
-  it('opens a popover that syncs and forgets', () => {
-    const on = menu(view({ synced: Browser.Chrome }));
-
-    q('sign-in-icon')[0].click();
+  it('picking a browser sends the same sync as before', () => {
+    const on = menu(view({ installed: MANY }));
+    q('sign-in-lock')[0].click();
     flushSync();
 
-    expect(q('sign-in-sync')[0].getAttribute('aria-label')).toBe('Sync sign-in from Chrome');
-    expect(q('sign-in-forget')[0].textContent).toBe('Forget Chrome sign-in');
-    q('sign-in-sync')[0].click();
-    q('sign-in-forget')[0].click();
+    expect(q('sign-in-sync')[1].getAttribute('aria-label')).toBe('Sync sign-in from Safari');
+    q('sign-in-sync')[4].click();
 
-    expect(on.onsync).toHaveBeenCalledWith(Browser.Chrome);
-    expect(on.onforget).toHaveBeenCalled();
-  });
-
-  it('shows three icons at most and a chevron for the rest', () => {
-    const on = menu(view({ installed: [Browser.Chrome, Browser.Safari, Browser.Firefox, Browser.Brave, Browser.Arc], synced: Browser.Arc }));
-
-    expect(q('sign-in-icon').map((i) => i.dataset.browser)).toEqual([Browser.Chrome, Browser.Safari, Browser.Firefox]);
-    expect(q('sign-in-more')).toHaveLength(1);
-    expect(q('sign-in-more')[0].querySelector('[data-testid="sign-in-synced"]')).not.toBeNull();
-    q('sign-in-more')[0].click();
-    flushSync();
-
-    expect(q('sign-in-other').map((b) => b.dataset.browser)).toEqual([Browser.Brave, Browser.Arc]);
-    q('sign-in-other')[1].click();
     expect(on.onsync).toHaveBeenCalledWith(Browser.Arc);
   });
 
-  it('has no chevron when everything fits', () => {
-    menu(view());
+  it('marks the synced browser and offers to stop using it', () => {
+    const on = menu(view({ synced: Browser.Chrome }));
 
-    expect(q('sign-in-more')).toHaveLength(0);
+    expect(q('sign-in-lock')[0].dataset.synced).toBe('true');
+    q('sign-in-lock')[0].click();
+    flushSync();
+
+    expect(q('sign-in-sync')[0].querySelector('[data-testid="sign-in-synced-check"]')).not.toBeNull();
+    expect(q('sign-in-forget')[0].textContent).toBe('Stop using browser session');
+    q('sign-in-forget')[0].click();
+
+    expect(on.onforget).toHaveBeenCalled();
   });
 
-  it('offers no Forget before anything is synced', () => {
+  it('offers no stop entry before anything is synced', () => {
     menu(view());
-    q('sign-in-icon')[0].click();
+    q('sign-in-lock')[0].click();
     flushSync();
 
     expect(q('sign-in-forget')).toHaveLength(0);
+    expect(q('sign-in-lock')[0].dataset.synced).toBe('false');
   });
 });

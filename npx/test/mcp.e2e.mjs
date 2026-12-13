@@ -70,7 +70,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(first.url);
   await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
-  await page.getByText('Loading the page').waitFor({ state: 'detached', timeout: READY_MS });
+  await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
   await page.getByRole('alertdialog').waitFor({ timeout: 3000 }).then(() => page.keyboard.press('Escape'), () => undefined);
 
   const empty = JSON.parse((await call(client, 'feega_selection')).text);

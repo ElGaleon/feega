@@ -8,8 +8,16 @@ export enum ItemKind {
   Plan = 'plan',
   Permission = 'permission',
   Error = 'error',
-  Note = 'note'
+  Note = 'note',
+  Peer = 'peer'
 }
+
+export enum PeerKind {
+  Message = 'message',
+  Reply = 'reply'
+}
+
+export type PeerFrom = { slug: string; name: string; provider: string };
 
 export type Item =
   | { kind: ItemKind.User; text: string; context: string | null; images?: ImageRef[] }
@@ -19,7 +27,8 @@ export type Item =
   | { kind: ItemKind.Plan; entries: PlanEntryView[] }
   | { kind: ItemKind.Permission; id: string; tool: ToolView; options: OptionView[]; answer?: string }
   | { kind: ItemKind.Error; text: string }
-  | { kind: ItemKind.Note; text: string };
+  | { kind: ItemKind.Note; text: string }
+  | { kind: ItemKind.Peer; from: PeerFrom; peer: PeerKind; text: string };
 
 const CANCELLED = 'cancelled';
 const STOPPED = 'Stopped';
@@ -32,6 +41,8 @@ const grown = (items: Item[], kind: ItemKind.Agent | ItemKind.Thought, text: str
 const replaced = (items: Item[], same: (item: Item) => boolean, next: Item): Item[] => (items.some(same) ? items.map((item) => (same(item) ? next : item)) : [...items, next]);
 
 export const said = (items: Item[], text: string, context: string | null, images: ImageRef[] = []): Item[] => [...items, { kind: ItemKind.User, text, context, images }];
+
+export const peerSaid = (items: Item[], from: PeerFrom, peer: PeerKind, text: string): Item[] => [...items, { kind: ItemKind.Peer, from, peer, text }];
 
 export const heard = (items: Item[], event: AgentEvent): Item[] => {
   switch (event.kind) {

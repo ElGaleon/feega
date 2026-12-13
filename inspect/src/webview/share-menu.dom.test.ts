@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ShareMenu from './ShareMenu.svelte';
-import { ShareItem } from './share-menu';
+import { ShareItem, ShareLook } from './share-menu';
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -34,24 +34,33 @@ describe('Share menu in the top bar', () => {
     expect(trigger()?.textContent).toContain('Share');
   });
 
+  it('shows an icon without the word when asked for the icon look', () => {
+    mounted = mount(ShareMenu, { target: document.body, props: { items: [ShareItem.Share], onpick: vi.fn(), look: ShareLook.Icon } });
+    flushSync();
+
+    expect(trigger()?.textContent?.trim()).toBe('');
+    expect(trigger()?.querySelector('svg')).not.toBeNull();
+    expect(trigger()?.getAttribute('aria-label')).toBe('Share project');
+  });
+
   it('lists share, invite and handoff', async () => {
     shown([ShareItem.Share, ShareItem.Invite, ShareItem.Handoff]);
     await open();
 
-    expect(rows().map((row) => row.textContent?.trim())).toEqual(['Share live link', 'Invite people', 'Handoff']);
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(['Share project', 'Invite people', 'Hand off to client']);
   });
 
   it('lists only what the account can do', async () => {
     shown([ShareItem.Handoff]);
     await open();
 
-    expect(rows().map((row) => row.textContent?.trim())).toEqual(['Handoff']);
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(['Hand off to client']);
   });
 
   it.each([
-    ['Share live link', ShareItem.Share],
+    ['Share project', ShareItem.Share],
     ['Invite people', ShareItem.Invite],
-    ['Handoff', ShareItem.Handoff]
+    ['Hand off to client', ShareItem.Handoff]
   ])('reports %s', async (label, item) => {
     const onpick = shown([ShareItem.Share, ShareItem.Invite, ShareItem.Handoff]);
     await open();

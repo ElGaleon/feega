@@ -1,5 +1,5 @@
 import { FolderEntry } from '../../../packages/home-ui/src/host';
-import { art, badge, dashboardView as homeDashboard, emptyDraft, newProjectView as homeNewProject } from '../../../packages/home-ui/src/home-view';
+import { art, badge, dashboardView as homeDashboard, emptyDraft, HeadActions, newProjectView as homeNewProject } from '../../../packages/home-ui/src/home-view';
 import { applyChrome } from '../../../packages/home-ui/src/chrome';
 import { desktopHost } from './home-host';
 import library from 'feega:library-items';
@@ -14,13 +14,16 @@ import type { Template } from '../../../cli/lib/scaffold/templates';
 import { Step } from '../../../cli/lib/scaffold/step';
 import { githubRowOf } from '../../../inspect/src/webview/github-view';
 import { el, pill, run, type View } from '../../../packages/home-ui/src/dom';
-import { mark } from './brand';
+import { ICON_HOME } from './nav-icons';
 import type { AcpAgent } from '../../../inspect/src/host/ai/acp-agents';
+import type { SignInProvider } from '../../../inspect/src/messages';
 import { onboardingView, skipOnboarding, type OnboardingDeps } from './onboarding';
 import { ViewKind, inEditorTab, shellTitleOf } from '../../../inspect/src/webview/views';
 import { Link, NodeStatus, TabStatus, UpdateState, type ShellState, type TabInfo, type UpdateInfo, type ViewInfo } from '../main/types';
 import { Control, controlOf, groupedSettings, type SettingKey, type SettingRow, type SettingValue } from '../../../inspect/src/settings';
 import { editorHidden } from './overlay';
+import { teamPage, type TeamHomeBridge } from './team-home';
+import { NavItem, shellView } from './app-shell';
 import { teamMenuOf } from '../../../inspect/src/webview/team-view';
 import { MENU_HASH, MenuState } from '../main/menu-layer';
 import { NoticeAction, noticeFor, noticeKey } from './update-notice';
@@ -28,7 +31,7 @@ import { NoticeAction, noticeFor, noticeKey } from './update-notice';
 type Bridge = {
   platform: string;
   state: () => Promise<ShellState>;
-  signIn: () => Promise<void>;
+  signIn: (provider?: SignInProvider) => Promise<void>;
   cancelSignIn: () => Promise<void>;
   signOut: () => Promise<void>;
   skip: () => Promise<void>;
@@ -50,6 +53,9 @@ type Bridge = {
   menu: (state: MenuState) => Promise<void>;
   chooseTeam: (id: string) => Promise<void>;
   manageTeam: () => Promise<void>;
+  teamOp: TeamHomeBridge['teamOp'];
+  createTeam: TeamHomeBridge['createTeam'];
+  acceptInvite: TeamHomeBridge['acceptInvite'];
   openSettings: () => void;
   checkUpdates: () => Promise<void>;
   installUpdate: () => Promise<void>;
@@ -94,6 +100,7 @@ const explain = (tab: TabInfo) => {
 enum Route {
   Home = 'home',
   Settings = 'settings',
+  Team = 'team',
   NewProject = 'new-project',
   Marketplace = 'marketplace'
 }
@@ -336,7 +343,8 @@ const renderBar = (state: ShellState) => {
   const known = rendered;
   rendered = new Set(state.tabs.flatMap((t) => [t.id, ...t.views.map((v) => `${t.id}/${v.id}`)]));
   const atMarket = route === Route.Marketplace && state.active === null;
-  const home = el('button', { class: `home${state.active === null && !atMarket ? ' on' : ''}`, html: mark(), title: 'projects', on: goHome });
+  const home = el('button', { class: `home${state.active === null && !atMarket ? ' on' : ''}`, html: ICON_HOME, title: 'home', on: goHome });
+  home.setAttribute('aria-label', 'Home');
   const market = el('button', { class: `market${atMarket ? ' on' : ''}`, html: BAG, title: 'marketplace', on: goMarketplace });
   const add = el('button', { class: 'add', html: PLUS, title: 'new project or open folder', on: run(() => bridge.activate(null)) });
   bar.replaceChildren(home, market, ...state.tabs.flatMap((tab) => tabChips(tab, tab.id === state.active, known)), add, el('span', { class: 'grow' }), ...invitePill(state), ...updatePill(state), accountChip(state));
@@ -554,12 +562,32 @@ const rerender = () => {
 const homeHost = desktopHost(bridge, bridge.platform);
 applyChrome(document.documentElement.style, homeHost);
 const homeNav = { newProject: () => showRoute(Route.NewProject), home: () => showRoute(Route.Home) };
-const homeOptions = { kicker: 'feega desktop', lead: null, folder: FolderEntry.Native };
+const homeOptions = { kicker: 'feega desktop', lead: null, folder: FolderEntry.Native, actions: HeadActions.Hidden };
 const homeModel = (state: ShellState) => ({ rows: state.home, documents: state.documents });
 
-const dashboardView = (state: ShellState): View => homeDashboard(homeModel(state), homeHost, homeNav, homeOptions);
+const GO: Record<NavItem, () => void> = {
+  [NavItem.Projects]: () => showRoute(Route.Home),
+  [NavItem.Team]: () => showRoute(Route.Team),
+  [NavItem.Settings]: () => showRoute(Route.Settings),
+  [NavItem.Studios]: () => void bridge.openLink(Link.Studios),
+  [NavItem.Links]: () => void bridge.openLink(Link.Links)
+};
 
-const newProjectView = (state: ShellState): View => homeNewProject(homeModel(state), homeHost, homeNav, homeOptions, draft, rerender);
+const shellDeps = {
+  go: (item: NavItem) => GO[item](),
+  team: bridge,
+  billing: () => bridge.openLink(Link.Billing),
+  tour: () => bridge.replayOnboarding(),
+  signOut: () => bridge.signOut()
+};
+
+const inShell = (state: ShellState, view: View, active: NavItem): View => shellView(state, view, active, shellDeps);
+
+const dashboardView = (state: ShellState): View => inShell(state, homeDashboard(homeModel(state), homeHost, homeNav, homeOptions), NavItem.Projects);
+
+const newProjectView = (state: ShellState): View => inShell(state, homeNewProject(homeModel(state), homeHost, homeNav, homeOptions, draft, rerender), NavItem.Projects);
+
+const teamView = (state: ShellState): View => inShell(state, { key: 'team', build: () => teamPage(state, bridge) }, NavItem.Team);
 
 const creatingView = (state: ShellState): View => ({
   key: 'creating',
@@ -636,7 +664,8 @@ const TAB_VIEWS: Record<TabStatus, (tab: TabInfo) => View> = {
 };
 
 const onboardingDeps: OnboardingDeps = {
-  signIn: () => bridge.signIn(),
+  signIn: (provider) => bridge.signIn(provider),
+  skipSignIn: () => bridge.skip(),
   cancelSignIn: () => bridge.cancelSignIn(),
   openUrl: (url) => bridge.openUrl(url),
   copy: (text) => bridge.copy(text),
@@ -659,7 +688,7 @@ const viewOf = (state: ShellState): View => {
     return state.project.error ? projectFailedView(state) : creatingView(state);
   }
   if (route === Route.Settings) {
-    return settingsView(state);
+    return inShell(state, settingsView(state), NavItem.Settings);
   }
   const tab = state.tabs.find((t) => t.id === state.active);
   if (tab) {
@@ -670,6 +699,9 @@ const viewOf = (state: ShellState): View => {
   }
   if (route === Route.Marketplace) {
     return marketplaceView();
+  }
+  if (route === Route.Team) {
+    return teamView(state);
   }
   return route === Route.NewProject ? newProjectView(state) : dashboardView(state);
 };

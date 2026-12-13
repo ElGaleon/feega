@@ -7,6 +7,7 @@ export default defineConfig({
   test: {
     name: 'dom',
     include: ['inspect/src/**/*.dom.test.ts'],
-    environment: 'jsdom'
+    environment: 'jsdom',
+    setupFiles: ['inspect/dom-setup.ts']
   }
 });

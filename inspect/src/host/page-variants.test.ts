@@ -42,6 +42,8 @@ function manager(root: string, supported = true) {
   return { made, closed, applied, activeAtWrite };
 }
 
+const WATCHER_ARMED_MS = 300;
+
 describe('page variants of a project', () => {
   it('creates a variant, makes it the active one and gives it a preview address', async () => {
     const { made } = manager(project());
@@ -209,6 +211,7 @@ describe('page variants of a project', () => {
     const { made } = manager(root);
     const changed = vi.fn();
     const watching = made.watch(changed);
+    await new Promise((done) => setTimeout(done, WATCHER_ARMED_MS));
 
     rmSync(join(root, '.feega/variants', row.id), { recursive: true });
 

@@ -6,7 +6,56 @@ import { answered, heard, said, type Item } from '../host/ai/transcript';
 
 export const ai = $state<{ agents: AcpAgent[]; state: AiState; agent: string | null; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; policy: Policy; chats: ChatRow[]; chat: string | null; images: boolean; listed: boolean; picked: { name: string; data: string }[]; pictures: Record<string, Picture>; draft: string | null }>({ agents: [], state: AiState.Idle, agent: null, items: [], modes: [], mode: null, configs: [], policy: Policy.Ask, chats: [], chat: null, images: false, listed: false, picked: [], pictures: {}, draft: null });
 
-const mine = (chat: string | undefined): boolean => chat === undefined || chat === ai.chat;
+export type ChatState = { chat: string | null; state: AiState; agent: string | null; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; images: boolean; draft: string | null };
+
+export function chatState(): ChatState {
+  const store = $state<ChatState>({ chat: null, state: AiState.Idle, agent: null, items: [], modes: [], mode: null, configs: [], images: false, draft: null });
+
+  return store;
+}
+
+const columns: ChatState[] = [];
+let claiming: ChatState | null = null;
+
+export function claimNext(store: ChatState) {
+  if (!columns.includes(store)) {
+    columns.push(store);
+  }
+  claiming = store;
+}
+
+export function forget(store: ChatState) {
+  columns.splice(0, columns.length, ...columns.filter((one) => one !== store));
+  claiming = claiming === store ? null : claiming;
+}
+
+type Snapshot = Extract<ViewMessage, { kind: ToView.AiChat }>;
+
+function snapshotInto(store: ChatState, message: Snapshot) {
+  store.chat = message.chat;
+  store.agent = message.agent ?? null;
+  store.state = message.state;
+  store.items = message.items;
+  store.modes = message.modes;
+  store.mode = message.mode;
+  store.configs = message.configs;
+  store.images = message.images ?? false;
+}
+
+function eventInto(store: ChatState, message: Extract<ViewMessage, { kind: ToView.AiEvent }>) {
+  if (message.event.kind === AgentEventKind.Modes) {
+    store.modes = message.event.available;
+    store.mode = message.event.current;
+  } else if (message.event.kind === AgentEventKind.Config) {
+    store.configs = message.event.options;
+  } else {
+    store.items = heard(store.items, message.event);
+  }
+}
+
+const mine = (store: ChatState, chat: string | undefined): boolean => (store === ai ? chat === undefined || chat === ai.chat : chat !== undefined && chat === store.chat);
+
+const owners = (): ChatState[] => [ai, ...columns];
 
 export function aiHeard(message: ViewMessage) {
   if (message.kind === ToView.AiAgents) {
@@ -15,36 +64,28 @@ export function aiHeard(message: ViewMessage) {
     ai.chats = message.chats;
     ai.listed = true;
   } else if (message.kind === ToView.AiChat) {
-    ai.chat = message.chat;
-    ai.agent = message.agent ?? null;
-    ai.state = message.state;
-    ai.items = message.items;
-    ai.modes = message.modes;
-    ai.mode = message.mode;
-    ai.configs = message.configs;
-    ai.images = message.images ?? false;
-  } else if (message.kind === ToView.AiState && mine(message.chat)) {
-    ai.state = message.state;
-    ai.agent = message.agent ?? null;
-    ai.images = message.images ?? ai.images;
+    const claimed = claiming;
+    claiming = null;
+    snapshotInto(claimed ?? ai, message);
+  } else if (message.kind === ToView.AiState) {
+    owners().filter((store) => mine(store, message.chat)).forEach((store) => {
+      store.state = message.state;
+      store.agent = message.agent ?? null;
+      store.images = message.images ?? store.images;
+    });
   } else if (message.kind === ToView.AiImageData) {
     ai.pictures = { ...ai.pictures, [message.hash]: { mimeType: message.mimeType, data: message.data } };
   } else if (message.kind === ToView.AiImagePicked) {
     ai.picked = [...ai.picked, { name: message.name, data: message.data }];
   } else if (message.kind === ToView.AiPolicy) {
     ai.policy = message.policy;
-  } else if (message.kind === ToView.AiEvent && mine(message.chat) && message.event.kind === AgentEventKind.Modes) {
-    ai.modes = message.event.available;
-    ai.mode = message.event.current;
-  } else if (message.kind === ToView.AiEvent && mine(message.chat) && message.event.kind === AgentEventKind.Config) {
-    ai.configs = message.event.options;
-  } else if (message.kind === ToView.AiEvent && mine(message.chat)) {
-    ai.items = heard(ai.items, message.event);
+  } else if (message.kind === ToView.AiEvent) {
+    owners().filter((store) => mine(store, message.chat)).forEach((store) => eventInto(store, message));
   }
 }
 
-export const aiSaid = (text: string, context: string | null) => (ai.items = said(ai.items, text, context));
+export const aiSaid = (text: string, context: string | null, store: ChatState = ai) => (store.items = said(store.items, text, context));
 
-export const aiAnswered = (id: string, answer: string) => (ai.items = answered(ai.items, id, answer));
+export const aiAnswered = (id: string, answer: string, store: ChatState = ai) => (store.items = answered(store.items, id, answer));
 
 export const aiDraft = (text: string) => (ai.draft = text);

@@ -9,6 +9,7 @@ const EXTENSIONS = new Set(['.css', '.svelte']);
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', '.svelte-kit', 'out']);
 const ALLOWED_OFFENCES = new Set<string>([
   'inspect/src/webview/ColorPicker.svelte: #f0f',
+  'inspect/src/webview/FigmaMark.svelte: #a259ff',
   'src/app.css: #8134af',
 ]);
 const HEX = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;

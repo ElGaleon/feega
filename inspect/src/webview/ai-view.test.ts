@@ -4,7 +4,7 @@ import { ConfigCategory, ToolStatus } from '../host/ai/agent-session';
 import { Policy } from '../host/ai/permission-policy';
 import { AcpId, type AcpAgent } from '../host/ai/acp-agents';
 import { Dot, SendBlock, agoOf, defaultAgent, isDanger, isThinking, markOf, pickerOf, sendBlock, valueName, placeholderOf, statusOf, BLOCK_MESSAGES, MenuRowId, menuRows, modelChip } from './ai-view';
-import { ItemKind } from '../host/ai/transcript';
+import { ItemKind, PeerKind } from '../host/ai/transcript';
 
 describe('the agent status', () => {
   it('is green when ready and amber while working', () => {
@@ -45,6 +45,7 @@ describe('the thinking indicator', () => {
   it('shows after sending until the agent answers', () => {
     expect(isThinking(true, [{ kind: ItemKind.User, text: 'hi', context: null }])).toBe(true);
     expect(isThinking(true, [tool])).toBe(true);
+    expect(isThinking(true, [{ kind: ItemKind.Peer, from: { slug: 'copy-editor', name: 'Copy Editor', provider: 'claude' }, peer: PeerKind.Message, text: 'hi' }])).toBe(true);
   });
 
   it('hides while text streams and when idle', () => {
