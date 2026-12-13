@@ -63,9 +63,10 @@ await panel.pickAt('#card');
 await page.waitForTimeout(SETTLE_MS);
 const button = page.locator('[data-testid=ask-agent]');
 await button.waitFor({ timeout: 10_000 });
+await page.locator('[data-testid=ask-agent-pill]').waitFor({ timeout: 10_000 });
 await page.screenshot({ path: join(SHOTS, '28-ask-agent.png') });
 
-await button.click();
+await page.locator('[data-testid=ask-agent-pill]').click();
 await page.locator('[data-testid=ai-agent]').click();
 await page.locator('[data-testid=ai-agent-option][data-agent=opencode]').click();
 await page.locator('[data-testid=ai-state][aria-label=Ready]').waitFor({ timeout: 15_000 });
