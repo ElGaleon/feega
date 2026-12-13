@@ -67,7 +67,7 @@ describe('the Visual toggle', () => {
     expect(byId('change-visual-panel')).toBeNull();
   });
 
-  it('shows before and after side by side plus the slider overlay', () => {
+  it('shows before and after side by side', () => {
     visual.shots = { 5: { before: PX, after: PX } };
     show([row({ shots: true })]);
 
@@ -76,21 +76,6 @@ describe('the Visual toggle', () => {
     const images = [...document.querySelectorAll<HTMLImageElement>('[data-testid="visual-before"] img, [data-testid="visual-after"] img')];
     expect(images).toHaveLength(2);
     expect(images[0].src).toBe(`data:image/png;base64,${PX}`);
-    expect(byId('visual-slider')).not.toBeNull();
-    expect(byId('visual-overlay')).not.toBeNull();
-  });
-
-  it('moves the overlay edge with the slider', () => {
-    visual.shots = { 5: { before: PX, after: PX } };
-    show([row({ shots: true })]);
-    click('change-visual');
-
-    const slider = byId('visual-slider') as HTMLInputElement;
-    slider.value = '20';
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-    flushSync();
-
-    expect(byId('visual-overlay')!.getAttribute('style')).toContain('20%');
   });
 
   it('says there is no preview, with no image, when the captures failed', () => {
@@ -101,7 +86,6 @@ describe('the Visual toggle', () => {
 
     expect(byId('no-preview')!.textContent).toContain('No preview');
     expect(document.querySelector('[data-testid="change-visual-panel"] img')).toBeNull();
-    expect(byId('visual-slider')).toBeNull();
   });
 
   it('says no preview for the side that failed and shows the other', () => {
@@ -112,7 +96,6 @@ describe('the Visual toggle', () => {
 
     expect(document.querySelectorAll('[data-testid="change-visual-panel"] img')).toHaveLength(1);
     expect(byId('visual-after')!.textContent).toContain('No preview');
-    expect(byId('visual-slider')).toBeNull();
   });
 
   it('swaps a picture that fails to load for the no preview message', () => {
@@ -124,7 +107,6 @@ describe('the Visual toggle', () => {
     flushSync();
 
     expect(byId('visual-before')!.textContent).toContain('No preview');
-    expect(byId('visual-slider')).toBeNull();
   });
 
   it('shows loading until the host answers', () => {
@@ -236,29 +218,19 @@ describe('the picture scale', () => {
 
   const widths = (selector: string) => [...document.querySelectorAll<HTMLImageElement>(`${selector} img`)].map((img) => img.style.width);
 
-  it('keeps both pictures at their true relative size in one frame as large as the larger', () => {
+  it('keeps both pictures at their true relative size side by side', () => {
     width = 0;
     open();
 
-    const frame = byId('visual-frame')!;
-    expect(frame.style.width).toBe('200px');
-    expect(frame.style.height).toBe('100px');
-    expect(widths('[data-testid=visual-frame]')).toEqual(['200px', '100px']);
+    expect(widths('[data-testid=visual-before]')).toEqual(['100px']);
+    expect(widths('[data-testid=visual-after]')).toEqual(['200px']);
   });
 
   it('shrinks both by the same factor when the pane is narrower', () => {
     width = 100;
     open();
 
-    expect(byId('visual-frame')!.style.width).toBe('100px');
-    expect(widths('[data-testid=visual-frame]')).toEqual(['100px', '50px']);
-  });
-
-  it('shows the side by side pictures at the same factor too', () => {
-    width = 0;
-    open();
-
-    expect(widths('[data-testid=visual-before]')).toEqual(['100px']);
-    expect(widths('[data-testid=visual-after]')).toEqual(['200px']);
+    expect(widths('[data-testid=visual-before]')).toEqual(['50px']);
+    expect(widths('[data-testid=visual-after]')).toEqual(['100px']);
   });
 });

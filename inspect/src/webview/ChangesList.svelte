@@ -26,10 +26,8 @@
 
   const toggle = (id: number) => (expanded = expanded === id ? null : id);
 
-  const HALF = 50;
   const NO_PREVIEW = 'No preview';
   let showing = $state<number | null>(null);
-  let cut = $state(HALF);
   let broken = $state<Record<string, boolean>>({});
   let paneWidth = $state(0);
   let dims = $state<Record<string, [number, number]>>({});
@@ -67,11 +65,6 @@
     const d = dims[`${id}-${side}`];
     const k = scaleOf(id, room);
     return d ? `width:${Math.round(d[0] * k)}px;height:${Math.round(d[1] * k)}px` : '';
-  };
-  const frameStyle = (id: number) => {
-    const { w, h } = frameOf(id);
-    const k = scaleOf(id, paneWidth);
-    return w > 0 ? `width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;` : '';
   };
   const measured = (id: number, side: string, image: HTMLImageElement) => (dims[`${id}-${side}`] = [image.naturalWidth, image.naturalHeight]);
   const srcOf = (png: string) => `data:image/png;base64,${png}`;
@@ -157,7 +150,6 @@
             {:else if pair === null}
               <p class="nopreview" data-testid="no-preview">{NO_PREVIEW}</p>
             {:else}
-              {@const both = pair.before && pair.after && !broken[`${change.id}-before`] && !broken[`${change.id}-after`]}
               <div class="pair" class:stacked={stackedAt(change.id)}>
                 {#each [['before', pair.before], ['after', pair.after]] as [side, png] (side)}
                   <figure class="shot" data-testid="visual-{side}">
@@ -170,14 +162,6 @@
                   </figure>
                 {/each}
               </div>
-              {#if both}
-                <div class="compare" data-testid="visual-frame" style="{frameStyle(change.id)}--cut: {cut}%">
-                  <div class="layer"><img src={srcOf(pair.after!)} alt="after the edit" style={sizeStyle(change.id, 'after', paneWidth)} onload={(e) => measured(change.id, 'after', e.currentTarget)} /></div>
-                  <div class="layer over" data-testid="visual-overlay" style="--cut: {cut}%"><img src={srcOf(pair.before!)} alt="before the edit" style={sizeStyle(change.id, 'before', paneWidth)} onload={(e) => measured(change.id, 'before', e.currentTarget)} /></div>
-                  <span class="edge" aria-hidden="true"></span>
-                  <input type="range" min="0" max="100" aria-label="Compare before and after" data-testid="visual-slider" bind:value={cut} />
-                </div>
-              {/if}
             {/if}
           </div>
         {/if}
@@ -491,49 +475,6 @@
     border-radius: var(--ui-radius-md);
     color: var(--ui-text-3);
     font-size: var(--ui-text-xs);
-  }
-
-  .compare {
-    position: relative;
-    max-width: 100%;
-    border: 1px solid var(--ui-divider);
-    border-radius: var(--ui-radius-md);
-    background: #fff;
-    overflow: hidden;
-  }
-
-  .layer {
-    position: absolute;
-    inset: 0;
-  }
-
-  .layer img {
-    display: block;
-    max-width: none;
-  }
-
-  .layer.over {
-    clip-path: inset(0 calc(100% - var(--cut)) 0 0);
-  }
-
-  .edge {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: var(--cut);
-    width: 2px;
-    background: var(--ui-accent);
-    pointer-events: none;
-  }
-
-  .compare input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: ew-resize;
   }
 
   .verdict {

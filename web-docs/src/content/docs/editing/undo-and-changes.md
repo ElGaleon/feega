@@ -11,7 +11,7 @@ For each change you can select it in the page, open the source, show the diff, o
 
 ## Visual diff
 
-**Visual** on a change shows the element before and after the edit, side by side, with a slider to drag between them. For a text edit, removed words are struck through in red and added words are green. Feega takes the pictures when you select the element and again once the page has reloaded and the element is found. If a picture could not be taken, the row says "No preview". The last 50 changes keep their pictures in `.feega/visual/`, which git ignores.
+**Visual** on a change shows the element before and after the edit, at the same scale, side by side or stacked when the element is wide. For a text edit, removed words are struck through in red and added words are green. Feega takes the pictures when you select the element and again once the page has reloaded and the element is found. If a picture could not be taken, the row says "No preview". The last 50 changes keep their pictures in `.feega/visual/`, which git ignores.
 
 ## Ask the agent to review
 
