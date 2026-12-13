@@ -2,28 +2,78 @@ import { Kind } from '@feega/live-edit/design-kind';
 import type { DesignEdit } from '@feega/live-edit/design-system';
 import type { DesignItem, DesignUse } from '../messages';
 
-export type Group = { kind: Kind; title: string; items: DesignItem[] };
+export enum Section {
+  Colours = 'Colours',
+  RawColours = 'Raw colours',
+  Fonts = 'Fonts',
+  TextStyles = 'Text styles',
+  FontSizes = 'Font sizes',
+  Radii = 'Radii',
+  Spacing = 'Spacing',
+  Shadows = 'Shadows',
+  Other = 'Other',
+  Typography = 'Typography',
+  RepeatedOneOffs = 'Repeated one-offs',
+  LoadedFonts = 'Loaded fonts',
+  Components = 'Components'
+}
+
+enum PageUnit {
+  Rows = 'rows',
+  Items = 'items'
+}
+
+type Page = { unit: PageUnit; count: number };
+
+const rows = (count: number): Page => ({ unit: PageUnit.Rows, count });
+const items = (count: number): Page => ({ unit: PageUnit.Items, count });
+
+const PAGE: Record<Section, Page> = {
+  [Section.Colours]: rows(2),
+  [Section.RawColours]: rows(2),
+  [Section.Fonts]: items(6),
+  [Section.TextStyles]: items(8),
+  [Section.FontSizes]: items(8),
+  [Section.Radii]: rows(2),
+  [Section.Spacing]: rows(2),
+  [Section.Shadows]: rows(2),
+  [Section.Other]: items(8),
+  [Section.Typography]: items(8),
+  [Section.RepeatedOneOffs]: items(6),
+  [Section.LoadedFonts]: items(6),
+  [Section.Components]: items(6)
+};
+
+export const FALLBACK_COLUMNS = 6;
+
+export const isGrid = (section: Section) => PAGE[section].unit === PageUnit.Rows;
+
+export const pageSizeOf = (section: Section, columns: number) => {
+  const page = PAGE[section];
+
+  return page.unit === PageUnit.Rows ? page.count * columns : page.count;
+};
+
+export type Group = { kind: Kind; title: Section; items: DesignItem[] };
 
 export type Draft = { value?: string; parts?: Record<string, string> };
 
-const TITLES: [Kind, string][] = [
-  [Kind.Colour, 'Colours'],
-  [Kind.Font, 'Fonts'],
-  [Kind.TextStyle, 'Text styles'],
-  [Kind.Size, 'Font sizes'],
-  [Kind.Radius, 'Radii'],
-  [Kind.Spacing, 'Spacing'],
-  [Kind.Shadow, 'Shadows'],
-  [Kind.Other, 'Other']
+const TITLES: [Kind, Section][] = [
+  [Kind.Colour, Section.Colours],
+  [Kind.Font, Section.Fonts],
+  [Kind.TextStyle, Section.TextStyles],
+  [Kind.Size, Section.FontSizes],
+  [Kind.Radius, Section.Radii],
+  [Kind.Spacing, Section.Spacing],
+  [Kind.Shadow, Section.Shadows],
+  [Kind.Other, Section.Other]
 ];
-
-const RAW_COLOURS = 'Raw colours';
 
 function splitRaw(group: Group): Group[] {
   const tokens = group.items.filter((i) => i.token);
   const raw = group.items.filter((i) => !i.token);
 
-  return group.kind === Kind.Colour && tokens.length && raw.length ? [{ ...group, items: tokens }, { ...group, title: RAW_COLOURS, items: raw }] : [group];
+  return group.kind === Kind.Colour && tokens.length && raw.length ? [{ ...group, items: tokens }, { ...group, title: Section.RawColours, items: raw }] : [group];
 }
 
 export const groupsOf = (items: DesignItem[]): Group[] =>
