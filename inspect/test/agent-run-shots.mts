@@ -66,8 +66,17 @@ await button.waitFor({ timeout: 10_000 });
 await page.locator('[data-testid=ask-agent-pill]').waitFor({ timeout: 10_000 });
 await page.screenshot({ path: join(SHOTS, '28-ask-agent.png') });
 const at = (await page.locator('[data-testid=ask-agent-pill]').boundingBox())!;
-const ZOOM = { w: 340, h: 150 };
+const ZOOM = { w: 220, h: 90 };
 await page.screenshot({ path: join(SHOTS, '28-ask-agent-zoom.png'), clip: { x: Math.max(0, at.x + at.width / 2 - ZOOM.w / 2), y: Math.max(0, at.y + at.height / 2 - ZOOM.h / 2), width: ZOOM.w, height: ZOOM.h } });
+
+await panel.frame.locator('footer').scrollIntoViewIfNeeded();
+await page.waitForTimeout(SETTLE_MS);
+await panel.pickAt('footer');
+await page.waitForTimeout(SETTLE_MS);
+await page.locator('[data-testid=ask-agent-pill]').waitFor({ timeout: 10_000 });
+await page.screenshot({ path: join(SHOTS, '28-ask-agent-footer.png') });
+await panel.pickAt('#card');
+await page.waitForTimeout(SETTLE_MS);
 
 await page.locator('[data-testid=ask-agent-pill]').click();
 await page.locator('[data-testid=ai-agent]').click();

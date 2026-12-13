@@ -13,10 +13,11 @@ export function pillPlace(box: Box, canvas: Canvas): { left: number; top: number
   const left = Math.max(0, Math.min(canvas.w - PILL.w, box.x + box.width / 2 - PILL.w / 2));
   const below = box.y + box.height - PILL.h / 2;
   const above = box.y - PILL.h / 2;
+  const inside = (top: number) => Math.max(0, Math.min(top, canvas.h - PILL.h));
   const fitsBelow = below + PILL.h <= canvas.h;
   if (fitsBelow || above < 0) {
-    return { left, top: Math.max(0, Math.min(below, canvas.h - PILL.h)), side: PillSide.Below };
+    return { left, top: inside(below), side: PillSide.Below };
   }
 
-  return { left, top: above, side: PillSide.Above };
+  return { left, top: inside(above), side: PillSide.Above };
 }
