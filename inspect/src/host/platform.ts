@@ -1,5 +1,6 @@
 import type { GitRun } from './git-panel';
 import type { SessionRepo } from './git-session/repo';
+import type { Worktrees } from './agent-runs/worktrees';
 import type { PublishedBridge } from './local-bridge/publish';
 import type { BridgeState } from './local-bridge/server';
 import type { AgentId, Browser, HostMessage, Source, ViewMessage } from '../messages';
@@ -70,6 +71,7 @@ export type Platform = Transport & {
   sourceControl: () => unknown;
   git?: (root: string) => GitRun;
   sessionRepo?: (root: string) => SessionRepo;
+  agentWorktrees?: (root: string) => Worktrees;
   openProject?: (dir: string) => Promise<unknown>;
   notify: (text: string) => unknown;
   warn: (text: string, action?: string) => Promise<boolean>;

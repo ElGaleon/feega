@@ -13,11 +13,11 @@ export enum Kind {
 
 export type Touch = { path: string; before: Content; after: Content };
 
-export type Recorded = { kind: Kind; label: string; files: Touch[] };
+export type Recorded = { kind: Kind; label: string; files: Touch[]; agent?: string };
 
 export type Tracked = { baselineAt: string | null; dirty: boolean; baseline: string; current: string };
 
-export type Saved = { id: string; ref: string; tip: string | null; applied: boolean; changes: number; log: string[]; files: Record<string, Tracked> };
+export type Saved = { id: string; ref: string; tip: string | null; applied: boolean; changes: number; log: string[]; files: Record<string, Tracked>; agents?: string[] };
 
 export type DiscardPlan = { restore: Touch[]; left: Left[] };
 
@@ -36,6 +36,7 @@ const LOG_LIMIT = 50;
 const NOT_GIT = 'This folder is not a git repository. Feega edits are not checkpointed: Undo and the Changes list are the only record.';
 const NO_SESSION = 'There is no Feega session to apply.';
 const NOTHING = 'Nothing to commit.';
+const CREDIT_EMAIL = 'noreply@feega.app';
 
 const STATES: Record<SessionState, { label: string; apply: boolean; discard: boolean }> = {
   [SessionState.Off]: { label: 'No git', apply: false, discard: false },
@@ -58,6 +59,10 @@ const digestOf = (content: Content): string => (content === null || content.leng
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const dirtyWarning = (paths: string[]) => `${plural(paths.length, 'file')} you are editing ${paths.length === 1 ? 'has' : 'have'} uncommitted changes of your own: ${paths.join(', ')}. Feega keeps them out of Apply and restores them as they were on Discard.`;
+
+const agentSubject = (label: string) => `Feega by agent: ${label}`;
+
+const credit = (agent: string) => `Co-authored-by: ${agent} (via Feega) <${CREDIT_EMAIL}>`;
 
 const stamp = (when: Date) => when.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
@@ -100,7 +105,8 @@ export function sessions({ repo, warn, save, restored, now = () => new Date() }:
     return session;
   }
 
-  async function recorded({ kind, label, files }: Recorded) {
+  async function recorded({ kind, label, files, agent: author }: Recorded) {
+    const agent = kind === Kind.Edit ? author : undefined;
     const state = await repo.state();
     if (!state) {
       notGitWarned || warn(NOT_GIT);
@@ -131,8 +137,10 @@ export function sessions({ repo, warn, save, restored, now = () => new Date() }:
       warn(dirtyWarning(paths));
     }
 
-    const subject = KINDS[kind].subject(label);
-    current.tip = await repo.checkpoint(current.ref, current.tip, kept.map((f) => ({ path: f.path, content: f.after })), `${subject}\n\n${kept.map((f) => f.path).join('\n')}`);
+    const subject = agent ? agentSubject(label) : KINDS[kind].subject(label);
+    const trailer = agent ? `\n\n${credit(agent)}` : '';
+    current.tip = await repo.checkpoint(current.ref, current.tip, kept.map((f) => ({ path: f.path, content: f.after })), `${subject}\n\n${kept.map((f) => f.path).join('\n')}${trailer}`);
+    agent && !current.agents?.includes(agent) && (current.agents = [...(current.agents ?? []), agent]);
     kept.forEach((f) => (current.files[f.path].current = digestOf(f.after)));
     current.changes = Math.max(0, current.changes + KINDS[kind].delta);
     current.log = [...current.log, subject].slice(-LOG_LIMIT);
@@ -196,7 +204,8 @@ export function sessions({ repo, warn, save, restored, now = () => new Date() }:
       include.push({ path, content: disk });
     }
 
-    const message = `Feega: ${plural(current.changes, 'change')} in ${plural(include.length, 'file')}\n\n${current.log.map((line) => `- ${line}`).join('\n')}`;
+    const credits = (current.agents ?? []).map(credit).join('\n');
+    const message = `Feega: ${plural(current.changes, 'change')} in ${plural(include.length, 'file')}\n\n${current.log.map((line) => `- ${line}`).join('\n')}${credits ? `\n\n${credits}` : ''}`;
     const sha = include.length ? await repo.publish(include, message).catch((error: Error) => error) : null;
     if (sha instanceof Error) {
       return { ok: false, reason: sha.message };
@@ -227,8 +236,19 @@ export function sessions({ repo, warn, save, restored, now = () => new Date() }:
     return { restore, left };
   }
 
+  async function tipped(): Promise<string | null> {
+    const state = await repo.state();
+    await settled();
+    if (!state) {
+      return null;
+    }
+
+    return session && !session.applied ? (session.tip ?? state.head) : state.head;
+  }
+
   return {
     record,
+    tip: () => inTurn(tipped),
     view: () => inTurn(viewed),
     apply: () => inTurn(applied),
     discardPlan: () => inTurn(planned)

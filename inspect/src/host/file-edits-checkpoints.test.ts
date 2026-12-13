@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -86,6 +86,50 @@ describe('fileEdits with git checkpoints', () => {
     const [ref] = a.refs();
     expect(sh(a.root, 'show', `${ref}:src/Page.svelte`)).toBe('<main></main>');
     expect(sh(a.root, 'show', `${ref}~1:src/Page.svelte`)).toContain('px-4');
+  });
+
+  it('records an agent run applied from its worktree as one edit, by the agent, undoable', async () => {
+    const a = app();
+    writeFileSync(join(a.root, 'src/Other.svelte'), '<p></p>\n');
+    const head = sh(a.root, 'rev-parse', 'HEAD');
+
+    const out = await a.edits.agentApply(
+      [
+        { path: 'src/Page.svelte', before: Buffer.from(PAGE), after: Buffer.from('<main></main>\n') },
+        { path: 'src/New.svelte', before: null, after: Buffer.from('<i></i>\n') }
+      ],
+      'Claude Code',
+      'Made the page a main'
+    );
+
+    expect(out.ok).toBe(true);
+    expect(a.page()).toBe('<main></main>\n');
+    expect(readFileSync(join(a.root, 'src/New.svelte'), 'utf8')).toBe('<i></i>\n');
+    expect(a.edits.history()).toHaveLength(1);
+    expect(a.edits.history()[0]).toMatchObject({ prop: 'agent', value: 'Claude Code', files: ['src/Page.svelte', 'src/New.svelte'] });
+    const [ref] = a.refs();
+    expect(sh(a.root, 'rev-list', '--count', `${head}..${ref}`)).toBe('1');
+    expect(sh(a.root, 'log', '-1', '--format=%B', ref)).toContain('Co-authored-by: Claude Code (via Feega)');
+    expect(sh(a.root, 'log', '-1', '--format=%s', ref)).toBe('Feega by agent: Made the page a main');
+
+    await a.edits.undo();
+
+    expect(a.page()).toBe(PAGE);
+    expect(existsSync(join(a.root, 'src/New.svelte'))).toBe(false);
+    expect(sh(a.root, 'log', '-1', '--format=%s', ref)).toMatch(/^Undo: /);
+    expect(sh(a.root, 'log', '-1', '--format=%B', ref)).not.toContain('Co-authored-by');
+  });
+
+  it('deletes a file the agent deleted, and undo brings it back', async () => {
+    const a = app();
+
+    await a.edits.agentApply([{ path: 'src/Page.svelte', before: Buffer.from(PAGE), after: null }], 'Codex', 'Removed the page');
+
+    expect(existsSync(join(a.root, 'src/Page.svelte'))).toBe(false);
+
+    await a.edits.undo();
+
+    expect(a.page()).toBe(PAGE);
   });
 
   it('discards the whole session back to its start and records it', async () => {

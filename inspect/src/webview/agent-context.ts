@@ -31,6 +31,20 @@ const viewLines = (view: AgentView): string[] =>
 
 export const agentContext = (pick: Pick, view: AgentView): string => ['Feega selection', ...elementLines(pick), ...viewLines(view)].join('\n');
 
+const STYLES_MAX = 24;
+
+const SEPARATOR = ' › ';
+
+const pathLine = (pick: Pick): string => `path: ${[...pick.ancestors.map((a) => a.name), pick.name].join(SEPARATOR)}`;
+
+const stylesBlock = (pick: Pick): string[] => {
+  const rows = Object.entries(pick.styles ?? {}).slice(0, STYLES_MAX);
+
+  return rows.length ? ['styles:', ...rows.map(([prop, value]) => `  ${prop}: ${value}`)] : [];
+};
+
+export const askAgentContext = (pick: Pick, view: AgentView): string => [agentContext(pick, view), pathLine(pick), ...stylesBlock(pick)].join('\n');
+
 const numbered = (pick: Pick, i: number): string => elementLines(pick).map((line, at) => (at === 0 ? `${i + 1}. ${line}` : `   ${line}`)).join('\n');
 
 export function agentContexts(picks: Pick[], view: AgentView): string {

@@ -274,6 +274,47 @@ describe('sessions', () => {
     expect(await f.book.apply()).toMatchObject({ ok: false });
   });
 
+  it('tags an agent edit as by agent and credits the agent on the checkpoint and the applied commit', async () => {
+    const f = fixture();
+    f.write('src/a.txt', 'rounder\n');
+
+    await f.book.record({ kind: Kind.Edit, label: 'round the card', agent: 'Claude Code', files: [{ path: 'src/a.txt', before: bytesOf('a\n'), after: bytesOf('rounder\n') }] });
+
+    const [ref] = f.refs();
+    expect(f.log(ref)[0]).toBe('Feega by agent: round the card');
+    expect(sh(f.dir, 'log', '-1', '--format=%B', ref)).toContain('Co-authored-by: Claude Code (via Feega) <noreply@feega.app>');
+
+    const out = await f.book.apply();
+
+    expect(out).toMatchObject({ ok: true, committed: ['src/a.txt'] });
+    expect(sh(f.dir, 'log', '-1', '--format=%B', 'HEAD')).toContain('Co-authored-by: Claude Code (via Feega) <noreply@feega.app>');
+  });
+
+  it('does not credit an agent on edits the user made', async () => {
+    const f = fixture();
+    await f.edit('src/a.txt', 'one\n');
+
+    await f.book.apply();
+
+    expect(sh(f.dir, 'log', '-1', '--format=%B', 'HEAD')).not.toContain('Co-authored-by');
+  });
+
+  it('gives the checkpoint to branch from: the head when idle, the session tip once edited', async () => {
+    const f = fixture();
+    const head = sh(f.dir, 'rev-parse', 'HEAD');
+
+    expect(await f.book.tip()).toBe(head);
+
+    await f.edit('src/a.txt', 'one\n');
+
+    expect(await f.book.tip()).toBe(sh(f.dir, 'rev-parse', f.refs()[0]));
+    expect(await f.book.tip()).not.toBe(head);
+  });
+
+  it('has no checkpoint to branch from outside git', async () => {
+    expect(await fixture(false).book.tip()).toBeNull();
+  });
+
   it('survives a restart through the saved state', async () => {
     const f = fixture();
     const saved: unknown[] = [];

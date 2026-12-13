@@ -128,6 +128,8 @@ import { alerts } from './ai/agent-alert';
 import { policyOf } from './ai/permission-policy';
 import { openAcpAgent } from './ai/acp-session';
 import { editorMcp } from './ai/editor-mcp';
+import { agentRuns, type Applied, type Authorship } from './agent-runs/runs';
+import type { Delta, Worktrees } from './agent-runs/worktrees';
 import { viewAsker } from './view-ask';
 import { mailbox } from '../swarm/mailbox';
 import { personasHost } from './personas-host';
@@ -176,6 +178,9 @@ const SHARE_RETRY_MS = 5000;
 const SYNC_SELECTION_DELAY_MS = 200;
 const SWARM_WAIT_MS = 20000;
 const REMOTE_AGENT = 'Claude (remote)';
+const AGENT_PROP = 'agent';
+const RUN_ID_CHARS = 8;
+const NOT_ISOLATED = 'This folder is not a git repository: the agent works in your files directly, not in an isolated copy.';
 const INVITE_AGENT = 'Feega invite';
 const VIEW_CONTEXT_MS = 4000;
 const FILE_ASKS = { [AgentAsk.Read]: AskKind.ReadFile, [AgentAsk.Write]: AskKind.WriteFile };
@@ -337,6 +342,23 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     return agent ? { slug: agent.slug, prompt: rolePrompt(agent, agents), team: teamRoster(agents, agent.slug) } : null;
   };
 
+  const worktreesNow = (): Worktrees => {
+    const at = () => platform.agentWorktrees!(root);
+
+    return { add: (id, base) => at().add(id, base), delta: (checkout) => at().delta(checkout), remove: (checkout) => at().remove(checkout), leftovers: () => at().leftovers() };
+  };
+  const runsNow = platform.agentWorktrees
+    ? agentRuns({
+        worktrees: worktreesNow(),
+        base: async () => (await book?.tip()) ?? null,
+        working: (path) => readFile(join(root, path)).catch(() => null),
+        apply: (changes, by) => agentApplied(changes, by),
+        post: (runs) => void post({ kind: ToView.AgentRuns, runs }),
+        newId: () => randomUUID().slice(0, RUN_ID_CHARS)
+      })
+    : undefined;
+  void runsNow?.sweep();
+
   const ai = aiChat({
     alerts: agentAlerts,
     root: () => root,
@@ -353,7 +375,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     newId: randomUUID,
     created: (chats, liveCount) => usage?.track(UsageKind.AiChatCreated, { chat_count: chats, live_count: liveCount }),
     configured: (category, value) => aiStats?.configured(category, value),
-    mcp: (chat) => [editorMcp(platform.launcher, root, chat)],
+    mcp: (chat) => [editorMcp(platform.launcher, runsNow?.dirOf(chat) ?? root, chat)],
+    runs: runsNow,
     agents: () => loadAgents(root),
     policy: {
       get: () => policyOf(platform.stored(Stored.AiPolicy), platform.settings()[SettingKey.AiPermissions]),
@@ -461,7 +484,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await platform.store(Stored.History, edits.snapshot());
     await postSession();
     await post({ kind: ToView.Ignored, entries: await ignoredProblems(root) });
-    await post({ kind: ToView.History, changes: edits.history().map((change) => ({ ...change, ...reviewed(change), by: authors.get(change.id) })), canUndo: edits.canUndo(), canRedo: edits.canRedo() });
+    await post({ kind: ToView.History, changes: edits.history().map((change) => ({ ...change, ...reviewed(change), by: authors.get(change.id), agent: change.prop === AGENT_PROP })), canUndo: edits.canUndo(), canRedo: edits.canRedo() });
   }
 
   async function editDetails(out: Written & { ok: true }, ask: EditAsk | null, replay: Replay): Promise<EditDetails> {
@@ -493,6 +516,34 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     }
 
     return edits.latest();
+  }
+
+  async function agentApplied(changes: Delta[], by: Authorship): Promise<Applied> {
+    const out = await edits.agentApply(changes, by.agent, by.summary);
+    if (!out.ok) {
+      return { ok: false, reason: out.reason };
+    }
+
+    agentEdited(out);
+    await postHistory();
+
+    return { ok: true };
+  }
+
+  async function rejectedRun(id: string) {
+    const chat = runsNow?.list().find((run) => run.id === id)?.chat;
+    await (chat ? ai.cancel(chat) : undefined);
+    await runsNow?.reject(id);
+  }
+
+  async function sentFromPanel(m: Extract<HostMessage, { kind: ToHost.AiSend }>) {
+    const started = m.run && !m.chat ? await ai.sendRun(m.run, m.text, m.context, m.images) : false;
+    if (m.run && !m.chat && !started) {
+      void platform.notify(NOT_ISOLATED);
+    }
+    if (!started) {
+      await ai.send(m.text, m.context, m.images, m.chat);
+    }
   }
 
   async function agentUndid(change: number) {
@@ -1747,13 +1798,15 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.Tags]: (m) => void (tagsGuessed = m.guessed),
     [ToHost.Cursor]: (m) => sharing.hostPointed(m.at),
     [ToHost.View]: (m) => sharing.hostViewed(m.at),
-    [ToHost.AiList]: ai.list,
+    [ToHost.AiList]: () => (ai.list(), runsNow?.show()),
     [ToHost.AiStart]: async (m) => ((aiAgent = m.agent), aiStats?.started(m.agent), ai.start(m.agent, await roleOf(m.slug))),
     [ToHost.AiSwitch]: (m) => ((aiAgent = m.agent), void ai.switchAgent(m.agent, m.chat)),
     [ToHost.AgentDefsList]: () => void sendAgentDefs(),
     [ToHost.AgentDefSave]: async (m) => (await saveAgent(root, m.agent), sendAgentDefs()),
     [ToHost.AgentDefRemove]: async (m) => (await removeAgent(root, m.slug), sendAgentDefs()),
-    [ToHost.AiSend]: (m) => (aiStats?.sent(), void ai.send(m.text, m.context, m.images, m.chat)),
+    [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),
+    [ToHost.AgentRunApprove]: (m) => runsNow?.approve(m.id),
+    [ToHost.AgentRunReject]: (m) => rejectedRun(m.id),
     [ToHost.AiPickImage]: aiImagePicked,
     [ToHost.AiImageGet]: (m) => void ai.image(m.image),
     [ToHost.AgentAnswer]: viewAsks.answer,
@@ -1859,6 +1912,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     stop: async () => {
       close();
       ai.close();
+      await runsNow?.closeAll();
       live.dispose();
       usages.dispose();
       classes.dispose();

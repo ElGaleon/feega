@@ -24,6 +24,10 @@ The bottom bar always shows:
 
 Without a git repository the bar says **No git** and offers only **Changes**.
 
+## Agent runs
+
+When you approve an agent's work from [Ask your agent](/more/ask-your-agent/), it is recorded as one checkpoint titled `Feega by agent: ...` with a `Co-authored-by` trailer naming the agent, and Apply repeats that trailer in your commit.
+
 ## Undo
 
 Undo puts back the content from before that edit, in the files the edit touched. It is recorded as a new commit on the session ref. Nothing is rewritten.
