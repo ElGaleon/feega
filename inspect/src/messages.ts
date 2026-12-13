@@ -496,6 +496,11 @@ export enum ToHost {
   GitIdentity = 'git-identity',
   GitFix = 'git-fix',
   GitOpen = 'git-open',
+  GitBranches = 'git-branches',
+  GitSwitch = 'git-switch',
+  GitBranchNew = 'git-branch-new',
+  GitCheckoutCommit = 'git-checkout-commit',
+  GitOpenWorktree = 'git-open-worktree',
   EmailAnswer = 'email-answer'
 }
 
@@ -506,6 +511,8 @@ export enum WebviewUsage {
   FocusVariantsShown = 'focus_variants_shown',
   StateSwitch = 'state_switch',
   BreakpointSwitch = 'breakpoint_switch',
+  StarPromptShown = 'star_prompt_shown',
+  StarPromptClicked = 'star_prompt_clicked',
   ErrorWebview = 'error_webview'
 }
 
@@ -553,11 +560,25 @@ export enum GitFix {
 
 export type GitView = { state: GitState; branch: string | null; upstream: string | null; remote: string | null; ahead: number; behind: number; feega: string[]; others: string[]; message: string; open: boolean; host: GitHost };
 
+export enum BranchOutcome {
+  Done = 'done',
+  Dirty = 'dirty',
+  Failed = 'failed'
+}
+
+export type BranchRow = { name: string; current: boolean; at: number };
+
+export type WorktreeRow = { path: string; branch: string | null; current: boolean };
+
+export type CommitRow = { sha: string; short: string; subject: string; author: string; at: number };
+
+export type BranchView = { state: GitState; branch: string | null; detached: string | null; dirty: number; branches: BranchRow[]; worktrees: WorktreeRow[]; commits: CommitRow[]; canOpenWorktree: boolean };
+
 export type LaterEdit = { file: string; text: string };
 
 export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string };
 
-export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
@@ -638,6 +659,7 @@ export enum ToView {
   Profile = 'profile',
   TeamInvited = 'team-invited',
   Onboarding = 'onboarding',
+  StarPrompt = 'star-prompt',
   Support = 'support',
   Agents = 'agents',
   SkillHint = 'skill-hint',
@@ -691,6 +713,8 @@ export enum ToView {
   PageVariants = 'page-variants',
   Git = 'git',
   GitResult = 'git-result',
+  GitBranches = 'git-branches',
+  GitBranchResult = 'git-branch-result',
   ContentState = 'content-state',
   ContentSaved = 'content-saved',
   InvitePrepared = 'invite-prepared',
@@ -964,6 +988,11 @@ export type HostMessage =
   | { kind: ToHost.GitIdentity; name: string; email: string }
   | { kind: ToHost.GitFix; agent: AcpId }
   | { kind: ToHost.GitOpen; open: boolean }
+  | { kind: ToHost.GitBranches }
+  | { kind: ToHost.GitSwitch; name: string }
+  | { kind: ToHost.GitBranchNew; name: string }
+  | { kind: ToHost.GitCheckoutCommit; sha: string }
+  | { kind: ToHost.GitOpenWorktree; path: string }
   | { kind: ToHost.AgentAnswer; id: number; png: string | null; text: string | null; error?: string }
   | { kind: ToHost.AgentFile; id: number; ask: AgentAsk.Read | AgentAsk.Write; file: AgentFileAsk }
   | { kind: ToHost.SwarmBegin; personas: LivePersona[] }
@@ -1003,6 +1032,7 @@ export type ViewMessage =
   | { kind: ToView.Profile; profile: ProfileView | null }
   | { kind: ToView.TeamInvited; results: InviteResult[] }
   | { kind: ToView.Onboarding; state: Onboarding }
+  | { kind: ToView.StarPrompt; allowed: boolean }
   | { kind: ToView.Support; done: SupportItem[] }
   | { kind: ToView.Agents; found: AgentId[] }
   | { kind: ToView.SkillHint; command: string }
@@ -1081,6 +1111,8 @@ export type ViewMessage =
   | { kind: ToView.Adapters; rows: AdapterRow[] }
   | { kind: ToView.Git; view: GitView }
   | { kind: ToView.GitResult; action: GitAction; ok: boolean; text: string; fix: GitFix }
+  | { kind: ToView.GitBranches; view: BranchView }
+  | { kind: ToView.GitBranchResult; outcome: BranchOutcome; text: string }
   | { kind: ToView.AiChat; chat: string | null; agent?: AcpId; state: AiState; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; images?: boolean };
 
 export const INSPECT = 'feega:inspect';
