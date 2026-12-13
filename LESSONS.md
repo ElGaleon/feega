@@ -1923,3 +1923,7 @@ bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.
 ## Le shots di inspect non passano dalla sessione vera
 
 **Segnale:** un'azione del webview funziona nei test della sessione ma negli screenshot non cambia nulla (un `ToHost` nuovo, nessun effetto). **Mossa:** `inspect/test/harness.mts` è un host finto che inoltra a mano solo certi messaggi: ogni `ToHost` nuovo che le shots devono esercitare va aggiunto lì. Le shots lasciano vivo il server sulla porta `PANEL_PORT`: chiudere lo script con `process.exit(0)` e usare un log e una porta propri, perché lo scratchpad è condiviso con altri agenti.
+
+## Un controllo della barra in basso sparisce senza errori
+
+**Segnale:** un'azione nuova nella `SessionBar` non compare negli screenshot a 1440 px: la barra `strip` taglia a destra, senza scroll. **Mossa:** i controlli nuovi vanno prima degli esistenti, non dopo, e a larghezza fissa; verificare con una shot a 1440 px. Nei test dom i `select` di Svelte 5 reagiscono solo a `change` con `bubbles: true` (eventi delegati).

@@ -24,6 +24,35 @@ The bottom bar always shows:
 
 Without a git repository the bar says **No git** and offers only **Changes**.
 
+## Where your edits go
+
+The bottom bar has a menu for where your own edits, the ones you make by hand in Feega, land. It does not change where [agent runs](/more/ask-your-agent/) work: they always use their own worktree.
+
+- **Current branch** (default): edits change the files of your checked-out branch, with the session described above.
+- **Separate worktree**: edits go to a Feega worktree on a new branch, `feega/edit-<id>`, based on your current commit. It lives in `.feega-worktrees/<id>` beside your project. Your branch, your index and your uncommitted work are never touched. The preview runs from the worktree: Feega restarts the dev server there, and installs dependencies once if the worktree has none.
+
+The setting `feegaInspect.editDestination` is the default for new projects. The bar remembers the choice per project.
+
+The worktree menu is disabled, with the reason, when the folder is not a git repository or HEAD is detached (merge and pull request need a branch). Your uncommitted changes are not in the worktree, because it starts from the last commit; Feega says so.
+
+### Switching
+
+Switching moves nothing. Edits already made stay where they are until you merge or discard them, and Feega asks first when there are any. A worktree with edits stays available under **Finish...** while edits go back to the current branch. Switching clears the in-memory Undo history; your files and the session commits are kept.
+
+### Finish...
+
+With a worktree, **Finish...** offers:
+
+- **Merge into <branch>**: commits what is in the worktree, merges it with `--no-ff` into the branch you started from, then removes the worktree and its branch. On a conflict Feega stops, names the files, aborts the merge so your branch is as it was, and keeps the worktree. The same happens if you have uncommitted changes in a file the merge touches.
+- **Open pull request**: asks first, then pushes `feega/edit-<id>` to `origin` and runs `gh pr create`. Needs the [GitHub CLI](https://cli.github.com) signed in; if it is missing or signed out, or there is no `origin`, nothing is pushed and Feega says why. The worktree stays; the bar links to the pull request.
+- **Discard worktree**: asks first, then deletes the worktree and its branch. A branch already pushed stays on the remote.
+
+After an ending, edits go to the current branch again. Pick the worktree again for a new one.
+
+### After a restart
+
+Feega resumes the same worktree and its session. If the folder was deleted outside Feega, it says so and edits go to your current branch.
+
 ## Agent runs
 
 When you approve an agent's work from [Ask your agent](/more/ask-your-agent/), it is recorded as one checkpoint titled `Feega by agent: ...` with a `Co-authored-by` trailer naming the agent, and Apply repeats that trailer in your commit.
