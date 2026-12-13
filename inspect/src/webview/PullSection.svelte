@@ -2,28 +2,47 @@
   import GitPullRequest from '@lucide/svelte/icons/git-pull-request';
   import { BranchOutcome, PullDraft, PullPush, PullStatus, ToHost, type PullView } from '../messages';
   import { branch } from './branch-state.svelte';
-  import { pullLabel, routeLabel } from './branch-view';
+  import { Side, pullLabel, routeLabel } from './branch-view';
   import { toHost } from './host';
 
-  let { pull, oncommit }: { pull: PullView; oncommit: () => void } = $props();
+  const SUBMENU_WIDTH = 340;
+  const SUBMENU_GAP = 8;
+  const SHELL = '[data-testid="branch-popover"]';
+  const OPENS: Record<Side, string> = { [Side.Right]: 'ArrowRight', [Side.Left]: 'ArrowLeft' };
+  const CLOSES: Record<Side, string> = { [Side.Right]: 'ArrowLeft', [Side.Left]: 'ArrowRight' };
+  const TEXT_FIELDS = new Set(['INPUT', 'TEXTAREA']);
 
-  let editing = $state(false);
+  let { pull, oncommit, open = $bindable(false) }: { pull: PullView; oncommit: () => void; open?: boolean } = $props();
+
+  let side = $state(Side.Right);
   let base = $state('');
   let title = $state('');
   let body = $state('');
   let draft = $state(false);
+  let row = $state<HTMLElement | null>(null);
 
   const created = $derived(branch.result?.outcome === BranchOutcome.Done && branch.result.url ? branch.result : null);
   const askable = $derived(pull.status === PullStatus.Ready);
+  const shown = $derived(open || Boolean(created));
   const label = $derived(pull.pushed ? 'Create pull request' : 'Push and create');
 
   function begin() {
+    const shell = row?.closest(SHELL)?.getBoundingClientRect();
+    side = shell && window.innerWidth - shell.right < SUBMENU_WIDTH + SUBMENU_GAP ? Side.Left : Side.Right;
     base = pull.base;
     title = pull.title;
     body = pull.body;
     draft = false;
     branch.result = null;
-    editing = true;
+    open = true;
+  }
+
+  function close() {
+    open = false;
+    if (created) {
+      branch.result = null;
+    }
+    row?.focus();
   }
 
   function submit() {
@@ -31,48 +50,70 @@
     toHost({ kind: ToHost.GitPullCreate, base, title, body, draft: draft ? PullDraft.Yes : PullDraft.No, push: pull.pushed ? PullPush.Skip : PullPush.Push });
   }
 
-  const open = (url: string) => toHost({ kind: ToHost.GitPullOpen, url });
+  const openLink = (url: string) => toHost({ kind: ToHost.GitPullOpen, url });
+
+  function rowKey(event: KeyboardEvent) {
+    if (event.key === OPENS[side] && askable) {
+      event.preventDefault();
+      begin();
+    }
+  }
+
+  function subKey(event: KeyboardEvent) {
+    const typing = TEXT_FIELDS.has((event.target as HTMLElement).tagName);
+    if (event.key === CLOSES[side] && !typing) {
+      event.preventDefault();
+      close();
+    }
+  }
 </script>
 
 <h4>Pull request</h4>
-{#if created?.url}
-  <div class="done" data-testid="pr-created">
-    <p>{created.text}</p>
-    <div class="actions">
-      <button type="button" class="primary" data-testid="pr-open" onclick={() => open(created.url!)}>Open</button>
-    </div>
-  </div>
-{:else if pull.status === PullStatus.Existing && pull.existing}
+{#if pull.status === PullStatus.Existing && pull.existing}
   {@const existing = pull.existing}
-  <button type="button" class="row" title={pullLabel(existing)} data-testid="pr-existing" onclick={() => open(existing.url)}>
+  <button type="button" class="row" title={pullLabel(existing)} data-testid="pr-existing" bind:this={row} onclick={() => openLink(existing.url)}>
     <span class="mark"><GitPullRequest size={12} /></span><span class="grow"><span class="subject">Open PR #{existing.number}</span><span class="meta">{pullLabel(existing)}</span></span>
   </button>
 {:else if !askable}
   <button type="button" class="row" disabled data-testid="pr-row"><span class="mark"><GitPullRequest size={12} /></span><span class="grow">Create pull request</span></button>
   <p class="hint" data-testid="pr-reason">{pull.reason}</p>
-{:else if !editing}
-  <button type="button" class="row" data-testid="pr-row" onclick={begin}>
+{:else}
+  <button type="button" class="row" aria-expanded={shown} data-testid="pr-row" bind:this={row} onclick={begin} onkeydown={rowKey}>
     <span class="mark"><GitPullRequest size={12} /></span><span class="grow">Create pull request</span><span class="meta">{pull.branch} → {pull.base}</span>
   </button>
-{:else}
-  <form class="form" data-testid="pr-form" onsubmit={(event) => (event.preventDefault(), title.trim() && submit())}>
-    <label>Base<input type="text" list="pr-bases" data-testid="pr-base" bind:value={base} /></label>
-    <datalist id="pr-bases">{#each pull.bases as name (name)}<option value={name} data-testid="pr-base-option"></option>{/each}</datalist>
-    <label>Title<input type="text" data-testid="pr-title" bind:value={title} /></label>
-    <label>Description<textarea rows="4" data-testid="pr-body" bind:value={body}></textarea></label>
-    <label class="inline"><input type="checkbox" data-testid="pr-draft" bind:checked={draft} />Draft</label>
-    {#if pull.warning}
-      <div class="warning" data-testid="pr-warning">
-        <p>{pull.warning}</p>
-        <button type="button" data-testid="pr-commit-first" onclick={oncommit}>Commit first</button>
+{/if}
+
+{#if shown}
+  <div class="submenu" data-side={side} role="dialog" aria-label="Pull request" tabindex="-1" data-testid="pr-submenu" onkeydown={subKey}>
+    {#if created?.url}
+      <div class="done" data-testid="pr-created">
+        <p>{created.text}</p>
+        <div class="actions">
+          <button type="button" class="primary" data-testid="pr-open" onclick={() => openLink(created.url!)}>Open</button>
+          <button type="button" data-testid="pr-close" onclick={close}>Close</button>
+        </div>
       </div>
+    {:else}
+      <form class="form" data-testid="pr-form" onsubmit={(event) => (event.preventDefault(), title.trim() && submit())}>
+        <label>Base<input type="text" list="pr-bases" data-testid="pr-base" bind:value={base} /></label>
+        <datalist id="pr-bases">{#each pull.bases as name (name)}<option value={name} data-testid="pr-base-option"></option>{/each}</datalist>
+        <label>Title<input type="text" data-testid="pr-title" bind:value={title} /></label>
+        <label>Description<textarea rows="4" data-testid="pr-body" bind:value={body}></textarea></label>
+        <label class="inline"><input type="checkbox" data-testid="pr-draft" bind:checked={draft} />Draft</label>
+        {#if pull.warning}
+          <div class="warning" data-testid="pr-warning">
+            <p>{pull.warning}</p>
+            <button type="button" data-testid="pr-commit-first" onclick={oncommit}>Commit first</button>
+          </div>
+        {/if}
+        <p class="hint" data-testid="pr-route">Created {routeLabel(pull.route)}.</p>
+        <div class="actions">
+          <button type="submit" class="primary" disabled={!title.trim()} data-testid="pr-submit">{label}</button>
+          <button type="button" data-testid="pr-cancel" onclick={close}>Cancel</button>
+        </div>
+      </form>
     {/if}
-    <p class="hint" data-testid="pr-route">Created {routeLabel(pull.route)}.</p>
-    <div class="actions">
-      <button type="submit" class="primary" disabled={!title.trim()} data-testid="pr-submit">{label}</button>
-      <button type="button" data-testid="pr-cancel" onclick={() => (editing = false)}>Cancel</button>
-    </div>
-  </form>
+  </div>
 {/if}
 
 <style>
@@ -135,6 +176,33 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .submenu {
+    position: absolute;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 340px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    padding: 12px;
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px var(--ui-divider), 0 12px 32px rgb(0 0 0 / 0.28);
+    color: var(--ui-text);
+    font-size: var(--ui-text-sm);
+  }
+
+  .submenu[data-side='right'] {
+    left: calc(100% + 8px);
+  }
+
+  .submenu[data-side='left'] {
+    right: calc(100% + 8px);
   }
 
   .form {

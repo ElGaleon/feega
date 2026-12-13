@@ -16,6 +16,7 @@
 
   let open = $state(false);
   let query = $state('');
+  let pullOpen = $state(false);
   let naming = $state(false);
   let name = $state('');
 
@@ -49,8 +50,20 @@
     branch.result = null;
     query = '';
     naming = false;
+    pullOpen = false;
     toHost({ kind: ToHost.GitBranches });
     toHost({ kind: ToHost.GitPullState });
+  }
+
+  function escaped(event: KeyboardEvent) {
+    if (!pullOpen && !branch.result?.url) {
+      return;
+    }
+    event.preventDefault();
+    pullOpen = false;
+    if (branch.result?.url) {
+      branch.result = null;
+    }
   }
 
   function nameIt(initial: string) {
@@ -88,7 +101,8 @@
       <GitBranch size={12} /><span class="branch-name" data-testid="branch-name">{trigger.text}</span>{#if trigger.dirty}<span class="branch-dot" title={dirtyLabel(view.dirty)} data-testid="branch-dirty"></span>{/if}
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content class="review-popover branch-popover" align="start" sideOffset={10} data-testid="branch-popover">
+      <Popover.Content class="branch-shell" align="start" sideOffset={10} onEscapeKeydown={escaped} data-testid="branch-popover">
+        <div class="review-popover branch-popover">
         <p class="state" data-dirty={trigger.dirty} data-testid="branch-state">{dirtyLabel(view.dirty)}</p>
         {#if trigger.detached}
           <p class="notice" data-testid="branch-detached">HEAD is detached at {trigger.text}. New commits belong to no branch until you create one.</p>
@@ -137,7 +151,7 @@
         </ul>
 
         {#if branch.pull}
-          <PullSection pull={branch.pull} oncommit={commitFirst} />
+          <PullSection pull={branch.pull} oncommit={commitFirst} bind:open={pullOpen} />
         {/if}
 
         <h4>Worktrees</h4>
@@ -166,6 +180,7 @@
             <li class="empty">No commits yet.</li>
           {/each}
         </ul>
+        </div>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>
@@ -214,8 +229,16 @@
     background: var(--ui-orange);
   }
 
-  :global(.branch-popover) {
+  :global(.branch-shell) {
+    position: relative;
+    z-index: 20;
     width: 320px;
+    outline: none;
+  }
+
+  :global(.branch-popover) {
+    width: 100%;
+    box-sizing: border-box;
     gap: 4px;
   }
 

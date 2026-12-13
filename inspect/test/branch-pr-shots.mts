@@ -62,7 +62,7 @@ const feed = async () => {
 };
 const shot = async (name: string) => {
   await page.waitForTimeout(500);
-  await page.screenshot({ path: join(SHOTS, `${name}.png`), clip: { x: 0, y: 0, width: 760, height: 900 } });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), clip: { x: 0, y: 0, width: 1440, height: 900 } });
 };
 const button = page.locator('[data-testid=branch-button]');
 const popover = page.locator('[data-testid=branch-popover]');
@@ -97,7 +97,7 @@ await feed();
 await button.click();
 await popover.waitFor();
 await page.locator('[data-testid=pr-row]').click();
-await page.locator('[data-testid=pr-form]').waitFor();
+await page.locator('[data-testid=pr-submenu]').waitFor();
 await page.locator('[data-testid=pr-warning]').waitFor();
 await shot('4-pull-request-form');
 
@@ -111,6 +111,8 @@ await shot('5-pull-request-created');
 await panel.reply({ kind: ToView.GitBranchResult, outcome: BranchOutcome.Failed, text: '' });
 await panel.reply({ kind: ToView.GitPull, view: await pulls.view() });
 await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await popover.waitFor({ state: 'detached' });
 await button.click();
 await popover.waitFor();
 await panel.reply({ kind: ToView.GitPull, view: await pulls.view() });

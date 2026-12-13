@@ -69,3 +69,8 @@ const ROUTE_LABEL: Record<PullRoute, string> = {
 };
 
 export const routeLabel = (route: PullRoute): string => ROUTE_LABEL[route];
+
+export enum Side {
+  Right = 'right',
+  Left = 'left'
+}

@@ -452,4 +452,70 @@ describe('the pull request', () => {
 
     expect(q('branch-problem')?.textContent).toContain('GitHub refused it');
   });
+
+  it('keeps the popover to a single row and opens the form in a separate submenu', async () => {
+    await withPull(PULL);
+
+    expect(q('pr-submenu')).toBeNull();
+    expect(q('pr-form')).toBeNull();
+    q('pr-row')!.click();
+    flushSync();
+
+    expect(q('pr-submenu')).not.toBeNull();
+    expect(q('pr-submenu')!.closest('[data-testid="branch-popover"]')).not.toBeNull();
+    expect(q('pr-submenu')!.dataset.side).toBe('right');
+  });
+
+  it('Cancel closes only the submenu', async () => {
+    await withPull(PULL);
+    q('pr-row')!.click();
+    flushSync();
+
+    q('pr-cancel')!.click();
+    flushSync();
+
+    expect(q('pr-submenu')).toBeNull();
+    expect(q('branch-popover')).not.toBeNull();
+  });
+
+  it('Escape closes only the submenu, then the popover', async () => {
+    await withPull(PULL);
+    q('pr-row')!.click();
+    flushSync();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flushSync();
+    expect(q('pr-submenu')).toBeNull();
+    expect(q('branch-popover')).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await vi.waitFor(() => expect(q('branch-popover')).toBeNull());
+  });
+
+  it('opens to the left when there is no room on the right', async () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ right: window.innerWidth - 10, left: 0, top: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) });
+    await withPull(PULL);
+
+    q('pr-row')!.click();
+    flushSync();
+    rect.mockRestore();
+
+    expect(q('pr-submenu')?.dataset.side).toBe('left');
+  });
+
+  it('opens with ArrowRight on the row and closes with ArrowLeft', async () => {
+    await withPull(PULL);
+
+    q('pr-row')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    flushSync();
+    expect(q('pr-submenu')).not.toBeNull();
+
+    q('pr-draft')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    flushSync();
+    expect(q('pr-submenu')).not.toBeNull();
+
+    q('pr-submenu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    flushSync();
+    expect(q('pr-submenu')).toBeNull();
+  });
 });
