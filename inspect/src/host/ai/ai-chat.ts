@@ -354,14 +354,14 @@ export function aiChat(deps: AiChatDeps) {
     postChats();
   }
 
-  async function send(text: string, context: string | null, images: Picture[] = [], id?: string) {
+  async function send(text: string, context: string | null, images: Picture[] = [], id?: string): Promise<Outcome> {
     const chat = target(id);
     if (!chat) {
       failed(NOT_STARTED);
-      return;
+      return { error: NOT_STARTED };
     }
 
-    await sendIn(chat, { text, context, images });
+    return sendIn(chat, { text, context, images });
   }
 
   const freshTurn = (chat: Chat): Turn => ({ run: { messages: 0, stopped: false }, chain: [chat.record.slug ?? chat.record.id] });

@@ -23,7 +23,7 @@
   import { typingGuard } from './typing-guard';
   import { Click, NONE, Surface, clickOf, contains, extend, keyOf, only, primary, refOf, siblingsOf, toggle, visibleRows, type Selection } from './selection';
   import type { SupportItem } from '../support';
-  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
+  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
   import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, toHost } from './host';
   import SessionEnded from './SessionEnded.svelte';
   import { imageSaved } from './image-file.svelte';
@@ -299,6 +299,10 @@
   import { rosterHeard } from './roster.svelte';
   import { branchHeard } from './branch-state.svelte';
   import { gitHeard } from './git-state.svelte';
+  import { visualHeard } from './visual-state.svelte';
+  import { visualShots } from './visual-shots';
+  import { downscaled } from './shot-scale';
+  import { suggestionPrompt } from '../host/visual/verdict';
   import { withImpact } from './ai-context';
   import type { CloudComment, CloudRevisions, CommentDraft } from '../host/cloud-api';
   import { CommentsTab, pinIdOf, pinSlot, pinsOf, seenAfter, sourceOfComment, threadsOf, unreadOf, type PageTarget } from './comments';
@@ -2171,6 +2175,9 @@
         if (picked) {
           bridge.settle(picked.source, writtenState);
         }
+        if (m.change !== undefined) {
+          void visualCapture.edited(m.change);
+        }
       }, SETTLE_MS);
     },
     [ToView.Plugin]: (m) => plugins.answer(m.id, m.result),
@@ -2198,6 +2205,7 @@
     [ToView.StarPrompt]: (m) => (starAllowed = m.allowed),
     [ToView.Support]: (m) => (support = m.done),
     [ToView.Agents]: (m) => (agents = m.found),
+    [ToView.Visual]: visualHeard,
     [ToView.AiAgents]: aiHeard,
     [ToView.Dictation]: dictationHeard,
     [ToView.AgentDefs]: rosterHeard,
@@ -3262,6 +3270,34 @@
 
   const shoot = (selection: boolean) => bridge.capture(selection && picked ? picked.source : null, picked?.instanceIndex);
 
+  const VISUAL_WAIT_MS = 100;
+  const visualKey = () => (picked ? `${sourceText(picked.source)}#${picked.instanceIndex ?? 0}` : null);
+  const visualCapture = visualShots({
+    key: visualKey,
+    shoot: async () => downscaled(await shoot(true)),
+    found: async () => (picked ? (await bridge.again(picked.source, picked.instanceIndex)) !== null : false),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    keep: (change, before, after) => toHost({ kind: ToHost.VisualShots, change, before, after })
+  });
+
+  $effect(() => {
+    visualKey();
+    if (!bridged) {
+      return;
+    }
+    const timer = setTimeout(() => void visualCapture.baseline(), VISUAL_WAIT_MS);
+    return () => clearTimeout(timer);
+  });
+
+  function applySuggestion(id: number) {
+    const row = changes.find((change) => change.id === id);
+    const review = row?.review;
+    if (!row || review?.state !== ReviewState.Done || review.verdict.kind !== VerdictKind.Issue || !review.verdict.suggestion) {
+      return;
+    }
+    askAiAbout(suggestionPrompt({ prop: row.prop, value: row.value, at: row.at, reason: review.verdict.reason, suggestion: review.verdict.suggestion }));
+  }
+
   async function agentText(): Promise<string | null> {
     if (!picked) {
       return null;
@@ -3587,7 +3623,7 @@
     {#if row.left === LeftPanel.Collections}
       <CollectionsBar pages={contentPages} views={dataViews} dots={pageDotsNow} selection={cmsAt} sets={collectionSets} onset={(id) => (cmsAt = { kind: CollectionKind.Entries, id })} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
     {:else if row.left === LeftPanel.Changes}
-      <ChangesList {changes} asking={revertNeeds?.id ?? null} onselect={select} onopen={(at) => toHost({ kind: ToHost.Open, at })} ondiff={(id) => toHost({ kind: ToHost.Diff, id })} onrevert={(id) => toHost({ kind: ToHost.Revert, id })} onrevertall={() => toHost({ kind: ToHost.Revert, id: null })} onscm={() => toHost({ kind: ToHost.SourceControl })} onai={openAgents} />
+      <ChangesList {changes} asking={revertNeeds?.id ?? null} onselect={select} onopen={(at) => toHost({ kind: ToHost.Open, at })} ondiff={(id) => toHost({ kind: ToHost.Diff, id })} onrevert={(id) => toHost({ kind: ToHost.Revert, id })} onrevertall={() => toHost({ kind: ToHost.Revert, id: null })} onscm={() => toHost({ kind: ToHost.SourceControl })} onai={openAgents} onvisual={(id) => toHost({ kind: ToHost.VisualGet, change: id })} onreview={(id) => toHost({ kind: ToHost.ReviewAsk, change: id })} onfix={applySuggestion} />
     {:else if row.left === LeftPanel.Flows}
       <FlowsSidebar flows={flows.state.flows} rows={pages} marks={flowMarks} onfocus={(focus) => (landing = focus)} problems={siteChecks.problems(pages)} order={siteChecks.order} fileOf={(route) => pages.find((row) => row.route === route)?.file ?? null} onissue={openIssue} onfix={askAiAbout} onorder={(order) => (siteChecks.order = order)} onreset={resetFlowsLayout} />
       <AddWebPage added={flowsView.externals} offers={externalOffers} oncheck={() => toHost({ kind: ToHost.ExternalOffersList })} onadd={addExternal} onremove={removeExternal} onopen={landOnExternal} />

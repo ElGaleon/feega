@@ -11,7 +11,7 @@ import { ignoredProblems } from '../src/host/ignored-config.ts';
 import { stylingOf } from '../src/host/styling.ts';
 import { Attach, attachDev, startDev } from '../src/host/dev-server.ts';
 import { InstallPolicy } from '../src/host/install-policy.ts';
-import { Browser, ResolveAs, ServerState, ToHost, ToView, type HostMessage, type EditAsk, type Pick, type PluginAsk } from '../src/messages.ts';
+import { Browser, ResolveAs, ServerState, ToHost, ToView, type ChangeRow, type HostMessage, type EditAsk, type Pick, type PluginAsk } from '../src/messages.ts';
 import { pluginCalls } from '../src/host/plugin-calls.ts';
 import { RestartWatch } from '../src/host/restart-watch.ts';
 import { shownFor, watchServer } from '../src/host/server-watch.ts';
@@ -25,6 +25,8 @@ import { classIndex, classesAt, classOf } from '../src/host/classes.ts';
 import { classImpactOf, impactOf } from '../src/host/impact.ts';
 import { blastOf } from '../src/host/blast.ts';
 import { reviewOf } from '../src/host/change-diff.ts';
+import { captureRegistry, diskShotStore } from '../src/host/visual/capture-registry.ts';
+import { reviewHost } from '../src/host/visual/review-host.ts';
 import { usageIndex } from '../src/host/usages.ts';
 import { SETTINGS, SettingKey } from '../src/settings.ts';
 import type { MotionEdit } from '@feega/live-edit/motion-edit';
@@ -157,9 +159,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const showApp = async () => reply({ kind: ToView.App, url: (await variants.activeUrl()) ?? (await front.url()) ?? running.url, styling, prefs: null, breakpoints: await breakpointsOf(appRoot), themes: await themesOf(appRoot) });
   const comments = commentsHost(cloud, reply, () => [], async (line) => (await appendDesignRule(appRoot, line), auditPaths()));
   const blasts = new Map<number, unknown>();
+  const texts = new Map<number, { was: string; now: string }>();
+  const shots = captureRegistry({ store: diskShotStore(join(appRoot, '.feega/visual')) });
+  await shots.load();
+  let rows: ChangeRow[] = [];
   const usages = usageIndex(appRoot);
   const history = async () => {
-    await reply({ kind: ToView.History, changes: edits.history().map((c) => ({ ...c, ...reviewOf(c, edits.changesOf(c.id)), ...(blasts.has(c.id) ? { blast: blasts.get(c.id) } : {}) })), canUndo: edits.canUndo(), canRedo: edits.canRedo() });
+    rows = edits.history().map((c) => ({ ...c, ...reviewOf(c, edits.changesOf(c.id)), ...(blasts.has(c.id) ? { blast: blasts.get(c.id) } : {}), ...(shots.has(c.id) ? { shots: true } : {}), ...(texts.has(c.id) ? { text: texts.get(c.id) } : {}), ...(reviewing.of(c.id) ? { review: reviewing.of(c.id) } : {}) })) as ChangeRow[];
+    await reply({ kind: ToView.History, changes: rows, canUndo: edits.canUndo(), canRedo: edits.canRedo() });
     const view = await book?.view();
     view && (await reply({ kind: ToView.Session, view }));
   };
@@ -173,6 +180,12 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await reply(out.ok ? { kind: ToView.Edited, ok: true, written: '' } : { kind: ToView.Edited, ok: false, reason: out.reason });
       return out;
     }
+  });
+  const reviewing = reviewHost({
+    row: (id) => rows.find((r) => r.id === id),
+    shot: (id) => shots.get(id),
+    ask: async (prompt, images) => (ai ? ai.send(prompt, null, images) : { error: 'no agent' }),
+    changed: () => void history()
   });
   let aiPolicy = Policy.Ask;
   let aiStored: ChatRecord[] = [];
@@ -444,8 +457,22 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       saves.push(out);
       const latest = edits.latest();
       blast && latest !== null && blasts.set(latest, blast);
+      ask.prop === 'text' && ask.was !== undefined && ask.value !== undefined && latest !== null && texts.set(latest, { was: ask.was, now: ask.value });
       await history();
-      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: out.written, saved: liveAtOf(m.ask!.at), note: out.note } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
+      await reply(out.ok ? { kind: ToView.Edited, ok: true, change: latest ?? undefined, written: out.written, saved: liveAtOf(m.ask!.at), note: out.note } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
+    }
+    if (m.kind === ToHost.VisualShots) {
+      const got = m as unknown as Extract<HostMessage, { kind: ToHost.VisualShots }>;
+      await shots.record(got.change, { before: got.before, after: got.after });
+      await history();
+    }
+    if (m.kind === ToHost.VisualGet) {
+      const change = (m as unknown as { change: number }).change;
+      const shot = await shots.get(change);
+      await reply({ kind: ToView.Visual, change, before: shot?.before ?? null, after: shot?.after ?? null });
+    }
+    if (m.kind === ToHost.ReviewAsk) {
+      void reviewing.run((m as unknown as { change: number }).change);
     }
     if (m.kind === ToHost.MotionScan) {
       await reply({ kind: ToView.Motion, model: await edits.motionScan() });

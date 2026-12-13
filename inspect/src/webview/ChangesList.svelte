@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { ChangeRow, Source } from '../messages';
-  import { DiffLineKind } from '../messages';
+  import { DiffLineKind, ReviewState, VerdictKind } from '../messages';
   import { diffStat } from '../host/change-diff';
+  import { WordKind, wordDiff } from '../host/visual/word-diff';
   import BlastBadge from './BlastBadge.svelte';
   import GitCommit from './GitCommit.svelte';
   import { git } from './git-state.svelte';
+  import { visual } from './visual-state.svelte';
 
-  let { changes, asking = null, onselect, onopen, ondiff, onrevert, onrevertall, onscm, onai }: { changes: ChangeRow[]; asking?: number | null; onselect: (source: Source) => void; onopen: (source: Source) => void; ondiff: (id: number) => void; onrevert: (id: number) => void; onrevertall: () => void; onscm: () => void; onai: () => void } = $props();
+  let { changes, asking = null, onselect, onopen, ondiff, onrevert, onrevertall, onscm, onai, onvisual = () => undefined, onreview = () => undefined, onfix = () => undefined }: { changes: ChangeRow[]; asking?: number | null; onselect: (source: Source) => void; onopen: (source: Source) => void; ondiff: (id: number) => void; onrevert: (id: number) => void; onrevertall: () => void; onscm: () => void; onai: () => void; onvisual?: (id: number) => void; onreview?: (id: number) => void; onfix?: (id: number) => void } = $props();
 
   const AT = /^(.+):(\d+):(\d+)$/;
   const sourceOf = (at: string): Source | null => {
@@ -23,6 +25,33 @@
   let expanded = $state<number | null>(null);
 
   const toggle = (id: number) => (expanded = expanded === id ? null : id);
+
+  const HALF = 50;
+  const NO_PREVIEW = 'No preview';
+  let showing = $state<number | null>(null);
+  let cut = $state(HALF);
+  let broken = $state<Record<string, boolean>>({});
+  const asked = new Map<number, boolean>();
+
+  function toggleVisual(change: ChangeRow) {
+    showing = showing === change.id ? null : change.id;
+    if (showing === null) {
+      return;
+    }
+    asked.set(change.id, change.shots === true);
+    onvisual(change.id);
+  }
+
+  $effect(() => {
+    const change = changes.find((one) => one.id === showing);
+    if (change?.shots && asked.get(change.id) === false) {
+      asked.set(change.id, true);
+      onvisual(change.id);
+    }
+  });
+
+  const srcOf = (png: string) => `data:image/png;base64,${png}`;
+  const WORD_TAG = { [WordKind.Same]: 'span', [WordKind.Removed]: 'del', [WordKind.Added]: 'ins' } as const;
   const MARK = { [DiffLineKind.Context]: ' ', [DiffLineKind.Added]: '+', [DiffLineKind.Removed]: '−' };
   let seen: ChangeRow[] | null = null;
 
@@ -76,11 +105,12 @@
           {#if change.summary}<span class="summary" data-testid="change-summary">{change.summary}</span>{/if}
           <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''} · {timeOf(change.time)}{change.by ? ` · by ${change.by}` : ''}</span>
         </button>
-        {#if change.diffs?.length || change.blast}
+        {#if change.diffs?.length || change.blast || change.shots}
           <div class="review">
             {#each change.diffs ?? [] as file (file.path)}
               <button type="button" class="stat" data-testid="change-stat" aria-expanded={expanded === change.id} title={file.path} onclick={() => toggle(change.id)}>{diffStat(file)}</button>
             {/each}
+            {#if change.diffs?.length || change.shots}<button type="button" class="stat visual-toggle" data-testid="change-visual" aria-expanded={showing === change.id} onclick={() => toggleVisual(change)}>Visual</button>{/if}
             {#if change.blast}<BlastBadge blast={change.blast} {onopen} />{/if}
           </div>
         {/if}
@@ -92,6 +122,41 @@
             {/each}
           </div>
         {/if}
+        {#if showing === change.id}
+          {@const pair = visual.shots[change.id]}
+          <div class="visual" data-testid="change-visual-panel">
+            {#if change.text}
+              <p class="words" data-testid="word-diff">{#each wordDiff(change.text.was, change.text.now) as part, i (i)}{#if i > 0}{' '}{/if}<svelte:element this={WORD_TAG[part.kind]} class="word {part.kind}">{part.text}</svelte:element>{/each}</p>
+            {/if}
+            {#if pair === undefined}
+              <p class="nopreview">Loading…</p>
+            {:else if pair === null}
+              <p class="nopreview" data-testid="no-preview">{NO_PREVIEW}</p>
+            {:else}
+              {@const both = pair.before && pair.after && !broken[`${change.id}-before`] && !broken[`${change.id}-after`]}
+              <div class="pair">
+                {#each [['before', pair.before], ['after', pair.after]] as [side, png] (side)}
+                  <figure class="shot" data-testid="visual-{side}">
+                    <figcaption>{side === 'before' ? 'Before' : 'After'}</figcaption>
+                    {#if png && !broken[`${change.id}-${side}`]}
+                      <img src={srcOf(png)} alt="{side} the edit" onerror={() => (broken[`${change.id}-${side}`] = true)} />
+                    {:else}
+                      <span class="nopreview">{NO_PREVIEW}</span>
+                    {/if}
+                  </figure>
+                {/each}
+              </div>
+              {#if both}
+                <div class="compare" style="--cut: {cut}%">
+                  <img class="under" src={srcOf(pair.after!)} alt="after the edit" />
+                  <img class="over" data-testid="visual-overlay" style="--cut: {cut}%" src={srcOf(pair.before!)} alt="before the edit" />
+                  <span class="edge" aria-hidden="true"></span>
+                  <input type="range" min="0" max="100" aria-label="Compare before and after" data-testid="visual-slider" bind:value={cut} />
+                </div>
+              {/if}
+            {/if}
+          </div>
+        {/if}
         <div class="actions">
           {#if source}<button type="button" class="link" onclick={() => onopen(source)}>Open</button>{/if}
           <button type="button" class="link" onclick={() => ondiff(change.id)}>Open diff</button>
@@ -100,9 +165,27 @@
             <button type="button" class="link danger" data-testid="revert-one-yes" onclick={() => revert(change.id)}>Revert</button>
             <button type="button" class="link" data-testid="revert-one-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
           {:else}
+            <button type="button" class="link" data-testid="change-review" disabled={change.review?.state === ReviewState.Running} onclick={() => onreview(change.id)}>{change.review ? 'Review again' : 'Ask agent to review'}</button>
             <button type="button" class="link" data-testid="revert-one" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => (confirming = change.id)}>{#if reverting === change.id}{@render spinner()}Reverting…{:else}Revert{/if}</button>
           {/if}
         </div>
+        {#if change.review}
+          {@const review = change.review}
+          <p class="verdict" data-testid="review-verdict">
+            {#if review.state === ReviewState.Running}
+              {@render spinner()}Reviewing…
+            {:else if review.state === ReviewState.Failed}
+              ⚠ {review.reason}
+            {:else if review.verdict.kind === VerdictKind.Good}
+              ✓ Looks good
+            {:else if review.verdict.kind === VerdictKind.Issue}
+              ⚠ {review.verdict.reason}
+              {#if review.verdict.suggestion}<button type="button" class="link" data-testid="review-apply" onclick={() => onfix(change.id)}>Apply suggestion</button>{/if}
+            {:else}
+              ? Could not read the review
+            {/if}
+          </p>
+        {/if}
       </div>
     {/each}
   </div>
@@ -317,7 +400,121 @@
 
   .actions {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .visual {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .words {
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .word.removed {
+    background: color-mix(in srgb, var(--ui-danger, #d33) 18%, transparent);
+    color: var(--ui-danger, #d33);
+    text-decoration: line-through;
+  }
+
+  .word.added {
+    background: color-mix(in srgb, var(--ui-success, #2a9d4a) 18%, transparent);
+    color: var(--ui-success, #2a9d4a);
+    text-decoration: none;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .shot {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    min-width: 0;
+  }
+
+  .shot figcaption {
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
+  }
+
+  .shot img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    align-self: flex-start;
+    border: 1px solid var(--ui-divider);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+  }
+
+  .nopreview {
+    margin: 0;
+    padding: 8px;
+    border: 1px dashed var(--ui-divider);
+    border-radius: var(--ui-radius-md);
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
+  }
+
+  .compare {
+    position: relative;
+    display: grid;
+    border: 1px solid var(--ui-divider);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    overflow: hidden;
+  }
+
+  .compare img {
+    grid-area: 1 / 1;
+    display: block;
+    max-width: 100%;
+    height: auto;
+    justify-self: start;
+  }
+
+  .compare .over {
+    clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+  }
+
+  .edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--cut);
+    width: 2px;
+    background: var(--ui-accent);
+    pointer-events: none;
+  }
+
+  .compare input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
   }
 
   .link {

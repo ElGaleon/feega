@@ -112,6 +112,17 @@ const handlers = {
     await cx.client.notify(methods.client.session.update, chunk(receivedImages(cx.params.prompt)));
     return 'end_turn';
   },
+  review: async (cx) => {
+    const images = cx.params.prompt.filter((block) => block.type === 'image').length;
+    const answers = {
+      ok: '{"verdict":"ok"}',
+      issue: `{"verdict":"issue","reason":"Hardcoded value, saw ${images} images","suggestion":"Use the spacing token"}`,
+      noise: `Sure, I looked.\n\`\`\`json\n{"verdict":"issue","reason":"Breaks the footer"}\n\`\`\`\nDone.`,
+      mumble: 'Looks fine to me'
+    };
+    await cx.client.notify(methods.client.session.update, chunk(answers[flagValue('verdict') ?? 'ok']));
+    return 'end_turn';
+  },
   plan: async (cx) => {
     await cx.client.notify(methods.client.session.update, { sessionId: SESSION, update: { sessionUpdate: 'plan', entries: [{ content: 'step one', priority: 'high', status: 'in_progress' }] } });
     return 'end_turn';
@@ -125,6 +136,8 @@ const receivedImages = (prompt) => {
   const types = images.map((block) => TYPE_NAMES[block.mimeType] ?? block.mimeType.split('/')[1]);
   return `Received ${images.length} images (${types.join(', ')})`;
 };
+
+const REVIEW_MARK = 'Feega change review.';
 
 const PEER_PREFIX = /^(Reply from|From) [^:]+: /;
 
@@ -212,7 +225,8 @@ const app = agent({ name: 'fake' })
     }
     const text = textOf(cx.params.prompt);
     const [name, arg] = text.split('\n').pop().replace(PEER_PREFIX, '').split(' ');
-    const stopReason = await (handlers[name] ?? handlers.hello)(cx, arg);
+    const handler = text.includes(REVIEW_MARK) ? handlers.review : (handlers[name] ?? handlers.hello);
+    const stopReason = await handler(cx, arg);
     return { stopReason };
   })
   .onNotification(methods.agent.session.cancel, () => cancelled?.('cancelled'));

@@ -9,6 +9,14 @@ Each edit is a step. Undo and redo walk the steps. The **Changes** tab lists eve
 
 For each change you can select it in the page, open the source, show the diff, or **Revert** it. When later edits sit on the one you revert, a dialog lists them (the first five, then "+N more"). **Revert this and the later edits** reverts them newest first as one step, and one redo brings them all back. **Cancel**, or Esc, changes nothing.
 
+## Visual diff
+
+**Visual** on a change shows the element before and after the edit, side by side, with a slider to drag between them. For a text edit, removed words are struck through in red and added words are green. Feega takes the pictures when you select the element and again once the page has reloaded and the element is found. If a picture could not be taken, the row says "No preview". The last 50 changes keep their pictures in `.feega/visual/`, which git ignores.
+
+## Ask the agent to review
+
+**Ask agent to review** sends the change's diff, summary, blast radius and both pictures to the agent chat that is open. The agent answers whether the edit breaks anything, whether it is the idiomatic way (a token or class rather than an inline value) and whether it has side effects. The row shows **✓ Looks good**, or **⚠** with a one-line reason. When the agent has a fix, **Apply suggestion** drafts it in the agent chat. Open an agent chat first, or the row says so.
+
 **Revert all** returns the files to how they were before your edits.
 
 History is kept between sessions. Edits you make by hand in the same files are respected: undo does not overwrite them.
