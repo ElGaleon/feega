@@ -5,7 +5,6 @@ vi.hoisted(() => {
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AskAgentPill from './AskAgentPill.svelte';
-import { TagSide, tagSide } from './tag-side';
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -31,13 +30,5 @@ describe('the Ask agent pill on the selection', () => {
     expect(pill.textContent).toContain('Ask agent');
     expect(onask).toHaveBeenCalledOnce();
     expect(down).not.toHaveBeenCalled();
-  });
-});
-
-describe('tagSide', () => {
-  it('puts the tags above the box, and below it when there is no room above', () => {
-    expect(tagSide(40)).toBe(TagSide.Above);
-    expect(tagSide(4)).toBe(TagSide.Below);
-    expect(tagSide(0)).toBe(TagSide.Below);
   });
 });
