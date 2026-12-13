@@ -69,6 +69,8 @@ import { contentHost } from '../src/host/content/content-host.ts';
 import { editGate } from '../src/host/share/gate.ts';
 import { viewForVisitor } from '../src/host/share/view-filter.ts';
 import { nodeGit } from '../src/host/node-git.ts';
+import { gitRepo } from '../src/host/git-session/git-cli.ts';
+import { sessions } from '../src/host/git-session/sessions.ts';
 import { aiChat, type ChatRecord } from '../src/host/ai/ai-chat.ts';
 import { imageStore } from '../src/host/ai/image-store.ts';
 import { PageBridge } from '../src/host/dev-proxy.ts';
@@ -95,7 +97,7 @@ export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foregrou
 
 export type AiOverride = { env: () => AgentEnv; open: OpenAgent };
 
-export type PanelOptions = { content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
+export type PanelOptions = { session?: boolean; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
 
 const CLIENT = { userId: 'client-1', name: 'Cleo Rossi', role: 'client' as const };
 const WEB = 'https://www.feega.app';
@@ -106,7 +108,9 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     throw new Error(running.refused);
   }
   let variants: ReturnType<typeof pageVariants>;
-  const edits = fileEdits(appRoot, undefined, undefined, undefined, () => variants?.active() ?? null);
+  const notes: string[] = [];
+  const book = options.session ? sessions({ repo: gitRepo(appRoot), warn: (text) => void notes.push(text) }) : undefined;
+  const edits = fileEdits(appRoot, undefined, undefined, undefined, () => variants?.active() ?? null, book);
   const preview = variantPreviews({ root: () => appRoot, plan: () => running.plan, launcher: () => launcher, bridge: () => PageBridge.Inject });
   variants = pageVariants({ root: () => appRoot, upstream: () => running.upstream, supported: () => true, proxy: preview.proxy, previews: preview.previews, write: (route, changes) => edits.page(route, changes) });
   const variantsWatching = variants.watch(() => undefined);
@@ -154,7 +158,11 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const comments = commentsHost(cloud, reply, () => [], async (line) => (await appendDesignRule(appRoot, line), auditPaths()));
   const blasts = new Map<number, unknown>();
   const usages = usageIndex(appRoot);
-  const history = () => reply({ kind: ToView.History, changes: edits.history().map((c) => ({ ...c, ...reviewOf(c, edits.changesOf(c.id)), ...(blasts.has(c.id) ? { blast: blasts.get(c.id) } : {}) })), canUndo: edits.canUndo(), canRedo: edits.canRedo() });
+  const history = async () => {
+    await reply({ kind: ToView.History, changes: edits.history().map((c) => ({ ...c, ...reviewOf(c, edits.changesOf(c.id)), ...(blasts.has(c.id) ? { blast: blasts.get(c.id) } : {}) })), canUndo: edits.canUndo(), canRedo: edits.canRedo() });
+    const view = await book?.view();
+    view && (await reply({ kind: ToView.Session, view }));
+  };
   const runPlugin = pluginCalls({
     root: appRoot,
     appDir: () => '',
@@ -574,6 +582,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await history();
       await reply(out.ok ? { kind: ToView.Edited, ok: true, written: '' } : { kind: ToView.Edited, ok: false, reason: out.reason });
     }
+    if (m.kind === ToHost.SessionApply) {
+      notes.push(JSON.stringify(await book?.apply()));
+      await history();
+    }
+    if (m.kind === ToHost.SessionDiscard) {
+      await edits.discardSession();
+      await history();
+    }
     if (m.kind === ToHost.Plugin) {
       await reply({ kind: ToView.Plugin, id: m.id as number, result: await runPlugin(m.ask as unknown as PluginAsk) });
     }
@@ -607,7 +623,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     audience = Audience.Client;
   };
 
-  return { page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge };
+  return { notes, book, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge };
 }
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
