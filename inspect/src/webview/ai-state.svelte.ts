@@ -3,8 +3,9 @@ import type { AcpAgent } from '../host/ai/acp-agents';
 import { AgentEventKind, type ConfigView, type ModeView, type Picture } from '../host/ai/agent-session';
 import { Policy } from '../host/ai/permission-policy';
 import { answered, heard, said, type Item } from '../host/ai/transcript';
+import type { RunView } from '../host/agent-runs/run-view';
 
-export const ai = $state<{ agents: AcpAgent[]; state: AiState; agent: string | null; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; policy: Policy; chats: ChatRow[]; chat: string | null; images: boolean; listed: boolean; picked: { name: string; data: string }[]; pictures: Record<string, Picture>; draft: string | null }>({ agents: [], state: AiState.Idle, agent: null, items: [], modes: [], mode: null, configs: [], policy: Policy.Ask, chats: [], chat: null, images: false, listed: false, picked: [], pictures: {}, draft: null });
+export const ai = $state<{ agents: AcpAgent[]; state: AiState; agent: string | null; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; policy: Policy; chats: ChatRow[]; chat: string | null; images: boolean; listed: boolean; picked: { name: string; data: string }[]; pictures: Record<string, Picture>; draft: string | null; runs: RunView[]; run: boolean; runContext: string | null }>({ agents: [], state: AiState.Idle, agent: null, items: [], modes: [], mode: null, configs: [], policy: Policy.Ask, chats: [], chat: null, images: false, listed: false, picked: [], pictures: {}, draft: null, runs: [], run: false, runContext: null });
 
 export type ChatState = { chat: string | null; state: AiState; agent: string | null; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; images: boolean; draft: string | null };
 
@@ -77,6 +78,8 @@ export function aiHeard(message: ViewMessage) {
     ai.pictures = { ...ai.pictures, [message.hash]: { mimeType: message.mimeType, data: message.data } };
   } else if (message.kind === ToView.AiImagePicked) {
     ai.picked = [...ai.picked, { name: message.name, data: message.data }];
+  } else if (message.kind === ToView.AgentRuns) {
+    ai.runs = message.runs;
   } else if (message.kind === ToView.AiPolicy) {
     ai.policy = message.policy;
   } else if (message.kind === ToView.AiEvent) {
@@ -89,3 +92,10 @@ export const aiSaid = (text: string, context: string | null, store: ChatState = 
 export const aiAnswered = (id: string, answer: string, store: ChatState = ai) => (store.items = answered(store.items, id, answer));
 
 export const aiDraft = (text: string) => (ai.draft = text);
+
+export function aiRun(text: string, pictures: { name: string; data: string }[] = [], context: string | null = null) {
+  ai.run = true;
+  ai.runContext = context;
+  ai.draft = text;
+  ai.picked = [...ai.picked, ...pictures];
+}

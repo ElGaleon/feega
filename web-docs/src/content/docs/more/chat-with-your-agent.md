@@ -101,7 +101,7 @@ When you write in an old chat, Feega asks the agent to load its earlier session,
 
 Feega signs in to agents that ask for it with the login method they offer (for example Cursor Agent after `agent login`).
 
-The agent runs in your project folder. It can only read and write files inside it.
+The agent runs in your project folder. It can only read and write files inside it. To keep its work out of your files until you approve it, use [Ask your agent](/more/ask-your-agent/).
 
 ## Dictation
 

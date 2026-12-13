@@ -1,0 +1,187 @@
+import { fileDiffOf } from '../change-diff';
+import { FileKind, RunStatus, type RunFile, type RunView } from './run-view';
+import type { Checkout, Delta, Worktrees } from './worktrees';
+
+export type Applied = { ok: true } | { ok: false; reason: string };
+
+export type Ending = { summary: string; plan: string[] };
+
+export type Authorship = { agent: string; summary: string };
+
+export type RunsDeps = {
+  worktrees: Worktrees;
+  base: () => Promise<string | null>;
+  working: (path: string) => Promise<Buffer | null>;
+  apply: (changes: Delta[], by: Authorship) => Promise<Applied>;
+  post: (runs: RunView[]) => unknown;
+  newId: () => string;
+};
+
+type Row = { view: RunView; checkout: Checkout };
+
+const NUL = 0;
+const TITLE_MAX = 72;
+const NOT_REVIEWABLE: RunStatus[] = [RunStatus.Working, RunStatus.Applying];
+
+const titleOf = (prompt: string): string => {
+  const line = prompt.split('\n')[0].trim();
+
+  return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
+};
+
+const same = (a: Buffer | null, b: Buffer | null) => (a ?? Buffer.alloc(0)).equals(b ?? Buffer.alloc(0));
+
+const binary = (bytes: Buffer | null) => bytes !== null && bytes.includes(NUL);
+
+const kindOf = ({ before, after }: Delta): FileKind => (before === null ? FileKind.Added : after === null ? FileKind.Deleted : FileKind.Modified);
+
+const fileOf = (delta: Delta): RunFile => {
+  const unreadable = binary(delta.before) || binary(delta.after);
+
+  return {
+    path: delta.path,
+    kind: kindOf(delta),
+    diff: unreadable ? null : fileDiffOf({ path: delta.path, before: delta.before?.toString('utf8') ?? '', after: delta.after?.toString('utf8') ?? '' })
+  };
+};
+
+export function agentRuns(deps: RunsDeps) {
+  const table = new Map<string, Row>();
+  const chats = new Map<string, string>();
+
+  const publish = () => deps.post([...table.values()].map((row) => structuredClone(row.view)));
+
+  const rowOfChat = (chat: string): Row | undefined => {
+    const id = chats.get(chat);
+
+    return id ? table.get(id) : undefined;
+  };
+
+  const drop = async (row: Row) => {
+    table.delete(row.view.id);
+    for (const [chat, id] of chats) {
+      id === row.view.id && chats.delete(chat);
+    }
+    await deps.worktrees.remove(row.checkout).catch(() => undefined);
+    publish();
+  };
+
+  async function begin(agent: string, prompt: string): Promise<Checkout | null> {
+    const base = await deps.base();
+    if (!base) {
+      return null;
+    }
+
+    const id = deps.newId();
+    const checkout = await deps.worktrees.add(id, base);
+    table.set(id, { checkout, view: { id, chat: null, agent, prompt, status: RunStatus.Working, summary: '', plan: [], files: [], conflicts: [], note: null } });
+    publish();
+
+    return checkout;
+  }
+
+  function attach(id: string, chat: string) {
+    const row = table.get(id);
+    if (!row) {
+      return;
+    }
+
+    row.view.chat = chat;
+    chats.set(chat, id);
+    publish();
+  }
+
+  function began(chat: string) {
+    const row = rowOfChat(chat);
+    if (!row) {
+      return;
+    }
+
+    Object.assign(row.view, { status: RunStatus.Working, conflicts: [], note: null });
+    publish();
+  }
+
+  async function ended(chat: string, { summary, plan }: Ending) {
+    const row = rowOfChat(chat);
+    if (!row) {
+      return;
+    }
+
+    const delta = await deps.worktrees.delta(row.checkout).catch((error: Error) => error);
+    if (!table.has(row.view.id)) {
+      return;
+    }
+
+    Object.assign(row.view, delta instanceof Error ? { status: RunStatus.Failed, summary, plan, note: delta.message } : { status: RunStatus.Review, summary, plan, files: delta.map(fileOf), conflicts: [], note: null });
+    publish();
+  }
+
+  async function conflictsAmong(delta: Delta[]): Promise<{ clean: Delta[]; conflicts: string[] }> {
+    const clean: Delta[] = [];
+    const conflicts: string[] = [];
+    for (const change of delta) {
+      const now = await deps.working(change.path);
+      if (same(now, change.after)) {
+        continue;
+      }
+
+      same(now, change.before) ? clean.push(change) : conflicts.push(change.path);
+    }
+
+    return { clean, conflicts };
+  }
+
+  async function approve(id: string) {
+    const row = table.get(id);
+    if (!row || NOT_REVIEWABLE.includes(row.view.status)) {
+      return;
+    }
+
+    row.view.status = RunStatus.Applying;
+    publish();
+    const delta = await deps.worktrees.delta(row.checkout).catch((error: Error) => error);
+    if (delta instanceof Error) {
+      Object.assign(row.view, { status: RunStatus.Failed, note: delta.message });
+      publish();
+      return;
+    }
+
+    const found = await conflictsAmong(delta);
+    if (found.conflicts.length) {
+      Object.assign(row.view, { status: RunStatus.Conflict, conflicts: found.conflicts });
+      publish();
+      return;
+    }
+
+    const out = found.clean.length ? await deps.apply(found.clean, { agent: row.view.agent, summary: titleOf(row.view.prompt) }) : ({ ok: true } as const);
+    if (!out.ok) {
+      Object.assign(row.view, { status: RunStatus.Failed, note: out.reason });
+      publish();
+      return;
+    }
+
+    await drop(row);
+  }
+
+  async function reject(id: string) {
+    const row = table.get(id);
+    if (row && row.view.status !== RunStatus.Applying) {
+      await drop(row);
+    }
+  }
+
+  async function closeAll() {
+    await Promise.all([...table.values()].map(drop));
+    await sweep();
+  }
+
+  async function sweep() {
+    const known = new Set([...table.keys()]);
+    const stale = (await deps.worktrees.leftovers().catch(() => [])).filter((left) => !known.has(left.id));
+    await Promise.all(stale.map((left) => deps.worktrees.remove(left).catch(() => undefined)));
+  }
+
+  return { begin, attach, began, ended, approve, reject, closeAll, sweep, show: publish, dirOf: (chat: string) => rowOfChat(chat)?.checkout.dir ?? null, list: () => [...table.values()].map((row) => row.view) };
+}
+
+export type AgentRuns = ReturnType<typeof agentRuns>;

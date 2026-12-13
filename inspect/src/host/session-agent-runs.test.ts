@@ -1,0 +1,247 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
+import { memoryAccountStore } from './account';
+import { gitWorktrees } from './agent-runs/git-worktrees';
+import { RunStatus, type RunView } from './agent-runs/run-view';
+import type { AgentEnv } from './agents';
+import { AcpId } from './ai/acp-agents';
+import { openAcpAgent } from './ai/acp-session';
+import { AgentEventKind, type OpenAgent } from './ai/agent-session';
+import { gitRepo } from './git-session/git-cli';
+import { nodeGit } from './node-git';
+import { memoryOnboardingStore } from './onboarding';
+import type { Platform } from './platform';
+import { inspectSession } from './session';
+
+const FAKE = fileURLToPath(new URL('./ai/fake-acp-agent.mjs', import.meta.url));
+const IDENTITY = { GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t.dev', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@t.dev', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const ENV = { ...process.env, ...IDENTITY };
+const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' }).trim();
+const WAIT_MS = 8000;
+const PAGE = '<h1>Hi</h1>\n';
+const AGENT_TEXT = 'written by the agent\n';
+
+const eventually = async (check: () => boolean) => {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > WAIT_MS) {
+      throw new Error('timed out');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
+
+function setup({ git = true, leftover = false } = {}) {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'feega-session-runs-')));
+  const dir = join(parent, 'site');
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), '{}');
+  writeFileSync(join(dir, 'src/Page.svelte'), PAGE);
+  writeFileSync(join(dir, 'src/Other.svelte'), '<p>other</p>\n');
+  if (git) {
+    sh(dir, 'init', '-q', '-b', 'main');
+    sh(dir, 'add', '-A');
+    sh(dir, 'commit', '-q', '-m', 'first');
+  }
+  if (leftover) {
+    execFileSync('git', ['worktree', 'add', '-q', '-b', 'feega/agent-stale', join(parent, '.feega-worktrees/stale'), 'HEAD'], { cwd: dir, env: ENV });
+  }
+  const sent: ViewMessage[] = [];
+  const told: string[] = [];
+  let handle: (message: HostMessage) => unknown = () => undefined;
+  const env: AgentEnv = { path: ['/bin'], home: '/home/none', exists: (p) => p === '/bin/opencode', appName: '', extensions: [] };
+  const open: OpenAgent = (launch, deps) => openAcpAgent({ command: process.execPath, args: [FAKE] }, deps);
+  const platform = {
+    version: '1',
+    launcher: '/ext/dist/launcher',
+    send: (message: ViewMessage) => void sent.push(message),
+    receive: (h: typeof handle) => void (handle = h),
+    settings: () => ({}),
+    stored: () => undefined,
+    store: async () => undefined,
+    log: () => undefined,
+    confirm: async () => true,
+    notify: (text: string) => void told.push(text),
+    warn: async () => false,
+    account: memoryAccountStore(),
+    onboarding: memoryOnboardingStore(),
+    chatImagesDir: join(parent, 'images'),
+    git: (root: string) => nodeGit(root, ENV),
+    ...(git ? { sessionRepo: (root: string) => gitRepo(root, ENV), agentWorktrees: (root: string) => gitWorktrees(root, ENV) } : {}),
+    ai: { env: () => env, open, adapters: { ready: () => true, install: async () => undefined, launch: () => ({ command: '/node', args: [] }) } }
+  } as unknown as Platform;
+  const session = inspectSession(platform, dir);
+  const runs = (): RunView[] => sent.flatMap((m) => (m.kind === ToView.AgentRuns ? [m.runs] : [])).at(-1) ?? [];
+  const history = () => sent.flatMap((m) => (m.kind === ToView.History ? [m.changes] : [])).at(-1) ?? [];
+  const ask = (text: string, extra: Partial<Extract<HostMessage, { kind: ToHost.AiSend }>> = {}) => handle({ kind: ToHost.AiSend, text, context: null, images: [], run: AcpId.OpenCode, ...extra });
+  const reviewed = (count = 1) => eventually(() => runs().filter((r) => r.status === RunStatus.Review).length >= count);
+  const worktrees = () => (existsSync(join(parent, '.feega-worktrees')) ? readdirSync(join(parent, '.feega-worktrees')) : []);
+
+  return { parent, dir, sent, told, session, runs, history, ask, reviewed, worktrees, send: (m: HostMessage) => handle(m), read: (p: string) => readFileSync(join(dir, p), 'utf8'), exists: (p: string) => existsSync(join(dir, p)) };
+}
+
+describe('an agent run from the panel to the working tree', () => {
+  it('works in a worktree beside the project and leaves the working tree and branch alone until approved', async () => {
+    const t = setup();
+    const head = sh(t.dir, 'rev-parse', 'HEAD');
+
+    await t.ask('disk src/Page.svelte');
+    await t.reviewed();
+
+    expect(t.read('src/Page.svelte')).toBe(PAGE);
+    expect(sh(t.dir, 'status', '--porcelain')).toBe('');
+    expect(sh(t.dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(t.worktrees()).toHaveLength(1);
+    expect(sh(t.dir, 'branch', '--list', 'feega/agent-*')).toContain('feega/agent-');
+    const [run] = t.runs();
+    expect(run).toMatchObject({ agent: 'OpenCode', prompt: 'disk src/Page.svelte', status: RunStatus.Review });
+    expect(run.files).toMatchObject([{ path: 'src/Page.svelte', kind: 'modified', diff: { added: 1, removed: 1 } }]);
+    expect(t.history()).toEqual([]);
+    await t.session.stop();
+  });
+
+  it('branches from the session checkpoint, so the agent sees the Feega edits made before it', async () => {
+    const t = setup();
+    await t.send({ kind: ToHost.Edit, ask: { at: 'src/Page.svelte:1:1', prop: 'text', value: 'Hello', was: 'Hi' } as never });
+    const edited = t.read('src/Page.svelte');
+
+    await t.ask('read src/Page.svelte');
+    await eventually(() => t.sent.some((m) => m.kind === ToView.AiEvent && m.event.kind === AgentEventKind.Text && m.event.text === edited));
+
+    expect(edited).not.toBe(PAGE);
+    await t.session.stop();
+  });
+
+  it('approve lands the diff as one undoable edit marked by agent, then removes the worktree and branch', async () => {
+    const t = setup();
+    await t.ask('disk src/Page.svelte');
+    await t.reviewed();
+    const [run] = t.runs();
+
+    await t.send({ kind: ToHost.AgentRunApprove, id: run.id });
+    await eventually(() => t.runs().length === 0);
+
+    expect(t.read('src/Page.svelte')).toBe(AGENT_TEXT);
+    expect(t.history()).toMatchObject([{ prop: 'agent', value: 'OpenCode', agent: true, files: ['src/Page.svelte'] }]);
+    const [ref] = sh(t.dir, 'for-each-ref', '--format=%(refname)', 'refs/feega/sessions').split('\n');
+    expect(sh(t.dir, 'log', '-1', '--format=%B', ref)).toContain('Feega by agent: disk src/Page.svelte');
+    expect(sh(t.dir, 'log', '-1', '--format=%B', ref)).toContain('Co-authored-by: OpenCode (via Feega)');
+    expect(t.worktrees()).toEqual([]);
+    expect(sh(t.dir, 'branch', '--list', 'feega/agent-*')).toBe('');
+
+    await t.send({ kind: ToHost.Undo });
+    expect(t.read('src/Page.svelte')).toBe(PAGE);
+    await t.session.stop();
+  });
+
+  it('reject deletes the worktree and branch and the files stay as they were', async () => {
+    const t = setup();
+    await t.ask('disk src/Page.svelte');
+    await t.reviewed();
+
+    await t.send({ kind: ToHost.AgentRunReject, id: t.runs()[0].id });
+    await eventually(() => t.runs().length === 0);
+
+    expect(t.read('src/Page.svelte')).toBe(PAGE);
+    expect(t.worktrees()).toEqual([]);
+    expect(sh(t.dir, 'branch', '--list', 'feega/agent-*')).toBe('');
+    expect(t.history()).toEqual([]);
+    await t.session.stop();
+  });
+
+  it('shows a conflict instead of overwriting a file the user changed meanwhile', async () => {
+    const t = setup();
+    await t.ask('disk src/Page.svelte');
+    await t.reviewed();
+    writeFileSync(join(t.dir, 'src/Page.svelte'), '<h1>User edit</h1>\n');
+
+    await t.send({ kind: ToHost.AgentRunApprove, id: t.runs()[0].id });
+
+    expect(t.runs()[0]).toMatchObject({ status: RunStatus.Conflict, conflicts: ['src/Page.svelte'] });
+    expect(t.read('src/Page.svelte')).toBe('<h1>User edit</h1>\n');
+    expect(t.history()).toEqual([]);
+    await t.session.stop();
+  });
+
+  it('keeps parallel runs apart and approves one without the other', async () => {
+    const t = setup();
+    await t.ask('disk src/Page.svelte');
+    await t.ask('disk src/Other.svelte');
+    await t.reviewed(2);
+
+    expect(t.worktrees()).toHaveLength(2);
+    const first = t.runs().find((r) => r.files[0].path === 'src/Page.svelte')!;
+    await t.send({ kind: ToHost.AgentRunApprove, id: first.id });
+    await eventually(() => t.runs().length === 1);
+
+    expect(t.read('src/Page.svelte')).toBe(AGENT_TEXT);
+    expect(t.read('src/Other.svelte')).toBe('<p>other</p>\n');
+    expect(t.worktrees()).toHaveLength(1);
+    await t.session.stop();
+    expect(t.worktrees()).toEqual([]);
+  });
+
+  it('asks again in the same worktree and reviews the combined result', async () => {
+    const t = setup();
+    await t.ask('disk src/Page.svelte');
+    await t.reviewed();
+    const [run] = t.runs();
+
+    await t.send({ kind: ToHost.AiSend, text: 'disk src/Other.svelte', context: null, images: [], chat: run.chat! });
+    await eventually(() => t.runs()[0]?.files.length === 2);
+
+    expect(t.runs()[0].files.map((f) => f.path)).toEqual(['src/Other.svelte', 'src/Page.svelte']);
+    expect(t.worktrees()).toHaveLength(1);
+    await t.session.stop();
+  });
+
+  it('points the agent MCP server at the worktree, and an ordinary chat at the project', async () => {
+    const t = setup();
+    await t.ask('mcp');
+    await t.reviewed();
+    const text = (t.sent.flatMap((m) => (m.kind === ToView.AiEvent && m.event.kind === AgentEventKind.Text ? [m.event.text] : [])).at(-1) ?? '[]');
+    const project = (JSON.parse(text) as { env: { name: string; value: string }[] }[])[0].env.find((e) => e.name === 'FEEGA_PROJECT')!.value;
+
+    expect(project.startsWith(t.dir)).toBe(false);
+    expect(dirname(dirname(project))).toBe(t.parent);
+    await t.session.stop();
+  });
+
+  it('falls back to the ordinary chat and says so when the folder is not a git repository', async () => {
+    const t = setup({ git: false });
+    await t.send({ kind: ToHost.AiStart, agent: AcpId.OpenCode });
+
+    await t.ask('disk src/Page.svelte');
+    await eventually(() => t.history().length === 1);
+
+    expect(t.read('src/Page.svelte')).toBe(AGENT_TEXT);
+    expect(t.told.some((text) => text.includes('not a git repository'))).toBe(true);
+    expect(t.runs()).toEqual([]);
+    await t.session.stop();
+  });
+
+  it('rejecting a run that is still working stops its agent and removes the worktree', async () => {
+    const t = setup();
+    await t.ask('park');
+    await eventually(() => t.runs().length === 1 && t.sent.some((m) => m.kind === ToView.AiEvent && m.event.kind === AgentEventKind.Text && m.event.text === 'parked'));
+
+    await t.send({ kind: ToHost.AgentRunReject, id: t.runs()[0].id });
+    await eventually(() => t.runs().length === 0 && t.worktrees().length === 0);
+
+    expect(sh(t.dir, 'branch', '--list', 'feega/agent-*')).toBe('');
+    await t.session.stop();
+  });
+
+  it('removes worktrees a crashed session left behind when it opens', async () => {
+    const t = setup({ leftover: true });
+
+    await eventually(() => t.worktrees().length === 0 && sh(t.dir, 'branch', '--list', 'feega/agent-*') === '');
+
+    await t.session.stop();
+  });
+});

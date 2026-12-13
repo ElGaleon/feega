@@ -249,6 +249,8 @@
   import { layerState, passThrough, type LayerFlag, type SavedLayers } from './layer-state';
   import { ClassFamily } from '@feega/live-edit/live-fields';
   import Breadcrumb from './Breadcrumb.svelte';
+  import AskAgentPill from './AskAgentPill.svelte';
+  import { pillPlace } from './pill-place';
   import { SettingKey, type ReportFacts, type Settings } from '../settings';
   import { Group, ROWS, type Hint, type Row } from './controls';
   import { hintBoxes } from './hint-boxes';
@@ -265,7 +267,7 @@
   import PageAddress from './PageAddress.svelte';
   import { pageBarOf } from './params-bar';
   import { LIBRARY_DRAG_TYPE } from './library';
-  import { agentContexts, commentContext, commentPrompt, type AgentView } from './agent-context';
+  import { agentContexts, askAgentContext, commentContext, commentPrompt, type AgentView } from './agent-context';
   import CommentsList from './CommentsList.svelte';
   import AiPanel from './AiPanel.svelte';
   import FlowsSidebar from './FlowsSidebar.svelte';
@@ -294,7 +296,7 @@
   import { BRIDGE_GRACE_MS, PREVIEW_STALL_MS, emptyText, loadedPage, Preview, previewOf, serverAfterLoad, stallCause } from './preview-load';
   import { MATCHED_NOTICE, clickMiss, noticeOf } from '../source-missing';
   import { answerAsk, fileAsker } from './agent-ask';
-  import { ai, aiHeard, aiSaid } from './ai-state.svelte';
+  import { ai, aiHeard, aiRun, aiSaid } from './ai-state.svelte';
   import { dictationHeard } from './dictation.svelte';
   import { rosterHeard } from './roster.svelte';
   import { branchHeard } from './branch-state.svelte';
@@ -338,6 +340,7 @@
   import { contextMenuItems, parseItemId, pluginDrop, popoverOf } from './plugin-menus';
   import PluginPopover from './PluginPopover.svelte';
 
+  const ASK_SHOT_NAME = 'element.png';
   const HTML_TYPE = 'text/html';
   const FIGMA_MARK = '(figma)';
   const SETTLE_MS = 1200;
@@ -1617,6 +1620,27 @@
   }
   let landing = $state<FlowsFocus | null>(null);
 
+  const pillAt = $derived(
+    picked && !lostSlots[Slot.Selected] && !editing && !drag?.active && !dragging && !(viewing === View.Focus && showGrid) && !hides(Part.Agent)
+      ? pillPlace({ x: picked.rect.x * fit.scale, y: picked.rect.y * fit.scale, width: picked.rect.width * fit.scale, height: picked.rect.height * fit.scale }, { w: fit.width * fit.scale, h: fit.height * fit.scale })
+      : null
+  );
+
+  function askAgentToFix(prompt: string) {
+    openAgents();
+    aiRun(prompt);
+  }
+
+  async function askAgentAboutSelection() {
+    if (!picked) {
+      return;
+    }
+    const text = several ? await agentText() : askAgentContext(picked, agentView());
+    const shot = await shoot(true);
+    aiRun('', shot ? [{ name: ASK_SHOT_NAME, data: shot }] : [], text);
+    openAgents();
+  }
+
   function askAiAbout(prompt: string) {
     openAgents();
     aiDraft(prompt);
@@ -1684,22 +1708,22 @@
 
   function askAboutProblem(problem: Problem) {
     if (problem.origin === ProblemOrigin.Persona && problem.note) {
-      askAiAbout(fixNotePrompt(problem.note, fileOfRoute(problem.note.route)));
+      askAgentToFix(fixNotePrompt(problem.note, fileOfRoute(problem.note.route)));
       return;
     }
     if (problem.origin === ProblemOrigin.Copy && problem.copy) {
-      askAiAbout(copyFixPrompt(problem.copy, shownRoute));
+      askAgentToFix(copyFixPrompt(problem.copy, shownRoute));
       return;
     }
     if (problem.origin === ProblemOrigin.Drift) {
-      askAiAbout(driftFixPrompt(problem, shownRoute, hubPage?.file ?? null));
+      askAgentToFix(driftFixPrompt(problem, shownRoute, hubPage?.file ?? null));
       return;
     }
     if (problem.origin === ProblemOrigin.Design) {
-      askAiAbout(designFixPrompt(problem, shownRoute, hubPage?.file ?? null));
+      askAgentToFix(designFixPrompt(problem, shownRoute, hubPage?.file ?? null));
       return;
     }
-    problem.issue && askAiAbout(fixPrompt(hubProblems ?? { route: shownRoute, path: shownRoute, issues: [problem.issue], count: 1, worst: problem.issue.severity, checked: true, changed: false }, hubPage?.file ?? null, problem.issue));
+    problem.issue && askAgentToFix(fixPrompt(hubProblems ?? { route: shownRoute, path: shownRoute, issues: [problem.issue], count: 1, worst: problem.issue.severity, checked: true, changed: false }, hubPage?.file ?? null, problem.issue));
   }
 
   async function matchesOf(selector: string): Promise<Candidate[]> {
@@ -2228,6 +2252,7 @@
     [ToView.AiChat]: aiHeard,
     [ToView.AiImagePicked]: aiHeard,
     [ToView.AiImageData]: aiHeard,
+    [ToView.AgentRuns]: aiHeard,
     [ToView.SwarmAct]: (m) => swarmLink.pilot.deliver(m.persona, m.action),
     [ToView.Personas]: (m) => personasShared.listed(m.personas, m.unreadable),
     [ToView.Reviews]: (m) => personasShared.noted(m.notes),
@@ -3700,6 +3725,7 @@
           <ProblemBadges area={stageEl} viewKey={`${route}|${zoomNow}`} pins={problemList} rects={problemTrack.rects} scale={fit.scale} onact={act} onselect={(pin) => ((wantIssues = true), select(pin.source))} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
           <ReviewPins pins={reviewPins} rects={reviewTrack.rects} notes={personasShared.notes} folk={personaFolk} scale={fit.scale} onfix={(note) => askAiAbout(fixNotePrompt(note, fileOfRoute(note.route)))} onreview={(note) => askAiAbout(reviewPrompt(note.route, note.persona, note.device ?? 'desktop', personasShared.notes))} onresolve={(note) => personasShared.update(note.id, { status: ReviewStatus.Resolved })} />
           {#if picked && !lostSlots[Slot.Selected]}<div class="outline picked" style={box(picked)}><div class="tags">{#if !(viewing === View.Focus && showGrid)}<span class="label"><Breadcrumb pick={picked} onselect={select} compact state={elementState} /></span>{/if}{#if translation}<TranslationBadge name={translation.key} onopen={openTranslations} />{/if}</div></div>{/if}
+          {#if pillAt}<div class="ask-pill" style="left:{pillAt.left}px;top:{pillAt.top}px"><AskAgentPill onask={askAgentAboutSelection} /></div>{/if}
           {#each pins as pin (pin.id)}
             {@const rect = pinRects[pin.id]}
             {#if rect}
@@ -3885,7 +3911,7 @@
           <div class="what" data-testid="selection">
             <Breadcrumb pick={picked} onselect={select} state={elementState} />
             <ImpactLabel {impact} instances={picked.instances} detachable={!classInfo && detachState(picked).show} detachReason={detachState(picked).reason} ondetach={detach} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
-            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
+            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="ask-agent" title="Ask your agent to change this element. Its work waits for your approval." onclick={askAgentAboutSelection}>Ask agent</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
             {#if authored(picked.classes)}<code class="classes">{authored(picked.classes)}</code>{/if}
           </div>
           <BreakpointBar badge={reachBadge} theme={themeBadge(themeName)} items={reachItems(breakpoints)} choice={reach} onchoose={(id) => (reach = id)} />
@@ -4598,6 +4624,11 @@
 
   .hint.margin {
     background: rgb(255 159 10 / 0.35);
+  }
+
+  .ask-pill {
+    position: absolute;
+    z-index: 5;
   }
 
   .tags {

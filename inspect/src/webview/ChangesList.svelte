@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ChangeRow, Source } from '../messages';
-  import { DiffLineKind, ReviewState, VerdictKind } from '../messages';
+  import { ReviewState, VerdictKind } from '../messages';
   import { diffStat, type FileDiff } from '../host/change-diff';
   import Code from '@lucide/svelte/icons/code';
   import FileText from '@lucide/svelte/icons/file-text';
@@ -9,6 +9,7 @@
   import { ACTION_LABEL, ChangeAction, rolesOf } from './change-actions';
   import { WordKind, wordDiff } from '../host/visual/word-diff';
   import BlastBadge from './BlastBadge.svelte';
+  import DiffView from './DiffView.svelte';
   import GitCommit from './GitCommit.svelte';
   import { git } from './git-state.svelte';
   import { visual } from './visual-state.svelte';
@@ -80,7 +81,6 @@
   const ACTION_ICON = { [ChangeAction.Review]: Sparkles, [ChangeAction.Open]: FileText, [ChangeAction.Diff]: Code, [ChangeAction.Revert]: Undo2 };
   const srcOf = (png: string) => `data:image/png;base64,${png}`;
   const WORD_TAG = { [WordKind.Same]: 'span', [WordKind.Removed]: 'del', [WordKind.Added]: 'ins' } as const;
-  const MARK = { [DiffLineKind.Context]: ' ', [DiffLineKind.Added]: '+', [DiffLineKind.Removed]: '−' };
   let seen: ChangeRow[] | null = null;
 
   $effect(() => {
@@ -137,6 +137,7 @@
           {/if}
         </button>
         <div class="review">
+          {#if change.agent}<span class="agent-badge" data-testid="agent-badge">by agent</span>{/if}
           <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''}</span>
           {#each change.diffs ?? [] as file (file.path)}
             <button type="button" class="stat" data-testid="change-stat" aria-expanded={expanded === change.id} title={file.path} onclick={() => toggle(change.id)}>{countsOf(file)}</button>
@@ -146,12 +147,7 @@
           {#if change.blast}<BlastBadge blast={change.blast} {onopen} />{/if}
         </div>
         {#if expanded === change.id}
-          <div class="diffs" data-testid="change-diff">
-            {#each change.diffs ?? [] as file (file.path)}
-              <div class="path">{file.path}</div>
-              <pre class="diff">{#each file.hunks as hunk, h (h)}{#if h > 0}<span class="gap">⋯</span>{/if}{#each hunk.lines as line, i (i)}<span class="line {line.kind}"><span class="no">{line.now ?? line.old}</span>{MARK[line.kind]} {line.text}</span>{/each}{/each}{#if file.truncated}<span class="gap">… more lines in the file</span>{/if}</pre>
-            {/each}
-          </div>
+          <DiffView diffs={change.diffs ?? []} />
         {/if}
         {#if showing === change.id}
           {@const pair = visual.shots[change.id]}
@@ -350,6 +346,13 @@
     font-size: var(--ui-text-xs);
   }
 
+  .agent-badge {
+    padding: 0 5px;
+    border-radius: var(--ui-radius-md);
+    background: color-mix(in srgb, var(--ui-accent) 18%, transparent);
+    color: var(--ui-accent);
+  }
+
   .summary {
     width: 100%;
     color: var(--ui-text);
@@ -386,55 +389,6 @@
   .visual-toggle[aria-expanded='true'] {
     background: color-mix(in srgb, var(--ui-text) 16%, transparent);
     color: var(--ui-text);
-  }
-
-  .path {
-    color: var(--ui-text-3);
-    font-size: var(--ui-text-xs);
-  }
-
-  .diff {
-    margin: 2px 0 0;
-    overflow-x: auto;
-    border-radius: var(--ui-radius-md);
-    background: var(--ui-input);
-    font-family: var(--ui-mono, monospace);
-    font-size: var(--ui-text-xs);
-    line-height: 1.5;
-  }
-
-  .line {
-    display: block;
-    padding: 0 6px;
-    white-space: pre;
-  }
-
-  .line.added {
-    background: color-mix(in srgb, var(--ui-success, #2a9d4a) 18%, transparent);
-    color: var(--ui-success, #2a9d4a);
-  }
-
-  .line.removed {
-    background: color-mix(in srgb, var(--ui-danger, #d33) 18%, transparent);
-    color: var(--ui-danger, #d33);
-  }
-
-  .line.context {
-    color: var(--ui-text-2);
-  }
-
-  .no {
-    display: inline-block;
-    min-width: 3ch;
-    margin-right: 6px;
-    color: var(--ui-text-3);
-    text-align: right;
-  }
-
-  .gap {
-    display: block;
-    padding: 0 6px;
-    color: var(--ui-text-3);
   }
 
   .visual {

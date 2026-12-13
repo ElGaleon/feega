@@ -55,6 +55,8 @@ import { buildCatalog } from '../../packages/library/src/catalog.ts';
 import type { AddPlace } from '@feega/live-edit/add-node';
 import type { AcpId } from '../src/host/ai/acp-agents.ts';
 import { randomUUID } from 'node:crypto';
+import { agentRuns } from '../src/host/agent-runs/runs.ts';
+import { gitWorktrees } from '../src/host/agent-runs/git-worktrees.ts';
 import { startBridge } from '../src/host/local-bridge/server.ts';
 import { mailbox } from '../src/swarm/mailbox.ts';
 import { signIn, type Choice } from '../src/host/chrome-session/sign-in.ts';
@@ -99,7 +101,7 @@ export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foregrou
 
 export type AiOverride = { env: () => AgentEnv; open: OpenAgent };
 
-export type PanelOptions = { session?: boolean; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
+export type PanelOptions = { session?: boolean; runs?: boolean; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
 
 const CLIENT = { userId: 'client-1', name: 'Cleo Rossi', role: 'client' as const };
 const WEB = 'https://www.feega.app';
@@ -165,7 +167,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   let rows: ChangeRow[] = [];
   const usages = usageIndex(appRoot);
   const history = async () => {
-    rows = edits.history().map((c) => ({ ...c, ...reviewOf(c, edits.changesOf(c.id)), ...(blasts.has(c.id) ? { blast: blasts.get(c.id) } : {}), ...(shots.has(c.id) ? { shots: true } : {}), ...(texts.has(c.id) ? { text: texts.get(c.id) } : {}), ...(reviewing.of(c.id) ? { review: reviewing.of(c.id) } : {}) })) as ChangeRow[];
+    rows = edits.history().map((c) => ({ ...c, agent: c.prop === 'agent', ...reviewOf(c, edits.changesOf(c.id)), ...(blasts.has(c.id) ? { blast: blasts.get(c.id) } : {}), ...(shots.has(c.id) ? { shots: true } : {}), ...(texts.has(c.id) ? { text: texts.get(c.id) } : {}), ...(reviewing.of(c.id) ? { review: reviewing.of(c.id) } : {}) })) as ChangeRow[];
     await reply({ kind: ToView.History, changes: rows, canUndo: edits.canUndo(), canRedo: edits.canRedo() });
     const view = await book?.view();
     view && (await reply({ kind: ToView.Session, view }));
@@ -190,9 +192,24 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   let aiPolicy = Policy.Ask;
   let aiStored: ChatRecord[] = [];
   const installedAdapters = new Set<string>();
+  const runs = options.runs
+    ? agentRuns({
+        worktrees: gitWorktrees(appRoot),
+        base: async () => (await book?.tip()) ?? null,
+        working: (path) => readFile(join(appRoot, path)).catch(() => null),
+        apply: async (changes, by) => {
+          const out = await edits.agentApply(changes, by.agent, by.summary);
+          await history();
+          return out.ok ? { ok: true } : { ok: false, reason: out.reason };
+        },
+        post: (list) => void reply({ kind: ToView.AgentRuns, runs: list }),
+        newId: () => randomUUID().slice(0, 8)
+      })
+    : undefined;
   const ai = aiOverride
     ? aiChat({
         ...aiOverride,
+        runs,
         root: () => appRoot,
         mcp: () => [],
         images: imageStore({ dir: process.env.CHAT_IMAGES_DIR ?? join(tmpdir(), 'feega-harness-images'), maxBytes: IMAGE_CAP_BYTES }),
@@ -405,8 +422,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await ai?.switchAgent(switching.agent, switching.chat);
     }
     if (m.kind === ToHost.AiSend) {
-      const sending = m as unknown as { context: string | null; images: Picture[] };
-      void ai?.send(m.text!, sending.context, sending.images);
+      const sending = m as unknown as { context: string | null; images: Picture[]; run?: AcpId; chat?: string };
+      void (sending.run && !sending.chat ? ai?.sendRun(sending.run, m.text!, sending.context, sending.images) : ai?.send(m.text!, sending.context, sending.images, sending.chat));
+    }
+    if (m.kind === ToHost.AgentRunApprove) {
+      await runs?.approve(m.id as string);
+    }
+    if (m.kind === ToHost.AgentRunReject) {
+      await runs?.reject(m.id as string);
     }
     if (m.kind === ToHost.AiImageGet) {
       await ai?.image((m as unknown as { image: ImageRef }).image);
@@ -638,6 +661,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
 
   const close = async () => {
     closed = true;
+    await runs?.closeAll();
     externals.stop();
     front.stop();
     variantsWatching.dispose();
@@ -650,7 +674,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     audience = Audience.Client;
   };
 
-  return { notes, book, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge };
+  return { notes, book, runs, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge };
 }
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
