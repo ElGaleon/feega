@@ -166,7 +166,7 @@ describe('the change review', () => {
 
     const row = document.querySelector('.row')!;
     expect(row.querySelector('[data-testid="change-summary"]')!.textContent).toBe('padding 12px → 16px');
-    expect(row.querySelector('[data-testid="change-stat"]')!.textContent).toBe('Button.svelte +1 −1');
+    expect(row.querySelector('[data-testid="change-stat"]')!.textContent).toBe('+1 −1');
   });
 
   it('expands to the exact old and new lines, colour-coded', () => {

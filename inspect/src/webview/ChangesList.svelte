@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChangeRow, Source } from '../messages';
   import { DiffLineKind, ReviewState, VerdictKind } from '../messages';
-  import { diffStat } from '../host/change-diff';
+  import { diffStat, type FileDiff } from '../host/change-diff';
   import Code from '@lucide/svelte/icons/code';
   import FileText from '@lucide/svelte/icons/file-text';
   import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -21,6 +21,7 @@
     return m ? { file: m[1], line: Number(m[2]), col: Number(m[3]) } : null;
   };
   const timeOf = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const countsOf = (file: FileDiff) => diffStat(file).split(' ').slice(-2).join(' ');
   const shortAt = (at: string) => at.split('/').pop() ?? at;
 
   const ALL = -1;
@@ -128,20 +129,22 @@
       {@const roles = rolesOf({ reviewed: change.review !== undefined })}
       <div class="row">
         <button type="button" class="what" onclick={() => source && onselect(source)}>
-          <strong>{change.prop}</strong>
-          <span class="value">{change.value}</span>
-          {#if change.summary}<span class="summary" data-testid="change-summary">{change.summary}</span>{/if}
-          <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''} · {timeOf(change.time)}{change.by ? ` · by ${change.by}` : ''}</span>
+          {#if change.summary}
+            <span class="summary" data-testid="change-summary">{change.summary}</span>
+          {:else}
+            <strong>{change.prop}</strong>
+            <span class="value">{change.value}</span>
+          {/if}
         </button>
-        {#if change.diffs?.length || change.blast || change.shots}
-          <div class="review">
-            {#each change.diffs ?? [] as file (file.path)}
-              <button type="button" class="stat" data-testid="change-stat" aria-expanded={expanded === change.id} title={file.path} onclick={() => toggle(change.id)}>{diffStat(file)}</button>
-            {/each}
-            {#if change.diffs?.length || change.shots}<button type="button" class="stat visual-toggle" data-testid="change-visual" aria-expanded={showing === change.id} onclick={() => toggleVisual(change)}>Visual</button>{/if}
-            {#if change.blast}<BlastBadge blast={change.blast} {onopen} />{/if}
-          </div>
-        {/if}
+        <div class="review">
+          <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''}</span>
+          {#each change.diffs ?? [] as file (file.path)}
+            <button type="button" class="stat" data-testid="change-stat" aria-expanded={expanded === change.id} title={file.path} onclick={() => toggle(change.id)}>{countsOf(file)}</button>
+          {/each}
+          <span class="meta">{timeOf(change.time)}{change.by ? ` · by ${change.by}` : ''}</span>
+          {#if change.diffs?.length || change.shots}<button type="button" class="stat visual-toggle" data-testid="change-visual" aria-expanded={showing === change.id} onclick={() => toggleVisual(change)}>Visual</button>{/if}
+          {#if change.blast}<BlastBadge blast={change.blast} {onopen} />{/if}
+        </div>
         {#if expanded === change.id}
           <div class="diffs" data-testid="change-diff">
             {#each change.diffs ?? [] as file (file.path)}
@@ -165,7 +168,7 @@
                 {#each [['before', pair.before], ['after', pair.after]] as [side, png], i (side)}
                   {#if i === 1}<span class="arrow" data-testid="visual-arrow" aria-hidden="true">→</span>{/if}
                   <figure class="card" data-testid="visual-{side}">
-                    <span class="chip">{side === 'before' ? 'Before' : 'After'}</span>
+                    <figcaption class="head"><span class="chip">{side === 'before' ? 'Before' : 'After'}</span></figcaption>
                     {#if png && !broken[`${change.id}-${side}`]}
                       <img src={srcOf(png)} alt="{side} the edit" style={sizeStyle(change.id, side, pairRoom(change.id))} onload={(e) => measured(change.id, side, e.currentTarget)} onerror={() => (broken[`${change.id}-${side}`] = true)} />
                     {:else}
@@ -201,7 +204,7 @@
             {:else if review.verdict.kind === VerdictKind.Good}
               ✓ Looks good
             {:else if review.verdict.kind === VerdictKind.Issue}
-              <span class="reason">⚠ {review.verdict.reason}</span>
+              <span class="reason" title={review.verdict.reason}>⚠ {review.verdict.reason}</span>
               {#if review.verdict.suggestion}<button type="button" class="act ghost" data-testid="review-apply" onclick={() => onfix(change.id)}>Apply suggestion</button>{/if}
             {:else}
               ? Could not read the review
@@ -343,21 +346,20 @@
   }
 
   .meta {
-    width: 100%;
     color: var(--ui-text-3);
     font-size: var(--ui-text-xs);
   }
 
   .summary {
     width: 100%;
-    color: var(--ui-text-2);
+    color: var(--ui-text);
   }
 
   .review {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 12px;
+    gap: 4px 8px;
     font-size: var(--ui-text-xs);
   }
 
@@ -492,14 +494,13 @@
   }
 
   .card {
-    position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     min-width: 0;
     margin: 0;
-    padding: 24px 8px 8px;
+    padding: 0 8px 8px;
     border: 1px solid var(--ui-divider);
     border-radius: 8px;
     background: #f4f4f5;
@@ -510,10 +511,13 @@
     max-width: none;
   }
 
+  .card .head {
+    align-self: stretch;
+    padding: 6px 0;
+  }
+
   .card .chip {
-    position: absolute;
-    top: 6px;
-    left: 6px;
+    display: inline-block;
     padding: 1px 6px;
     border-radius: var(--ui-radius-full);
     background: rgba(0, 0, 0, 0.07);
@@ -544,6 +548,7 @@
 
   .acts {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     margin-top: 10px;
@@ -604,8 +609,14 @@
     margin-left: auto;
   }
 
-  @container (max-width: 330px) {
-    .lbl {
+  @container (max-width: 340px) {
+    .act.tertiary .lbl {
+      display: none;
+    }
+  }
+
+  @container (max-width: 300px) {
+    .act:not(.primary) .lbl {
       display: none;
     }
   }
@@ -637,10 +648,14 @@
   .reason {
     flex: 1 1 0;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .verdict .act {
     flex: none;
+    white-space: nowrap;
     height: 22px;
     font-size: 11px;
   }
