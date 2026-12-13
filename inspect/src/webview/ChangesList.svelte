@@ -2,6 +2,11 @@
   import type { ChangeRow, Source } from '../messages';
   import { DiffLineKind, ReviewState, VerdictKind } from '../messages';
   import { diffStat } from '../host/change-diff';
+  import Code from '@lucide/svelte/icons/code';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
+  import { ACTION_LABEL, ChangeAction, rolesOf } from './change-actions';
   import { WordKind, wordDiff } from '../host/visual/word-diff';
   import BlastBadge from './BlastBadge.svelte';
   import GitCommit from './GitCommit.svelte';
@@ -32,8 +37,12 @@
   let paneWidth = $state(0);
   let dims = $state<Record<string, [number, number]>>({});
   const GAP_PX = 8;
-  const stackedAt = (id: number) => paneWidth > 0 && frameOf(id).w * 2 + GAP_PX > paneWidth;
-  const pairRoom = (id: number) => (stackedAt(id) ? paneWidth : (paneWidth - GAP_PX) / 2);
+  const CARD_PAD_PX = 16;
+  const ARROW_PX = 12;
+  const MAX_SHOT_H_PX = 120;
+  const ICON_PX = 13;
+  const stackedAt = (id: number) => paneWidth > 0 && 2 * (frameOf(id).w + CARD_PAD_PX) + 2 * GAP_PX + ARROW_PX > paneWidth;
+  const pairRoom = (id: number) => (stackedAt(id) ? paneWidth - CARD_PAD_PX : (paneWidth - 2 * GAP_PX - ARROW_PX) / 2 - CARD_PAD_PX);
   const asked = new Map<number, boolean>();
 
   function toggleVisual(change: ChangeRow) {
@@ -58,8 +67,8 @@
     return { w: Math.max(0, ...sides.map((d) => d[0])), h: Math.max(0, ...sides.map((d) => d[1])) };
   };
   const scaleOf = (id: number, room: number) => {
-    const { w } = frameOf(id);
-    return w > 0 && room > 0 ? Math.min(1, room / w) : 1;
+    const { w, h } = frameOf(id);
+    return w > 0 && room > 0 ? Math.min(1, room / w, MAX_SHOT_H_PX / h) : 1;
   };
   const sizeStyle = (id: number, side: string, room: number) => {
     const d = dims[`${id}-${side}`];
@@ -67,6 +76,7 @@
     return d ? `width:${Math.round(d[0] * k)}px;height:${Math.round(d[1] * k)}px` : '';
   };
   const measured = (id: number, side: string, image: HTMLImageElement) => (dims[`${id}-${side}`] = [image.naturalWidth, image.naturalHeight]);
+  const ACTION_ICON = { [ChangeAction.Review]: Sparkles, [ChangeAction.Open]: FileText, [ChangeAction.Diff]: Code, [ChangeAction.Revert]: Undo2 };
   const srcOf = (png: string) => `data:image/png;base64,${png}`;
   const WORD_TAG = { [WordKind.Same]: 'span', [WordKind.Removed]: 'del', [WordKind.Added]: 'ins' } as const;
   const MARK = { [DiffLineKind.Context]: ' ', [DiffLineKind.Added]: '+', [DiffLineKind.Removed]: '−' };
@@ -115,6 +125,7 @@
     {#if !changes.length}<p class="empty">No edits yet in this workspace.</p>{:else}<h4 class="list-title" data-testid="changes-title">{git.view?.feega.length ? 'Included in this commit' : 'Edits'}</h4>{/if}
     {#each changes as change (change.id)}
       {@const source = sourceOf(change.at)}
+      {@const roles = rolesOf({ reviewed: change.review !== undefined })}
       <div class="row">
         <button type="button" class="what" onclick={() => source && onselect(source)}>
           <strong>{change.prop}</strong>
@@ -143,7 +154,7 @@
           {@const pair = visual.shots[change.id]}
           <div class="visual" data-testid="change-visual-panel" bind:clientWidth={paneWidth}>
             {#if change.text}
-              <p class="words" data-testid="word-diff">{#each wordDiff(change.text.was, change.text.now) as part, i (i)}{#if i > 0}{' '}{/if}<svelte:element this={WORD_TAG[part.kind]} class="word {part.kind}">{part.text}</svelte:element>{/each}</p>
+              <p class="words block" data-testid="word-diff">{#each wordDiff(change.text.was, change.text.now) as part, i (i)}{#if i > 0}{' '}{/if}<svelte:element this={WORD_TAG[part.kind]} class="word {part.kind}">{part.text}</svelte:element>{/each}</p>
             {/if}
             {#if pair === undefined}
               <p class="nopreview">Loading…</p>
@@ -151,9 +162,10 @@
               <p class="nopreview" data-testid="no-preview">{NO_PREVIEW}</p>
             {:else}
               <div class="pair" class:stacked={stackedAt(change.id)}>
-                {#each [['before', pair.before], ['after', pair.after]] as [side, png] (side)}
-                  <figure class="shot" data-testid="visual-{side}">
-                    <figcaption>{side === 'before' ? 'Before' : 'After'}</figcaption>
+                {#each [['before', pair.before], ['after', pair.after]] as [side, png], i (side)}
+                  {#if i === 1}<span class="arrow" data-testid="visual-arrow" aria-hidden="true">→</span>{/if}
+                  <figure class="card" data-testid="visual-{side}">
+                    <span class="chip">{side === 'before' ? 'Before' : 'After'}</span>
                     {#if png && !broken[`${change.id}-${side}`]}
                       <img src={srcOf(png)} alt="{side} the edit" style={sizeStyle(change.id, side, pairRoom(change.id))} onload={(e) => measured(change.id, side, e.currentTarget)} onerror={() => (broken[`${change.id}-${side}`] = true)} />
                     {:else}
@@ -165,21 +177,23 @@
             {/if}
           </div>
         {/if}
-        <div class="actions">
-          {#if source}<button type="button" class="link" onclick={() => onopen(source)}>Open</button>{/if}
-          <button type="button" class="link" onclick={() => ondiff(change.id)}>Open diff</button>
+        <div class="acts" data-testid="change-actions">
+          <button type="button" class="act primary" data-role="primary" data-testid="change-review" title={roles.primaryLabel} aria-label={roles.primaryLabel} disabled={change.review?.state === ReviewState.Running} onclick={() => onreview(change.id)}><Sparkles size={ICON_PX} /><span class="lbl">{roles.primaryLabel}</span></button>
+          {#if source}<button type="button" class="act secondary" data-role="secondary" data-testid="change-open" title="Open the source" aria-label="Open the source" onclick={() => onopen(source)}><FileText size={ICON_PX} /><span class="lbl">{ACTION_LABEL[ChangeAction.Open]}</span></button>{/if}
+          <button type="button" class="act secondary" data-role="secondary" data-testid="change-diff-btn" title="Open the diff in the editor" aria-label="Open the diff in the editor" onclick={() => ondiff(change.id)}><Code size={ICON_PX} /><span class="lbl">{ACTION_LABEL[ChangeAction.Diff]}</span></button>
           {#if confirming === change.id}
-            <span class="ask">Revert this edit?</span>
-            <button type="button" class="link danger" data-testid="revert-one-yes" onclick={() => revert(change.id)}>Revert</button>
-            <button type="button" class="link" data-testid="revert-one-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
+            <span class="tertiary-group">
+              <span class="ask">Revert this edit?</span>
+              <button type="button" class="act danger" data-testid="revert-one-yes" onclick={() => revert(change.id)}>Revert</button>
+              <button type="button" class="act secondary" data-testid="revert-one-cancel" use:focusOnMount onclick={() => (confirming = null)}>Cancel</button>
+            </span>
           {:else}
-            <button type="button" class="link" data-testid="change-review" disabled={change.review?.state === ReviewState.Running} onclick={() => onreview(change.id)}>{change.review ? 'Review again' : 'Ask agent to review'}</button>
-            <button type="button" class="link" data-testid="revert-one" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => (confirming = change.id)}>{#if reverting === change.id}{@render spinner()}Reverting…{:else}Revert{/if}</button>
+            <button type="button" class="act tertiary" data-role="tertiary" data-testid="revert-one" title="Revert this edit" aria-label="Revert this edit" disabled={reverting !== null} aria-busy={reverting === change.id} onclick={() => (confirming = change.id)}>{#if reverting === change.id}{@render spinner()}<span class="lbl">Reverting…</span>{:else}<Undo2 size={ICON_PX} /><span class="lbl">{ACTION_LABEL[ChangeAction.Revert]}</span>{/if}</button>
           {/if}
         </div>
         {#if change.review}
           {@const review = change.review}
-          <p class="verdict" data-testid="review-verdict">
+          <p class="verdict chip-verdict chip" data-testid="review-verdict" data-state={review.state === ReviewState.Done ? review.verdict.kind : review.state}>
             {#if review.state === ReviewState.Running}
               {@render spinner()}Reviewing…
             {:else if review.state === ReviewState.Failed}
@@ -187,8 +201,8 @@
             {:else if review.verdict.kind === VerdictKind.Good}
               ✓ Looks good
             {:else if review.verdict.kind === VerdictKind.Issue}
-              ⚠ {review.verdict.reason}
-              {#if review.verdict.suggestion}<button type="button" class="link" data-testid="review-apply" onclick={() => onfix(change.id)}>Apply suggestion</button>{/if}
+              <span class="reason">⚠ {review.verdict.reason}</span>
+              {#if review.verdict.suggestion}<button type="button" class="act ghost" data-testid="review-apply" onclick={() => onfix(change.id)}>Apply suggestion</button>{/if}
             {:else}
               ? Could not read the review
             {/if}
@@ -351,10 +365,25 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--ui-text-2);
+    color: var(--ui-text-3);
     font: inherit;
-    font-family: var(--ui-mono, monospace);
     cursor: pointer;
+  }
+
+  .stat:hover {
+    color: var(--ui-text);
+  }
+
+  .visual-toggle {
+    padding: 1px 8px;
+    border-radius: var(--ui-radius-full);
+    background: color-mix(in srgb, var(--ui-text) 8%, transparent);
+    color: var(--ui-text-2);
+  }
+
+  .visual-toggle[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--ui-text) 16%, transparent);
+    color: var(--ui-text);
   }
 
   .path {
@@ -406,39 +435,46 @@
     color: var(--ui-text-3);
   }
 
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-
   .visual {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 2px;
+    gap: 8px;
+    margin-top: 4px;
   }
 
-  .words {
+  .block {
     margin: 0;
-    line-height: 1.5;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ui-text) 5%, transparent);
+    line-height: 1.6;
+  }
+
+  .word {
+    padding: 0 3px;
+    border-radius: 4px;
+  }
+
+  .word.same {
+    padding: 0;
   }
 
   .word.removed {
-    background: color-mix(in srgb, var(--ui-danger, #d33) 18%, transparent);
+    background: color-mix(in srgb, var(--ui-danger, #d33) 16%, transparent);
     color: var(--ui-danger, #d33);
     text-decoration: line-through;
   }
 
   .word.added {
-    background: color-mix(in srgb, var(--ui-success, #2a9d4a) 18%, transparent);
+    background: color-mix(in srgb, var(--ui-success, #2a9d4a) 16%, transparent);
     color: var(--ui-success, #2a9d4a);
     text-decoration: none;
   }
 
   .pair {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
     gap: 8px;
   }
 
@@ -446,45 +482,167 @@
     grid-template-columns: 1fr;
   }
 
-  .shot {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0;
-    min-width: 0;
-  }
-
-  .shot figcaption {
+  .arrow {
     color: var(--ui-text-3);
-    font-size: var(--ui-text-xs);
+    font-size: var(--ui-text-sm);
   }
 
-  .shot img {
+  .pair.stacked .arrow {
+    display: none;
+  }
+
+  .card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: 24px 8px 8px;
+    border: 1px solid var(--ui-divider);
+    border-radius: 8px;
+    background: #f4f4f5;
+  }
+
+  .card img {
     display: block;
     max-width: none;
-    align-self: flex-start;
-    border: 1px solid var(--ui-divider);
-    border-radius: var(--ui-radius-md);
-    background: #fff;
+  }
+
+  .card .chip {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 1px 6px;
+    border-radius: var(--ui-radius-full);
+    background: rgba(0, 0, 0, 0.07);
+    color: #71717a;
+    font-size: 10px;
+    line-height: 14px;
   }
 
   .nopreview {
     margin: 0;
     padding: 8px;
-    border: 1px dashed var(--ui-divider);
-    border-radius: var(--ui-radius-md);
     color: var(--ui-text-3);
     font-size: var(--ui-text-xs);
   }
 
+  .card .nopreview {
+    padding: 4px 0;
+    color: #71717a;
+  }
+
+  .row {
+    container-type: inline-size;
+  }
+
+  .row > * {
+    flex-shrink: 0;
+  }
+
+  .acts {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--ui-divider);
+  }
+
+  .act {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .act:hover:not(:disabled) {
+    background: var(--ui-input-hover);
+    color: var(--ui-text);
+  }
+
+  .act:disabled {
+    color: var(--ui-text-3);
+    cursor: default;
+  }
+
+  .act.primary {
+    background: color-mix(in srgb, var(--ui-text) 9%, transparent);
+    color: var(--ui-text);
+  }
+
+  .act.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ui-text) 15%, transparent);
+  }
+
+  .act.tertiary {
+    margin-left: auto;
+    color: var(--ui-text-3);
+  }
+
+  .act.tertiary:hover:not(:disabled),
+  .act.danger {
+    background: color-mix(in srgb, var(--ui-danger, #e5484d) 14%, transparent);
+    color: var(--ui-danger, #e5484d);
+  }
+
+  .tertiary-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  @container (max-width: 330px) {
+    .lbl {
+      display: none;
+    }
+  }
+
   .verdict {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
-    margin: 0;
+    gap: 8px;
+    align-self: stretch;
+    margin: 8px 0 0;
+    padding: 3px 4px 3px 8px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ui-text) 7%, transparent);
     color: var(--ui-text-2);
     font-size: var(--ui-text-xs);
+  }
+
+  .verdict[data-state='good'] {
+    background: color-mix(in srgb, var(--ui-success, #2a9d4a) 15%, transparent);
+    color: var(--ui-success, #2a9d4a);
+  }
+
+  .verdict[data-state='issue'],
+  .verdict[data-state='failed'] {
+    background: color-mix(in srgb, var(--ui-orange, #e8912d) 16%, transparent);
+    color: var(--ui-text);
+  }
+
+  .reason {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .verdict .act {
+    flex: none;
+    height: 22px;
+    font-size: 11px;
   }
 
   .link {

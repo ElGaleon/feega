@@ -86,5 +86,6 @@ await page.locator('[data-testid=review-verdict]').first().waitFor({ timeout: 20
 await page.waitForFunction(() => !document.querySelector('[data-testid=review-verdict]')?.textContent?.includes('Reviewing'), undefined, { timeout: 20_000 });
 console.log('verdict', await page.locator('[data-testid=review-verdict]').first().innerText());
 await page.screenshot({ path: join(SHOTS, '29-review.png') });
+await page.locator('[data-testid=changes-list] .row').first().screenshot({ path: join(SHOTS, '29-row-zoom.png') });
 await close();
 process.exit(0);

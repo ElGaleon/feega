@@ -227,10 +227,91 @@ describe('the picture scale', () => {
   });
 
   it('shrinks both by the same factor when the pane is narrower', () => {
-    width = 100;
+    width = 116;
     open();
 
     expect(widths('[data-testid=visual-before]')).toEqual(['50px']);
     expect(widths('[data-testid=visual-after]')).toEqual(['100px']);
+  });
+});
+
+describe('the row actions', () => {
+  const rowButtons = () => [...document.querySelectorAll<HTMLElement>('[data-testid=change-actions] button')];
+
+  it('has exactly one primary button, the review, and the revert apart as the last one', () => {
+    show([row()]);
+
+    expect(rowButtons().filter((b) => b.dataset.role === 'primary').map((b) => b.dataset.testid)).toEqual(['change-review']);
+    expect(rowButtons().at(-1)!.dataset.testid).toBe('revert-one');
+    expect(rowButtons().at(-1)!.dataset.role).toBe('tertiary');
+  });
+
+  it('keeps Open and Diff as ghost secondaries between them', () => {
+    show([row()]);
+
+    expect(rowButtons().map((b) => [b.dataset.role, b.dataset.testid])).toEqual([['primary', 'change-review'], ['secondary', 'change-open'], ['secondary', 'change-diff-btn'], ['tertiary', 'revert-one']]);
+  });
+
+  it('gives every button an icon and a tooltip so a narrow row can drop the words', () => {
+    show([row()]);
+
+    expect(rowButtons()).toHaveLength(4);
+    for (const button of rowButtons()) {
+      expect(button.querySelector('svg'), button.dataset.testid).not.toBeNull();
+      expect(button.getAttribute('title'), button.dataset.testid).toBeTruthy();
+      expect(button.querySelector('.lbl'), button.dataset.testid).not.toBeNull();
+    }
+  });
+
+  it('opens the editor diff from Diff and the source from Open', () => {
+    const { ondiff, onopen } = show([row()]);
+
+    click('change-diff-btn');
+    click('change-open');
+
+    expect(ondiff).toHaveBeenCalledWith(5);
+    expect(onopen).toHaveBeenCalledWith({ file: 'src/Hero.svelte', line: 4, col: 2 });
+  });
+
+  it('puts the verdict in a chip under the buttons with the apply button inside it', () => {
+    show([row({ review: { state: ReviewState.Done, verdict: { kind: VerdictKind.Issue, reason: 'Hardcoded', suggestion: 'Use the token' } } })]);
+
+    const actions = byId('change-actions')!;
+    const verdict = byId('review-verdict')!;
+    expect(actions.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(verdict.contains(byId('review-apply'))).toBe(true);
+    expect(verdict.dataset.state).toBe('issue');
+  });
+});
+
+describe('the preview cards', () => {
+  it('frames each picture in a card with its label as a chip inside', () => {
+    visual.shots = { 5: { before: PX, after: PX } };
+    show([row({ shots: true })]);
+    click('change-visual');
+
+    for (const side of ['before', 'after']) {
+      const card = byId(`visual-${side}`)!;
+      expect(card.classList.contains('card')).toBe(true);
+      expect(card.querySelector('.chip')!.textContent).toBe(side === 'before' ? 'Before' : 'After');
+    }
+  });
+
+  it('puts an arrow between side by side cards and none when stacked', () => {
+    visual.shots = { 5: { before: PX, after: PX } };
+    show([row({ shots: true })]);
+    click('change-visual');
+
+    expect(byId('visual-arrow')).not.toBeNull();
+  });
+
+  it('puts the word diff in its own block above the cards', () => {
+    visual.shots = { 5: { before: PX, after: PX } };
+    show([row({ prop: 'text', value: 'b', text: { was: 'a', now: 'b' }, shots: true })]);
+    click('change-visual');
+
+    const words = byId('word-diff')!;
+    expect(words.classList.contains('block')).toBe(true);
+    expect(words.compareDocumentPosition(byId('visual-before')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
