@@ -2,6 +2,7 @@ import type { Db } from '$lib/server/db/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SEAT_ROLES } from '$lib/org-roles';
 import type { CloudInterval } from '$lib/cloud-pricing';
+import type { Currency } from '../../../../packages/pricing/src/currency';
 import { PLAN } from '$lib/credit-ladder';
 import type { SeatProration, SeatSubscription } from '$lib/server/stripe';
 import { createServiceRoleDb } from '$lib/server/db/client';
@@ -41,6 +42,7 @@ export type SeatStatus = {
   endsAt: string | null;
   renewsAt: string | null;
   interval: CloudInterval | null;
+  currency: Currency | null;
   pricePerEditor: number;
   seatsPaid: number | null;
   seatsPaidUntil: string | null;
@@ -245,6 +247,7 @@ export async function seatStatus(db: Db, orgId: string): Promise<SeatStatus> {
     endsAt: sub?.endsAt ?? null,
     renewsAt: sub?.periodEnd ?? null,
     interval: sub?.interval ?? null,
+    currency: sub?.currency ?? null,
     pricePerEditor: PLAN.price,
     seatsPaid: org.seats_paid ?? null,
     seatsPaidUntil: org.seats_paid_until ?? null

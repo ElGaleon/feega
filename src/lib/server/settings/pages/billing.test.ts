@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const seatSubscription = vi.fn();
 
+const sellableCurrencies = vi.fn();
+
+vi.mock('$lib/server/cloud-price-env', () => ({ sellableCurrencies: () => sellableCurrencies() }));
 vi.mock('$lib/server/stripe', () => ({
   seatSubscription: (...args: unknown[]) => seatSubscription(...args)
 }));
@@ -25,8 +28,9 @@ function fakeDb(org: OrgRow, memberRoles: string[]) {
   };
 }
 
-function run(role: string, org: OrgRow, memberRoles: string[]) {
+function run(role: string, org: OrgRow, memberRoles: string[], headers: Record<string, string> = {}) {
   return load({
+    request: new Request('https://feega.test/api/v1/me/settings/billing', { headers }),
     parent: async () => ({ org: { id: 'org-1', name: 'Acme', slug: 'acme', role } }),
     locals: { db: async () => fakeDb(org, memberRoles) }
   } as never);
@@ -38,6 +42,33 @@ const ROLES = ['owner', 'admin', 'developer', 'viewer', 'viewer', 'viewer'];
 
 beforeEach(() => {
   seatSubscription.mockReset();
+  sellableCurrencies.mockReset();
+  sellableCurrencies.mockReturnValue(['EUR']);
+});
+
+describe('billing settings page currency', () => {
+  it('shows dollars to a US visitor once dollars can be charged', async () => {
+    sellableCurrencies.mockReturnValue(['EUR', 'USD']);
+
+    const data = await run('owner', FREE, ROLES, { 'x-vercel-ip-country': 'US' });
+
+    expect(data).toMatchObject({ currency: 'USD', currencies: ['EUR', 'USD'] });
+  });
+
+  it('shows euros to a US visitor while dollars cannot be charged', async () => {
+    const data = await run('owner', FREE, ROLES, { 'x-vercel-ip-country': 'US' });
+
+    expect(data).toMatchObject({ currency: 'EUR', currencies: ['EUR'] });
+  });
+
+  it('keeps a subscribed team in the currency it is billed in', async () => {
+    sellableCurrencies.mockReturnValue(['EUR', 'USD']);
+    seatSubscription.mockResolvedValue({ itemId: 'si_1', quantity: 3, currency: 'EUR', perEditor: true, status: 'active', endsAt: null, periodEnd: null, interval: 'monthly' });
+
+    const data = await run('owner', CLOUD, ROLES, { 'x-vercel-ip-country': 'US', cookie: 'feega_currency=USD' });
+
+    expect(data).toMatchObject({ currency: 'EUR', billedCurrency: 'EUR' });
+  });
 });
 
 describe('billing settings page load', () => {

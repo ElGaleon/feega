@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   plan: { state: 'solo_free', editors: 1, seats: 0 } as { state: string; editors: number; seats: number }
 }));
 
+vi.mock('$lib/server/cloud-price-env', () => ({ sellableCurrencies: () => ['EUR', 'USD'] }));
 vi.mock('$lib/server/repos/orgs', () => ({ listMemberships: async () => mocks.memberships }));
 vi.mock('$lib/server/cloud/plan', async (original) => ({ ...(await original<object>()), planOf: async () => mocks.plan }));
 
@@ -17,8 +18,9 @@ const OWNER = { org: { id: 'org-1' }, role: OrgRoleName.Owner };
 const MEMBER = { org: { id: 'org-1' }, role: OrgRoleName.Developer };
 const VIEWER = { org: { id: 'org-1' }, role: OrgRoleName.Viewer };
 
-const run = (user: { id: string } | null, project = 'a--b') =>
+const run = (user: { id: string } | null, project = 'a--b', headers: Record<string, string> = {}) =>
   (load as any)({
+    request: new Request('https://oh.feega.app/app/p/a--b', { headers }),
     params: { project },
     url: new URL(`https://oh.feega.app/app/p/${project}?ref=main`),
     cookies: { get: () => undefined },
@@ -73,7 +75,13 @@ describe('project page', () => {
   it('tells the owner of an unpaid team how many editors need the Team plan', async () => {
     mocks.plan = { state: 'team_unpaid', editors: 3, seats: 0 };
 
-    expect((await run(USER)).teamBanner).toEqual({ editors: 3 });
+    expect((await run(USER, 'a--b', { 'x-vercel-ip-country': 'IT' })).teamBanner).toEqual({ editors: 3, currency: 'EUR' });
+  });
+
+  it('prices the banner in the currency of the visitor', async () => {
+    mocks.plan = { state: 'team_unpaid', editors: 3, seats: 0 };
+
+    expect((await run(USER, 'a--b', { 'x-vercel-ip-country': 'US' })).teamBanner).toEqual({ editors: 3, currency: 'USD' });
   });
 
   it.each([

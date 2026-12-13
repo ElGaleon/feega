@@ -1,3 +1,5 @@
+import type { Currency } from '../../../packages/pricing/src/currency';
+import { formatMoney } from '../../../packages/pricing/src/prices';
 import type { AgentPresent } from '../../../packages/share-protocol/src/frame';
 import { MessageKind, StepKind, StepStatus, type AgentEntry, type AgentMessage, type AgentStep } from '../agent-steps';
 
@@ -64,7 +66,7 @@ export type TimelineItem = { at: number; step: AgentStep } | { at: number; messa
 export const timelineOf = (agent: CloudAgent): TimelineItem[] =>
   [...agent.steps.map((step) => ({ at: step.at, step })), ...agent.messages.map((message) => ({ at: message.at, message }))].sort((a, b) => a.at - b.at);
 
-export const PROMISE = '€0 for AI. Use the Claude you already have.';
+export const promise = (currency: Currency): string => `${formatMoney(0, currency)} for AI. Use the Claude you already have.`;
 
 export const undoable = (step: AgentStep): boolean => step.kind === StepKind.Edit && step.status === StepStatus.Done;
 

@@ -7,7 +7,10 @@ import { AI_CRAWLERS } from './crawlers';
 import { GET as robots } from '../../routes/robots.txt/+server';
 import { FAQ, HERO_HEADLINE } from './home';
 import { HOME_META, OG, PRICING_META, robotsFor } from './seo';
-import { breadcrumbJsonLd, faqJsonLd, HOME_JSON_LD } from './structured-data';
+import { breadcrumbJsonLd, faqJsonLd, homeJsonLd } from './structured-data';
+import { Currency } from '../../../../packages/pricing/src/currency';
+
+const HOME_JSON_LD = homeJsonLd(Currency.Eur);
 import { llmsFullTxt, llmsTxt, trailOf } from './llms';
 import { SITE_PATHS } from './paths';
 import { ICONS_PATH, PLUGINS, PLUGINS_PATH, pluginPage, pluginPath } from './plugins/plugins';

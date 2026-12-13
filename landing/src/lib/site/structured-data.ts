@@ -1,5 +1,7 @@
 import { PLAN } from './pricing/plan';
-import { FAQ } from './home';
+import { faqFor } from './home';
+import type { Currency } from '../../../../packages/pricing/src/currency';
+import { CloudInterval, priceCopy, priceOf } from '../../../../packages/pricing/src/prices';
 import { plainText } from './text';
 import type { Topic } from './topics/topic';
 import { DISCORD_URL, DOWNLOAD_PATH, FEEGA_VERSION, GITHUB_URL, LISTING_URLS, MARKETPLACE_URL, OPEN_VSX_URL, PERSONAL_LINKS, SITE_URL, TETA_LINKS, THETA_LINKS } from './links';
@@ -90,7 +92,18 @@ export const breadcrumbJsonLd = (trail: readonly Crumb[]) =>
     itemListElement: [{ name: 'Feega', path: '/' }, ...trail].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${SITE}${c.path.slice(1)}` }))
   });
 
-export const HOME_JSON_LD = [WEBSITE, ORGANIZATION, APPLICATION, FOUNDER, TETA, THETA].map(script).join('') + faqJsonLd(FAQ);
+const proOffer = (currency: Currency) => ({
+  '@type': 'Offer',
+  name: PLAN.name,
+  price: priceOf(currency, CloudInterval.Monthly).perMonth,
+  priceCurrency: currency,
+  description: `Per ${PLAN.per} a month. Viewers are free.`
+});
+
+const applicationFor = (currency: Currency) => ({ ...APPLICATION, offers: [APPLICATION.offers, proOffer(currency)] });
+
+export const homeJsonLd = (currency: Currency) =>
+  [WEBSITE, ORGANIZATION, applicationFor(currency), FOUNDER, TETA, THETA].map(script).join('') + faqJsonLd(faqFor(priceCopy(currency)));
 
 export const articleJsonLd = (article: { title: string; description: string; path: string; checked: string }) =>
   script({

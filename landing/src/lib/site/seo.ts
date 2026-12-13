@@ -1,3 +1,4 @@
+import { priceCopyAny, type PriceCopy } from '../../../../packages/pricing/src/prices';
 import { HERO_HEADLINE } from './home';
 import { SITE_URL } from './links';
 import { NOINDEX_PLUGIN_PATHS } from './plugins/plugins';
@@ -17,10 +18,12 @@ export const OG = {
   video: { url: `${SITE_URL}/og.mp4`, type: 'video/mp4', width: 1200, height: 630 }
 } as const;
 
-export const PRICING_META = {
-  title: 'Pricing: Feega is free, Pro from €15 | Feega',
-  description: 'Feega is free. Pro is €15 per editor a month, or €12 billed annually, with live share, collaboration, GitHub sync, roles, sections and templates. Viewers are free.'
-} as const;
+export const pricingMeta = (price: PriceCopy) => ({
+  title: `Pricing: Feega is free, Pro from ${price.monthly} | Feega`,
+  description: `Feega is free. Pro is ${price.monthly} per editor a month, or ${price.annual} billed annually, with live share, collaboration, GitHub sync, roles, sections and templates. Viewers are free.`
+});
+
+export const PRICING_META = pricingMeta(priceCopyAny());
 
 export const PLUGINS_META = {
   title: 'Plugins for Feega | Feega',

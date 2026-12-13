@@ -9,7 +9,7 @@ Feega Cloud runs your app and the Feega editor in a browser tab, from [oh.feega.
 
 ## Price
 
-For a limited time Feega Cloud is free for every team, any number of editors and viewers: opening apps in the browser, inviting editors, Live links, Cloud links, collaborators-only sharing and client previews. Cloud sandboxes stay a paid feature. Feega shows a notice in Feega Cloud during the last 14 days. Afterwards, opening an app in the browser is free while your team has one editor, and Live links and real-time collaboration need a subscription, a seat for every editor who shares: €15 per editor per month or €12 on the annual plan, and promotion codes work at checkout. Content editors and viewers are always free. Until a team with several editors subscribes, only its owner can use Feega Cloud, and the other developers see a screen asking the owner to subscribe. See [Collaborate live](/editing/collaborate-live/) for how this applies to sharing.
+For a limited time Feega Cloud is free for every team, any number of editors and viewers: opening apps in the browser, inviting editors, Live links, Cloud links, collaborators-only sharing and client previews. Cloud sandboxes stay a paid feature. Feega shows a notice in Feega Cloud during the last 14 days. Afterwards, opening an app in the browser is free while your team has one editor, and Live links and real-time collaboration need a subscription, a seat for every editor who shares: €15 per editor per month or €12 on the annual plan (in US dollars: $15 or $12), and promotion codes work at checkout. Content editors and viewers are always free. Until a team with several editors subscribes, only its owner can use Feega Cloud, and the other developers see a screen asking the owner to subscribe. See [Collaborate live](/editing/collaborate-live/) for how this applies to sharing.
 
 ## Open a repo
 
@@ -62,7 +62,7 @@ If the browser closes the tab because a project needs more memory than it gives,
 
 Open [oh.feega.app/app/team](https://oh.feega.app/app/team), or choose **Team** in the account menu.
 
-- For a limited time every team uses Feega Cloud for free, with any number of editors. Afterwards one editor opens apps in Feega Cloud for free. Live links and real-time collaboration need a seat for every editor, €15 a month each, or €12 on the annual plan. Content editors and viewers are free and unlimited.
+- For a limited time every team uses Feega Cloud for free, with any number of editors. Afterwards one editor opens apps in Feega Cloud for free. Live links and real-time collaboration need a seat for every editor, €15 a month each, or €12 on the annual plan (US dollars: $15 or $12). Content editors and viewers are free and unlimited.
 - **Invite by email** with a role: **Viewer**, **Content editor**, **Developer** or **Admin**. See [Team roles](/more/team-roles/). The invite expires in 7 days. **Resend** sends it again with a new link, **Revoke** cancels it.
 - **Invite link** lets anyone with the link join as a viewer. The link is shown once, when you create it. Create a new one or turn it off at any time.
 - Owners and admins rename the team, change roles and remove members. Admins manage billing; only the owner can make someone else the owner. The GitHub connection belongs to the team: an admin connects it once and everyone in the team uses it, see [Team GitHub](/more/team-github/).

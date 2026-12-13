@@ -4,12 +4,13 @@ import '$lib/i18n';
 import { BillingPlan } from '$lib/billing-plan';
 import { CheckoutOutcome } from '$lib/billing-path';
 import { CloudInterval } from '$lib/cloud-pricing';
+import { Currency } from '../../../../../packages/pricing/src/currency';
 import BillingPage from './BillingPage.svelte';
 
 type Data = Parameters<typeof BillingPage>[1]['data'];
 
-const FREE: Data = { plan: BillingPlan.Free, canManage: true, editors: 2, seatsPaid: 0, renewsAt: null, endsAt: null, pastDue: false, interval: null };
-const CLOUD: Data = { plan: BillingPlan.Cloud, canManage: true, editors: 3, seatsPaid: 3, renewsAt: '2026-12-21T00:00:00.000Z', endsAt: null, pastDue: false, interval: CloudInterval.Annual };
+const FREE: Data = { plan: BillingPlan.Free, canManage: true, editors: 2, seatsPaid: 0, renewsAt: null, endsAt: null, pastDue: false, interval: null, currency: Currency.Eur, currencies: [Currency.Eur], billedCurrency: null };
+const CLOUD: Data = { plan: BillingPlan.Cloud, canManage: true, editors: 3, seatsPaid: 3, renewsAt: '2026-12-21T00:00:00.000Z', endsAt: null, pastDue: false, interval: CloudInterval.Annual, currency: Currency.Eur, currencies: [Currency.Eur, Currency.Usd], billedCurrency: Currency.Eur };
 
 const html = (data: Data, outcome = CheckoutOutcome.None) => render(BillingPage, { props: { data, outcome } }).body;
 
@@ -113,5 +114,34 @@ describe('billing page, back from Stripe', () => {
   it('confirms a payment and a canceled checkout', () => {
     expect(html(FREE, CheckoutOutcome.Paid)).toContain('Payment received');
     expect(html(FREE, CheckoutOutcome.Canceled)).toContain('Checkout canceled');
+  });
+});
+
+describe('billing page, currency', () => {
+  const USD_FREE: Data = { ...FREE, currency: Currency.Usd, currencies: [Currency.Eur, Currency.Usd] };
+
+  it('prices the plan in dollars for a dollar visitor, and says what it bills in', () => {
+    const body = html(USD_FREE);
+
+    expect(body).toContain('$12');
+    expect(body).toContain('billed $144 per editor, yearly');
+    expect(body).toContain('Billed in USD');
+    expect(body).not.toContain('€');
+  });
+
+  it('says it bills in euros to a euro visitor', () => {
+    expect(html(FREE)).toContain('Billed in EUR');
+  });
+
+  it('offers the switch only where both currencies can be charged', () => {
+    expect(html(USD_FREE)).toContain('data-testid="currency-USD"');
+    expect(html(FREE)).not.toContain('data-testid="currency-USD"');
+  });
+
+  it('shows no switch to a team that already pays, and prices it in its billing currency', () => {
+    const body = html({ ...CLOUD, currency: Currency.Usd, billedCurrency: Currency.Usd });
+
+    expect(body).not.toContain('data-testid="currency-USD"');
+    expect(body).toContain('$12');
   });
 });

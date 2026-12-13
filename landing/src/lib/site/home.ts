@@ -1,4 +1,5 @@
 import { freeAnswer } from './pricing/plan';
+import { priceCopyAny, type PriceCopy } from '../../../../packages/pricing/src/prices';
 import { GITHUB_URL } from './links';
 
 const VIDEO_BASE = 'https://klnswzhhgrqvbfjzioul.supabase.co/storage/v1/object/public/website';
@@ -36,14 +37,14 @@ export const TICKER_VIDEOS = [
   'media-cloud-white-16x9-720p.MP4'
 ].map((file) => `${VIDEO_BASE}/${file}`);
 
-export const FAQ = [
+export const faqFor = (price: PriceCopy) => [
   {
     q: "What is Feega?",
     a: `A free tool that runs as a VS Code extension, or in your browser with npx feega. Click any element of your running app, edit it like in Figma, and the change is written to your code. Bring your own agent, no credits, every edit shown as a diff. The code is on <a href="${GITHUB_URL}">GitHub</a>.`
   },
   {
     q: "Can I use Feega for free?",
-    a: freeAnswer()
+    a: freeAnswer(price)
   },
   {
     q: "Which editors and frameworks does it support?",
@@ -55,10 +56,12 @@ export const FAQ = [
   },
   {
     q: "What is Feega Cloud?",
-    a: "Cloud links edit in the browser, in beta, for some apps only, free for one editor. Pro adds Live links, which run your app from your computer for every supported app, real-time collaboration, comments, collaborators-only links, roles, GitHub sync, sections and templates, at €15 per editor a month. Viewers are free."
+    a: `Cloud links edit in the browser, in beta, for some apps only, free for one editor. Pro adds Live links, which run your app from your computer for every supported app, real-time collaboration, comments, collaborators-only links, roles, GitHub sync, sections and templates, at ${price.monthly} per editor a month. Viewers are free.`
   },
   {
     q: "Who owns my work, and is it used to train AI?",
     a: 'You keep your content; we never train AI on it. Details are in our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.'
   }
 ] as const;
+
+export const FAQ = faqFor(priceCopyAny());

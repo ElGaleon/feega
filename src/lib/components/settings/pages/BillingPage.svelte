@@ -1,7 +1,10 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n';
   import { Notice } from '$lib/components/ui/notice';
-  import { ANNUAL_SAVING_PERCENT, CLOUD_CURRENCY_SYMBOL, CLOUD_PRICES, CloudInterval } from '$lib/cloud-pricing';
+  import { ANNUAL_SAVING_PERCENT, CloudInterval } from '$lib/cloud-pricing';
+  import { Currency } from '../../../../../packages/pricing/src/currency';
+  import { currencyCookie } from '../../../../../packages/pricing/src/cookie';
+  import { formatMoney, priceOf } from '../../../../../packages/pricing/src/prices';
   import { CheckoutOutcome } from '$lib/billing-path';
   import { BillingBusy as Busy, BillingLinkError, checkoutLink, portalLink, type BillingLinkResult } from '$lib/settings/billing-links';
   import { BillingPlan } from '$lib/billing-plan';
@@ -19,18 +22,33 @@
   const INTERVALS = [CloudInterval.Monthly, CloudInterval.Annual] as const;
 
   let interval = $state(CloudInterval.Annual);
+  let chosen = $state<Currency | null>(null);
   let busy = $state(Busy.Idle);
   let failure = $state<BillingLinkError | null>(null);
 
   const isCloud = $derived(data.plan === BillingPlan.Cloud);
-  const price = $derived(CLOUD_PRICES[interval]);
+  const currency = $derived(chosen ?? data.currency);
+  const price = $derived(priceOf(currency, interval));
+  const canSwitch = $derived(!isCloud && data.currencies.length > 1);
   const status = $derived(data.pastDue ? 'statusPastDue' : data.endsAt ? 'statusEnding' : 'statusActive');
-  const money = (amount: number) => `${CLOUD_CURRENCY_SYMBOL}${amount}`;
+  const money = (amount: number) => formatMoney(amount, currency);
+  const billedIn = $derived($_('app.settings.billing.billedIn', { values: { currency } }));
+
+  function choose(option: Currency) {
+    chosen = option;
+    document.cookie = currencyCookie(option, location.hostname);
+  }
 
   async function go(kind: Busy, open: () => Promise<BillingLinkResult>) {
     busy = kind;
     failure = null;
     const link = await open();
+    if (link.url && link.currency && link.currency !== currency) {
+      chosen = link.currency;
+      failure = BillingLinkError.CurrencyChanged;
+      busy = Busy.Idle;
+      return;
+    }
     if (link.url) {
       window.location.assign(link.url);
       return;
@@ -39,7 +57,7 @@
     busy = Busy.Idle;
   }
 
-  const upgrade = () => go(Busy.Checkout, () => checkoutLink(interval));
+  const upgrade = () => go(Busy.Checkout, () => checkoutLink(interval, currency));
   const manage = () => go(Busy.Portal, portalLink);
 </script>
 
@@ -66,8 +84,8 @@
 
       {#if data.interval}
         <p class="price" data-testid="billing-price">
-          <span class="amount">{money(CLOUD_PRICES[data.interval].perMonth)}</span>
-          <span class="unit">{$_(`app.settings.billing.${INTERVAL_UNIT[data.interval]}`)}</span>
+          <span class="amount">{money(priceOf(currency, data.interval).perMonth)}</span>
+          <span class="unit">{$_(`app.settings.billing.${INTERVAL_UNIT[data.interval]}`)} · {billedIn}</span>
         </p>
       {/if}
 
@@ -110,6 +128,14 @@
       </div>
     {/if}
   {:else}
+    {#if canSwitch}
+      <div class="toggle" role="group" aria-label={$_('app.settings.billing.currencyLabel')}>
+        {#each data.currencies as option (option)}
+          <button type="button" class:on={currency === option} aria-pressed={currency === option} onclick={() => choose(option)} data-testid="currency-{option}">{option}</button>
+        {/each}
+      </div>
+    {/if}
+
     <div class="toggle" role="group" aria-label={$_('app.settings.billing.intervalLabel')}>
       {#each INTERVALS as option (option)}
         <button type="button" class:on={interval === option} aria-pressed={interval === option} onclick={() => (interval = option)} data-testid="interval-{option}">
@@ -154,6 +180,7 @@
           {interval === CloudInterval.Annual
             ? $_('app.settings.billing.billedYearly', { values: { amount: money(price.perYear) } })
             : $_('app.settings.billing.billedMonthly')}
+          <span data-testid="billing-currency">{billedIn}</span>
         </p>
         <ul data-testid="billing-includes">
           {#each INCLUDES as item (item)}<li>{$_(`app.settings.billing.${item}`)}</li>{/each}

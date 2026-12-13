@@ -1,5 +1,10 @@
 <script lang="ts">
-  const FACTS = ['€0, forever', 'every edit a diff', 'bring your own agent, no credits'] as const;
+  import type { Currency } from '../../../../../packages/pricing/src/currency';
+  import { formatMoney } from '../../../../../packages/pricing/src/prices';
+
+  let { currency }: { currency: Currency } = $props();
+
+  const FACTS = $derived([`${formatMoney(0, currency)}, forever`, 'every edit a diff', 'bring your own agent, no credits']);
 </script>
 
 <section class="free site-wide" aria-labelledby="free-title">

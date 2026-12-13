@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { CLOUD_CURRENCY_SYMBOL, CLOUD_PRICES, CloudInterval } from '$lib/cloud-pricing';
+  import { CloudInterval } from '$lib/cloud-pricing';
+  import type { Currency } from '../../../packages/pricing/src/currency';
+  import { formatMoney, priceOf } from '../../../packages/pricing/src/prices';
   import { checkoutLink } from '$lib/settings/billing-links';
 
-  let { editors }: { editors: number } = $props();
+  let { editors, currency }: { editors: number; currency: Currency } = $props();
 
-  const PRICE = CLOUD_PRICES[CloudInterval.Monthly].perMonth;
+  const PRICE = $derived(formatMoney(priceOf(currency, CloudInterval.Monthly).perMonth, currency));
 
   let opening = $state(false);
   let failed = $state(false);
@@ -12,7 +14,7 @@
   async function start() {
     opening = true;
     failed = false;
-    const link = await checkoutLink(CloudInterval.Monthly);
+    const link = await checkoutLink(CloudInterval.Monthly, currency);
     if (link.url) {
       window.location.assign(link.url);
       return;
@@ -28,7 +30,7 @@
     {#if failed}<span role="alert">Checkout did not open. Try again.</span>{/if}
   </p>
   <button type="button" class="fd-pill compact primary" onclick={start} disabled={opening} data-testid="cloud-team-banner-start">
-    Start Team plan ({editors} × {CLOUD_CURRENCY_SYMBOL}{PRICE})
+    Start Team plan ({editors} × {PRICE})
   </button>
 </aside>
 

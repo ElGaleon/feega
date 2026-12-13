@@ -2,7 +2,7 @@ import { SEAT_ROLES, type OrgRole } from '$lib/org-roles';
 import { BILLING_PATH } from '$lib/billing-path';
 import { FREE_EDITOR_SEATS } from '$lib/credit-ladder';
 import { freeWindowOpen } from '$lib/server/cloud/free-window';
-import { CLOUD_CURRENCY_SYMBOL, CLOUD_PRICES, CloudInterval } from '$lib/cloud-pricing';
+import { priceCopyAny } from '../../../../packages/pricing/src/prices';
 
 export enum SeatPlan {
   Free = 'free',
@@ -14,7 +14,7 @@ export const SEAT_LIMITS: Record<SeatPlan, number> = {
   [SeatPlan.Paid]: Infinity
 };
 
-const PRICE_TEXT = `${CLOUD_CURRENCY_SYMBOL}${CLOUD_PRICES[CloudInterval.Monthly].perMonth} per editor per month, ${CLOUD_CURRENCY_SYMBOL}${CLOUD_PRICES[CloudInterval.Annual].perMonth} billed annually`;
+const PRICE_TEXT = `${priceCopyAny().monthly} per editor per month, ${priceCopyAny().annual} billed annually`;
 
 export function seatLimit(plan: SeatPlan, nowMs: number = Date.now()): number {
   return plan === SeatPlan.Free && freeWindowOpen(nowMs) ? Infinity : SEAT_LIMITS[plan];
