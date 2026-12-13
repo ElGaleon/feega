@@ -170,7 +170,11 @@ export type ActiveVariant = () => string | null;
 
 export type Checkpoints = Pick<Sessions, 'record' | 'discardPlan'>;
 
-const labelOf = (change: Change) => [change.prop, change.value, change.at && `at ${change.at}`].filter(Boolean).join(' ');
+const AGENT_PROP = 'agent';
+
+const labelOf = (change: Change) => (change.prop === AGENT_PROP && change.scope ? change.scope : [change.prop, change.value, change.at && `at ${change.at}`].filter(Boolean).join(' '));
+
+export type AgentDelta = { path: string; before: Buffer | null; after: Buffer | null };
 
 const textOf = (bytes: Buffer | null): { text: string; encoding?: 'base64' } => {
   if (bytes === null) {
@@ -207,7 +211,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     return next;
   };
 
-  async function writtenAll(changes: FileChange[], token: string, note?: string, mode = Commit.Write, kind = Kind.Edit): Promise<Written> {
+  async function writtenAll(changes: FileChange[], token: string, note?: string, mode = Commit.Write, kind = Kind.Edit, deleted: string[] = []): Promise<Written> {
     const step: Step = [];
     const moving = changes.filter((c) => c.before !== c.after);
     if (mode === Commit.Preview) {
@@ -228,7 +232,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
       await Promise.all(step.filter((s) => !s.variant).map((s) => mkdir(dirname(s.full), { recursive: true })));
       await Promise.all(step.map((s) => staged(s.full, s.before, s.after, s.encoding, s.variant)));
       const removes = kind === Kind.Discard;
-      await Promise.all(step.map((s) => (s.variant || removes ? put(s.full, s.after, s.encoding, s.variant) : writeFile(s.full, s.after, s.encoding))));
+      await Promise.all(step.map((s) => (s.variant || removes || deleted.includes(relative(root, s.full)) ? put(s.full, s.after, s.encoding, s.variant) : writeFile(s.full, s.after, s.encoding))));
     }
     steps.push(step);
     undone.length = 0;
@@ -242,7 +246,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
   const checkpointed = async (kind: Kind, step: Step, change: Change, from: 'before' | 'after' = 'before', to: 'before' | 'after' = 'after') => {
     const files = step.filter((s) => !s.variant).map((s) => ({ path: relative(root, s.full), before: bytesOf(s[from], s.encoding), after: bytesOf(s[to], s.encoding) }));
     if (checkpoints && files.length) {
-      await checkpoints.record({ kind, label: labelOf(change), files });
+      await checkpoints.record({ kind, label: labelOf(change), files, agent: change.prop === AGENT_PROP ? change.value : undefined });
     }
   };
 
@@ -789,6 +793,18 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     return writtenAll([{ path, before, after: content }], '');
   }
 
+  async function agentApplied(deltas: AgentDelta[], agent: string, summary: string): Promise<Written> {
+    meta = { at: deltas[0]?.path ?? '', prop: AGENT_PROP, value: agent, scope: summary };
+    const changes = deltas.map(({ path, before, after }) => {
+      const was = textOf(before);
+      const now = textOf(after);
+
+      return { path, before: was.text, after: now.text, encoding: was.encoding ?? now.encoding };
+    });
+
+    return writtenAll(changes, '', undefined, Commit.Write, Kind.Edit, deltas.filter((d) => d.after === null).map((d) => d.path));
+  }
+
   async function agentRecorded(path: string, before: string, after: string, agent: string): Promise<Written> {
     meta = { at: path, prop: 'agent', value: agent, scope: '' };
     return writtenAll([{ path, before, after }], '', undefined, Commit.Record);
@@ -858,6 +874,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     figma: (at: string, html: string, place: OpPlace) => inTurn(() => figmaPasted(at, html, place)),
     agentWrite: (path: string, content: string, agent: string) => inTurn(() => agentWritten(path, content, agent)),
     agentRecord: (path: string, before: string, after: string, agent: string) => inTurn(() => agentRecorded(path, before, after, agent)),
+    agentApply: (deltas: AgentDelta[], agent: string, summary: string) => inTurn(() => agentApplied(deltas, agent, summary)),
     saveVariable: (ask: EditAsk, name: string) => inTurn(() => variableSaved(ask, name)),
     structure: (ask: StructureAsk) => inTurn(() => restructured(ask)),
     detach: (ask: DetachAsk) => inTurn(() => detached(ask.at, ask.usage, ask.which)),

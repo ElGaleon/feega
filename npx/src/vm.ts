@@ -61,7 +61,7 @@ const onboarded = { read: async () => Onboarding.Seen, markSeen: async () => und
 
 const cloudHosted = ({ notices: _, ...platform }: Platform): Platform => ({ ...platform, onboarding: onboarded });
 
-const gitOff = (platform: Platform): Platform => ({ ...platform, git: () => async () => ({ code: GIT_DISABLED, out: '', err: '' }), sessionRepo: undefined });
+const gitOff = (platform: Platform): Platform => ({ ...platform, git: () => async () => ({ code: GIT_DISABLED, out: '', err: '' }), sessionRepo: undefined, agentWorktrees: undefined });
 
 const WIRING: { [Mode in HostMode]: (host: Extract<Host, { mode: Mode }>) => EditorWiring } = {
   [HostMode.Local]: () => ({ origin: SocketOrigin.Own, transport: (transport) => transport, platform: (platform) => platform }),

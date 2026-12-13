@@ -64,6 +64,8 @@ const RULES: Partial<Record<string, Rule>> = {
   [ToHost.Go]: onElement(at),
   [ToHost.Undo]: EDIT,
   [ToHost.AgentUndo]: EDIT,
+  [ToHost.AgentRunApprove]: EDIT,
+  [ToHost.AgentRunReject]: EDIT,
   [ToHost.AgentPause]: EDIT,
   [ToHost.Redo]: EDIT,
   [ToHost.Revert]: EDIT,

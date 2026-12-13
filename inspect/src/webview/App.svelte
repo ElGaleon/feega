@@ -265,7 +265,7 @@
   import PageAddress from './PageAddress.svelte';
   import { pageBarOf } from './params-bar';
   import { LIBRARY_DRAG_TYPE } from './library';
-  import { agentContexts, commentContext, commentPrompt, type AgentView } from './agent-context';
+  import { agentContexts, askAgentContext, commentContext, commentPrompt, type AgentView } from './agent-context';
   import CommentsList from './CommentsList.svelte';
   import AiPanel from './AiPanel.svelte';
   import FlowsSidebar from './FlowsSidebar.svelte';
@@ -294,7 +294,7 @@
   import { BRIDGE_GRACE_MS, PREVIEW_STALL_MS, emptyText, loadedPage, Preview, previewOf, serverAfterLoad, stallCause } from './preview-load';
   import { MATCHED_NOTICE, clickMiss, noticeOf } from '../source-missing';
   import { answerAsk, fileAsker } from './agent-ask';
-  import { ai, aiHeard, aiSaid } from './ai-state.svelte';
+  import { ai, aiHeard, aiRun, aiSaid } from './ai-state.svelte';
   import { dictationHeard } from './dictation.svelte';
   import { rosterHeard } from './roster.svelte';
   import { branchHeard } from './branch-state.svelte';
@@ -334,6 +334,7 @@
   import { contextMenuItems, parseItemId, pluginDrop, popoverOf } from './plugin-menus';
   import PluginPopover from './PluginPopover.svelte';
 
+  const ASK_SHOT_NAME = 'element.png';
   const HTML_TYPE = 'text/html';
   const FIGMA_MARK = '(figma)';
   const SETTLE_MS = 1200;
@@ -1613,6 +1614,21 @@
   }
   let landing = $state<FlowsFocus | null>(null);
 
+  function askAgentToFix(prompt: string) {
+    openAgents();
+    aiRun(prompt);
+  }
+
+  async function askAgentAboutSelection() {
+    if (!picked) {
+      return;
+    }
+    const text = several ? await agentText() : askAgentContext(picked, agentView());
+    const shot = await shoot(true);
+    aiRun('', shot ? [{ name: ASK_SHOT_NAME, data: shot }] : [], text);
+    openAgents();
+  }
+
   function askAiAbout(prompt: string) {
     openAgents();
     aiDraft(prompt);
@@ -1680,22 +1696,22 @@
 
   function askAboutProblem(problem: Problem) {
     if (problem.origin === ProblemOrigin.Persona && problem.note) {
-      askAiAbout(fixNotePrompt(problem.note, fileOfRoute(problem.note.route)));
+      askAgentToFix(fixNotePrompt(problem.note, fileOfRoute(problem.note.route)));
       return;
     }
     if (problem.origin === ProblemOrigin.Copy && problem.copy) {
-      askAiAbout(copyFixPrompt(problem.copy, shownRoute));
+      askAgentToFix(copyFixPrompt(problem.copy, shownRoute));
       return;
     }
     if (problem.origin === ProblemOrigin.Drift) {
-      askAiAbout(driftFixPrompt(problem, shownRoute, hubPage?.file ?? null));
+      askAgentToFix(driftFixPrompt(problem, shownRoute, hubPage?.file ?? null));
       return;
     }
     if (problem.origin === ProblemOrigin.Design) {
-      askAiAbout(designFixPrompt(problem, shownRoute, hubPage?.file ?? null));
+      askAgentToFix(designFixPrompt(problem, shownRoute, hubPage?.file ?? null));
       return;
     }
-    problem.issue && askAiAbout(fixPrompt(hubProblems ?? { route: shownRoute, path: shownRoute, issues: [problem.issue], count: 1, worst: problem.issue.severity, checked: true, changed: false }, hubPage?.file ?? null, problem.issue));
+    problem.issue && askAgentToFix(fixPrompt(hubProblems ?? { route: shownRoute, path: shownRoute, issues: [problem.issue], count: 1, worst: problem.issue.severity, checked: true, changed: false }, hubPage?.file ?? null, problem.issue));
   }
 
   async function matchesOf(selector: string): Promise<Candidate[]> {
@@ -2219,6 +2235,7 @@
     [ToView.AiChat]: aiHeard,
     [ToView.AiImagePicked]: aiHeard,
     [ToView.AiImageData]: aiHeard,
+    [ToView.AgentRuns]: aiHeard,
     [ToView.SwarmAct]: (m) => swarmLink.pilot.deliver(m.persona, m.action),
     [ToView.Personas]: (m) => personasShared.listed(m.personas, m.unreadable),
     [ToView.Reviews]: (m) => personasShared.noted(m.notes),
@@ -3842,7 +3859,7 @@
           <div class="what" data-testid="selection">
             <Breadcrumb pick={picked} onselect={select} state={elementState} />
             <ImpactLabel {impact} instances={picked.instances} detachable={!classInfo && detachState(picked).show} detachReason={detachState(picked).reason} ondetach={detach} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
-            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
+            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="ask-agent" title="Ask your agent to change this element. Its work waits for your approval." onclick={askAgentAboutSelection}>Ask agent</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
             {#if authored(picked.classes)}<code class="classes">{authored(picked.classes)}</code>{/if}
           </div>
           <BreakpointBar badge={reachBadge} theme={themeBadge(themeName)} items={reachItems(breakpoints)} choice={reach} onchoose={(id) => (reach = id)} />
