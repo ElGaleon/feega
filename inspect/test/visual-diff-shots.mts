@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { writeFileSync, appendFileSync, cpSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +70,10 @@ for (let i = 0; i < (await rows.count()); i++) {
 await page.waitForTimeout(800);
 assert.ok(await page.locator('[data-testid=word-diff] del').count(), 'the text edit shows removed words');
 assert.ok(await page.locator('[data-testid=word-diff] ins').count(), 'the text edit shows added words');
+if (process.env.DUMP) {
+  const srcs = await page.locator('[data-testid=visual-before] img, [data-testid=visual-after] img').evaluateAll((n) => n.map((i) => (i as HTMLImageElement).src.split(',')[1]));
+  srcs.forEach((b, i) => writeFileSync(join(process.env.DUMP!, `text-${i}.png`), Buffer.from(b, 'base64')));
+}
 await page.screenshot({ path: join(SHOTS, '29-text-diff.png') });
 
 await page.evaluate(() => window.postMessage({ kind: 'agent-defs', agents: [{ slug: 'ui-polisher', name: 'UI Polisher', role: 'Reviews edits', provider: 'opencode', instructions: 'Review.' }] }, '*'));

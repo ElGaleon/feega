@@ -24,7 +24,7 @@
   import { Click, NONE, Surface, clickOf, contains, extend, keyOf, only, primary, refOf, siblingsOf, toggle, visibleRows, type Selection } from './selection';
   import type { SupportItem } from '../support';
   import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
-  import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, toHost } from './host';
+  import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, onWrite, toHost } from './host';
   import SessionEnded from './SessionEnded.svelte';
   import { imageSaved } from './image-file.svelte';
   import { iconDrawn, iconsFound } from './icon-search.svelte';
@@ -301,7 +301,7 @@
   import { gitHeard } from './git-state.svelte';
   import { visualHeard } from './visual-state.svelte';
   import { visualShots } from './visual-shots';
-  import { downscaled } from './shot-scale';
+  import { downscaledPair } from './shot-scale';
   import { suggestionPrompt } from '../host/visual/verdict';
   import { withImpact } from './ai-context';
   import type { CloudComment, CloudRevisions, CommentDraft } from '../host/cloud-api';
@@ -2127,6 +2127,7 @@
       const unsavedText = textPending;
       textPending = null;
       if (!m.ok) {
+        visualCapture.refused();
         reloadAfterCell = false;
         if (unsavedText) {
           bridge.restoreText(unsavedText);
@@ -2176,7 +2177,7 @@
           bridge.settle(picked.source, writtenState);
         }
         if (m.change !== undefined) {
-          void visualCapture.edited(m.change);
+          void visualCapture.settled(m.change);
         }
       }, SETTLE_MS);
     },
@@ -3271,21 +3272,27 @@
   const shoot = (selection: boolean) => bridge.capture(selection && picked ? picked.source : null, picked?.instanceIndex);
 
   const VISUAL_WAIT_MS = 100;
-  const visualKey = () => (picked ? `${sourceText(picked.source)}#${picked.instanceIndex ?? 0}` : null);
+  const instanceOfText = (text: string) => (picked && sourceText(picked.source) === text ? picked.instanceIndex : 0);
   const visualCapture = visualShots({
-    key: visualKey,
-    shoot: async () => downscaled(await shoot(true)),
-    found: async () => (picked ? (await bridge.again(picked.source, picked.instanceIndex)) !== null : false),
+    shoot: async (text) => {
+      const source = sourceOfText(text);
+      return source ? bridge.capture(source, instanceOfText(text)) : null;
+    },
+    found: async (text) => {
+      const source = sourceOfText(text);
+      return source ? (await bridge.again(source, instanceOfText(text))) !== null : false;
+    },
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    keep: (change, before, after) => toHost({ kind: ToHost.VisualShots, change, before, after })
+    keep: (change, before, after) => void downscaledPair({ before, after }).then((pair) => toHost({ kind: ToHost.VisualShots, change, ...pair }))
   });
+  onWrite((at) => visualCapture.writing(at));
 
   $effect(() => {
-    visualKey();
+    const at = picked ? sourceText(picked.source) : null;
     if (!bridged) {
       return;
     }
-    const timer = setTimeout(() => void visualCapture.baseline(), VISUAL_WAIT_MS);
+    const timer = setTimeout(() => void visualCapture.baseline(at), VISUAL_WAIT_MS);
     return () => clearTimeout(timer);
   });
 

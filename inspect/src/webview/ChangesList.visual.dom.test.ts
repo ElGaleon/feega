@@ -209,3 +209,56 @@ describe('the agent review button', () => {
     expect(byId('review-verdict')!.textContent).toContain('⚠ start an agent first');
   });
 });
+
+describe('the picture scale', () => {
+  const sizes: Record<string, [number, number]> = { before: [100, 50], after: [200, 100] };
+  let width = 0;
+
+  beforeEach(() => {
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', { configurable: true, get() { return sizes[(this as HTMLImageElement).alt.split(' ')[0]][0]; } });
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalHeight', { configurable: true, get() { return sizes[(this as HTMLImageElement).alt.split(' ')[0]][1]; } });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return width; } });
+  });
+
+  afterEach(() => {
+    delete (HTMLImageElement.prototype as unknown as Record<string, unknown>).naturalWidth;
+    delete (HTMLImageElement.prototype as unknown as Record<string, unknown>).naturalHeight;
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+  });
+
+  const open = () => {
+    visual.shots = { 5: { before: PX, after: PX } };
+    show([row({ shots: true })]);
+    click('change-visual');
+    document.querySelectorAll('[data-testid=change-visual-panel] img').forEach((img) => img.dispatchEvent(new Event('load')));
+    flushSync();
+  };
+
+  const widths = (selector: string) => [...document.querySelectorAll<HTMLImageElement>(`${selector} img`)].map((img) => img.style.width);
+
+  it('keeps both pictures at their true relative size in one frame as large as the larger', () => {
+    width = 0;
+    open();
+
+    const frame = byId('visual-frame')!;
+    expect(frame.style.width).toBe('200px');
+    expect(frame.style.height).toBe('100px');
+    expect(widths('[data-testid=visual-frame]')).toEqual(['200px', '100px']);
+  });
+
+  it('shrinks both by the same factor when the pane is narrower', () => {
+    width = 100;
+    open();
+
+    expect(byId('visual-frame')!.style.width).toBe('100px');
+    expect(widths('[data-testid=visual-frame]')).toEqual(['100px', '50px']);
+  });
+
+  it('shows the side by side pictures at the same factor too', () => {
+    width = 0;
+    open();
+
+    expect(widths('[data-testid=visual-before]')).toEqual(['100px']);
+    expect(widths('[data-testid=visual-after]')).toEqual(['200px']);
+  });
+});
