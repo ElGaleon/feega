@@ -45,13 +45,22 @@ export enum EditConfirm {
   PullRequest = 'pull-request'
 }
 
+export enum EditOutcome {
+  Done = 'done',
+  Cancelled = 'cancelled',
+  Busy = 'busy',
+  Failed = 'failed'
+}
+
+export type EditReply = { outcome: EditOutcome; text: string };
+
 export type ConfirmFacts = { changes: number; into: string; branch: string };
 
-export const CONFIRMS: Record<EditConfirm, { ask: (facts: ConfirmFacts) => string; yes: string; danger: boolean }> = {
-  [EditConfirm.DiscardAll]: { ask: ({ changes }) => `Discard ${changes} change${changes === 1 ? '' : 's'}? This can't be undone.`, yes: 'Discard', danger: true },
-  [EditConfirm.Merge]: { ask: ({ into }) => `Merge into ${into}? This changes your branch.`, yes: 'Merge', danger: true },
-  [EditConfirm.DiscardTree]: { ask: ({ branch }) => `Discard ${branch}? Its edits are deleted. Your branch is not touched.`, yes: 'Discard', danger: true },
-  [EditConfirm.PullRequest]: { ask: ({ branch, into }) => `Push ${branch} to origin and open a pull request into ${into}?`, yes: 'Open pull request', danger: false }
+export const CONFIRMS: Record<EditConfirm, { ask: (facts: ConfirmFacts) => string; agent: string; yes: string; danger: boolean }> = {
+  [EditConfirm.DiscardAll]: { ask: ({ changes }) => `Discard ${changes} change${changes === 1 ? '' : 's'}? This can't be undone.`, agent: 'discard all changes of this session', yes: 'Discard', danger: true },
+  [EditConfirm.Merge]: { ask: ({ into }) => `Merge into ${into}? This changes your branch.`, agent: 'merge the worktree into your branch', yes: 'Merge', danger: true },
+  [EditConfirm.DiscardTree]: { ask: ({ branch }) => `Discard ${branch}? Its edits are deleted. Your branch is not touched.`, agent: 'discard the worktree and its edits', yes: 'Discard', danger: true },
+  [EditConfirm.PullRequest]: { ask: ({ branch, into }) => `Push ${branch} to origin and open a pull request into ${into}?`, agent: 'push the worktree and open a pull request', yes: 'Open pull request', danger: false }
 };
 
 export const CONFIRM_OF_ENDING: Record<EditEnding, EditConfirm> = {

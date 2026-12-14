@@ -1,6 +1,6 @@
 import type { AgentDef } from './agents/agent-def';
 import type { SessionView } from './host/git-session/view';
-import type { EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
+import type { EditConfirm, EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
 import type { RunView } from './host/agent-runs/run-view';
 import type { BuyerPersona, UnreadablePersona } from './personas/persona';
 import type { ReviewNote } from './personas/reviews';
@@ -378,6 +378,7 @@ export enum ToHost {
   SessionDiscard = 'session-discard',
   EditDestination = 'edit-destination',
   EditEnd = 'edit-end',
+  EditAnswer = 'edit-answer',
   Font = 'font',
   FontReplace = 'font-replace',
   FontLoad = 'font-load',
@@ -715,6 +716,7 @@ export enum ToView {
   History = 'history',
   Session = 'session',
   EditDestination = 'edit-destination',
+  EditAsk = 'edit-ask',
   RevertNeeds = 'revert-needs',
   IconResults = 'icon-results',
   IconPreview = 'icon-preview',
@@ -913,6 +915,7 @@ export type HostMessage =
   | { kind: ToHost.SessionDiscard }
   | { kind: ToHost.EditDestination; destination: EditDestination }
   | { kind: ToHost.EditEnd; ending: EditEnding }
+  | { kind: ToHost.EditAnswer; id: number; yes: boolean }
   | { kind: ToHost.Font; ask: EditAsk; google: boolean }
   | { kind: ToHost.FontReplace; from: string; to: string; google: boolean }
   | { kind: ToHost.FontLoad; family: string }
@@ -1101,6 +1104,7 @@ export type ViewMessage =
   | { kind: ToView.History; changes: ChangeRow[]; canUndo: boolean; canRedo: boolean }
   | { kind: ToView.Session; view: SessionView }
   | { kind: ToView.EditDestination; view: EditView }
+  | { kind: ToView.EditAsk; id: number; confirm: EditConfirm }
   | { kind: ToView.Status; text: string }
   | { kind: ToView.Design; items: DesignItem[] }
   | { kind: ToView.Ignored; entries: Ignored[] }

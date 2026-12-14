@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EditBusy, EditDestination, EditEnding, type EditView } from '../host/edit-destination/destination';
+import { EditBusy, EditConfirm, EditDestination, EditEnding, type EditView } from '../host/edit-destination/destination';
 import { SessionState, type SessionView } from '../host/git-session/view';
 import EditDestinationMenu from './EditDestinationMenu.svelte';
 
@@ -29,11 +29,11 @@ const confirmed = async () => {
 
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
-async function show(view: EditView, session: SessionView | null = ACTIVE) {
-  const calls = { choose: vi.fn(), end: vi.fn(), apply: vi.fn(), discard: vi.fn(), changes: vi.fn() };
-  mounted = mount(EditDestinationMenu, { target: document.body, props: { view, session, onchoose: calls.choose, onend: calls.end, onapply: calls.apply, ondiscard: calls.discard, onchanges: calls.changes } });
+async function show(view: EditView, session: SessionView | null = ACTIVE, ask: { id: number; confirm: EditConfirm } | null = null) {
+  const calls = { choose: vi.fn(), end: vi.fn(), apply: vi.fn(), discard: vi.fn(), changes: vi.fn(), answer: vi.fn() };
+  mounted = mount(EditDestinationMenu, { target: document.body, props: { view, session, ask, onanswer: calls.answer, onchoose: calls.choose, onend: calls.end, onapply: calls.apply, ondiscard: calls.discard, onchanges: calls.changes } });
   flushSync();
-  q('edit-destination-trigger')!.click();
+  ask || q('edit-destination-trigger')!.click();
   await vi.waitFor(() => expect(q('edit-destination-menu')).not.toBeNull());
 
   return calls;
@@ -89,6 +89,40 @@ describe('danger actions ask inline first', () => {
     await vi.waitFor(() => expect(q('edit-confirm')).toBeNull());
     expect(q('edit-destination-menu')).not.toBeNull();
     expect(calls.end).not.toHaveBeenCalled();
+  });
+});
+
+describe('when an agent asks for a danger action', () => {
+  it('opens the menu by itself and says who wants what', async () => {
+    await show(IN_TREE, ACTIVE, { id: 7, confirm: EditConfirm.Merge });
+
+    await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+    expect(q('edit-confirm-by')?.textContent).toBe('Agent wants to merge the worktree into your branch.');
+    expect(document.activeElement).toBe(q('edit-confirm-cancel'));
+  });
+
+  it('answers yes without running the action itself: the host does', async () => {
+    const calls = await show(IN_TREE, ACTIVE, { id: 7, confirm: EditConfirm.Merge });
+    await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+
+    q('edit-confirm-yes')!.click();
+    flushSync();
+
+    expect(calls.answer).toHaveBeenCalledWith(7, true);
+    expect(calls.answer).toHaveBeenCalledTimes(1);
+    expect(calls.end).not.toHaveBeenCalled();
+  });
+
+  it('answers no on Cancel, once', async () => {
+    const calls = await show(ON_BRANCH, ACTIVE, { id: 8, confirm: EditConfirm.DiscardAll });
+    await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+
+    q('edit-confirm-cancel')!.click();
+    flushSync();
+
+    await vi.waitFor(() => expect(calls.answer).toHaveBeenCalledWith(8, false));
+    expect(calls.answer).toHaveBeenCalledTimes(1);
+    expect(calls.discard).not.toHaveBeenCalled();
   });
 });
 

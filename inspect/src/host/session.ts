@@ -72,8 +72,10 @@ import { viewOf } from './design-view';
 import { driftHost } from './drift-host';
 import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
+import { agentEdit } from './edit-destination/agent-edit';
 import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
-import { DEFAULT_DESTINATION, isDestination } from './edit-destination/destination';
+import { userAsk } from './edit-destination/user-ask';
+import { DEFAULT_DESTINATION, EditOutcome, type EditReply, isDestination } from './edit-destination/destination';
 import { appliedText } from './git-session/view';
 import { fileEdits, type Change, type Snapshot, type Written } from './file-edits';
 import { editQueue } from './edit-queue';
@@ -487,13 +489,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   }
 
-  async function applySession() {
+  async function applySession(): Promise<EditReply> {
     const out = await book?.apply();
-    if (out) {
-      await platform.notify(out.ok ? appliedText(out) : `Could not apply: ${out.reason}`);
-    }
+    out && (await platform.notify(out.ok ? appliedText(out) : `Could not apply: ${out.reason}`));
     await gitChanges.refresh();
     await postSession();
+
+    return !out ? { outcome: EditOutcome.Failed, text: 'There is no session.' } : out.ok ? { outcome: EditOutcome.Done, text: appliedText(out) } : { outcome: EditOutcome.Failed, text: out.reason };
   }
 
   async function discardSession() {
@@ -1122,8 +1124,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let agentContext: string | null = null;
   let viewNow: ViewContext | null = null;
   const designLoop = sessionLoop({ root: () => root, appUrl: () => running?.url ?? null, variants: () => pageVariantsNow.view(), pages: routesNow });
+  const userAsks = userAsk({ post: (id, confirm) => void post({ kind: ToView.EditAsk, id, confirm }) });
+  const agentEditing = destination
+    ? agentEdit({
+        view: destination.view,
+        session: async () => (await book?.view()) ?? null,
+        choose: destination.choose,
+        end: destination.end,
+        apply: applySession,
+        discard: async () => (await discardSession(), { outcome: EditOutcome.Done, text: 'Discarded every change of this session.' }),
+        ask: userAsks.ask
+      })
+    : undefined;
   const published = platform
     .localBridge?.(workspace, {
+      edit: agentEditing,
       root: () => root,
       selection: () => agentContext,
       where: () => viewNow,
@@ -1694,6 +1709,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.SessionDiscard]: discardSession,
     [ToHost.EditDestination]: (m) => destination?.choose(m.destination),
     [ToHost.EditEnd]: (m) => destination?.end(m.ending),
+    [ToHost.EditAnswer]: (m) => userAsks.answer(m.id, m.yes),
     [ToHost.Revert]: (m) => revert(m.id),
     [ToHost.RevertThrough]: (m) => revertThrough(m.id),
     [ToHost.Diff]: (m) => showDiff(m.id),

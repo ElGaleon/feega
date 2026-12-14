@@ -9,7 +9,8 @@ import { ToHost, ToView, type HostMessage, type ViewMessage } from '../messages'
 import { memoryAccountStore } from './account';
 import { gitWorktrees } from './agent-runs/git-worktrees';
 import { WorktreeKind } from './agent-runs/worktrees';
-import { EditDestination, EditEnding, type EditView } from './edit-destination/destination';
+import type { AgentEdit } from './edit-destination/agent-edit';
+import { EditConfirm, EditDestination, EditEnding, EditOutcome, type EditView } from './edit-destination/destination';
 import { gitEditTrees } from './edit-destination/git-edit-trees';
 import { gitRepo } from './git-session/git-cli';
 import { nodeGit } from './node-git';
@@ -47,6 +48,7 @@ function open({ dir = project(), kept = [], confirm = true, destination, env = E
   const told: string[] = [];
   const opened: string[] = [];
   let handle: (m: HostMessage) => unknown = () => undefined;
+  let bridge: { edit?: AgentEdit } = {};
   const platform = {
     version: '1',
     launcher: '',
@@ -62,6 +64,7 @@ function open({ dir = project(), kept = [], confirm = true, destination, env = E
     sessionRepo: (root: string) => gitRepo(root, env),
     editWorktrees: (root: string) => gitWorktrees(root, env, WorktreeKind.Edit),
     editTrees: (root: string) => gitEditTrees(root, env),
+    localBridge: async (_root: string, state: { edit?: AgentEdit }) => ((bridge = state), null),
     confirm: async () => confirm,
     notify: (text: string) => void told.push(text),
     openExternal: (url: string) => void opened.push(url),
@@ -74,12 +77,76 @@ function open({ dir = project(), kept = [], confirm = true, destination, env = E
   const ready = async () => (await send({ kind: ToHost.Ready }), vi.waitFor(() => expect(view()).toBeDefined()));
   const choose = async (next: EditDestination) => (await send({ kind: ToHost.EditDestination, destination: next }), vi.waitFor(() => expect(view().choice).toBe(next)));
 
-  return { dir, kept, sent, told, opened, view, bar, send, ready, choose, page: (at = dir) => readFileSync(join(at, PAGE_FILE), 'utf8') };
+  const asks = () => sent.filter((m) => m.kind === ToView.EditAsk) as Extract<ViewMessage, { kind: ToView.EditAsk }>[];
+  const agent = () => bridge.edit!;
+
+  return { dir, kept, sent, told, opened, view, bar, send, ready, choose, asks, agent, page: (at = dir) => readFileSync(join(at, PAGE_FILE), 'utf8') };
 }
 
 const treeDir = (view: EditView, dir: string) => join(dir, '..', '.feega-worktrees', view.tree!.branch.replace('feega/edit-', ''));
 
 const designed = (s: ReturnType<typeof open>) => (s.sent.filter((m) => m.kind === ToView.Design).at(-1) as Extract<ViewMessage, { kind: ToView.Design }> | undefined)?.items ?? [];
+
+describe('an agent driving the edit destination, through the same controller', () => {
+  it('reads the state and switches to a worktree', async () => {
+    const s = open();
+    await s.ready();
+
+    expect(await s.agent().state()).toMatchObject({ destination: EditDestination.CurrentBranch, branch: 'main', worktree: null });
+    expect((await s.agent().choose(EditDestination.Worktree)).outcome).toBe(EditOutcome.Done);
+
+    expect(await s.agent().state()).toMatchObject({ destination: EditDestination.Worktree, base: 'main' });
+    expect(s.view().choice).toBe(EditDestination.Worktree);
+  });
+
+  it('waits for the user before merging, and merges once they say yes', async () => {
+    const s = open();
+    await s.ready();
+    await s.choose(EditDestination.Worktree);
+    await s.send({ kind: ToHost.Edit, ask: PADDING });
+    const tree = treeDir(s.view(), s.dir);
+
+    const merging = s.agent().merge();
+    await vi.waitFor(() => expect(s.asks()).toHaveLength(1));
+    expect(s.asks()[0].confirm).toBe(EditConfirm.Merge);
+    expect(existsSync(tree)).toBe(true);
+    await s.send({ kind: ToHost.EditAnswer, id: s.asks()[0].id, yes: true });
+
+    expect((await merging).outcome).toBe(EditOutcome.Done);
+    expect(s.page()).toContain('px-6');
+    expect(existsSync(tree)).toBe(false);
+  });
+
+  it('returns cancelled and changes nothing when the user declines', async () => {
+    const s = open();
+    await s.ready();
+    await s.choose(EditDestination.Worktree);
+    await s.send({ kind: ToHost.Edit, ask: PADDING });
+    const tree = treeDir(s.view(), s.dir);
+
+    const discarding = s.agent().discardWorktree();
+    await vi.waitFor(() => expect(s.asks()).toHaveLength(1));
+    await s.send({ kind: ToHost.EditAnswer, id: s.asks()[0].id, yes: false });
+
+    expect((await discarding).outcome).toBe(EditOutcome.Cancelled);
+    expect(existsSync(tree)).toBe(true);
+    expect(s.view().tree).not.toBeNull();
+  });
+
+  it('asks before Discard all and restores the files only after a yes', async () => {
+    const s = open();
+    await s.ready();
+    await s.send({ kind: ToHost.Edit, ask: PADDING });
+
+    const discarding = s.agent().discardAll();
+    await vi.waitFor(() => expect(s.asks()).toHaveLength(1));
+    expect(s.page()).toContain('px-6');
+    await s.send({ kind: ToHost.EditAnswer, id: s.asks()[0].id, yes: true });
+
+    expect((await discarding).outcome).toBe(EditOutcome.Done);
+    expect(s.page()).toBe(PAGE);
+  });
+});
 
 describe('edit destination, from the bar to git', () => {
   it('reads the design system from the worktree it is editing', async () => {
