@@ -101,7 +101,7 @@ import { projectMetaOf } from './project-meta';
 import { nodeProjectPorts } from './project-ports';
 import { EditKind, UsageKind, usageSession, type EditDetails } from './usage';
 import { runContextOf } from './run-context';
-import type { AcpId } from './ai/acp-agents';
+import { acpAgents, type AcpId } from './ai/acp-agents';
 import { aiUsage } from './ai/ai-usage';
 import { viewBlock } from './ai/view-block';
 import { breakpointOf, editCategoryOf, fileExtOf, identifierOf, linesOf, propCategoryOf, stateOf, targetOf, webviewDimsOf } from './usage-dims';
@@ -127,7 +127,7 @@ import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
 import { dictation } from './dictation/dictation';
 import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
-import { loadAgents, removeAgent, saveAgent } from './agent-files';
+import { loadAgents, removeAgent, saveAgent, withFirstAgent } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
 import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
@@ -355,7 +355,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     settings: () => platform.settings(),
     opened: (chat) => (ai.open(chat), post({ kind: ToView.ShowChat, chat }))
   });
-  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await loadAgents(root) });
+  const firstProvider = (): string | null => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).find((agent) => agent.installed)?.id ?? null;
+  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withFirstAgent(root, firstProvider()) });
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
     const agents = await loadAgents(root);
     const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
