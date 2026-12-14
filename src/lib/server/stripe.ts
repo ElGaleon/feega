@@ -3,6 +3,8 @@ import Stripe from 'stripe';
 import { createAdminClient } from './supabase-admin';
 import { PLAN, PLAN_CURRENCY, planForLookupKey, type Plan } from '$lib/credit-ladder';
 import { CloudInterval, type CloudIntervalName } from '$lib/cloud-pricing';
+import { Currency, currencyOf } from '../../../packages/pricing/src/currency';
+import { allCloudPriceIds, cloudPriceFor } from './cloud-price-env';
 import { formatCredits } from '$lib/components/credit-amount-format';
 
 let client: Stripe | null = null;
@@ -39,16 +41,11 @@ async function fetchPlanPriceId(): Promise<string | undefined> {
   return data.find((price) => price.currency === PLAN_CURRENCY && price.unit_amount === PLAN.price * CENTS_PER_UNIT)?.id;
 }
 
-const CLOUD_PRICE_ENV: Record<CloudIntervalName, () => string | undefined> = {
-  [CloudInterval.Monthly]: () => env.STRIPE_PRICE_CLOUD_MONTHLY,
-  [CloudInterval.Annual]: () => env.STRIPE_PRICE_CLOUD_ANNUAL
-};
-
-export function cloudPriceId(interval: CloudIntervalName): string | undefined {
-  return CLOUD_PRICE_ENV[interval]() || undefined;
+export function cloudPriceId(interval: CloudIntervalName, currency: Currency = Currency.Eur): string | undefined {
+  return cloudPriceFor(currency, interval as CloudInterval);
 }
 
-const isCloudPrice = (priceId: string): boolean => Object.values(CloudInterval).some((interval) => !!priceId && cloudPriceId(interval) === priceId);
+const isCloudPrice = (priceId: string): boolean => !!priceId && allCloudPriceIds().includes(priceId);
 
 const isPerEditor = (price: { id: string; lookup_key: string | null }): boolean => price.lookup_key === PLAN.lookupKey || isCloudPrice(price.id);
 
@@ -72,7 +69,7 @@ export enum SeatProration {
 
 const INTERVAL_OF_STRIPE: Record<string, CloudInterval> = { month: CloudInterval.Monthly, year: CloudInterval.Annual };
 
-export type SeatSubscription = { itemId: string; quantity: number; perEditor: boolean; status: string; endsAt: string | null; periodEnd: string | null; interval: CloudInterval | null };
+export type SeatSubscription = { itemId: string; currency: Currency | null; quantity: number; perEditor: boolean; status: string; endsAt: string | null; periodEnd: string | null; interval: CloudInterval | null };
 
 export async function seatSubscription(subscriptionId: string): Promise<SeatSubscription | null> {
   const sub = await stripe().subscriptions.retrieve(subscriptionId);
@@ -84,6 +81,7 @@ export async function seatSubscription(subscriptionId: string): Promise<SeatSubs
 
   return {
     itemId: item.id,
+    currency: currencyOf(item.price.currency),
     quantity: item.quantity ?? 1,
     perEditor: isPerEditor(item.price),
     interval: INTERVAL_OF_STRIPE[item.price.recurring?.interval ?? ''] ?? null,
@@ -131,6 +129,12 @@ async function fillMissingEmail(customerId: string, email: string | undefined): 
   }
 
   await stripe().customers.update(customerId, { email });
+}
+
+export async function customerCurrency(customerId: string): Promise<Currency | null> {
+  const customer = await stripe().customers.retrieve(customerId);
+
+  return customer.deleted ? null : currencyOf(customer.currency);
 }
 
 export async function ensureOrgCustomer(

@@ -9,6 +9,7 @@ vi.mock('$lib/api/client', () => ({
   withOrg: (path: string) => `${path}?org=org-1`
 }));
 
+import { Currency } from '../../../packages/pricing/src/currency';
 import { BillingLinkError, checkoutLink, portalLink } from './billing-links';
 
 const STRIPE_URL = 'https://checkout.stripe.com/c/pay/cs_test_1';
@@ -21,10 +22,16 @@ describe('upgrade to Cloud', () => {
   it('posts the chosen interval to the existing checkout endpoint and returns the Stripe URL', async () => {
     sendJson.mockResolvedValue({ ok: true, status: 200, body: { ok: true, url: STRIPE_URL } });
 
-    const link = await checkoutLink('annual');
+    const link = await checkoutLink('annual', Currency.Eur);
 
-    expect(sendJson).toHaveBeenCalledWith('/api/v1/org/billing/checkout?org=org-1', 'POST', { interval: 'annual' });
-    expect(link).toEqual({ url: STRIPE_URL });
+    expect(sendJson).toHaveBeenCalledWith('/api/v1/org/billing/checkout?org=org-1', 'POST', { interval: 'annual', currency: 'EUR' });
+    expect(link).toEqual({ url: STRIPE_URL, currency: null });
+  });
+
+  it('returns the currency the checkout charges in', async () => {
+    sendJson.mockResolvedValue({ ok: true, status: 200, body: { ok: true, url: STRIPE_URL, currency: 'USD' } });
+
+    expect(await checkoutLink('monthly', Currency.Usd)).toEqual({ url: STRIPE_URL, currency: Currency.Usd });
   });
 
   it.each([
@@ -36,7 +43,7 @@ describe('upgrade to Cloud', () => {
   ])('maps the refusal %s to %s', async (code, expected) => {
     sendJson.mockResolvedValue({ ok: false, status: 409, body: { error: code } });
 
-    expect(await checkoutLink('monthly')).toEqual({ error: expected });
+    expect(await checkoutLink('monthly', Currency.Eur)).toEqual({ error: expected });
   });
 });
 
@@ -47,7 +54,7 @@ describe('manage billing', () => {
     const link = await portalLink();
 
     expect(sendJson).toHaveBeenCalledWith('/api/v1/org/billing/portal?org=org-1', 'POST', {});
-    expect(link).toEqual({ url: 'https://billing.stripe.com/p/session/x' });
+    expect(link).toEqual({ url: 'https://billing.stripe.com/p/session/x', currency: null });
   });
 
   it('says the org has nothing to manage yet when Stripe knows no customer', async () => {

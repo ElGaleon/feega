@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/private';
 import { OrgRoleName, type OrgRole } from '$lib/org-roles';
 import type { Db } from '$lib/server/db/client';
 import { cloudSeatCount } from '$lib/server/stripe';
+import { allCloudPriceIds } from '$lib/server/cloud-price-env';
 import { editorCount } from '$lib/server/team/seat-billing';
 import type { Allowance } from '$lib/server/cloud-sandbox/abuse';
 import { freeWindowOpen } from './free-window';
@@ -92,16 +93,12 @@ export function cloudOrgIds(): ReadonlySet<string> {
 
 export const isBypassOrg = (orgId: string): boolean => cloudOrgIds().has(orgId);
 
-function cloudPriceIds(): string[] {
-  return [env.STRIPE_PRICE_CLOUD_MONTHLY, env.STRIPE_PRICE_CLOUD_ANNUAL].filter((id): id is string => Boolean(id));
-}
-
 export async function cloudSeats(db: SupabaseClient, orgId: string): Promise<number> {
   if (isBypassOrg(orgId)) {
     return Infinity;
   }
 
-  const priceIds = cloudPriceIds();
+  const priceIds = allCloudPriceIds();
   if (!priceIds.length) {
     return NO_SEATS;
   }

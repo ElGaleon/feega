@@ -77,7 +77,7 @@
     {#if errorKey}<Notice tone="error">{$_(errorKey)}</Notice>{/if}
   </div>
 
-  <PlanBanner plan={data.plan} canPay={data.can.billing} {seatsNeeded} />
+  <PlanBanner plan={data.plan} canPay={data.can.billing} currency={data.currency} {seatsNeeded} />
 
   {#if !data.can.invite}<div data-testid="view-only"><Notice>{$_('app.team.viewOnly')}</Notice></div>{/if}
 

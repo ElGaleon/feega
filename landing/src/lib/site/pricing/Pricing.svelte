@@ -3,17 +3,23 @@
   import PricingFaq from './PricingFaq.svelte';
   import { PRICING_PATH } from '../paths';
   import { eventAttrs } from '../analytics/attrs';
+  import CurrencySwitch from './CurrencySwitch.svelte';
+  import { faqFor } from '../home';
   import type { CloudPlan } from './plan';
+  import type { Currency } from '../../../../../packages/pricing/src/currency';
+  import { priceCopy } from '../../../../../packages/pricing/src/prices';
 
-  let { plan }: { plan: CloudPlan } = $props();
+  let { plan, currency, onchoose }: { plan: CloudPlan; currency: Currency; onchoose: (currency: Currency) => void } = $props();
 </script>
 
 <section class="pricing site-wide" id="pricing" aria-labelledby="pricing-title">
   <h2 id="pricing-title" data-agent-id="pricing-title">Feega is free. Live share is Pro.</h2>
 
-  <PriceGrid {plan} />
+  <div class="currency"><CurrencySwitch {currency} {onchoose} /></div>
 
-  <PricingFaq />
+  <PriceGrid {plan} {currency} />
+
+  <PricingFaq items={faqFor(priceCopy(currency))} />
 
   <a class="full" href={PRICING_PATH} {...eventAttrs('pricing_cta', { plan: 'full_pricing' })}>see full pricing →</a>
 </section>
@@ -34,6 +40,12 @@
     line-height: 36px;
     letter-spacing: -0.04em;
     font-weight: 400;
+  }
+
+  .currency {
+    display: flex;
+    justify-content: flex-end;
+    margin: -24px 0 16px;
   }
 
   .full {
