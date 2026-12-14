@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import * as vscode from 'vscode';
-import type { EditAsk } from '../messages';
+import { Problem, type EditAsk } from '../messages';
 import { urlOf } from './attach-url';
 import { chosenApp } from './app-root';
 import { diskTree } from './disk-tree';
@@ -25,7 +25,10 @@ import { keptServers } from './kept-servers';
 import { killOrphans } from './orphans';
 import type { Running } from './dev-server';
 import { appOf, inspectSession, type Session } from './session';
-import { EDITOR_OAUTH_PATH, setReturnScheme } from './oauth-return';
+import { defaultBrowser } from './chrome-session/default-browser';
+import { keychainPassword } from './chrome-session/keychain';
+import { readSignIn } from './chrome-session/read';
+import { EDITOR_OAUTH_PATH, editorOauthLink, setOauthCookies, setOauthReady } from './oauth-return';
 import { signInFromUri } from './sign-in';
 import { DEV_PLUGINS_SETTING, approveInModal, beforeProvider, vsCodePlatform, type VsCodeHost } from './vscode-platform';
 import { accountToken } from './account';
@@ -254,7 +257,43 @@ function settingsChanged(e: vscode.ConfigurationChangeEvent) {
 }
 
 export function activate(context: vscode.ExtensionContext) {
-  setReturnScheme(vscode.env.uriScheme);
+  const home = homedir();
+  const keys = new Map<string, string>();
+  let browser: Awaited<ReturnType<typeof defaultBrowser>> | undefined;
+  let cookiesStopped = false;
+  setOauthCookies(async (hostname) => {
+    if (cookiesStopped) {
+      return null;
+    }
+    if (browser === undefined) {
+      browser = await defaultBrowser(home);
+    }
+    if (!browser) {
+      return null;
+    }
+    const found = await readSignIn({
+      home,
+      browser,
+      hostname,
+      password: keychainPassword,
+      keys: { get: async (service) => keys.get(service) ?? null, set: async (service, key) => void keys.set(service, key), drop: async (service) => void keys.delete(service) }
+    });
+    if ('problem' in found) {
+      if (found.problem === Problem.KeychainRefused || found.problem === Problem.FullDiskAccess) {
+        cookiesStopped = true;
+      }
+      return null;
+    }
+
+    return found.cookies;
+  });
+  setOauthReady(() => {
+    const link = editorOauthLink(vscode.env.uriScheme);
+    opened?.panel.reveal();
+    if (link) {
+      void vscode.env.openExternal(vscode.Uri.parse(link));
+    }
+  });
   const output = vscode.window.createOutputChannel(`${TITLE}: dev server`);
   host = { context, output, launcher: join(context.extensionPath, 'dist', 'launcher'), openFolder: (dir) => openDir(context, dir) };
   context.subscriptions.push(
