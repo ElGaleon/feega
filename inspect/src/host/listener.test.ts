@@ -18,24 +18,26 @@ describe('servesWorkspace', () => {
   });
 });
 
+const COMMANDS = '101 node /w/app/node_modules/.bin/vite\n303 node server.js\n';
+
 describe('portsServing', () => {
   const LISTEN = 'p101\nn127.0.0.1:5173\np101\nn[::1]:5173\np202\nn*:3000\np303\nn127.0.0.1:4000\n';
   const CWDS = `p101\nfcwd\nn${n('/w/app')}\np202\nfcwd\nn${n('/other')}\np303\nfcwd\nn${n('/w/app/web')}\n`;
 
   it('trova le porte di un server avviato dalla cartella dell app, su qualunque porta', async () => {
-    const found = await portsServing(n('/w/app'), { listening: async () => LISTEN, cwds: async () => CWDS }, new Set());
-    expect(found).toEqual([5173, 4000]);
+    const found = await portsServing(n('/w/app'), { listening: async () => LISTEN, cwds: async () => CWDS, commands: async () => COMMANDS }, new Set());
+    expect(found).toEqual([{ port: 5173, command: 'node /w/app/node_modules/.bin/vite' }, { port: 4000, command: 'node server.js' }]);
   });
 
   it('salta i server avviati da Feega stesso', async () => {
-    const found = await portsServing(n('/w/app'), { listening: async () => LISTEN, cwds: async () => CWDS }, new Set([101]));
-    expect(found).toEqual([4000]);
+    const found = await portsServing(n('/w/app'), { listening: async () => LISTEN, cwds: async () => CWDS, commands: async () => COMMANDS }, new Set([101]));
+    expect(found).toEqual([{ port: 4000, command: 'node server.js' }]);
   });
 
   it('salta le porte del processo stesso, come il secondo listener dell editor', async () => {
     const own = `p${process.pid}\nn127.0.0.1:5555\n`;
     const cwds = `p${process.pid}\nfcwd\nn${n('/w/app')}\n`;
-    const found = await portsServing(n('/w/app'), { listening: async () => own, cwds: async () => cwds }, new Set());
+    const found = await portsServing(n('/w/app'), { listening: async () => own, cwds: async () => cwds, commands: async () => COMMANDS }, new Set());
     expect(found).toEqual([]);
   });
 });
@@ -58,7 +60,7 @@ describe('un server di un altra app dentro il workspace', () => {
 
   it('non porta una porta di un altra app tra i server del workspace', async () => {
     const { root, landing } = monorepo();
-    const lsof = { listening: async () => 'p1\nn127.0.0.1:4100\n', cwds: async () => `p1\nfcwd\nn${landing}\n` };
+    const lsof = { listening: async () => 'p1\nn127.0.0.1:4100\n', cwds: async () => `p1\nfcwd\nn${landing}\n`, commands: async () => '' };
     expect(await portsServing(root, lsof, new Set())).toEqual([]);
   });
 
@@ -69,8 +71,8 @@ describe('un server di un altra app dentro il workspace', () => {
 
   it('con due tab aperte, ognuno vede solo il server della propria app', async () => {
     const { root, landing } = monorepo();
-    const lsof = { listening: async () => 'p1\nn127.0.0.1:4100\np2\nn127.0.0.1:4200\n', cwds: async () => `p1\nfcwd\nn${root}\np2\nfcwd\nn${landing}\n` };
-    expect(await portsServing(root, lsof, new Set())).toEqual([4100]);
-    expect(await portsServing(landing, lsof, new Set())).toEqual([4200]);
+    const lsof = { listening: async () => 'p1\nn127.0.0.1:4100\np2\nn127.0.0.1:4200\n', cwds: async () => `p1\nfcwd\nn${root}\np2\nfcwd\nn${landing}\n`, commands: async () => '' };
+    expect(await portsServing(root, lsof, new Set())).toEqual([{ port: 4100, command: '' }]);
+    expect(await portsServing(landing, lsof, new Set())).toEqual([{ port: 4200, command: '' }]);
   });
 });
