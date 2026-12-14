@@ -4,7 +4,7 @@ import type { PropControl, Variant } from './prop-controls';
 import { frameIsExternal, routeFromFrame } from './external-pages';
 import type { ElementState } from '@feega/live-edit/element-state';
 import type { Apply } from '@feega/live-edit/themes';
-import { HEAD, HEAD_RESULT, BRIDGE_READY, CAPTURE, CAPTURED, INSPECT, INSPECT_RESULT, KEY, LINKS, OPEN_PATH, RECORD, STEP, STEP_QUIET, LOCAL_ORIGIN, LOCATION, MODE, PREVIEW, PREVIEW_CLEAR, PREVIEW_CLEAR_ALL, PREVIEW_SETTLE, PREVIEW_SETTLED, SCROLL, SCROLLED, REVEAL, FOCUS, FOCUS_CANVAS, FOCUS_ZOOM, FOCUS_ZOOMED, FOCUSED, MOUNT_PROPS, MOUNT_STATUS, HIDE, PALETTE, PALETTE_RESULT, type Palette, TREE, TREE_RESULT, type LayerNode, TEXT_CANCEL, TEXT_DONE, TEXT_EDIT, SET_COOKIE, PAGE_STATE, TEXT_REMOVE, TEXT_RESTORE, TEXT_SLASH, TRACK, TRACKED, LEAVE, FORCE, THEME, TOKEN, TOKEN_SETTLE, MOTION_READ, MOTION_STATE, MOTION_SEEK, MOTION_PLAY, MOTION_REPLAY, MOTION_CATCH, MOTION_EASE, MOTION_HOVER, type MotionState, type Slot, type Mode, type Move, type Pick, type Source } from '../messages';
+import { HEAD, HEAD_RESULT, BRIDGE_READY, CAPTURE, CAPTURED, INSPECT, INSPECT_RESULT, KEY, LINKS, OPEN_EXTERNAL, OPEN_PATH, RECORD, STEP, STEP_QUIET, LOCAL_ORIGIN, LOCATION, MODE, PREVIEW, PREVIEW_CLEAR, PREVIEW_CLEAR_ALL, PREVIEW_SETTLE, PREVIEW_SETTLED, SCROLL, SCROLLED, REVEAL, FOCUS, FOCUS_CANVAS, FOCUS_ZOOM, FOCUS_ZOOMED, FOCUSED, MOUNT_PROPS, MOUNT_STATUS, HIDE, PALETTE, PALETTE_RESULT, type Palette, TREE, TREE_RESULT, type LayerNode, TEXT_CANCEL, TEXT_DONE, TEXT_EDIT, SET_COOKIE, PAGE_STATE, TEXT_REMOVE, TEXT_RESTORE, TEXT_SLASH, TRACK, TRACKED, LEAVE, FORCE, THEME, TOKEN, TOKEN_SETTLE, MOTION_READ, MOTION_STATE, MOTION_SEEK, MOTION_PLAY, MOTION_REPLAY, MOTION_CATCH, MOTION_EASE, MOTION_HOVER, type MotionState, type Slot, type Mode, type Move, type Pick, type Source } from '../messages';
 
 export enum FocusMode {
   Mount = 'mount',
@@ -23,6 +23,15 @@ const TAG = /^<([a-zA-Z][\w-]*)/;
 const SOURCE_ATTR = 'data-feega-src';
 const PAGE_SELECTORS: Record<string, string> = { '(page):0:0': 'body', '(html):0:0': 'html' };
 const selectorOf = (source: Source) => PAGE_SELECTORS[sourceText(source)] ?? `[${SOURCE_ATTR}="${sourceText(source)}"]`;
+
+function httpUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !URL.canParse(value)) {
+    return null;
+  }
+  const url = new URL(value);
+
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null;
+}
 
 const pickOf = (r: Inspected | null): Pick | null =>
   r ? { source: r.source, component: r.component, tag: r.html.match(TAG)?.[1] ?? '', rect: r.rect, styles: r.styles, inherited: r.inherited, classes: r.classes, rem: r.rem, viewport: r.viewport, ownText: r.ownText, inlineText: r.inlineText, elements: r.elements, name: r.name, parentWidth: r.parentWidth, instances: r.instances, instanceIndex: r.instanceIndex, usage: r.usage, classCount: r.classCount, ancestors: r.ancestors, inner: r.inner, rendered: r.rendered, page: r.page, attributes: r.attributes, variables: r.variables, states: r.states, markup: r.html.startsWith('<svg') ? r.html : undefined } : null;
@@ -52,6 +61,7 @@ export type PageEvents = {
   mounted: (status: MountStatus) => void;
   focusReady: () => void;
   motion: (state: MotionState) => void;
+  openExternal?: (url: string) => void;
 };
 
 enum Target {
@@ -86,6 +96,13 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
     }
     if (data?.type === KEY) {
       window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: data.key, code: data.code, shiftKey: data.shiftKey, metaKey: data.metaKey, ctrlKey: data.ctrlKey }));
+      return;
+    }
+    if (data?.type === OPEN_EXTERNAL) {
+      const url = httpUrl(data.url);
+      if (url) {
+        on.openExternal?.(url);
+      }
       return;
     }
     if (data?.type === MOTION_STATE) {

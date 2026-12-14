@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inPreview } from './preview-headers';
+import { callbackPath, inPreview, providerReturn } from './preview-headers';
 
 const origins = { app: new URL('http://localhost:3000'), preview: 'http://127.0.0.1:4100' };
 
@@ -18,5 +18,18 @@ describe('inPreview', () => {
 
   it('an app served without the proxy is left alone', () => {
     expect(inPreview('http://localhost:3000/', { app: new URL('http://localhost:3000'), preview: 'http://localhost:3000' })).toBeNull();
+  });
+});
+
+describe('providerReturn', () => {
+  const location = 'https://project.supabase.co/auth/v1/authorize?provider=github&redirect_to=http%3A%2F%2Flocalhost%3A3000%2Fauth%2Fcallback';
+  const callback = 'http://127.0.0.1:52847/oauth/callback/token';
+
+  it('sends the provider back to the stable editor callback', () => {
+    expect(providerReturn(location, origins, callback)).toBe(`https://project.supabase.co/auth/v1/authorize?provider=github&redirect_to=${encodeURIComponent(callback)}`);
+  });
+
+  it('keeps the app path the preview will finish', () => {
+    expect(callbackPath(location, origins)).toBe('/auth/callback');
   });
 });

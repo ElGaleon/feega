@@ -7,10 +7,12 @@ import { join } from 'node:path';
 import bridgeFiles from './bridge-files.json';
 import { FeegaServer, feegaHeaders } from './feega-server';
 import { CookieJar } from './chrome-session/jar';
-import { locationInProxy, pageInProxy, sharedOrigins, type ExternalOrigins } from './external-origins';
+import { isLoopback, locationInProxy, pageInProxy, sharedOrigins, type ExternalOrigins } from './external-origins';
 import type { OriginCookies } from './origin-cookies';
+import { OPEN_EXTERNAL } from '../messages';
 import { landedOnLogin } from '../login-page';
-import { requestHeaders, responseHeaders, type Origins } from './preview-headers';
+import { beginReturn } from './oauth-return';
+import { callbackPath, providerReturn, requestHeaders, responseHeaders, type Origins } from './preview-headers';
 
 export const BRIDGE_PATH = '/__feega/';
 
@@ -41,7 +43,12 @@ export enum ProxyRole {
   External = 'external'
 }
 
-export type ProxyOptions = { variant?: string; bridge?: PageBridge; role?: ProxyRole; externals?: ExternalOrigins; cookies?: OriginCookies };
+export type ProxyOptions = { variant?: string; bridge?: PageBridge; role?: ProxyRole; externals?: ExternalOrigins; cookies?: OriginCookies; returnPort?: number };
+
+const OAUTH_WAIT_PATH = '/__feega/oauth-wait';
+const POLL_MS = 400;
+
+type ReturnGate = { path: string; next: string | null };
 
 export const VARIANT_HEADER = 'x-feega-variant';
 
@@ -88,7 +95,172 @@ function inProxies(headers: OutgoingHttpHeaders, externals: ExternalOrigins): Ou
   return { ...headers, ...Object.fromEntries(moved) };
 }
 
+const REDIRECT_FROM = 300;
+const REDIRECT_BELOW = 400;
+const MAX_AGE_ZERO = /(?:^|;)\s*max-age\s*=\s*0(?:\s|;|$)/i;
+
+type Carried = { name: string; value: string; path: string };
+
 const keepsCookies = (options: ProxyOptions): options is ProxyOptions & { cookies: OriginCookies } => options.role === ProxyRole.External && options.cookies !== undefined;
+
+function listOf(raws: string | string[] | undefined): string[] {
+  if (raws === undefined) {
+    return [];
+  }
+
+  return Array.isArray(raws) ? raws : [raws];
+}
+
+function pairOf(raw: string): (Carried & { drop: boolean }) | null {
+  const parts = raw.split(';').map((part) => part.trim()).filter(Boolean);
+  const pair = parts[0] ?? '';
+  const eq = pair.indexOf('=');
+  if (eq <= 0) {
+    return null;
+  }
+  const pathPart = parts.find((part) => /^path=/i.test(part));
+  const path = pathPart ? pathPart.slice(pathPart.indexOf('=') + 1) || '/' : '/';
+
+  return { name: pair.slice(0, eq).trim(), value: pair.slice(eq + 1), path, drop: MAX_AGE_ZERO.test(raw) };
+}
+
+function remember(carried: Carried[], raws: string | string[] | undefined) {
+  for (const raw of listOf(raws)) {
+    const parsed = pairOf(raw);
+    if (!parsed) {
+      continue;
+    }
+    const { drop, ...cookie } = parsed;
+    const rest = carried.filter((held) => held.name !== cookie.name);
+    carried.splice(0, carried.length, ...rest);
+    if (!drop) {
+      carried.push(cookie);
+    }
+  }
+}
+
+function pathCovers(cookiePath: string, requestPath: string) {
+  return requestPath === cookiePath || requestPath.startsWith(cookiePath.endsWith('/') ? cookiePath : `${cookiePath}/`);
+}
+
+function withCarried(carried: Carried[], existing: string | undefined, requestPath: string): string | undefined {
+  const held = existing ? existing.split('; ') : [];
+  const names = new Set(held.map((pair) => pair.slice(0, pair.indexOf('=')).trim()));
+  const added = carried.filter((cookie) => !names.has(cookie.name) && pathCovers(cookie.path, requestPath)).map((cookie) => `${cookie.name}=${cookie.value}`);
+  const all = [...held, ...added];
+
+  return all.length > 0 ? all.join('; ') : undefined;
+}
+
+function headerValue(value: OutgoingHttpHeaders[string]): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+
+  return typeof raw === 'string' ? raw : null;
+}
+
+function externalDocument(req: IncomingMessage, reply: IncomingMessage, headers: OutgoingHttpHeaders, origins: Origins): string | null {
+  const status = reply.statusCode ?? 0;
+  const location = headerValue(headers.location);
+  if (!isPageLoad(req.headers) || status < REDIRECT_FROM || status >= REDIRECT_BELOW || !location || !URL.canParse(location)) {
+    return null;
+  }
+  const url = new URL(location);
+  if (url.origin === origins.preview || url.origin === origins.app.origin || isLoopback(url.hostname)) {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return null;
+  }
+
+  return location;
+}
+
+function backPath(referer: string | undefined, preview: string): string {
+  const url = referer && URL.canParse(referer) ? new URL(referer) : null;
+  if (!url || url.origin !== preview) {
+    return '/';
+  }
+
+  return `${url.pathname}${url.search}` || '/';
+}
+
+function attr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+function signInPage(url: string, back: string): string {
+  const message = JSON.stringify({ type: OPEN_EXTERNAL, url }).replace(/</g, '\\u003c');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f1ea; color: #1c1915; }
+  main { max-width: 28rem; padding: 2rem; }
+  button { font: inherit; margin-top: 1rem; }
+  p.back { margin-top: 1.5rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Sign-in continues in your browser</h1>
+<p>When it finishes, this preview signs you in and the editor comes back.</p>
+<button type="button" id="open">Open the sign-in page</button>
+<p class="back"><a href="${attr(back)}">Back to the app</a></p>
+</main>
+<script>
+const open = () => parent.postMessage(${message}, '*');
+open();
+document.getElementById('open')?.addEventListener('click', open);
+const wait = async () => {
+  try {
+    const res = await fetch(${JSON.stringify(OAUTH_WAIT_PATH)}, { cache: 'no-store' });
+    if (res.status === 200) {
+      location.replace(await res.text());
+      return;
+    }
+  } catch {
+    setTimeout(wait, ${POLL_MS});
+    return;
+  }
+  setTimeout(wait, ${POLL_MS});
+};
+wait();
+</script>
+</body>
+</html>`;
+}
+
+function pageHeaders(replyHeaders: OutgoingHttpHeaders): OutgoingHttpHeaders {
+  const kept = Object.fromEntries(Object.entries(replyHeaders).filter(([name]) => name !== 'location' && !DROPPED.includes(name)));
+
+  return { ...kept, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...feegaHeaders(FeegaServer.Proxy) };
+}
+
+function nextOf(location: string | null): string {
+  if (!location) {
+    return '/';
+  }
+  if (location.startsWith('/')) {
+    return location;
+  }
+  if (!URL.canParse(location)) {
+    return '/';
+  }
+  const url = new URL(location);
+
+  return `${url.pathname}${url.search}` || '/';
+}
+
+function noteReturn(gate: ReturnGate, req: IncomingMessage, path: string, status: number, headers: OutgoingHttpHeaders) {
+  const code = new URL(req.url ?? '/', 'http://base').searchParams.has('code');
+  if (!gate.path || path !== gate.path || !code || gate.next || status < 200 || status >= 400) {
+    return;
+  }
+  gate.next = nextOf(headerValue(headers.location));
+}
 
 function senderOf(options: ProxyOptions, target: URL, url: string | undefined, sent: IncomingHttpHeaders): IncomingHttpHeaders {
   if (!keepsCookies(options)) {
@@ -110,19 +282,44 @@ function repliedTo(options: ProxyOptions, target: URL, url: string | undefined, 
   return rest;
 }
 
-function forward(origins: Origins, jar: CookieJar, logins: LoginListener[], stamp: Stamp, options: ProxyOptions, req: IncomingMessage, res: ServerResponse) {
+function forward(origins: Origins, jar: CookieJar, carried: Carried[], gate: ReturnGate, logins: LoginListener[], stamp: Stamp, options: ProxyOptions, req: IncomingMessage, res: ServerResponse) {
   const target = origins.app;
   const externals = options.externals ?? sharedOrigins;
+  const requestPath = new URL(req.url ?? '/', target).pathname;
   const base = { ...senderOf(options, target, req.url, requestHeaders(req.headers, origins)), host: target.host, 'accept-encoding': 'identity', ...(options.variant ? { [VARIANT_HEADER]: options.variant } : {}) };
-  const cookie = jar.header(base.cookie, new URL(req.url ?? '/', target).pathname);
+  const cookie = withCarried(carried, jar.header(base.cookie, requestPath), requestPath);
   const headers = cookie ? { ...base, cookie } : base;
   const upstream = requestOf(target)({ host: target.hostname, port: portOf(target), path: req.url, method: req.method, headers }, (reply) => {
     jar.yieldTo(reply.headers['set-cookie'] ?? []);
+    remember(carried, reply.headers['set-cookie']);
     const path = new URL(req.url ?? '/', target).pathname;
     if (isPageLoad(req.headers) && landedOnLogin({ path, status: reply.statusCode ?? 0, location: reply.headers.location })) {
       logins.forEach((listen) => listen(path));
     }
     const replyHeaders = repliedTo(options, target, req.url, reply, inProxies(responseHeaders(reply.headers, origins), externals));
+    noteReturn(gate, req, path, reply.statusCode ?? 0, replyHeaders);
+    const away = externalDocument(req, reply, replyHeaders, origins);
+    if (away) {
+      reply.resume();
+      const back = backPath(headerValue(req.headers.referer) ?? undefined, origins.preview);
+      const callback = callbackPath(away, origins);
+      if (!callback) {
+        res.writeHead(200, pageHeaders(replyHeaders)).end(signInPage(away, back));
+        return;
+      }
+      void beginReturn({ preview: origins.preview, callback }, options.returnPort)
+        .then((callbackUrl) => {
+          gate.path = new URL(callback, origins.preview).pathname;
+          gate.next = null;
+          res.writeHead(200, pageHeaders(replyHeaders)).end(signInPage(providerReturn(away, origins, callbackUrl), back));
+        })
+        .catch(() => {
+          if (!res.headersSent) {
+            res.writeHead(200, pageHeaders(replyHeaders)).end(signInPage(away, back));
+          }
+        });
+      return;
+    }
     if (!HTML.test(String(reply.headers['content-type'] ?? ''))) {
       res.writeHead(reply.statusCode ?? 502, { ...replyHeaders, ...feegaHeaders(FeegaServer.Proxy) });
       reply.pipe(res);
@@ -146,6 +343,8 @@ const unstamped: Stamp = async (html) => html;
 export async function devProxy(targetUrl: string, bridgeDir: string, stamp: Stamp = unstamped, options: ProxyOptions = {}): Promise<{ url: string; jar: CookieJar; onLogin: (listener: LoginListener) => void; close: () => void }> {
   const target = new URL(targetUrl);
   const jar = new CookieJar();
+  const carried: Carried[] = [];
+  const gate: ReturnGate = { path: '', next: null };
   const logins: LoginListener[] = [];
   const origins: Origins = { app: target, preview: '' };
   const server = createServer((req, res) => {
@@ -154,7 +353,11 @@ export async function devProxy(targetUrl: string, bridgeDir: string, stamp: Stam
       serveBridge(bridgeDir, bridgeFile, res);
       return;
     }
-    forward(origins, jar, logins, stamp, options, req, res);
+    if (new URL(req.url ?? '/', 'http://base').pathname === OAUTH_WAIT_PATH) {
+      res.writeHead(gate.next ? 200 : 204, { 'content-type': 'text/plain', 'cache-control': 'no-store', ...feegaHeaders(FeegaServer.Proxy) }).end(gate.next ?? '');
+      return;
+    }
+    forward(origins, jar, carried, gate, logins, stamp, options, req, res);
   });
 
   server.on('upgrade', (req, socket, head) => {

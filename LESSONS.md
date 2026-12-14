@@ -37,6 +37,16 @@ un provider OAuth), e la pagina finisce sull'origine originale. Mossa: nel fixtu
 navigazione da un clic (pagina di consenso con link), non da un 302; il desktop usa
 `webRequest.onBeforeRequest`, che i redirect li vede.
 
+### OAuth inside the preview blanks the editor
+**Signal:** signing in with a provider from the preview turns the VS Code, Cursor or Windsurf panel
+white, and it stays that way. **Cause:** the iframe follows the redirect to the provider.
+`X-Frame-Options` / `frame-ancestors` and the panel `frame-src` then paint nothing. **Move:** a
+document redirect off the app stays on the preview and asks the host to open the provider. The
+return address is the fixed loopback `http://127.0.0.1:52847/oauth/callback/<token>`. That listener
+replays the code through the preview, which already holds the PKCE cookie, then the browser opens
+`vscode://` / `cursor://` / `windsurf://andreabuttarelli.feega/oauth` so the editor comes forward.
+Supabase needs one allow-list entry: `http://127.0.0.1:52847/**`.
+
 ### Spostare nel DOM un nodo che contiene un iframe lo ricarica vuoto
 Segnale: la preview motion montata altrove (dentro un nodo della tela) resta nera, la timeline
 scorre, nessun errore in console. Mossa: non riparentare il player; ancorarlo sopra il bersaglio
