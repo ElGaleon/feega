@@ -194,7 +194,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
           return out.ok ? { ok: true } : { ok: false, reason: out.reason };
         },
         post: (list) => void reply({ kind: ToView.AgentRuns, runs: list }),
-        newId: () => randomUUID().slice(0, 4)
+        newId: () => randomUUID().slice(0, 8)
       })
     : undefined;
   let kept = options.destination?.saved;
@@ -211,7 +211,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         notify: (text) => void notes.push(text),
         open: (url) => void notes.push(`open ${url}`),
         post: (view) => void reply({ kind: ToView.EditDestination, view }),
-        newId: () => randomUUID().slice(0, 8)
+        newId: () => randomUUID().slice(0, 4)
       })
     : undefined;
   const ai = aiOverride

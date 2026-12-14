@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { EditDestination } from '../src/host/edit-destination/destination.ts';
 import { DARK, openPanel } from './harness.mts';
 
-const SHOTS = process.env.SHOTS_DIR ?? '/private/tmp/claude-501/s/025841473338/scratchpad/editdest';
+const SHOTS = process.env.SHOTS_DIR ?? '/private/tmp/claude-501/s/025841473338/scratchpad/editdest/v2';
 const SOURCE = fileURLToPath(new URL('./fixtures/sveltekit-css', import.meta.url));
 const MODULES = fileURLToPath(new URL('../../node_modules', import.meta.url));
 const PAGE = 'src/routes/+page.svelte';
@@ -37,10 +37,27 @@ const check = (name: string, ok: boolean, detail = '') => {
 const padding = (value: string) => ({ at: AT, prop: 'padding', value, css: { padding: value } });
 const text = (page: import('playwright').Page, id: string) => page.locator(`[data-testid=${id}]`).first().innerText();
 
-async function barShot(page: import('playwright').Page, name: string) {
-  const box = await page.locator('[data-testid=session-bar]').boundingBox();
+async function shots(page: import('playwright').Page, name: string, menu = true) {
+  const bar = await page.locator('[data-testid=session-bar]').boundingBox();
   await page.screenshot({ path: join(SHOTS, `${name}-full.png`) });
-  await page.screenshot({ path: join(SHOTS, `${name}-bar.png`), clip: { x: 0, y: Math.max(0, (box?.y ?? 860) - 20), width: 1440, height: BAR_HEIGHT } });
+  await page.screenshot({ path: join(SHOTS, `${name}-topbar.png`), clip: { x: 0, y: 0, width: 1440, height: 44 } });
+  bar && (await page.screenshot({ path: join(SHOTS, `${name}-bottom.png`), clip: { x: 0, y: bar.y - 12, width: 1440, height: 48 } }));
+  if (menu) {
+    await page.locator('[data-testid=edit-destination-trigger]').click();
+    await page.waitForSelector('[data-testid=edit-destination-menu]');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(SHOTS, `${name}-menu.png`), clip: { x: 0, y: 0, width: 700, height: 420 } });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+}
+
+async function clipped(page: import('playwright').Page) {
+  return page.evaluate(() => {
+    const bar = document.querySelector('[data-testid=session-bar]') as HTMLElement | null;
+
+    return bar ? bar.scrollWidth > bar.clientWidth : false;
+  });
 }
 
 const first = await openPanel(root, DARK, undefined, undefined, { session: true, destination: { project: root } });
@@ -52,9 +69,9 @@ const first = await openPanel(root, DARK, undefined, undefined, { session: true,
   await send({ kind: 'edit', ask: padding('52px') });
   await page.waitForTimeout(SETTLE_MS);
   check('current branch: bar shows main', (await text(page, 'edit-where')) === 'main', await text(page, 'edit-where'));
-  check('current branch: select is on Current branch', (await page.locator('[data-testid=edit-destination]').inputValue()) === EditDestination.CurrentBranch);
-  check('current branch: file edited in place', readFileSync(join(root, PAGE), 'utf8') !== git('show', `HEAD:${PAGE}`));
-  await barShot(page, '01-current-branch');
+    check('current branch: file edited in place', readFileSync(join(root, PAGE), 'utf8') !== git('show', `HEAD:${PAGE}`));
+  check('current branch: bottom bar not clipped', !(await clipped(page)));
+  await shots(page, '01-current-branch');
 
   await page.locator('[data-testid=feega-menu]').click();
   await page.waitForTimeout(600);
@@ -70,9 +87,10 @@ const first = await openPanel(root, DARK, undefined, undefined, { session: true,
 
   git('checkout', '-q', '--', PAGE);
   await page.waitForTimeout(500);
-  await page.locator('[data-testid=edit-destination]').selectOption(EditDestination.Worktree);
+  await page.locator('[data-testid=edit-destination-trigger]').click();
+  await page.locator(`[data-destination=${EditDestination.Worktree}]`).click();
   await page.waitForTimeout(SETTLE_MS * 2);
-  check('switch created the worktree', (await text(page, 'edit-where')).startsWith('worktree feega/edit-'), await text(page, 'edit-where'));
+  check('switch created the worktree', (await text(page, 'edit-where')).startsWith('feega/edit-'), await text(page, 'edit-where'));
 }
 const branch = git('for-each-ref', '--format=%(refname:short)', 'refs/heads/feega/edit-*');
 const id = branch.replace('feega/edit-', '');
@@ -89,18 +107,26 @@ const second = await openPanel(tree, DARK, undefined, undefined, { session: true
   await page.waitForTimeout(SETTLE_MS);
   await send({ kind: 'edit', ask: padding('64px') });
   await page.waitForTimeout(SETTLE_MS);
-  check('worktree: bar names the worktree branch', (await text(page, 'edit-where')) === `worktree ${branch}`, await text(page, 'edit-where'));
+  check('worktree: bar names the worktree branch', (await text(page, 'edit-where')) === branch, await text(page, 'edit-where'));
   check('worktree: edit landed in the worktree file', readFileSync(join(tree, PAGE), 'utf8') !== git('show', `HEAD:${PAGE}`));
   check('worktree: user file untouched', readFileSync(join(root, PAGE), 'utf8').trimEnd() === git('show', `HEAD:${PAGE}`) && git('status', '--porcelain', '--untracked-files=no') === '', git('status', '--porcelain', '--untracked-files=no'));
-  check('worktree: Merge, Open PR, Discard worktree offered', (await page.locator('[data-testid=edit-finish] option').allInnerTexts()).join('|').includes('Merge into main|Open pull request|Discard worktree'));
-  await barShot(page, '03-worktree');
+  check('worktree: Merge, Open PR, Discard worktree offered', await (async () => {
+    await page.locator('[data-testid=edit-destination-trigger]').click();
+    const rows = await page.locator('[data-testid^=edit-end-]').allInnerTexts();
+    await page.keyboard.press('Escape');
 
-  await page.locator('[data-testid=edit-finish]').selectOption('merge');
+    return rows.join('|') === 'Open pull request|Merge into main|Discard worktree';
+  })());
+  check('worktree: bottom bar not clipped', !(await clipped(page)));
+  await shots(page, '03-worktree');
+
+  await page.locator('[data-testid=edit-destination-trigger]').click();
+  await page.locator('[data-testid=edit-end-merge]').click();
   await page.waitForTimeout(SETTLE_MS * 2);
   check('merge landed the edit on main', readFileSync(join(root, PAGE), 'utf8').includes('64px') && git('rev-parse', '--abbrev-ref', 'HEAD') === 'main');
   check('merge removed worktree and branch', !existsSync(tree) && git('for-each-ref', 'refs/heads/feega/edit-*') === '');
   check('bar is back on the current branch', (await text(page, 'edit-where')) === 'main', await text(page, 'edit-where'));
-  await barShot(page, '04-after-merge');
+  await shots(page, '04-after-merge', false);
   console.log('notes', second.notes.join(' | '));
 }
 await second.close();
@@ -114,10 +140,14 @@ const third = await openPanel(bare, DARK, undefined, undefined, { session: true,
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(SETTLE_MS);
   await page.evaluate((msg) => (window as unknown as { toHost: (m: unknown) => Promise<void> }).toHost(msg), { kind: 'edit', ask: padding('8px') });
-  await page.waitForSelector('[data-testid=edit-destination]', { timeout: 30000 }).catch((e) => console.log('wait', String(e).slice(0, 200)));
-  const option = page.locator(`[data-testid=edit-destination] option[value=${EditDestination.Worktree}]`);
-  check('no git: worktree option disabled with the reason', (await option.isDisabled()) && (await option.innerText()).includes('not a git repository'), await option.innerText());
-  await barShot(page, '05-not-git');
+  await page.waitForSelector('[data-testid=edit-destination-trigger]', { timeout: 30000 });
+  await page.locator('[data-testid=edit-destination-trigger]').click();
+  const option = page.locator(`[data-testid=edit-option][data-destination=${EditDestination.Worktree}]`);
+  const reason = await page.locator('[data-testid=edit-reason]').innerText();
+  const disabled = await option.isDisabled();
+  await page.keyboard.press('Escape');
+  check('no git: worktree option disabled with the reason', disabled && reason.includes('not a git repository'), reason);
+  await shots(page, '05-not-git');
 }
 await third.close();
 

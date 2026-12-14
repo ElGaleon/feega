@@ -130,7 +130,7 @@ export const SETTINGS: SettingRow[] = [
   {
     key: SettingKey.EditDestination, group: SettingGroup.General,
     label: 'Where my edits go',
-    hint: 'Default for new projects. Current branch: edits change the files of your checked-out branch. Separate worktree: edits go to a Feega worktree on a new feega/edit branch, so your branch and uncommitted work are never touched; merge it, open a pull request or discard it from the bottom bar. Each project remembers its own choice.',
+    hint: 'Default for new projects. Current branch: edits change the files of your checked-out branch. Separate worktree: edits go to a Feega worktree on a new feega/edit branch, so your branch and uncommitted work are never touched; merge it, open a pull request or discard it from the top bar. Each project remembers its own choice.',
     fallback: DEFAULT_DESTINATION,
     choices: Object.values(EditDestination).map((value) => ({ value, label: EDIT_DESTINATIONS[value].label }))
   },

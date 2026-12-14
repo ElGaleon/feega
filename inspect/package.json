@@ -199,7 +199,7 @@
             "current-branch",
             "worktree"
           ],
-          "description": "Where your own edits go. Current branch: the files of your checked-out branch. Separate worktree: a Feega worktree on a new feega/edit branch; merge it, open a pull request or discard it from the bottom bar. Default for new projects; each project remembers its own choice."
+          "description": "Where your own edits go. Current branch: the files of your checked-out branch. Separate worktree: a Feega worktree on a new feega/edit branch; merge it, open a pull request or discard it from the top bar. Default for new projects; each project remembers its own choice."
         },
         "feegaInspect.motion": {
           "type": "boolean",
