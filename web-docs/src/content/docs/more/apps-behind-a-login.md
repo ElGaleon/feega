@@ -35,11 +35,10 @@ A login provider refuses to be shown inside the preview. Loading it there leaves
 and in VS Code, Cursor and Windsurf the panel can stay blank. Feega keeps the preview where it is
 and opens the provider in your browser.
 
-The provider then sends you back to the preview, so the session is there when you return to the app.
-Allow that address. The preview port changes every time Feega starts, so one fixed address will not
-match. On Supabase, add this to the redirect allow list:
+The provider then sends the browser to one fixed address on this machine. Feega finishes the sign-in
+in the preview and opens the editor again, already signed in. Add this single redirect URL:
 
-`http://127.0.0.1:*/**`
+`http://127.0.0.1:52847/**`
 
 Keep your app's own callback too, for example `http://localhost:3000/auth/callback`, for sign-in
 outside the preview.

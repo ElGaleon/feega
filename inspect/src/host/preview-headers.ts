@@ -22,9 +22,38 @@ export const inPreview = (value: string, origins: Origins) => rebased(value, (ur
 
 const RETURN_KEYS = new Set(['redirect_uri', 'redirect_to', 'redirectto', 'return_to']);
 
-export function providerReturn(location: string, origins: Origins): string {
+function returnValue(location: string, origins: Origins): string | null {
   const url = URL.canParse(location) ? new URL(location) : null;
   if (!url) {
+    return null;
+  }
+
+  for (const key of [...url.searchParams.keys()]) {
+    if (!RETURN_KEYS.has(key.toLowerCase())) {
+      continue;
+    }
+    const value = url.searchParams.get(key) ?? '';
+    if (inPreview(value, origins)) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
+export function callbackPath(location: string, origins: Origins): string | null {
+  const value = returnValue(location, origins);
+  if (!value || !URL.canParse(value)) {
+    return null;
+  }
+  const target = new URL(value);
+
+  return `${target.pathname}${target.search}`;
+}
+
+export function providerReturn(location: string, origins: Origins, callback: string): string {
+  const url = URL.canParse(location) ? new URL(location) : null;
+  if (!url || !returnValue(location, origins)) {
     return location;
   }
 
@@ -32,9 +61,8 @@ export function providerReturn(location: string, origins: Origins): string {
     if (!RETURN_KEYS.has(key.toLowerCase())) {
       continue;
     }
-    const next = inPreview(url.searchParams.get(key) ?? '', origins);
-    if (next) {
-      url.searchParams.set(key, next);
+    if (inPreview(url.searchParams.get(key) ?? '', origins)) {
+      url.searchParams.set(key, callback);
     }
   }
 

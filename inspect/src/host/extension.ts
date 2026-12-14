@@ -25,6 +25,7 @@ import { keptServers } from './kept-servers';
 import { killOrphans } from './orphans';
 import type { Running } from './dev-server';
 import { appOf, inspectSession, type Session } from './session';
+import { EDITOR_OAUTH_PATH, setReturnScheme } from './oauth-return';
 import { signInFromUri } from './sign-in';
 import { DEV_PLUGINS_SETTING, approveInModal, beforeProvider, vsCodePlatform, type VsCodeHost } from './vscode-platform';
 import { accountToken } from './account';
@@ -253,6 +254,7 @@ function settingsChanged(e: vscode.ConfigurationChangeEvent) {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  setReturnScheme(vscode.env.uriScheme);
   const output = vscode.window.createOutputChannel(`${TITLE}: dev server`);
   host = { context, output, launcher: join(context.extensionPath, 'dist', 'launcher'), openFolder: (dir) => openDir(context, dir) };
   context.subscriptions.push(
@@ -263,7 +265,16 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.env.onDidChangeTelemetryEnabled(() => opened?.session.usageChanged()),
     beforeProvider(befores),
     vscode.window.registerTreeDataProvider(HOME_VIEW, { getTreeItem: (item: vscode.TreeItem) => item, getChildren: () => [] }),
-    vscode.window.registerUriHandler({ handleUri: (uri) => void (uri.path === SIGN_IN_PATH && signInFromUri(uri.query)) })
+    vscode.window.registerUriHandler({
+      handleUri: (uri) => {
+        if (uri.path === SIGN_IN_PATH) {
+          void signInFromUri(uri.query);
+        }
+        if (uri.path === EDITOR_OAUTH_PATH) {
+          opened?.panel.reveal();
+        }
+      }
+    })
   );
   void killOrphans(context.workspaceState);
   devReload(context, () => opened && render(opened.panel, context));

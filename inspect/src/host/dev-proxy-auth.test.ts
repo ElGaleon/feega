@@ -4,10 +4,15 @@ import { tmpdir } from 'node:os';
 import { cookieApp, listen, oauthApp, provider, SESSION } from '../../test/fixtures/auth-apps/apps';
 import { OPEN_EXTERNAL } from '../messages';
 import { devProxy } from './dev-proxy';
+import { closeOauthReturn, oauthCallback, setReturnScheme } from './oauth-return';
 
 const open: Array<{ close: () => void }> = [];
 
-afterEach(() => open.splice(0).forEach((s) => s.close()));
+afterEach(() => {
+  open.splice(0).forEach((s) => s.close());
+  setReturnScheme('');
+  return closeOauthReturn();
+});
 
 async function serve(server: Server): Promise<string> {
   open.push(server);
@@ -15,7 +20,7 @@ async function serve(server: Server): Promise<string> {
 }
 
 async function proxied(upstream: string) {
-  const proxy = await devProxy(upstream, tmpdir());
+  const proxy = await devProxy(upstream, tmpdir(), undefined, { returnPort: 0 });
   open.push(proxy);
   return new URL(proxy.url).origin;
 }
@@ -24,6 +29,10 @@ const noFollow = { redirect: 'manual' } as const;
 const document = { accept: 'text/html', 'sec-fetch-dest': 'document' };
 
 describe('devProxy with an app behind a login', () => {
+  it('the editor callback is one fixed loopback address', () => {
+    expect(oauthCallback('token-token-token')).toBe('http://127.0.0.1:52847/oauth/callback/token-token-token');
+  });
+
   it('the session cookie is stored for the preview, not for the app host', async () => {
     const preview = await proxied(await serve(cookieApp()));
 
@@ -74,9 +83,15 @@ describe('devProxy with an app behind a login', () => {
     const html = await leave.text();
     const opened = html.match(/postMessage\((\{.*?\})/)?.[1];
 
+    const message = opened ? JSON.parse(opened) : null;
+    const redirect = message ? new URL(message.url).searchParams.get('redirect_uri') : null;
+
     expect(leave.status).toBe(200);
     expect(leave.headers.get('location')).toBeNull();
-    expect(opened && JSON.parse(opened)).toEqual({ type: OPEN_EXTERNAL, url: `https://provider.test/authorize?redirect_uri=${encodeURIComponent(`${preview}/callback`)}` });
+    expect(message?.type).toBe(OPEN_EXTERNAL);
+    expect(message?.url.startsWith('https://provider.test/authorize?')).toBe(true);
+    expect(redirect && new URL(redirect).pathname.startsWith('/oauth/callback/')).toBe(true);
+    expect(redirect && new URL(redirect).hostname).toBe('127.0.0.1');
     expect(html).toContain('href="/login"');
   });
 
@@ -97,6 +112,23 @@ describe('devProxy with an app behind a login', () => {
     const home = await fetch(`${preview}/home`);
 
     expect(await callback.text()).toBe('session');
+    expect(await home.text()).toContain('sid=ok');
+  });
+
+  it('the browser return signs the preview in and points back at the editor', async () => {
+    setReturnScheme('cursor');
+    const preview = await proxied(await serve(verifiedOAuth()));
+
+    const leave = await fetch(`${preview}/auth`, { ...noFollow, headers: document });
+    const opened = JSON.parse((await leave.text()).match(/postMessage\((\{.*?\})/)?.[1] ?? 'null');
+    const redirect = new URL(opened.url).searchParams.get('redirect_uri') ?? '';
+    const back = await fetch(`${redirect}?code=granted`);
+    const next = await fetch(`${preview}/__feega/oauth-wait`);
+    const home = await fetch(`${preview}${await next.text()}`);
+
+    expect(back.status).toBe(200);
+    expect(await back.text()).toContain('cursor://andreabuttarelli.feega/oauth');
+    expect(next.status).toBe(200);
     expect(await home.text()).toContain('sid=ok');
   });
 });
