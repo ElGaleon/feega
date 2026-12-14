@@ -96,7 +96,7 @@ try {
   await check('a shared component names itself and counts its files, and the count opens the list', async () => {
     const found = await settled('#benefits', 'component');
     assert.equal(found.tone, 'shared');
-    assert.match(found.text, /^Benefits component · used in \d+ files?/);
+    assert.match(found.text, /^Benefits component · used in \d+ places?/);
     await page.locator('[data-action="impact-files"]').click();
     const listed = await page.getByTestId('impact-files').innerText();
     assert.match(listed, /src\/App\.jsx:\d+/);
