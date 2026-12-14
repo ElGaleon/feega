@@ -4,6 +4,7 @@ import { viewOf, type ViewState } from '../../../../packages/share-protocol/src/
 import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type AgentPresent, type Frame, type ErrorBody, type Point, type Present, type Presence, type ReqHead, type VisitorInfo, type VisitorRole, type WsClose, type WsOpen, CONTROL_STREAM } from '../../../../packages/share-protocol/src/frame';
 import { NO_ANSWER, UNKNOWN_QUESTION, isAskKind, type AskArgs } from '../../../../packages/share-protocol/src/ask';
 import { CLOUD_BASE } from '../cloud-api';
+import { SHARE_LANE } from '../feega-server';
 import { VISITOR_HEADER, decodeVisitor } from '../../../../packages/share-protocol/src/visitor';
 import { ToHost, ToView } from '../../messages';
 import { authorOf } from '../content/content-role';
@@ -11,6 +12,7 @@ import { editGate } from './gate';
 import type { HostAnswers } from './host-answers';
 import { localHeaders, localRequest } from './local';
 import { viewForVisitor } from './view-filter';
+import { sharePathAllowed } from './remote-path';
 import { Target, targetOfRequest, targetOfSocket } from './routes';
 import { CONTEXT_HEADER, enroll } from './visitor-registry';
 
@@ -41,6 +43,7 @@ export type ShareClientOptions = {
   ticket?: () => Promise<string | null>;
   editorUrl: string;
   appUrl?: string;
+  projectRoot?: string;
   visitorOrigin: string;
   webUrl?: string;
   hostName?: string;
@@ -76,7 +79,7 @@ const SIGNALS: Record<string, (at: unknown, known: Signal) => Signal> = {
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function shareClient(options: ShareClientOptions): ShareClient {
-  const { relayUrl, hostToken, ticket, editorUrl, visitorOrigin, webUrl = CLOUD_BASE, hostName, onPresence, onAgents, onEnded, answers, sleep = pause } = options;
+  const { relayUrl, hostToken, ticket, editorUrl, visitorOrigin, projectRoot, webUrl = CLOUD_BASE, hostName, onPresence, onAgents, onEnded, answers, sleep = pause } = options;
   const editor = new URL(editorUrl);
   let app: URL | null = options.appUrl ? new URL(options.appUrl) : null;
   const gate = editGate();
@@ -94,9 +97,15 @@ export function shareClient(options: ShareClientOptions): ShareClient {
   const sendError = (streamId: number, message: string) => sendJson(streamId, FrameType.Error, { message } satisfies ErrorBody);
   const baseOf = (target: Target) => (target === Target.Editor ? editor : app);
 
+  const NOT_SHARED = 'that file is not part of the shared app';
+
   function openRequest(streamId: number, head: ReqHead) {
     const target = targetOfRequest(head);
     const base = baseOf(target);
+    if (target === Target.App && !sharePathAllowed(head.path, projectRoot)) {
+      sendError(streamId, NOT_SHARED);
+      return;
+    }
     if (!base) {
       sendError(streamId, 'the app address is not known yet');
       return;
@@ -181,7 +190,12 @@ export function shareClient(options: ShareClientOptions): ShareClient {
       return;
     }
     const enrolled = target === Target.Editor ? enroll(visitor) : null;
-    const local = new WebSocket(`ws://${base.host}${open.path}`, open.protocols, { headers: { origin: base.origin, ...(enrolled && { [CONTEXT_HEADER]: enrolled.header }) } });
+    if (target === Target.App && !sharePathAllowed(open.path, projectRoot)) {
+      sendJson(streamId, FrameType.WsClose, { code: GOING_AWAY, reason: NOT_SHARED } satisfies WsClose);
+      return;
+    }
+    const marked = target === Target.App ? { [SHARE_LANE]: '1' } : {};
+    const local = new WebSocket(`ws://${base.host}${open.path}`, open.protocols, { headers: { origin: base.origin, ...marked, ...(enrolled && { [CONTEXT_HEADER]: enrolled.header }) } });
     const queued: (string | Buffer)[] = [];
     const forward = (payload: string | Buffer) => (local.readyState === WebSocket.OPEN ? local.send(payload) : queued.push(payload));
     local.on('open', () => queued.splice(0).forEach((payload) => local.send(payload)));

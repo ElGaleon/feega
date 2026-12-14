@@ -1,6 +1,7 @@
 import { request as httpRequest, type ClientRequest, type IncomingHttpHeaders } from 'node:http';
 import { SET_COOKIE_SEPARATOR, type Headers, type ReqHead } from '../../../../packages/share-protocol/src/frame';
 import { VISITOR_HEADER } from '../../../../packages/share-protocol/src/visitor';
+import { SHARE_LANE } from '../feega-server';
 import { Target } from './routes';
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'host', 'content-length']);
@@ -18,7 +19,7 @@ export function localHeaders(headers: Headers, local: URL, visitorOrigin: string
     }
     out[lower] = lower === 'origin' || lower === 'referer' ? value.split(visitorOrigin).join(originOf(local)) : value;
   }
-  return { ...out, host: local.host };
+  return { ...out, host: local.host, ...(target === Target.App && { [SHARE_LANE]: '1' }) };
 }
 
 export function replyHeaders(headers: IncomingHttpHeaders): Headers {

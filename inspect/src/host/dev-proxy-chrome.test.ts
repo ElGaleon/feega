@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { listen } from '../../test/fixtures/auth-apps/apps';
+import { SHARE_LANE } from './feega-server';
 import { devProxy } from './dev-proxy';
 
 const open: Array<{ close: () => void }> = [];
@@ -63,6 +64,14 @@ describe('devProxy with imported cookies', () => {
 
     expect(await (await fetch(`${url}/admin/users`)).text()).toBe('admin=1; all=2');
     expect(await (await fetch(`${url}/public`)).text()).toBe('all=2');
+  });
+
+  it('does not give a remote visitor the imported cookies, and does not let them replace those cookies', async () => {
+    const { proxy, url } = await previewOf(echoApp('sid=evil; Path=/'));
+    proxy.jar.set([{ name: 'sid', value: 'chrome', path: '/' }]);
+
+    expect(await (await fetch(`${url}/`, { headers: { [SHARE_LANE]: '1', cookie: 'theme=dark' } })).text()).toBe('theme=dark');
+    expect(await (await fetch(`${url}/`)).text()).toBe('sid=chrome');
   });
 
   it('forgets everything on clear', async () => {

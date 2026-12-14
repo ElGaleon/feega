@@ -1,5 +1,8 @@
+import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type AgentPresent, type Frame, type Present } from '../../../../packages/share-protocol/src/frame';
@@ -87,11 +90,11 @@ afterEach(() => {
   cleanup.splice(0).reverse().forEach((fn) => fn());
 });
 
-async function rig(options: { answers?: HostAnswers; visitorsCanEdit?: boolean; appUrl?: string | null; sleep?: (ms: number) => Promise<void>; hostName?: string; onPresence?: (v: Present[]) => void; onAgents?: (a: AgentPresent[]) => void; onEnded?: (why: string) => void } = {}) {
+async function rig(options: { answers?: HostAnswers; visitorsCanEdit?: boolean; appUrl?: string | null; projectRoot?: string; sleep?: (ms: number) => Promise<void>; hostName?: string; onPresence?: (v: Present[]) => void; onAgents?: (a: AgentPresent[]) => void; onEnded?: (why: string) => void } = {}) {
   const editor = await localServer((request, respond) => respond(200, { 'content-type': 'text/html' }, `<h1>editor ${request.url}</h1>`));
   const app = await localServer((request, respond) => respond(200, { 'content-type': 'text/plain', 'set-cookie': ['a=1', 'b=2'] }, `app ${request.method} ${request.url} ${request.body}`));
   const relay = await fakeRelay();
-  const client: ShareClient = shareClient({ relayUrl: relay.url, hostToken: 'host-token', editorUrl: editor.url, appUrl: options.appUrl === null ? undefined : (options.appUrl ?? app.url), visitorOrigin: VISITOR_ORIGIN, hostName: options.hostName, sleep: options.sleep, onPresence: options.onPresence, onAgents: options.onAgents, onEnded: options.onEnded, answers: options.answers });
+  const client: ShareClient = shareClient({ relayUrl: relay.url, hostToken: 'host-token', editorUrl: editor.url, appUrl: options.appUrl === null ? undefined : (options.appUrl ?? app.url), projectRoot: options.projectRoot, visitorOrigin: VISITOR_ORIGIN, hostName: options.hostName, sleep: options.sleep, onPresence: options.onPresence, onAgents: options.onAgents, onEnded: options.onEnded, answers: options.answers });
   cleanup.push(() => (client.close(), relay.close(), editor.close(), app.close()));
   await client.ready;
   return { editor, app, relay, client };
@@ -178,7 +181,49 @@ describe('shareClient', () => {
     expect(seen.referer).toBe(`${new URL(app.url).origin}/a`);
     expect(seen['x-feega-visitor']).toBeUndefined();
     expect(seen.cookie).toBe('k=v');
+    expect(seen['x-feega-share']).toBe('1');
     expect(editor.seen[0].headers['x-feega-visitor']).toBe(encodeVisitor(ada));
+    expect(editor.seen[0].headers['x-feega-share']).toBeUndefined();
+  });
+
+  it('does not open a secret or a file outside the project', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'feega-share-'));
+    const { relay, app } = await rig({ projectRoot: root });
+
+    await relay.send(reqHead(4, '/@fs/etc/passwd'));
+    await relay.send(emptyFrame(4, FrameType.ReqEnd));
+    await relay.send(reqHead(5, '/.env'));
+    await relay.send(emptyFrame(5, FrameType.ReqEnd));
+    await relay.send(reqHead(6, '/__open-in-editor?file=package.json'));
+    await relay.send(emptyFrame(6, FrameType.ReqEnd));
+
+    const errors = [
+      await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4),
+      await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 5),
+      await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 6)
+    ];
+    expect(errors.map((frame) => jsonOf<{ message: string }>(frame)?.message).every((message) => message?.includes('not part of the shared app'))).toBe(true);
+    expect(app.seen).toEqual([]);
+
+    await relay.send(reqHead(7, `/@fs${root}/src/App.svelte`));
+    await relay.send(emptyFrame(7, FrameType.ReqEnd));
+    await relay.next((frame) => frame.type === FrameType.ResHead && frame.streamId === 7);
+    expect(app.seen.map((seen) => seen.url)).toEqual([`/@fs${root}/src/App.svelte`]);
+  });
+
+  it('does not follow a link inside the project that points at a file outside it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'feega-share-'));
+    const outside = mkdtempSync(join(tmpdir(), 'feega-out-'));
+    writeFileSync(join(outside, 'id_rsa'), 'secret');
+    symlinkSync(join(outside, 'id_rsa'), join(root, 'notes.txt'));
+    const { relay, app } = await rig({ projectRoot: root });
+
+    await relay.send(reqHead(4, `/@fs${root}/notes.txt`));
+    await relay.send(emptyFrame(4, FrameType.ReqEnd));
+
+    const error = await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4);
+    expect(jsonOf<{ message: string }>(error)?.message).toContain('not part of the shared app');
+    expect(app.seen).toEqual([]);
   });
 
   it('forwards a request body', async () => {

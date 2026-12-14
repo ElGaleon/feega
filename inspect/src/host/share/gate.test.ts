@@ -45,6 +45,14 @@ describe('editGate', () => {
     }
   });
 
+  it('keeps git, agent approvals and host confirmations with the host, even for editors', () => {
+    const gate = editGate(() => 0);
+
+    for (const kind of [ToHost.EditDestination, ToHost.EditEnd, ToHost.EditAnswer, ToHost.AgentRunApprove, ToHost.AgentRunReject]) {
+      expect(gate.check(ada, { kind })).toEqual({ ok: false, reason: 'only the host can do that', quiet: true });
+    }
+  });
+
   it('lets signed-in viewers and editors add a comment', () => {
     const gate = editGate(() => 0);
     const add = { kind: ToHost.CommentAdd, draft: { body: 'Tighter' } };

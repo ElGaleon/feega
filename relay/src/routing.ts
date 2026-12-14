@@ -16,7 +16,7 @@ export type Routed = { kind: Route.Host } | { kind: Route.Visitor; sid: string }
 
 const INTERNAL_PREFIX = 'x-feega-';
 const EDGE_PREFIX = 'cf-';
-const VISITOR_ADDRESS = new Set(['x-forwarded-for', 'x-real-ip', 'forwarded']);
+const VISITOR_ADDRESS = new Set(['x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'forwarded']);
 const LOCAL_PATH = /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/;
 const MS_PER_SECOND = 1000;
 

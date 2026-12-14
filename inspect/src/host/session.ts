@@ -993,7 +993,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const collectionsNow = collectionsHost({ root: () => root, appRoot: () => join(root, running?.plan.appDir ?? ''), today: () => new Date().toISOString().slice(0, DATE_CHARS), saveImage: copyImage, showImage: previewImage });
   const agencyNow = () => agencyContent({ root, edits: { structure: (ask) => edits.structure(ask), attribute: (at, name, value) => edits.attribute(at, name, value) } });
   const agentSteps = agentLog({ post, now: Date.now });
-  const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
+  const NOT_APPROVED = 'The host has not approved this change.';
+  const agentFiles = contained(root, {
+    read: (path) => reader(root)(path),
+    write: async (path, content) => {
+      if ((await platform.remoteWrite?.(path)) !== true) {
+        throw new Error(NOT_APPROVED);
+      }
+
+      return agentWrote(path, content, REMOTE_AGENT);
+    }
+  });
   const listed = async (folder: string) => ((await realInside(root, folder)) ? (await filesIn(root, folder)).filter((path) => !protectedPath(path, Access.Read)) : []);
   const liveAnswers = hostAnswers({
     root: workspace,

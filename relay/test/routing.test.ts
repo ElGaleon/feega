@@ -68,7 +68,7 @@ describe('forwardHeaders', () => {
   });
 
   it('keeps the address of the visitor from the host', () => {
-    const headers = new Headers({ 'x-forwarded-for': '203.0.113.9', 'x-real-ip': '203.0.113.9', forwarded: 'for=203.0.113.9', 'x-forwarded-proto': 'https', accept: '*/*' });
+    const headers = new Headers({ 'x-forwarded-for': '203.0.113.9', 'x-real-ip': '203.0.113.9', forwarded: 'for=203.0.113.9', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https', accept: '*/*' });
 
     expect(forwardHeaders(headers)).toEqual({ 'x-forwarded-proto': 'https', accept: '*/*' });
   });
