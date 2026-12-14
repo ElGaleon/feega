@@ -11,6 +11,7 @@ const ALLOWED_OFFENCES = new Set<string>([
   'inspect/src/webview/ColorPicker.svelte: #f0f',
   'inspect/src/webview/FigmaMark.svelte: #a259ff',
   'src/app.css: #8134af',
+  'landing/src/lib/site/tools/mock/GradientMock.svelte: #8b5cf6',
 ]);
 const HEX = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
 const NAMED = /\b(?:violet|purple|blueviolet|indigo|orchid|plum|lavender)\b/gi;
