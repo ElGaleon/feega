@@ -107,7 +107,7 @@
   import { columnsFit } from './chat-columns';
   import { viewContext } from './view-context';
   import { viewFacts } from './view-facts.svelte';
-  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
+  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, TopBar, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
   import { BottomItem, bottomItemsOf } from './bottom-bar';
   import EditDestinationMenu from './EditDestinationMenu.svelte';
@@ -128,6 +128,7 @@
   import NoticesStack from './Notices.svelte';
   import type { Notices } from '../host/whats-new';
   import BranchMenu from './BranchMenu.svelte';
+  import { BranchLabel } from './branch-view';
   import ChecksMenu from './ChecksMenu.svelte';
   import BadgesToggle from './BadgesToggle.svelte';
   import FeegaMenu from './FeegaMenu.svelte';
@@ -3152,6 +3153,7 @@
     editorMode = modeAfterView(shown, editorMode);
   });
   const bare = $derived(chromeOf(shown) === Chrome.Bare);
+  const slim = $derived(row.topBar === TopBar.Git || (bare && shown !== ViewKind.PagesCanvas));
   const beside = $derived(besideOf(shown));
   const viewTabs = $derived(tabsOf({ focus: focus?.name ?? null, components: componentsOpen }, shown));
 
@@ -3565,7 +3567,7 @@
 {#if dockShown}
   <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
 {/if}
-<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:no-bar={!row.topBar} class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
+<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:slim-bar={slim} class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <SideToggle side={Side.Left} on={cms ? !cmsLeftClosed : !leftClosed} title={cms ? 'Collections' : 'Layers (⇧⌘\\)'} label="Toggle sidebar" testid="left-toggle" onclick={() => ((cms ? (cmsLeftClosed = !cmsLeftClosed) : (leftClosed = !leftClosed)), savePrefs())} />
@@ -3583,7 +3585,7 @@
     {#if !hides(Part.Address)}
     <form class="address" onsubmit={(e) => (e.preventDefault(), goTyped(address))}>
       <ServerPopover state={server} reason={serverReason} info={serverInfo} onopen={(link) => external.link(link)} onaction={serverAction} />
-      <BranchMenu edits={changes.length} oncommit={() => (toHost({ kind: ToHost.GitOpen, open: true }), pickSwitch(SwitchMode.Changes))} />
+      <BranchMenu label={editView ? BranchLabel.IconOnly : BranchLabel.Name} edits={changes.length} oncommit={() => (toHost({ kind: ToHost.GitOpen, open: true }), pickSwitch(SwitchMode.Changes))} />
       <BadgesToggle visibility={badgeVisibility} ontoggle={toggleBadges} />
       <ChecksMenu bind:open={checksOpen} design={{ state: designState, running: designRunning }} onaudit={auditDesign} oninstall={() => toHost({ kind: ToHost.DesignAuditInstall })} shown={sourcesShown} onshown={(next) => ((sourcesShown = next), savePrefs())} {findings} seo={seoEditor} onshow={() => toHost({ kind: ToHost.AuditPaths })} />
       {#if focusRow}<ComponentParams row={focusRow} props={componentProps} />{:else}<PageAddress bar={pageBar} bind:address path={shownRoute} onopen={goTyped} onadd={typedExample} />{/if}
@@ -4210,14 +4212,10 @@
     visibility: hidden;
   }
 
-  main.bare:not(.flows) .toolbar,
-  main.no-bar .toolbar {
+  main.slim-bar .tb-center,
+  main.slim-bar .tb-right,
+  main.slim-bar .tb-left > :global(.side-toggle) {
     display: none;
-  }
-
-  main.no-bar > .agents-main,
-  main.no-bar > .cms-main {
-    border-top: 1px solid var(--ui-divider);
   }
 
   main.flows .tb-center,

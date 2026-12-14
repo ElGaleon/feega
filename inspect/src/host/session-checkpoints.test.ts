@@ -96,14 +96,6 @@ describe('the Feega session from the editor to git', () => {
     expect(bar()).toMatchObject({ files: 0, canDiscard: false });
   });
 
-  it('keeps everything when the discard is not confirmed', async () => {
-    const { send, page } = setup({ confirm: false });
-    await send({ kind: ToHost.Edit, ask: PADDING });
-    await send({ kind: ToHost.SessionDiscard });
-
-    expect(page()).toContain('px-6');
-  });
-
   it('says it is not a git repository once and keeps editing', async () => {
     const { send, bar, told, page } = setup({ git: false });
     await send({ kind: ToHost.Edit, ask: PADDING });

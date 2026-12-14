@@ -1,5 +1,5 @@
 import type { Leftover, Worktrees } from '../agent-runs/worktrees';
-import { DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditDestination, EditEnding, type EditOption, type EditView } from './destination';
+import { BUSY_LABEL, BUSY_OF_ENDING, DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditBusy, EditDestination, EditEnding, type EditOption, type EditView } from './destination';
 import type { EditTrees, Probe, Tree } from './trees';
 
 export type SavedTree = { id: string; base: string; pr: string | null };
@@ -44,6 +44,8 @@ const plural = (n: number) => `${n} edit${n === 1 ? '' : 's'}`;
 export function editDestination(deps: DestinationDeps) {
   let choice = DEFAULT_DESTINATION;
   let tree: Held | null = null;
+  let busy: EditBusy | null = null;
+  let error: string | null = null;
 
   const save = () => deps.stored.save({ choice, tree: tree && { id: tree.id, base: tree.base, pr: tree.pr } });
 
@@ -53,13 +55,33 @@ export function editDestination(deps: DestinationDeps) {
     const probe = await deps.trees.probe();
     const block = worktreeBlock(probe);
     const reasons: Record<EditDestination, string | null> = { [EditDestination.CurrentBranch]: null, [EditDestination.Worktree]: block };
-    const options: EditOption[] = Object.values(EditDestination).map((destination) => ({ destination, label: EDIT_DESTINATIONS[destination].label, reason: reasons[destination] }));
+    const options: EditOption[] = Object.values(EditDestination).map((destination) => ({ destination, label: EDIT_DESTINATIONS[destination].label, description: EDIT_DESTINATIONS[destination].description, reason: reasons[destination] }));
     const warning = choice === EditDestination.Worktree && probe.dirty ? DIRTY : null;
 
-    return { choice, where: whereNow(probe), options, tree: tree && { branch: tree.branch, base: tree.base, pr: tree.pr }, warning };
+    return { choice, where: whereNow(probe), options, tree: tree && { branch: tree.branch, base: tree.base, pr: tree.pr }, warning, busy: busy && { kind: busy, label: BUSY_LABEL[busy] }, error };
   }
 
   const show = async () => deps.post(await view());
+
+  const fail = (text: string) => ((error = text), deps.notify(text));
+
+  async function running(kind: EditBusy, work: () => Promise<unknown>) {
+    if (busy) {
+      return;
+    }
+
+    busy = kind;
+    error = null;
+    await show();
+    try {
+      await work();
+    } catch (failure) {
+      fail((failure as Error).message);
+    } finally {
+      busy = null;
+      await show();
+    }
+  }
 
   async function create(probe: Probe): Promise<Held> {
     let failure = new Error('no attempt made');
@@ -80,14 +102,14 @@ export function editDestination(deps: DestinationDeps) {
   async function enter(probe: Probe): Promise<boolean> {
     const block = worktreeBlock(probe);
     if (block) {
-      deps.notify(block);
+      fail(block);
       return false;
     }
 
     try {
       tree ??= await create(probe);
     } catch (error) {
-      deps.notify(`Could not create the worktree: ${(error as Error).message}`);
+      fail(`Could not create the worktree: ${(error as Error).message}`);
       return false;
     }
 
@@ -118,16 +140,16 @@ export function editDestination(deps: DestinationDeps) {
     yes: 'Switch'
   });
 
-  async function choose(next: EditDestination) {
-    if (next === choice) {
-      return;
-    }
+  const BUSY_OF_DESTINATION: Record<EditDestination, EditBusy> = { [EditDestination.CurrentBranch]: EditBusy.ToBranch, [EditDestination.Worktree]: EditBusy.ToWorktree };
 
+  const choose = (next: EditDestination) => (next === choice ? undefined : running(BUSY_OF_DESTINATION[next], () => chosen(next)));
+
+  async function chosen(next: EditDestination) {
     const probe = await deps.trees.probe();
     const pending = await deps.pending();
     const ask = switchAsk(pending, probe, next);
     if (pending > 0 && !(await deps.confirm(ask.question, ask.yes))) {
-      return show();
+      return;
     }
 
     if (next === EditDestination.Worktree) {
@@ -137,17 +159,15 @@ export function editDestination(deps: DestinationDeps) {
       await deps.useRoot(null);
     }
     await save();
-    await show();
   }
 
   async function leave(held: Held) {
     const active = choice === EditDestination.Worktree;
     active && (await deps.useRoot(null));
-    await deps.worktrees.remove(held).catch((error: Error) => deps.notify(`Could not remove ${held.branch}: ${error.message}`));
+    await deps.worktrees.remove(held).catch((failure: Error) => fail(`Could not remove ${held.branch}: ${failure.message}`));
     tree = null;
     choice = EditDestination.CurrentBranch;
     await save();
-    await show();
   }
 
   async function prepared(held: Held) {
@@ -158,7 +178,7 @@ export function editDestination(deps: DestinationDeps) {
   async function merge(held: Held) {
     const probe = await deps.trees.probe();
     if (probe.branch === null) {
-      return deps.notify(DETACHED);
+      return fail(DETACHED);
     }
 
     await prepared(held);
@@ -169,7 +189,7 @@ export function editDestination(deps: DestinationDeps) {
 
     const out = await deps.trees.merge(held);
     if (!out.ok) {
-      return deps.notify(out.reason);
+      return fail(out.reason);
     }
 
     await leave(held);
@@ -179,16 +199,12 @@ export function editDestination(deps: DestinationDeps) {
   async function pullRequest(held: Held) {
     const into = held.base || (await deps.trees.probe()).branch;
     if (!into) {
-      return deps.notify(DETACHED);
+      return fail(DETACHED);
     }
-    if (!(await deps.confirm(`Push ${held.branch} to origin and open a pull request into ${into}?`, 'Open pull request'))) {
-      return;
-    }
-
     await prepared(held);
     const out = await deps.trees.pullRequest(held, into, COMMIT_MESSAGE);
     if (!out.ok) {
-      return deps.notify(out.reason);
+      return fail(out.reason);
     }
 
     held.pr = out.url;
@@ -198,9 +214,7 @@ export function editDestination(deps: DestinationDeps) {
   }
 
   async function discard(held: Held) {
-    if (await deps.confirm(`Discard ${held.branch}? Its edits are deleted. Your branch is not touched.`, 'Discard')) {
-      await leave(held);
-    }
+    await leave(held);
   }
 
   const ENDINGS: Record<EditEnding, (held: Held) => Promise<unknown>> = {
@@ -211,11 +225,12 @@ export function editDestination(deps: DestinationDeps) {
 
   async function end(ending: EditEnding) {
     if (!tree) {
-      return deps.notify(NO_TREE);
+      fail(NO_TREE);
+      return show();
     }
 
-    await ENDINGS[ending](tree);
-    await show();
+    const held = tree;
+    await running(BUSY_OF_ENDING[ending], () => ENDINGS[ending](held));
   }
 
   return { resume, choose, end, show, view, root: (): Tree | null => tree };

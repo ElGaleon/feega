@@ -32,6 +32,7 @@ function project() {
   mkdirSync(join(dir, 'src'), { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ devDependencies: { tailwindcss: '^4.0.0' } }));
   writeFileSync(join(dir, PAGE_FILE), PAGE);
+  writeFileSync(join(dir, 'src', 'app.css'), ':root {\n  --brand: #1f5bff;\n  --ink: #14161b;\n}\n');
   sh(dir, 'init', '-q', '-b', 'main');
   sh(dir, 'add', '-A');
   sh(dir, 'commit', '-q', '-m', 'first');
@@ -78,7 +79,32 @@ function open({ dir = project(), kept = [], confirm = true, destination, env = E
 
 const treeDir = (view: EditView, dir: string) => join(dir, '..', '.feega-worktrees', view.tree!.branch.replace('feega/edit-', ''));
 
+const designed = (s: ReturnType<typeof open>) => (s.sent.filter((m) => m.kind === ToView.Design).at(-1) as Extract<ViewMessage, { kind: ToView.Design }> | undefined)?.items ?? [];
+
 describe('edit destination, from the bar to git', () => {
+  it('reads the design system from the worktree it is editing', async () => {
+    const s = open();
+    await s.ready();
+    await s.choose(EditDestination.Worktree);
+    s.sent.length = 0;
+
+    await s.send({ kind: ToHost.DesignRead });
+
+    await vi.waitFor(() => expect(designed(s).length).toBeGreaterThan(0));
+  });
+
+  it('refreshes the design system by itself when the destination changes', async () => {
+    const s = open();
+    await s.ready();
+    await s.send({ kind: ToHost.DesignRead });
+    await vi.waitFor(() => expect(designed(s).length).toBeGreaterThan(0));
+    s.sent.length = 0;
+
+    await s.choose(EditDestination.Worktree);
+
+    await vi.waitFor(() => expect(designed(s).length).toBeGreaterThan(0));
+  });
+
   it('shows the current branch by default and edits the working files', async () => {
     const s = open();
     await s.ready();

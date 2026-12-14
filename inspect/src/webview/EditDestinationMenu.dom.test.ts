@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EditDestination, EditEnding, type EditView } from '../host/edit-destination/destination';
+import { EditBusy, EditDestination, EditEnding, type EditView } from '../host/edit-destination/destination';
 import { SessionState, type SessionView } from '../host/git-session/view';
 import EditDestinationMenu from './EditDestinationMenu.svelte';
 
@@ -13,13 +13,19 @@ afterEach(() => {
 });
 
 const OPTIONS = [
-  { destination: EditDestination.CurrentBranch, label: 'Current branch', reason: null },
-  { destination: EditDestination.Worktree, label: 'Separate worktree', reason: null }
+  { destination: EditDestination.CurrentBranch, label: 'Current branch', description: 'Edits are written straight into your checkout.', reason: null },
+  { destination: EditDestination.Worktree, label: 'Separate worktree', description: 'Edits go to a copy on its own branch.', reason: null }
 ];
-const ON_BRANCH: EditView = { choice: EditDestination.CurrentBranch, where: 'main', options: OPTIONS, tree: null, warning: null };
-const IN_TREE: EditView = { choice: EditDestination.Worktree, where: 'worktree feega/edit-ab12', options: OPTIONS, tree: { branch: 'feega/edit-ab12', base: 'main', pr: null }, warning: null };
+const ON_BRANCH: EditView = { choice: EditDestination.CurrentBranch, where: 'main', options: OPTIONS, tree: null, warning: null, busy: null, error: null };
+const IN_TREE: EditView = { choice: EditDestination.Worktree, where: 'worktree feega/edit-ab12', options: OPTIONS, tree: { branch: 'feega/edit-ab12', base: 'main', pr: null }, warning: null, busy: null, error: null };
 
 const ACTIVE: SessionView = { state: SessionState.Active, label: 'On Feega session', branch: 'main', changes: 3, files: 2, dirty: [], canApply: true, canDiscard: true };
+
+const confirmed = async () => {
+  await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+  q('edit-confirm-yes')!.click();
+  flushSync();
+};
 
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
@@ -32,6 +38,96 @@ async function show(view: EditView, session: SessionView | null = ACTIVE) {
 
   return calls;
 }
+
+const ROWS = ['edit-option', 'edit-end-pr', 'edit-end-merge', 'edit-end-discard', 'session-apply', 'session-discard'];
+const disabledRows = () => ROWS.flatMap((id) => [...document.querySelectorAll<HTMLButtonElement>(`[data-testid="${id}"]`)]).map((b) => b.disabled);
+
+describe('danger actions ask inline first', () => {
+  it.each([
+    ['edit-end-merge', 'Merge into main? This changes your branch.', EditEnding.Merge],
+    ['edit-end-discard', 'Discard feega/edit-ab12? Its edits are deleted. Your branch is not touched.', EditEnding.Discard]
+  ])('%s sends nothing until confirmed, and nothing when cancelled', async (id, question, ending) => {
+    const calls = await show(IN_TREE);
+
+    q(id)!.click();
+    await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+    expect(q('edit-confirm')!.textContent).toContain(question);
+    expect(calls.end).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('edit-confirm-cancel'));
+
+    q('edit-confirm-cancel')!.click();
+    flushSync();
+    expect(q('edit-confirm')).toBeNull();
+    expect(calls.end).not.toHaveBeenCalled();
+
+    q(id)!.click();
+    await confirmed();
+    expect(calls.end).toHaveBeenCalledTimes(1);
+    expect(calls.end).toHaveBeenCalledWith(ending);
+  });
+
+  it('asks before Discard all and names the count', async () => {
+    const calls = await show(ON_BRANCH);
+
+    q('session-discard')!.click();
+    await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+
+    expect(q('edit-confirm')!.textContent).toContain("Discard 3 changes? This can't be undone.");
+    expect(calls.discard).not.toHaveBeenCalled();
+    await confirmed();
+    expect(calls.discard).toHaveBeenCalledOnce();
+  });
+
+  it('cancels on Escape without closing the menu', async () => {
+    const calls = await show(IN_TREE);
+    q('edit-end-merge')!.click();
+    await vi.waitFor(() => expect(q('edit-confirm')).not.toBeNull());
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flushSync();
+
+    await vi.waitFor(() => expect(q('edit-confirm')).toBeNull());
+    expect(q('edit-destination-menu')).not.toBeNull();
+    expect(calls.end).not.toHaveBeenCalled();
+  });
+});
+
+describe('while an action runs', () => {
+  it('shows a spinner on the clicked option and disables every row', async () => {
+    await show({ ...ON_BRANCH, busy: { kind: EditBusy.ToWorktree, label: 'Creating worktree…' } });
+
+    const row = document.querySelector(`[data-destination="${EditDestination.Worktree}"]`)!;
+    expect(row.querySelector('[data-testid="edit-option-spinner"]')).not.toBeNull();
+    expect(row.textContent).toContain('Creating worktree…');
+    expect(q('edit-trigger-spinner')).not.toBeNull();
+    expect(disabledRows().every(Boolean)).toBe(true);
+  });
+
+  it('sends one request when the option is clicked twice', async () => {
+    const calls = await show(ON_BRANCH);
+    const row = document.querySelector<HTMLButtonElement>(`[data-destination="${EditDestination.Worktree}"]`)!;
+
+    row.click();
+    row.click();
+    flushSync();
+
+    expect(calls.choose).toHaveBeenCalledOnce();
+    expect(q('edit-trigger-spinner')).not.toBeNull();
+  });
+
+  it('labels the ending that runs', async () => {
+    await show({ ...IN_TREE, busy: { kind: EditBusy.Merge, label: 'Merging…' } });
+
+    expect(q('edit-end-merge')!.textContent).toContain('Merging…');
+    expect((q('edit-end-pr') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows a failure inline in the menu', async () => {
+    await show({ ...ON_BRANCH, error: 'Could not create the worktree: disk full' });
+
+    expect(q('edit-error')?.textContent).toBe('Could not create the worktree: disk full');
+  });
+});
 
 describe('the edit destination menu in the top bar', () => {
   it('shows the branch the edits go to on the trigger', async () => {
@@ -70,6 +166,7 @@ describe('the edit destination menu in the top bar', () => {
     const order = [...document.querySelectorAll('[data-testid^="edit-end-"]')].map((e) => e.getAttribute('data-testid'));
     expect(order).toEqual(ends);
     q('edit-end-pr')!.click();
+    await confirmed();
 
     expect(calls.end).toHaveBeenCalledWith(EditEnding.PullRequest);
   });
@@ -161,6 +258,7 @@ describe('the edit destination menu in the top bar', () => {
       q('edit-destination-trigger')!.click();
       await vi.waitFor(() => expect(q('session-discard')).not.toBeNull());
       q('session-discard')!.click();
+      await confirmed();
       q('edit-destination-trigger')!.click();
       await vi.waitFor(() => expect(q('session-changes')).not.toBeNull());
       q('session-changes')!.click();

@@ -307,26 +307,16 @@ describe('edit destination', () => {
   });
 
   describe('pull request', () => {
-    it('asks, pushes, opens the pull request, keeps the worktree and remembers the link', async () => {
+    it('pushes, opens the pull request, keeps the worktree and remembers the link', async () => {
       const t = setup({ fallback: EditDestination.Worktree });
       await t.destination.resume();
 
       await t.destination.end(EditEnding.PullRequest);
 
-      expect(t.asked[0]).toMatch(/Push feega\/edit-aaaa to origin and open a pull request into main/);
       expect(t.calls).toContain('pr feega/edit-aaaa into main');
       expect(t.opened).toEqual(['https://github.com/o/r/pull/1']);
       expect(t.last().tree?.pr).toBe('https://github.com/o/r/pull/1');
       expect(t.saved()?.tree?.pr).toBe('https://github.com/o/r/pull/1');
-    });
-
-    it('does nothing when the confirmation is declined', async () => {
-      const t = setup({ fallback: EditDestination.Worktree, confirm: false });
-      await t.destination.resume();
-
-      await t.destination.end(EditEnding.PullRequest);
-
-      expect(t.calls.some((c) => c.startsWith('pr ') || c.startsWith('commit'))).toBe(false);
     });
 
     it('reports why it failed, such as gh missing, and keeps the worktree', async () => {
@@ -343,28 +333,16 @@ describe('edit destination', () => {
   });
 
   describe('discard', () => {
-    it('asks, then removes the worktree and branch and goes back to the current branch', async () => {
+    it('removes the worktree and branch and goes back to the current branch', async () => {
       const t = setup({ fallback: EditDestination.Worktree });
       await t.destination.resume();
 
       await t.destination.end(EditEnding.Discard);
 
-      expect(t.asked[0]).toMatch(/Discard feega\/edit-aaaa/);
-      expect(t.asked[0]).toMatch(/Your branch is not touched/);
       expect(t.roots).toEqual([`${HOME}/aaaa`, null]);
       expect(t.calls.at(-1)).toBe('remove aaaa');
       expect(t.last().choice).toBe(EditDestination.CurrentBranch);
       expect(t.saved()).toEqual({ choice: EditDestination.CurrentBranch, tree: null });
-    });
-
-    it('keeps everything when declined', async () => {
-      const t = setup({ fallback: EditDestination.Worktree, confirm: false });
-      await t.destination.resume();
-
-      await t.destination.end(EditEnding.Discard);
-
-      expect(t.calls.some((c) => c.startsWith('remove'))).toBe(false);
-      expect(t.last().tree).not.toBeNull();
     });
   });
 
@@ -375,5 +353,38 @@ describe('edit destination', () => {
     await t.destination.end(EditEnding.Merge);
 
     expect(t.told.join()).toMatch(/no edit worktree/i);
+  });
+
+  describe('while it works', () => {
+    it('shows what it is doing and ignores a second request until the first is done', async () => {
+      const t = setup();
+      await t.destination.resume();
+
+      await Promise.all([t.destination.choose(EditDestination.Worktree), t.destination.choose(EditDestination.Worktree)]);
+
+      expect(t.calls.filter((c) => c.startsWith('add'))).toHaveLength(1);
+      expect(t.views.some((v) => v.busy?.label === 'Creating worktree…')).toBe(true);
+      expect(t.last().busy).toBeNull();
+    });
+
+    it('puts a failure in the view so the menu can show it', async () => {
+      const t = setup({ addFails: 3 });
+      await t.destination.resume();
+
+      await t.destination.choose(EditDestination.Worktree);
+
+      expect(t.last().error).toMatch(/Could not create the worktree/);
+      expect(t.last().busy).toBeNull();
+    });
+
+    it('clears the failure when the next action starts', async () => {
+      const t = setup({ addFails: 3 });
+      await t.destination.resume();
+      await t.destination.choose(EditDestination.Worktree);
+
+      await t.destination.choose(EditDestination.Worktree);
+
+      expect(t.views.at(-2)?.error).toBeNull();
+    });
   });
 });

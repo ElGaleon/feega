@@ -74,7 +74,7 @@ import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
 import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
 import { DEFAULT_DESTINATION, isDestination } from './edit-destination/destination';
-import { DISCARD_ACTION, DISCARD_QUESTION, appliedText } from './git-session/view';
+import { appliedText } from './git-session/view';
 import { fileEdits, type Change, type Snapshot, type Written } from './file-edits';
 import { editQueue } from './edit-queue';
 import { classOf, classesAt, classIndex } from './classes';
@@ -497,10 +497,6 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function discardSession() {
-    if (!(await platform.confirm(DISCARD_QUESTION, DISCARD_ACTION))) {
-      return;
-    }
-
     reverted();
     await edited(await edits.discardSession(), null, Replay.History);
   }
@@ -1246,7 +1242,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   });
   const drift = driftHost({ root, edits, post, written: (out) => edited(out, null), designShown: () => showDesign() });
-  const showDesign = () => edits.designScan().then((items) => post({ kind: ToView.Design, items: viewOf(items) })).then(drift.show);
+  let designRead = false;
+  const showDesign = () => ((designRead = true), edits.designScan().then((items) => post({ kind: ToView.Design, items: viewOf(items) })).then(drift.show));
   const undo = () => undone().then((out) => edited(out, null, Replay.History));
 
   async function revert(id: number | null) {
@@ -1359,6 +1356,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     blasts.clear();
     rebind(History.Fresh);
     running && (await startServer(Attach.Never));
+    designRead && (await showDesign());
     await postHistory();
     await destination?.show();
   }

@@ -33,3 +33,8 @@ export const commitLine = (commit: CommitRow, now: number) => ({ subject: commit
 export const worktreeLabel = (tree: WorktreeRow) => ({ folder: tree.path.split(PATH_SEPARATOR).filter(Boolean).at(-1) ?? tree.path, branch: tree.branch ?? DETACHED_BRANCH });
 
 export const dirtyLabel = (dirty: number) => (dirty === 0 ? CLEAN : `${dirty} uncommitted change${dirty === 1 ? '' : 's'}`);
+
+export enum BranchLabel {
+  Name = 'name',
+  IconOnly = 'icon-only'
+}
