@@ -4,19 +4,19 @@ import { PILL, PillSide, pillPlace } from './pill-place';
 const canvas = { w: 1000, h: 800 };
 
 describe('pillPlace', () => {
-  it('centres the pill on the box and straddles its bottom edge by half its height', () => {
+  it('centres the pill on the box and sits just outside its bottom edge', () => {
     const at = pillPlace({ x: 300, y: 100, width: 200, height: 120 }, canvas);
 
     expect(at.side).toBe(PillSide.Below);
     expect(at.left + PILL.w / 2).toBe(400);
-    expect(at.top).toBe(100 + 120 - PILL.h / 2);
+    expect(at.top).toBe(100 + 120);
   });
 
-  it('flips above the top edge when the bottom edge is too close to the canvas bottom', () => {
+  it('flips fully above the element when the bottom edge is too close to the canvas bottom', () => {
     const at = pillPlace({ x: 300, y: 600, width: 200, height: 195 }, canvas);
 
     expect(at.side).toBe(PillSide.Above);
-    expect(at.top).toBe(600 - PILL.h / 2);
+    expect(at.top + PILL.h).toBe(600);
   });
 
   it('clamps inside the canvas horizontally', () => {
@@ -43,7 +43,7 @@ describe('pillPlace', () => {
     const at = pillPlace({ x: 0, y: 700, width: 1000, height: 100 }, canvas);
 
     expect(at.side).toBe(PillSide.Above);
-    expect(at.top).toBe(700 - PILL.h / 2);
+    expect(at.top + PILL.h).toBe(700);
     visible(at);
   });
 

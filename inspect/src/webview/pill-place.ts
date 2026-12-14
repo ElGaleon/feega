@@ -11,8 +11,8 @@ type Canvas = { w: number; h: number };
 
 export function pillPlace(box: Box, canvas: Canvas): { left: number; top: number; side: PillSide } {
   const left = Math.max(0, Math.min(canvas.w - PILL.w, box.x + box.width / 2 - PILL.w / 2));
-  const below = box.y + box.height - PILL.h / 2;
-  const above = box.y - PILL.h / 2;
+  const below = box.y + box.height;
+  const above = box.y - PILL.h;
   const inside = (top: number) => Math.max(0, Math.min(top, canvas.h - PILL.h));
   const fitsBelow = below + PILL.h <= canvas.h;
   if (fitsBelow || above < 0) {
