@@ -43,14 +43,14 @@ describe('capturing the tab', () => {
     expect(bare.drawn[0].options.backgroundColor).toBe('#ffffff');
   });
 
-  it('draws only the selected element when asked for the selection', async () => {
+  it('draws only the selected element, without its own margin shifting it out of the picture', async () => {
     const win = page();
     const { drawn, render } = renderer();
 
     await captureTab(win, { selector: `[data-feega-src="${CARD}"]`, index: 1 }, render);
 
     expect(drawn[0].node.textContent).toBe('Two');
-    expect(drawn[0].options).toEqual({});
+    expect(drawn[0].options).toEqual({ style: { margin: '0' } });
   });
 
   it('draws the whole page when the selection is not on it', async () => {
