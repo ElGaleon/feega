@@ -15,10 +15,10 @@ export const STAGES: readonly StageEntry[] = [
   { id: Stage.Lead, label: 'Lead', inFunnel: true, settled: false },
   { id: Stage.Contacted, label: 'Contacted', inFunnel: true, settled: false },
   { id: Stage.Replied, label: 'Replied', inFunnel: true, settled: false },
-  { id: Stage.CallBooked, label: 'Call booked', inFunnel: true, settled: false },
-  { id: Stage.CallDone, label: 'Call done', inFunnel: true, settled: false },
-  { id: Stage.Trial, label: 'Trial', inFunnel: true, settled: false },
-  { id: Stage.Paying, label: 'Paying', inFunnel: true, settled: true },
+  { id: Stage.CallBooked, label: 'Demo', inFunnel: true, settled: false },
+  { id: Stage.CallDone, label: 'Demo done', inFunnel: true, settled: false },
+  { id: Stage.Trial, label: 'Pilot', inFunnel: true, settled: false },
+  { id: Stage.Paying, label: 'Won', inFunnel: true, settled: true },
   { id: Stage.Lost, label: 'Lost', inFunnel: false, settled: true }
 ];
 

@@ -2,8 +2,9 @@ import { createServiceRoleDb } from '$lib/server/db/client';
 import { SERVICE_ROLE_USES } from '$lib/server/db/service-role-uses';
 import type { EmailTemplate, EmailTemplateDraft, TemplateAudience } from '$lib/crm/email-templates';
 import type { CostStatus, Influencer, InfluencerDraft, InfluencerEvent, InfluencerEventKind, InfluencerPatch, InfluencerStage, NewInfluencerEvent, Platform } from '$lib/crm/influencers';
-import type { Contact, ContactDraft, ContactPatch, CrmEvent, NewEvent } from '$lib/crm/types';
+import { PartyKind, isChannel, type Contact, type ContactDraft, type ContactPatch, type CrmEvent, type NewEvent } from '$lib/crm/types';
 import { Stage } from '$lib/crm/stages';
+import { CONTACT_OUTREACH_COLUMNS, EVENT_OUTREACH_COLUMNS, INFLUENCER_HANDLE_COLUMN, dropColumns, eventBeforeOutreachColumns, isCheckViolation, isMissingColumn } from './optional-columns';
 import type { CrmRepository } from './port';
 
 const USE = SERVICE_ROLE_USES.find((use) => use.path.startsWith('src/lib/server/crm/supabase-repo.ts'));
@@ -19,18 +20,28 @@ const NO_ORG = 'The admin has no organization.';
 type ContactRow = {
   id: string;
   name: string;
+  kind?: string;
   company: string | null;
   role: string | null;
   email: string | null;
   website: string | null;
   source_url: string | null;
   profile_url: string | null;
+  contact_form_url?: string | null;
   country: string | null;
+  channel?: string | null;
+  stack?: string | null;
+  hook?: string | null;
+  hook_source?: string | null;
+  hook_at?: string | null;
+  fit_reason?: string | null;
   tags: string[];
   stage: string;
   next_action: string | null;
   next_action_at: string | null;
   score: number | null;
+  deal_value_eur?: number | string | null;
+  lost_reason?: string | null;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -41,6 +52,7 @@ type InfluencerRow = {
   id: string;
   name: string;
   platform: string;
+  handle?: string | null;
   url: string | null;
   audience: string | null;
   topic: string | null;
@@ -68,7 +80,7 @@ type InfluencerRow = {
 
 type TemplateRow = { id: string; name: string; audience: string; subject: string; body: string; created_at: string; updated_at: string };
 type InfluencerEventRow = { id: string; influencer_id: string; kind: string; body: string; at: string };
-type EventRow = { id: string; contact_id: string; kind: string; body: string; at: string };
+type EventRow = { id: string; contact_id: string; kind: string; body: string; channel?: string | null; template_id?: string | null; at: string };
 type Answer<T> = PromiseLike<{ data: T | null; error: unknown }>;
 type Query<T> = Answer<T> & {
   eq: (column: string, value: string) => Query<T>;
@@ -102,33 +114,54 @@ async function settled<T>(answer: Answer<T>): Promise<T> {
   return data as T;
 }
 
+const moneyOf = (value: number | string | null | undefined) => (value == null || value === '' ? null : Number(value));
+
 const contactOf = (row: ContactRow): Contact => ({
   id: row.id,
   name: row.name,
+  kind: row.kind === PartyKind.Company ? PartyKind.Company : PartyKind.Person,
   company: row.company,
   role: row.role,
   email: row.email,
   website: row.website,
   sourceUrl: row.source_url,
   profileUrl: row.profile_url,
+  contactFormUrl: row.contact_form_url ?? null,
   country: row.country,
+  channel: row.channel && isChannel(row.channel) ? row.channel : null,
+  stack: row.stack ?? null,
+  hook: row.hook ?? null,
+  hookSource: row.hook_source ?? null,
+  hookAt: row.hook_at ?? null,
+  fitReason: row.fit_reason ?? null,
   tags: row.tags,
   stage: row.stage as Stage,
   nextAction: row.next_action,
   nextActionAt: row.next_action_at,
   score: row.score,
+  dealValueEur: moneyOf(row.deal_value_eur),
+  lostReason: row.lost_reason ?? null,
   notes: row.notes,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   lastContactedAt: row.last_contacted_at
 });
 
-const eventOf = (row: EventRow): CrmEvent => ({ id: row.id, contactId: row.contact_id, kind: row.kind as CrmEvent['kind'], body: row.body, at: row.at });
+const eventOf = (row: EventRow): CrmEvent => ({
+  id: row.id,
+  contactId: row.contact_id,
+  kind: row.kind as CrmEvent['kind'],
+  body: row.body,
+  channel: row.channel && isChannel(row.channel) ? row.channel : null,
+  templateId: row.template_id ?? null,
+  at: row.at
+});
 
 const influencerOf = (row: InfluencerRow): Influencer => ({
   id: row.id,
   name: row.name,
   platform: row.platform as Platform,
+  handle: row.handle ?? null,
   url: row.url,
   audience: row.audience,
   topic: row.topic,
@@ -160,17 +193,27 @@ const templateOf = (row: TemplateRow): EmailTemplate => ({ id: row.id, name: row
 
 const COLUMNS: Record<keyof ContactPatch, string> = {
   name: 'name',
+  kind: 'kind',
   company: 'company',
   role: 'role',
   email: 'email',
   website: 'website',
   sourceUrl: 'source_url',
   profileUrl: 'profile_url',
+  contactFormUrl: 'contact_form_url',
   country: 'country',
+  channel: 'channel',
+  stack: 'stack',
+  hook: 'hook',
+  hookSource: 'hook_source',
+  hookAt: 'hook_at',
+  fitReason: 'fit_reason',
   tags: 'tags',
   nextAction: 'next_action',
   nextActionAt: 'next_action_at',
   score: 'score',
+  dealValueEur: 'deal_value_eur',
+  lostReason: 'lost_reason',
   notes: 'notes',
   stage: 'stage',
   lastContactedAt: 'last_contacted_at'
@@ -179,6 +222,7 @@ const COLUMNS: Record<keyof ContactPatch, string> = {
 const INFLUENCER_COLUMNS: Record<keyof InfluencerPatch, string> = {
   name: 'name',
   platform: 'platform',
+  handle: 'handle',
   url: 'url',
   audience: 'audience',
   topic: 'topic',
@@ -211,6 +255,18 @@ const rowOf = (values: ContactPatch) => Object.fromEntries(Object.entries(values
 
 const insertRow = (orgId: string, draft: ContactDraft) => ({ org_id: orgId, ...rowOf(draft) });
 
+async function onceMore<T>(run: () => Promise<T>, again: () => Promise<T>, againWhen: (error: unknown) => boolean): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!againWhen(error)) {
+      throw error;
+    }
+
+    return again();
+  }
+}
+
 export const crmRepo: CrmRepository = {
   orgIdOf: async (userId) => {
     const rows = await settled(table<{ org_id: string }>(MEMBERS).select('org_id').eq('user_id', userId).order('created_at').limit(1));
@@ -229,19 +285,24 @@ export const crmRepo: CrmRepository = {
     return row ? contactOf(row) : null;
   },
 
-  insertContacts: async (orgId, drafts) => (await settled(table<ContactRow>(CONTACTS).insert(drafts.map((draft) => insertRow(orgId, draft))).select())).map(contactOf),
-
-  updateContact: async (orgId, id, patch) => {
-    const row = await settled(
-      table<ContactRow>(CONTACTS)
-        .update({ ...rowOf(patch), updated_at: new Date().toISOString() })
-        .eq('org_id', orgId)
-        .eq('id', id)
-        .select()
-        .maybeSingle()
+  insertContacts: async (orgId, drafts) => {
+    const rows = drafts.map((draft) => insertRow(orgId, draft));
+    const saved = await onceMore(
+      () => settled(table<ContactRow>(CONTACTS).insert(rows).select()),
+      () => settled(table<ContactRow>(CONTACTS).insert(rows.map((row) => dropColumns(row, CONTACT_OUTREACH_COLUMNS))).select()),
+      isMissingColumn
     );
 
-    return row ? contactOf(row) : null;
+    return saved.map(contactOf);
+  },
+
+  updateContact: async (orgId, id, patch) => {
+    const row = { ...rowOf(patch), updated_at: new Date().toISOString() };
+    const write = (values: Record<string, unknown>) =>
+      settled(table<ContactRow>(CONTACTS).update(values).eq('org_id', orgId).eq('id', id).select().maybeSingle());
+    const saved = await onceMore(() => write(row), () => write(dropColumns(row, CONTACT_OUTREACH_COLUMNS)), isMissingColumn);
+
+    return saved ? contactOf(saved) : null;
   },
 
   listEvents: async (orgId, contactId) => {
@@ -251,7 +312,13 @@ export const crmRepo: CrmRepository = {
   },
 
   addEvent: async (orgId, event: NewEvent) => {
-    await settled(table<EventRow>(EVENTS).insert({ org_id: orgId, contact_id: event.contactId, kind: event.kind, body: event.body, at: event.at }));
+    const row = { org_id: orgId, contact_id: event.contactId, kind: event.kind, body: event.body, at: event.at, channel: event.channel ?? null, template_id: event.templateId ?? null };
+
+    await onceMore(
+      () => settled(table<EventRow>(EVENTS).insert(row)),
+      () => settled(table<EventRow>(EVENTS).insert(eventBeforeOutreachColumns(row))),
+      (error) => isMissingColumn(error) || isCheckViolation(error)
+    );
   },
 
   listInfluencers: async (orgId) => (await settled(table<InfluencerRow>(INFLUENCERS).select().eq('org_id', orgId))).map(influencerOf),
@@ -262,20 +329,24 @@ export const crmRepo: CrmRepository = {
     return row ? influencerOf(row) : null;
   },
 
-  insertInfluencers: async (orgId, drafts) =>
-    (await settled(table<InfluencerRow>(INFLUENCERS).insert(drafts.map((draft) => insertInfluencerRow(orgId, draft))).select())).map(influencerOf),
-
-  updateInfluencer: async (orgId, id, patch) => {
-    const row = await settled(
-      table<InfluencerRow>(INFLUENCERS)
-        .update({ ...influencerRowOf(patch), updated_at: new Date().toISOString() })
-        .eq('org_id', orgId)
-        .eq('id', id)
-        .select()
-        .maybeSingle()
+  insertInfluencers: async (orgId, drafts) => {
+    const rows = drafts.map((draft) => insertInfluencerRow(orgId, draft));
+    const saved = await onceMore(
+      () => settled(table<InfluencerRow>(INFLUENCERS).insert(rows).select()),
+      () => settled(table<InfluencerRow>(INFLUENCERS).insert(rows.map((row) => dropColumns(row, INFLUENCER_HANDLE_COLUMN))).select()),
+      isMissingColumn
     );
 
-    return row ? influencerOf(row) : null;
+    return saved.map(influencerOf);
+  },
+
+  updateInfluencer: async (orgId, id, patch) => {
+    const row = { ...influencerRowOf(patch), updated_at: new Date().toISOString() };
+    const write = (values: Record<string, unknown>) =>
+      settled(table<InfluencerRow>(INFLUENCERS).update(values).eq('org_id', orgId).eq('id', id).select().maybeSingle());
+    const saved = await onceMore(() => write(row), () => write(dropColumns(row, INFLUENCER_HANDLE_COLUMN)), isMissingColumn);
+
+    return saved ? influencerOf(saved) : null;
   },
 
   listInfluencerEvents: async (orgId, influencerId) =>

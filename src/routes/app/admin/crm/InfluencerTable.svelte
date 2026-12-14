@@ -14,13 +14,14 @@
 
 <div class="scroll">
   <table data-testid="crm-influencers">
-    <thead><tr><th>Creator</th><th>Score</th><th>Fit</th><th>Cost</th><th>€ / 1k reach</th><th>Platform</th><th class="audience">Audience</th><th>Stage</th><th>Contact</th></tr></thead>
+    <thead><tr><th>Creator</th><th>Score</th><th>Fit</th><th>Rate</th><th>€ / 1k reach</th><th>Platform</th><th class="audience">Audience</th><th>Stage</th><th>Contact</th></tr></thead>
     <tbody>
       {#each influencers as row (row.id)}
         <tr>
           <td class="creator">
             <a class="contact" href={href(row.id)}>
               <span class="who">{row.name}</span>
+              {#if row.handle}<span class="sub">@{row.handle.replace(/^@/, '')}</span>{/if}
               {#if row.topic}<span class="sub">{row.topic}</span>{/if}
             </a>
           </td>
@@ -31,7 +32,7 @@
               <form method="post" action="?/cost" class="cost-form" use:enhance={keepValues} onchange={submitOnChange}>
                 <input type="hidden" name="id" value={row.id} />
                 {#if costLabel(row) === UNKNOWN_COST}<span class="cost" data-testid="crm-cost">{UNKNOWN_COST}</span>{/if}
-                <input type="number" name="cost_eur" min="0" step="any" value={row.costEur ?? ''} placeholder="€" aria-label="Cost in euro" title={costLabel(row)} />
+                <input type="number" name="cost_eur" min="0" step="any" value={row.costEur ?? ''} placeholder="€" aria-label="Rate in euro" title={costLabel(row)} />
                 <select name="cost_status" aria-label="Cost status">
                   {#each COST_STATUSES as entry (entry.id)}<option value={entry.id} selected={row.costStatus === entry.id}>{entry.label}</option>{/each}
                 </select>

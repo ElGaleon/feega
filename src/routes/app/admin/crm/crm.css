@@ -339,9 +339,16 @@
   list-style: none;
 }
 
+.admin .hook {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .admin .timeline li {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) auto;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--sx-line);

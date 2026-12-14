@@ -12,7 +12,7 @@ export const isOverdue = (contact: Contact, today: string) => contact.nextAction
 export const dueByToday = (contacts: readonly Contact[], today: string) =>
   sortByNextAction(contacts.filter((contact) => contact.nextActionAt !== null && contact.nextActionAt <= today && !isSettled(contact.stage)));
 
-const haystack = (contact: Contact) => [contact.name, contact.company, contact.email, contact.website, contact.country, contact.role, ...contact.tags].filter(Boolean).join(' ').toLowerCase();
+const haystack = (contact: Contact) => [contact.name, contact.company, contact.email, contact.website, contact.country, contact.role, contact.hook, contact.stack, contact.fitReason, ...contact.tags].filter(Boolean).join(' ').toLowerCase();
 
 export function filterContacts(contacts: readonly Contact[], filters: Filters): Contact[] {
   const needle = filters.search?.trim().toLowerCase();

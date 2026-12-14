@@ -2,7 +2,7 @@ import { STAGES, Stage } from './stages';
 import { EventKind, type Contact, type CrmEvent } from './types';
 
 export type FunnelStep = { stage: Stage; count: number; reached: number | null; conversion: number | null };
-export type Funnel = { steps: FunnelStep[]; replyRate: number | null; callsThisWeek: number };
+export type Funnel = { steps: FunnelStep[]; replyRate: number | null; callsThisWeek: number; pilotEur: number; wonEur: number };
 
 const DAY_MS = 86_400_000;
 const WEEK_DAYS = 7;
@@ -47,7 +47,11 @@ export function funnelOf(contacts: readonly Contact[], events: readonly CrmEvent
   });
 
   const emailed = contactsWith(events, EventKind.EmailSent);
+  for (const id of contactsWith(events, EventKind.FollowUp)) {
+    emailed.add(id);
+  }
   const replied = [...contactsWith(events, EventKind.Reply)].filter((id) => emailed.has(id));
+  const valueOf = (stage: Stage) => contacts.filter((contact) => contact.stage === stage).reduce((sum, contact) => sum + (contact.dealValueEur ?? 0), 0);
 
-  return { steps, replyRate: percent(replied.length, emailed.size), callsThisWeek: callsThisWeek(contacts, events, now) };
+  return { steps, replyRate: percent(replied.length, emailed.size), callsThisWeek: callsThisWeek(contacts, events, now), pilotEur: valueOf(Stage.Trial), wonEur: valueOf(Stage.Paying) };
 }

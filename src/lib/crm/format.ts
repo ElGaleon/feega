@@ -2,6 +2,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const NOTHING = '—';
 const DAY_LENGTH = 10;
 
+const EURO = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+
+export function euro(value: number) {
+  return `€${EURO.format(value)}`;
+}
+
 export function shortDay(value: string | null) {
   if (!value) {
     return NOTHING;

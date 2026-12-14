@@ -9,9 +9,10 @@
 
   const TEXT_FIELDS = [
     ['name', 'Name'],
+    ['handle', 'Handle'],
     ['url', 'URL'],
     ['audience', 'Audience'],
-    ['topic', 'Topic'],
+    ['topic', 'Niche'],
     ['cost_note', 'Cost note'],
     ['cost_source_url', 'Cost source URL'],
     ['contact_email', 'Contact email'],
@@ -23,7 +24,7 @@
   const events = $derived(data.selected?.events ?? []);
   const valueOf = (name: (typeof TEXT_FIELDS)[number][0]) =>
     influencer
-      ? ({ name: influencer.name, url: influencer.url, audience: influencer.audience, topic: influencer.topic, cost_note: influencer.costNote, cost_source_url: influencer.costSourceUrl, contact_email: influencer.contactEmail, contact_url: influencer.contactUrl, country: influencer.country }[name] ?? '')
+      ? ({ name: influencer.name, handle: influencer.handle, url: influencer.url, audience: influencer.audience, topic: influencer.topic, cost_note: influencer.costNote, cost_source_url: influencer.costSourceUrl, contact_email: influencer.contactEmail, contact_url: influencer.contactUrl, country: influencer.country }[name] ?? '')
       : '';
 
   let copied = $state(false);
@@ -68,7 +69,7 @@
             {#each PLATFORMS as entry (entry.id)}<option value={entry.id} selected={influencer.platform === entry.id}>{entry.label}</option>{/each}
           </select>
         </label>
-        <label><span>Cost (€)</span><input type="number" name="cost_eur" min="0" step="any" value={influencer.costEur ?? ''} /></label>
+        <label><span>Rate (€)</span><input type="number" name="cost_eur" min="0" step="any" value={influencer.costEur ?? ''} /></label>
         <label><span>Cost status</span>
           <select name="cost_status">
             {#each COST_STATUSES as entry (entry.id)}<option value={entry.id} selected={influencer.costStatus === entry.id}>{entry.label}</option>{/each}
