@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
-import { CLOUD_PRICES, CloudInterval } from '$lib/cloud-pricing';
 import { can, ORG_ROLES, OrgAction } from '$lib/org-roles';
 import { BILLING_ONLY_DETAIL, editorSeatsLeft, seatLimit, seatLimitDetail, SEAT_LIMITS, SeatPlan } from '$lib/server/team/seats';
 
@@ -39,14 +38,10 @@ describe('i posti da editor', () => {
 });
 
 describe('the price in the seat messages', () => {
-  const monthly = CLOUD_PRICES[CloudInterval.Monthly].perMonth;
-  const annual = CLOUD_PRICES[CloudInterval.Annual].perMonth;
-
-  it('quotes the Cloud editor price, monthly and annual', () => {
-    expect(seatLimitDetail(SeatPlan.Free, 2).message).toContain(`€${monthly}`);
-    expect(seatLimitDetail(SeatPlan.Free, 2).message).toContain(`€${annual}`);
-    expect(BILLING_ONLY_DETAIL.message).toContain(`€${monthly}`);
-    expect(monthly).toBe(15);
+  it('quotes the Cloud editor price in each currency, monthly and annual', () => {
+    expect(seatLimitDetail(SeatPlan.Free, 2).message).toContain('€15 or $15 per editor per month');
+    expect(seatLimitDetail(SeatPlan.Free, 2).message).toContain('€12 or $12 billed annually');
+    expect(BILLING_ONLY_DETAIL.message).toContain('€15 or $15 per editor per month');
   });
 });
 

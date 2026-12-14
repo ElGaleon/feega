@@ -4,6 +4,10 @@ import { checkApiKeyWriteAccess, openOrg } from '$lib/server/cli-auth';
 import { mayBill, orgBillingById } from '$lib/server/org-billing';
 import { billingGrantsReady } from '$lib/server/billing-readiness';
 import { PLAN } from '$lib/credit-ladder';
+import { Currency } from '../../../../../../../packages/pricing/src/currency';
+import { formatMoney } from '../../../../../../../packages/pricing/src/prices';
+import { resolveCurrency, signalsOfHeaders } from '../../../../../../../packages/pricing/src/resolve';
+import { sellableCurrencies } from '$lib/server/cloud-price-env';
 import { BILLING_PATH, checkoutReturnUrls } from '$lib/billing-path';
 import { appOrigin } from '$lib/server/app-url';
 import { editorCount } from '$lib/server/team/seat-billing';
@@ -11,10 +15,22 @@ import type { Db } from '$lib/server/db/client';
 
 import { CHECKOUT_LINK, statusForFailure } from '@feega/api-contracts';
 
-const PLANS = [{ credits: PLAN.credits, label: `€${PLAN.price} / editor / month` }];
+const PLANS = [{ credits: PLAN.credits, label: `${formatMoney(PLAN.price, Currency.Eur)} / editor / month` }];
 
 const refuse = (error: string, extra: Record<string, unknown> = {}) =>
   json({ error, ...extra }, { status: statusForFailure(CHECKOUT_LINK, error) });
+
+async function chargeCurrency(
+  request: Request,
+  asked: string | undefined,
+  customerId: string | null,
+  lockedCurrency: (customerId: string) => Promise<Currency | null>
+): Promise<Currency> {
+  const billed = customerId ? await lockedCurrency(customerId) : null;
+  const signals = signalsOfHeaders(request.headers);
+
+  return resolveCurrency({ ...signals, explicit: asked ?? signals.explicit, billed, available: sellableCurrencies() });
+}
 
 export const POST: RequestHandler = async ({ request, url }) => {
   const { call, error } = await openOrg(request);
@@ -54,9 +70,10 @@ export const POST: RequestHandler = async ({ request, url }) => {
   }
 
   try {
-    const { subscriptionPriceId, cloudPriceId, ensureOrgCustomer, createSubscriptionCheckout } = await import('$lib/server/stripe');
+    const { subscriptionPriceId, cloudPriceId, customerCurrency, ensureOrgCustomer, createSubscriptionCheckout } = await import('$lib/server/stripe');
     const interval = parsed.data.interval;
-    const priceId = interval ? cloudPriceId(interval) : await subscriptionPriceId();
+    const currency = interval ? await chargeCurrency(request, parsed.data.currency, billing.customerId, customerCurrency) : Currency.Eur;
+    const priceId = interval ? cloudPriceId(interval, currency) : await subscriptionPriceId();
     if (!priceId) {
       return refuse('subscriptions_not_configured', { app_billing_url: appBillingUrl });
     }
@@ -73,7 +90,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
       quantity: await editorCount(supabase as unknown as Db, billing.orgId),
       ...checkoutReturnUrls(appBillingUrl)
     });
-    return json({ ok: true, url: checkoutUrl, plans: PLANS });
+    return json({ ok: true, url: checkoutUrl, plans: PLANS, currency });
   } catch (e) {
     return refuse('stripe_unavailable', { message: e instanceof Error ? e.message : undefined });
   }

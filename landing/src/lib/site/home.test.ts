@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { AGENT_LOGOS, FAQ, TICKER_VIDEOS } from './home';
-import { HOME_JSON_LD } from './structured-data';
+import { homeJsonLd } from './structured-data';
+import { Currency } from '../../../../packages/pricing/src/currency';
+
+const HOME_JSON_LD = homeJsonLd(Currency.Eur);
 import { LEGAL_DOCS } from './legal';
 
 const mailtos = (html: string) => [...html.matchAll(/mailto:([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]);

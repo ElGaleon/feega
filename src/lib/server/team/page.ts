@@ -8,6 +8,8 @@ import { chooseOrg, ORG_COOKIE } from '$lib/server/tenancy/context';
 import type { PlanView } from '$lib/team/plan';
 import { planOf } from '$lib/server/cloud/plan';
 import { planViewOf } from '$lib/server/team/plan-view';
+import type { Currency } from '../../../../packages/pricing/src/currency';
+import { currencyOfRequest } from '$lib/server/currency';
 import { listTeam, type Team } from '$lib/server/team/team';
 
 const SEE_OTHER = 303;
@@ -23,6 +25,7 @@ export type TeamPageData = {
   assignable: readonly OrgRole[];
   can: { invite: boolean; manageMembers: boolean; rename: boolean; transfer: boolean; leave: boolean; billing: boolean };
   plan: PlanView;
+  currency: Currency;
 };
 
 export type CurrentTeam = { membership: Membership; memberships: Membership[] };
@@ -45,7 +48,7 @@ export async function currentTeam(db: Db, user: User, chosenOrgId: string | null
   return { membership, memberships };
 }
 
-export async function loadTeamPage(event: Pick<RequestEvent, 'locals' | 'cookies'>): Promise<TeamPageData> {
+export async function loadTeamPage(event: Pick<RequestEvent, 'locals' | 'cookies' | 'request'>): Promise<TeamPageData> {
   const { db, user } = await signedInUser(event);
   const { membership, memberships } = await currentTeam(db, user, event.cookies.get(ORG_COOKIE) ?? null);
   const { org } = membership;
@@ -74,6 +77,7 @@ export async function loadTeamPage(event: Pick<RequestEvent, 'locals' | 'cookies
       leave: can(team.role, OrgAction.Leave),
       billing: can(team.role, OrgAction.Billing)
     },
-    plan: planViewOf(plan, Boolean(team.seats?.pastDue || team.seats?.unpaid))
+    plan: planViewOf(plan, Boolean(team.seats?.pastDue || team.seats?.unpaid)),
+    currency: currencyOfRequest(event.request, team.seats?.paid ? team.seats.currency : null)
   };
 }

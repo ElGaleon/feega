@@ -521,6 +521,9 @@ export enum ToHost {
   AiRename = 'ai-rename',
   AiDelete = 'ai-delete',
   AgentAnswer = 'agent-answer',
+  VisualShots = 'visual-shots',
+  VisualGet = 'visual-get',
+  ReviewAsk = 'review-ask',
   AgentFile = 'agent-file',
   SwarmBegin = 'swarm-begin',
   SwarmTurn = 'swarm-turn',
@@ -636,7 +639,25 @@ export type FileDiff = { path: string; added: number; removed: number; hunks: Di
 
 export type Blast = { name: string; places: number; sites: UsageSite[] };
 
-export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast };
+export enum VerdictKind {
+  Good = 'good',
+  Issue = 'issue',
+  Unclear = 'unclear'
+}
+
+export type Verdict = { kind: VerdictKind.Good } | { kind: VerdictKind.Issue; reason: string; suggestion?: string } | { kind: VerdictKind.Unclear };
+
+export enum ReviewState {
+  Running = 'running',
+  Done = 'done',
+  Failed = 'failed'
+}
+
+export type ReviewRow = { state: ReviewState.Running } | { state: ReviewState.Done; verdict: Verdict } | { state: ReviewState.Failed; reason: string };
+
+export type TextChange = { was: string; now: string };
+
+export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow };
 
 export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
@@ -766,6 +787,7 @@ export enum ToView {
   AiChat = 'ai-chat',
   AiImagePicked = 'ai-image-picked',
   AiImageData = 'ai-image-data',
+  Visual = 'visual',
   AgentRuns = 'agent-runs',
   Alert = 'alert',
   AlertClear = 'alert-clear',
@@ -1078,6 +1100,9 @@ export type HostMessage =
   | { kind: ToHost.GitCheckoutCommit; sha: string }
   | { kind: ToHost.GitOpenWorktree; path: string }
   | { kind: ToHost.AgentAnswer; id: number; png: string | null; text: string | null; error?: string }
+  | { kind: ToHost.VisualShots; change: number; before: string | null; after: string | null }
+  | { kind: ToHost.VisualGet; change: number }
+  | { kind: ToHost.ReviewAsk; change: number }
   | { kind: ToHost.AgentFile; id: number; ask: AgentAsk.Read | AgentAsk.Write; file: AgentFileAsk }
   | { kind: ToHost.SwarmBegin; personas: LivePersona[] }
   | { kind: ToHost.SwarmTurn; turn: Turn }
@@ -1112,7 +1137,8 @@ export type ViewMessage =
   | ({ kind: ToView.TextDrift } & TextDriftView)
   | { kind: ToView.Buttons; report: ButtonReport }
   | { kind: ToView.Typography; rows: TypeRow[] }
-  | { kind: ToView.Edited; ok: boolean; fromHistory?: boolean; reason?: string; written?: string; at?: Source; saved?: Source; note?: string; select?: Source; inject?: Record<string, string> }
+  | { kind: ToView.Visual; change: number; before: string | null; after: string | null }
+  | { kind: ToView.Edited; ok: boolean; change?: number; fromHistory?: boolean; reason?: string; written?: string; at?: Source; saved?: Source; note?: string; select?: Source; inject?: Record<string, string> }
   | { kind: ToView.Change; row: string; value: string }
   | { kind: ToView.Pick; id: number; x: number; y: number }
   | { kind: ToView.IconResults; id: number; library: string | null; hits: IconHit[]; error?: string }

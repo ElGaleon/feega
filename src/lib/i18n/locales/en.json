@@ -222,6 +222,8 @@
         "annual": "annual",
         "save": "save {percent}%",
         "intervalLabel": "billing interval",
+        "currencyLabel": "currency",
+        "billedIn": "Billed in {currency}.",
         "perEditorMonth": "per editor / month",
         "billedMonthly": "billed monthly",
         "billedYearly": "billed {amount} per editor, yearly",
@@ -260,7 +262,8 @@
           "not_configured": "Cloud checkout is not open yet.",
           "already_subscribed": "This workspace is already on Cloud. Use manage billing.",
           "no_customer": "There is nothing to manage yet.",
-          "unavailable": "Stripe is unavailable. Try again in a minute."
+          "unavailable": "Stripe is unavailable. Try again in a minute.",
+          "currency_changed": "Your team is already billed in another currency. Prices updated: check them, then upgrade."
         }
       }
     },

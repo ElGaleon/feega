@@ -1,22 +1,17 @@
+import type { Currency } from '../../../../../packages/pricing/src/currency';
+import { priceCopy, type PriceCopy } from '../../../../../packages/pricing/src/prices';
+
 export type CloudPlan = {
   name: string;
-  currency: string;
-  price: number;
-  annualMonthly: number;
-  annualTotal: number;
   per: string;
 };
 
 export const PLAN: CloudPlan = {
   name: 'Pro',
-  currency: '€',
-  price: 15,
-  annualMonthly: 12,
-  annualTotal: 144,
   per: 'editor'
 };
 
-export const priceLabel = (plan: CloudPlan): string => `${plan.currency}${plan.price}`;
+export const priceLabel = (currency: Currency): string => priceCopy(currency).monthly;
 
 export const priceUnit = (plan: CloudPlan): string => `/ ${plan.per} / month`;
 
@@ -47,5 +42,5 @@ export const TEAM_LINES = [
   'All Pro templates'
 ] as const;
 
-export const freeAnswer = (): string =>
-  'Yes. The editor is free: the VS Code extension, npx feega and the desktop app, with no model of its own: bring your own agent, no credits. For a limited time Feega Cloud is free for every team, with live links and real-time collaboration, and Cloud sandboxes are paid. Afterwards Feega Cloud in the browser is free for one editor, in beta, and Live links, comments and real-time collaboration need Pro, €15 per editor a month. Viewers are free.';
+export const freeAnswer = (price: PriceCopy): string =>
+  `Yes. The editor is free: the VS Code extension, npx feega and the desktop app, with no model of its own: bring your own agent, no credits. For a limited time Feega Cloud is free for every team, with live links and real-time collaboration, and Cloud sandboxes are paid. Afterwards Feega Cloud in the browser is free for one editor, in beta, and Live links, comments and real-time collaboration need Pro, ${price.monthly} per editor a month. Viewers are free.`;

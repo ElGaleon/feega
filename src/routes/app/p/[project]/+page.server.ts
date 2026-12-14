@@ -4,6 +4,7 @@ import type { PageServerLoad } from './$types';
 import { cloudEntry } from '$lib/server/cloud/entry';
 import { Requested } from '$lib/cloud/client/runtime';
 import { sandboxEntryPath } from '$lib/server/cloud-sandbox/entry';
+import { currencyOfRequest } from '$lib/server/currency';
 import { listMemberships } from '$lib/server/repos/orgs';
 import { chooseOrg, ORG_COOKIE } from '$lib/server/tenancy/context';
 import { loginPathFor } from '$lib/return-path';
@@ -14,7 +15,7 @@ const SEE_OTHER = 303;
 const FORCE_PARAM = 'runtime';
 const REQUESTED: Record<string, Requested> = { sandbox: Requested.Sandbox, browser: Requested.Browser };
 
-export const load: PageServerLoad = async ({ params, url, cookies, locals: { safeGetSession, db } }) => {
+export const load: PageServerLoad = async ({ params, url, cookies, request, locals: { safeGetSession, db } }) => {
   const { user } = await safeGetSession();
   const client = user ? await db() : null;
   if (!user || !client) {
@@ -34,5 +35,7 @@ export const load: PageServerLoad = async ({ params, url, cookies, locals: { saf
     throw redirect(SEE_OTHER, target);
   }
 
-  return cloudEntry(client, user.id, chosen);
+  const entry = await cloudEntry(client, user.id, chosen);
+
+  return { ...entry, teamBanner: entry.teamBanner && { ...entry.teamBanner, currency: currencyOfRequest(request) } };
 };

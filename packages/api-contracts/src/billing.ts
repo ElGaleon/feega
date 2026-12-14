@@ -5,6 +5,8 @@ const LinkSchema = z
   .string()
   .describe('One-time Stripe URL. Give it to the account owner and keep no copy');
 
+const CurrencySchema = z.enum(['EUR', 'USD']);
+
 const PlanSchema = z.object({ credits: z.number(), label: z.string() });
 
 const PortalInputSchema = z.object({}).strict();
@@ -21,14 +23,16 @@ const CheckoutInputSchema = z
       .positive()
       .optional()
       .describe('The one plan: 500 credits a month per editor for €9 (100 credits = €1). Any other amount is refused'),
-    interval: z.enum(['monthly', 'annual']).optional().describe('Billing interval of the Cloud seat price: monthly or annual. Omit it for the original monthly plan')
+    interval: z.enum(['monthly', 'annual']).optional().describe('Billing interval of the Cloud seat price: monthly or annual. Omit it for the original monthly plan'),
+    currency: CurrencySchema.optional().describe('Currency the buyer sees. Charged only when it is on sale and the team is not already billed in another one; the answer names the currency actually charged')
   })
   .strict();
 
 const CheckoutResultSchema = z.object({
   ok: z.literal(true),
   url: LinkSchema,
-  plans: z.array(PlanSchema).describe('The plan the hosted page sells')
+  plans: z.array(PlanSchema).describe('The plan the hosted page sells'),
+  currency: CurrencySchema.describe('The currency the hosted page charges in')
 });
 
 const BILLING_FAILURES: readonly EndpointFailure[] = [

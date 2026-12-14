@@ -389,14 +389,14 @@ export function aiChat(deps: AiChatDeps) {
     postChats();
   }
 
-  async function send(text: string, context: string | null, images: Picture[] = [], id?: string) {
+  async function send(text: string, context: string | null, images: Picture[] = [], id?: string): Promise<Outcome> {
     const chat = target(id);
     if (!chat) {
       failed(NOT_STARTED);
-      return;
+      return { error: NOT_STARTED };
     }
 
-    await sendIn(chat, { text, context, images });
+    return sendIn(chat, { text, context, images });
   }
 
   async function sendRun(agent: AcpId, text: string, context: string | null, images: Picture[] = []): Promise<boolean> {
