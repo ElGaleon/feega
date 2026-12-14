@@ -16,8 +16,8 @@ export const OG = {
 `;
 
 const HOME = `<script lang="ts">
-  import Hero from '$lib/site/Hero.svelte';
-  import { HOME_META } from '$lib/site/seo';
+  import Hero from '\$lib/site/Hero.svelte';
+  import { HOME_META } from '\$lib/site/seo';
 </script>
 
 <svelte:head>
@@ -32,7 +32,7 @@ const HOME = `<script lang="ts">
 
 const LAYOUT = `<script lang="ts">
   import { page } from '$app/state';
-  import { OG } from '$lib/site/seo';
+  import { OG } from '\$lib/site/seo';
 
   const ogImage = $derived(page.data.ogImage ?? OG.image.url);
 </script>

@@ -156,7 +156,7 @@ A user-visible change adds one English entry in `src/lib/content/changelog/YYYY-
 (`ChangelogEntry` as default export), read by the landing at build. One line, max 90 characters,
 no file or function names. Same-day entries about one feature merge into one. Never about removed
 products. Skip refactors, tests and indexes. In the same commit run `node scripts/changelog-prune.mjs`
-(keeps the 40 newest).
+(keeps the 41 newest).
 
 ## Docs
 

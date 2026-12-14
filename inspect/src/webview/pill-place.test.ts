@@ -1,22 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { PILL, PillSide, pillPlace } from './pill-place';
+import { PILL, PILL_GAP, PillSide, pillPlace } from './pill-place';
 
 const canvas = { w: 1000, h: 800 };
+const BAR = 18;
+const barAbove = (y: number) => ({ top: y - BAR, height: BAR });
 
 describe('pillPlace', () => {
-  it('centres the pill on the box and straddles its bottom edge by half its height', () => {
+  it('centres the pill on the box and sits 8px below its bottom edge', () => {
     const at = pillPlace({ x: 300, y: 100, width: 200, height: 120 }, canvas);
 
     expect(at.side).toBe(PillSide.Below);
     expect(at.left + PILL.w / 2).toBe(400);
-    expect(at.top).toBe(100 + 120 - PILL.h / 2);
+    expect(at.top).toBe(100 + 120 + PILL_GAP);
   });
 
-  it('flips above the top edge when the bottom edge is too close to the canvas bottom', () => {
-    const at = pillPlace({ x: 300, y: 600, width: 200, height: 195 }, canvas);
+  it('flips above the name bar when the bottom edge is too close to the canvas bottom', () => {
+    const box = { x: 300, y: 600, width: 200, height: 195 };
+    const bar = barAbove(box.y);
+    const at = pillPlace(box, canvas, bar);
 
     expect(at.side).toBe(PillSide.Above);
-    expect(at.top).toBe(600 - PILL.h / 2);
+    expect(at.top + PILL.h).toBe(bar.top - PILL_GAP);
   });
 
   it('clamps inside the canvas horizontally', () => {
@@ -39,12 +43,23 @@ describe('pillPlace', () => {
     expect(at.top + PILL.h).toBeLessThanOrEqual(canvas.h);
   };
 
-  it('keeps a footer flush with the canvas bottom above its top edge and fully visible', () => {
-    const at = pillPlace({ x: 0, y: 700, width: 1000, height: 100 }, canvas);
+  it('keeps a footer flush with the canvas bottom above its name bar and fully visible', () => {
+    const box = { x: 0, y: 700, width: 1000, height: 100 };
+    const bar = barAbove(box.y);
+    const at = pillPlace(box, canvas, bar);
 
     expect(at.side).toBe(PillSide.Above);
-    expect(at.top).toBe(700 - PILL.h / 2);
+    expect(at.top + PILL.h).toBe(bar.top - PILL_GAP);
     visible(at);
+  });
+
+  it('stays clear of the name bar when neither side has room', () => {
+    const tight = { w: 1000, h: 40 };
+    const box = { x: 0, y: 18, width: 200, height: 12 };
+    const bar = { top: 0, height: BAR };
+    const at = pillPlace(box, tight, bar);
+
+    expect(at.top).toBeGreaterThanOrEqual(bar.top + bar.height);
   });
 
   it('stays fully visible for a tiny element flush with the canvas bottom', () => {
