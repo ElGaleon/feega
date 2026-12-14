@@ -6,7 +6,7 @@ import { access, readFile, readdir, stat } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { basename, join, posix } from 'node:path';
 import { devProxy, PageBridge } from './dev-proxy';
-import { portsServing, servesWorkspace } from './listener';
+import { listenerCommand, portsServing, servesWorkspace, type Listener } from './listener';
 import { Framework, Manager, NodeLine, PlanRefusal, PortPolicy, lockfileFile, planFile, runPlan, textsWanted, type Planned, type PlanRefused, type RepoFacts, type RunPlan } from '@feega/dev-run/run-plan';
 import { attachRefusal } from '@feega/dev-run/attach-rule';
 import { previewBaseOf } from '@feega/dev-run/preview-base';
@@ -333,18 +333,21 @@ const SKIP_NOTE: Partial<Record<Verdict, string>> = {
   [Verdict.Silent]: 'does not answer',
   [Verdict.FeegaServer]: 'is a Feega server',
   [Verdict.OtherProject]: 'does not serve this project',
-  [Verdict.Refusing]: 'refuses the page (401)'
+  [Verdict.Refusing]: 'refuses the page (401)',
+  [Verdict.Denied]: 'is not a dev server (Claude Code, Feega, an editor, a test runner or a database)'
 };
+
+const defaultListener = async (port: number): Promise<Listener> => ({ port, command: await listenerCommand(port) });
 
 async function userServer(appRoot: string, launch: Launch, framework: Framework, defaultPort: number, hooks: StartHooks): Promise<string | null> {
   if (!LAUNCH_ROWS[launch].attaches) {
     return null;
   }
   const found = await portsServing(appRoot, undefined, spawnedPids);
-  const ports = found.length || !(await servesWorkspace(defaultPort, appRoot)) ? found : [defaultPort];
-  for (const port of ports) {
+  const listeners = found.length || !(await servesWorkspace(defaultPort, appRoot)) ? found : [await defaultListener(defaultPort)];
+  for (const { port, command } of listeners) {
     const url = loopbackUrl(port);
-    const verdict = await verdictOf(url, appRoot, launch);
+    const verdict = await verdictOf(url, appRoot, launch, command);
     const declined = attachRefusal(framework);
     if (verdict === Verdict.Ours && declined) {
       hooks.log(`feega: not attaching to ${url}: ${declined}\n`);
