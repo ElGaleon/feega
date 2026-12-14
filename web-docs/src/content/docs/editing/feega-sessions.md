@@ -19,7 +19,7 @@ The branch button at the left of the top bar is visible from every view. It show
 
 - **N changes · M files**, counting the files that differ from how the session found them;
 - the state: **On Feega session** after the first edit, **Applied** once you apply;
-- **Apply**, **Discard all** and **Changes**, which opens the Changes tab.
+- **Apply**, **Discard all** and **Changes**, which opens the Changes tab. Both buttons are off when nothing is pending.
 
 Without a git repository the menu says **No git** and offers only **Changes**. The bottom bar holds only Design and Navigate and undo and redo.
 
@@ -42,9 +42,13 @@ Switching moves nothing. Edits already made stay where they are until you merge 
 
 With a worktree, the menu also lists:
 
-- **Open pull request**: asks first, then pushes `feega/edit-<id>` to `origin` and runs `gh pr create`. Needs the [GitHub CLI](https://cli.github.com) signed in; if it is missing or signed out, or there is no `origin`, nothing is pushed and Feega says why. The worktree stays; the menu links to the pull request.
-- **Merge into <branch>**: commits what is in the worktree, merges it with `--no-ff` into the branch you started from, then removes the worktree and its branch. On a conflict Feega stops, names the files, aborts the merge so your branch is as it was, and keeps the worktree. The same happens if you have uncommitted changes in a file the merge touches.
-- **Discard worktree**: asks first, then deletes the worktree and its branch. A branch already pushed stays on the remote.
+- **Open pull request**: asks first (in the menu), then pushes `feega/edit-<id>` to `origin` and runs `gh pr create`. Needs the [GitHub CLI](https://cli.github.com) signed in; if it is missing or signed out, or there is no `origin`, nothing is pushed and Feega says why. The worktree stays; the menu links to the pull request.
+- **Merge into <branch>**: asks first, because it changes your branch. Then commits what is in the worktree, merges it with `--no-ff` into the branch you started from, then removes the worktree and its branch. On a conflict Feega stops, names the files, aborts the merge so your branch is as it was, and keeps the worktree. The same happens if you have uncommitted changes in a file the merge touches.
+- **Discard worktree**: asks first (in the menu), then deletes the worktree and its branch. A branch already pushed stays on the remote.
+
+Discard all, Merge and Discard worktree never run on one click: the menu turns the row into a question with **Cancel** (focused) and a red confirm button. **Escape** cancels.
+
+While Feega creates a worktree, restarts the dev server, merges or pushes, the clicked row shows a spinner and what it is doing, the other rows are off, and the branch button spins. A second click is ignored. If it fails, the reason appears in the menu.
 
 After an ending, edits go to the current branch again. Pick the worktree again for a new one.
 
