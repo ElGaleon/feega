@@ -72,6 +72,8 @@ import { viewOf } from './design-view';
 import { driftHost } from './drift-host';
 import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
+import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
+import { DEFAULT_DESTINATION, isDestination } from './edit-destination/destination';
 import { DISCARD_ACTION, DISCARD_QUESTION, appliedText } from './git-session/view';
 import { fileEdits, type Change, type Snapshot, type Written } from './file-edits';
 import { editQueue } from './edit-queue';
@@ -201,6 +203,11 @@ const tailOf = (kept: string, line: string) => [...kept.split('\n'), ...line.tri
 const COMPILE_TIMEOUT_MS = 5000;
 const WATCHER_SEES_WRITE_MS = 400;
 
+enum History {
+  Restore,
+  Fresh
+}
+
 enum Replay {
   Fresh,
   History
@@ -252,6 +259,10 @@ const guessedRefusal = (server: Running | null): string | null => {
   return server?.plan.framework === Framework.Generic ? MATCHED_BY_TEXT : null;
 };
 
+const EDIT_ID_CHARS = 4;
+
+const destinationOf = (value: unknown) => (isDestination(value) ? value : DEFAULT_DESTINATION);
+
 export const appOf = (platform: Platform, workspace: string, root: string) => (root === workspace ? (platform.stored<string>(Stored.App) ?? null) : relative(workspace, root));
 
 const FULL_DISK_ACCESS_PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles';
@@ -286,11 +297,13 @@ const START_FAILURES: Record<StartCause, UsageKind> = {
   [StartCause.NoBridge]: UsageKind.DevServerFailed
 };
 
-export function inspectSession(platform: Platform, workspace: string, startApp: string | null = null, startRoute?: string, kept: KeptServers<Running> | null = null) {
+export function inspectSession(platform: Platform, project: string, startApp: string | null = null, startRoute?: string, kept: KeptServers<Running> | null = null) {
+  let workspace = project;
   let running: Running | null = null;
   let tagsGuessed = false;
   let app = startApp;
-  let root = app === null ? workspace : join(workspace, app);
+  const rootOf = () => (app === null ? workspace : join(workspace, app));
+  let root = rootOf();
   let starts = 0;
   let cancel: AbortController | null = null;
   let signing: AbortController | null = null;
@@ -313,24 +326,26 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await new Promise((done) => setTimeout(done, WATCHER_SEES_WRITE_MS));
     await fetch(new URL(route ?? '/', running.upstream), { signal: AbortSignal.timeout(COMPILE_TIMEOUT_MS) }).catch(() => undefined);
   };
+  const slotOf = () => (workspace === project ? Stored.Session : Stored.EditSession);
   const bookAt = (dir: string) => {
     if (!platform.sessionRepo) {
       return undefined;
     }
 
-    const kept = platform.stored<{ root: string; saved: Saved }>(Stored.Session);
+    const slot = slotOf();
+    const kept = platform.stored<{ root: string; saved: Saved }>(slot);
 
     return sessions({
       repo: platform.sessionRepo(dir),
       warn: (text) => void platform.warn(text),
-      save: (saved) => platform.store(Stored.Session, { root: dir, saved }),
+      save: (saved) => platform.store(slot, { root: dir, saved }),
       restored: kept?.root === dir ? kept.saved : undefined
     });
   };
   let book = bookAt(root);
-  const editsAt = (dir: string) => fileEdits(dir, stylingChoice, platform.stored<Snapshot>(Stored.History), pageCompiled, () => pageVariantsNow?.active() ?? null, book);
+  const editsAt = (dir: string, history: History) => fileEdits(dir, stylingChoice, history === History.Restore ? platform.stored<Snapshot>(Stored.History) : undefined, pageCompiled, () => pageVariantsNow?.active() ?? null, book);
   let pageVariantsNow: ReturnType<typeof pageVariants>;
-  let edits = editsAt(root);
+  let edits = editsAt(root, History.Restore);
   const queue = editQueue();
   const agentAlerts = alerts({
     port: platform.alerts,
@@ -357,10 +372,33 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
         working: (path) => readFile(join(root, path)).catch(() => null),
         apply: (changes, by) => agentApplied(changes, by),
         post: (runs) => void post({ kind: ToView.AgentRuns, runs }),
-        newId: () => randomUUID().slice(0, RUN_ID_CHARS)
+        newId: () => randomUUID().slice(0, EDIT_ID_CHARS)
       })
     : undefined;
   void runsNow?.sweep();
+  const destination = platform.editWorktrees && platform.editTrees
+    ? editDestination({
+        trees: platform.editTrees(project),
+        worktrees: platform.editWorktrees(project),
+        stored: {
+          load: () => {
+            const kept = platform.stored<{ project: string; saved: SavedDestination }>(Stored.EditDestination);
+
+            return kept?.project === project ? kept.saved : undefined;
+          },
+          save: (saved) => platform.store(Stored.EditDestination, { project, saved })
+        },
+        fallback: () => destinationOf(platform.settings()[SettingKey.EditDestination]),
+        pending: async () => (await book?.view())?.changes ?? 0,
+        settle: async () => void (await book?.apply()),
+        useRoot: useTree,
+        confirm: (question, yes) => platform.confirm(question, yes),
+        notify: (text) => void platform.notify(text),
+        open: (url) => void platform.openExternal(url),
+        post: (view) => void post({ kind: ToView.EditDestination, view }),
+        newId: () => randomUUID().slice(0, RUN_ID_CHARS)
+      })
+    : undefined;
 
   const ai = aiChat({
     alerts: agentAlerts,
@@ -971,7 +1009,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     files: listed,
     search: (query, folder) => searchProject({ files: listed, read: agentFiles.read }, query, folder),
     undo: agentUndid,
-    status: () => ({ project: basename(workspace), devServer: running ? 'up' : 'down', paused: agentSteps.paused(), changes: edits.history().length }),
+    status: () => ({ project: basename(project), devServer: running ? 'up' : 'down', paused: agentSteps.paused(), changes: edits.history().length }),
     agent: agentSteps
   });
   const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
@@ -1308,18 +1346,17 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     }
 
     route = start.route;
-    await post({ kind: ToView.App, startNote: start.moved ? `This app has no home page, opened ${start.route}` : undefined, url: (await pageVariantsNow.activeUrl()) ?? (await externalsFront.url()) ?? origin, project: basename(root), styling: await stylingOf(root, stylingChoice()), prefs, route, breakpoints: await breakpointsOf(root), themes: await themesOf(root), scales: await scalesOf(root, stylingChoice()) });
+    await post({ kind: ToView.App, startNote: start.moved ? `This app has no home page, opened ${start.route}` : undefined, url: (await pageVariantsNow.activeUrl()) ?? (await externalsFront.url()) ?? origin, project: basename(app === null ? project : join(project, app)), styling: await stylingOf(root, stylingChoice()), prefs, route, breakpoints: await breakpointsOf(root), themes: await themesOf(root), scales: await scalesOf(root, stylingChoice()) });
     await post({ kind: ToView.Server, state: ServerState.Running, info: infoOf(shown) });
     await browserSession.attach();
     await postSettings();
     void routesNow().then(runtime.run).catch(() => undefined);
   }
 
-  async function useApp(next: string) {
-    app = next;
-    root = join(workspace, next);
+  function rebind(history: History) {
+    root = rootOf();
     book = bookAt(root);
-    edits = editsAt(root);
+    edits = editsAt(root, history);
     usages.dispose();
     usages = usagesOf(root);
     classes.dispose();
@@ -1328,7 +1365,22 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     variantsWatching = pageVariantsNow.watch(() => void pageVariantsMoved());
     personasWatching.dispose();
     personasWatching = personasNow.watch();
+  }
+
+  async function useApp(next: string) {
+    app = next;
+    rebind(History.Restore);
     await platform.store(Stored.App, next);
+  }
+
+  async function useTree(dir: string | null) {
+    workspace = dir ?? project;
+    reviews.clear();
+    blasts.clear();
+    rebind(History.Fresh);
+    running && (await startServer(Attach.Never));
+    await postHistory();
+    await destination?.show();
   }
 
   const rememberedApp = (apps: string[]): string | null => {
@@ -1400,6 +1452,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   }
 
   async function startServer(attach = Attach.IfRunning, install = Install.Ask, port: number | null = null): Promise<Running | Refused> {
+    destination && (await resumed);
     const parked = attach === Attach.IfRunning && !running ? (kept?.take(root) ?? null) : null;
     const mine = ++starts;
     if (parked) {
@@ -1620,7 +1673,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
+    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -1660,6 +1713,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.Redo]: () => edits.redo().then((out) => edited(out, null, Replay.History)),
     [ToHost.SessionApply]: applySession,
     [ToHost.SessionDiscard]: discardSession,
+    [ToHost.EditDestination]: (m) => destination?.choose(m.destination),
+    [ToHost.EditEnd]: (m) => destination?.end(m.ending),
     [ToHost.Revert]: (m) => revert(m.id),
     [ToHost.RevertThrough]: (m) => revertThrough(m.id),
     [ToHost.Diff]: (m) => showDiff(m.id),
@@ -1919,6 +1974,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     route = next;
     await showApp();
   }
+
+  const resumed = destination?.resume().catch(() => undefined) ?? Promise.resolve();
 
   return {
     root: () => root,

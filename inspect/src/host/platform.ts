@@ -36,9 +36,12 @@ export enum Stored {
   AiPolicy = 'feegaInspect.aiPolicy',
   AiChats = 'feegaInspect.aiChats',
   SignInChoice = 'feegaInspect.signInChoice',
-  Session = 'feegaInspect.session'
+  Session = 'feegaInspect.session',
+  EditDestination = 'feegaInspect.editDestination',
+  EditSession = 'feegaInspect.editSession'
 }
 
+import type { EditTrees } from './edit-destination/trees';
 import type { Password } from './chrome-session/read';
 import type { Watch } from './file-watch';
 import type { NoticeHost } from './whats-new';
@@ -72,6 +75,8 @@ export type Platform = Transport & {
   git?: (root: string) => GitRun;
   sessionRepo?: (root: string) => SessionRepo;
   agentWorktrees?: (root: string) => Worktrees;
+  editWorktrees?: (root: string) => Worktrees;
+  editTrees?: (root: string) => EditTrees;
   openProject?: (dir: string) => Promise<unknown>;
   notify: (text: string) => unknown;
   warn: (text: string, action?: string) => Promise<boolean>;

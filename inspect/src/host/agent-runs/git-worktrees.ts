@@ -1,43 +1,21 @@
-import { execFile } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Checkout, Delta, Leftover, Worktrees } from './worktrees';
+import { runnerOf, type Run } from '../git-runner';
+import { WORKTREE_KINDS, WorktreeKind, type Checkout, type Delta, type Leftover, type Worktrees } from './worktrees';
 
-const TIMEOUT_MS = 60_000;
-const MAX_OUTPUT = 64_000_000;
 const HOME_DIR = '.feega-worktrees';
-const BRANCH_ROOT = 'feega/agent-';
-const BRANCH_REF = `refs/heads/${BRANCH_ROOT}`;
-const NO_PROMPT_ENV = { GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
 const FALLBACK_IDENTITY = { GIT_AUTHOR_NAME: 'Feega', GIT_AUTHOR_EMAIL: 'noreply@feega.app', GIT_COMMITTER_NAME: 'Feega', GIT_COMMITTER_EMAIL: 'noreply@feega.app' };
 const HEAD_ROW = 'worktree ';
 const BRANCH_ROW = 'branch ';
-
-type Run = { code: number; out: Buffer; err: string };
 
 const nul = (run: Run) => run.out.toString('utf8').split('\0').filter(Boolean);
 
 const exists = (path: string) => access(path).then(() => true, () => false);
 
-export function gitWorktrees(root: string, base: NodeJS.ProcessEnv = process.env): Worktrees {
-  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<Run> =>
-    new Promise((resolve) => {
-      execFile('git', args, { cwd, env: { ...base, ...NO_PROMPT_ENV, ...env }, encoding: 'buffer', maxBuffer: MAX_OUTPUT, timeout: TIMEOUT_MS }, (error, stdout, stderr) => {
-        const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
-        resolve({ code, out: stdout, err: stderr.toString('utf8') });
-      });
-    });
-
-  const must = async (cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<Run> => {
-    const done = await run(cwd, args, env);
-    if (done.code !== 0) {
-      throw new Error(done.err.trim() || `git ${args.join(' ')} failed`);
-    }
-
-    return done;
-  };
-
-  const text = async (cwd: string, args: string[]) => (await must(cwd, args)).out.toString('utf8').trim();
+export function gitWorktrees(root: string, base: NodeJS.ProcessEnv = process.env, kind: WorktreeKind = WorktreeKind.Agent): Worktrees {
+  const { run, must, text } = runnerOf('git', base);
+  const branchRoot = WORKTREE_KINDS[kind].branchRoot;
+  const branchRef = `refs/heads/${branchRoot}`;
 
   const identity = async (cwd: string) => ((await run(cwd, ['var', 'GIT_COMMITTER_IDENT'])).code === 0 ? {} : FALLBACK_IDENTITY);
 
@@ -55,7 +33,7 @@ export function gitWorktrees(root: string, base: NodeJS.ProcessEnv = process.env
 
   async function add(id: string, rev: string): Promise<Checkout> {
     const home = await homeOf(id);
-    const branch = `${BRANCH_ROOT}${id}`;
+    const branch = `${branchRoot}${id}`;
     await must(root, ['worktree', 'add', '-q', '-b', branch, home, rev]);
 
     return { id, home, dir: join(home, await prefix()), branch, base: rev };
@@ -90,8 +68,8 @@ export function gitWorktrees(root: string, base: NodeJS.ProcessEnv = process.env
       const lines = row.split('\n');
       const home = lines.find((l) => l.startsWith(HEAD_ROW))?.slice(HEAD_ROW.length);
       const ref = lines.find((l) => l.startsWith(BRANCH_ROW))?.slice(BRANCH_ROW.length);
-      if (home && ref?.startsWith(BRANCH_REF)) {
-        found.push({ id: ref.slice(BRANCH_REF.length), home, dir: join(home, where), branch: ref.slice('refs/heads/'.length) });
+      if (home && ref?.startsWith(branchRef)) {
+        found.push({ id: ref.slice(branchRef.length), home, dir: join(home, where), branch: ref.slice('refs/heads/'.length) });
       }
     }
 
