@@ -36,7 +36,7 @@ async function host(request: Request, env: Env): Promise<Response> {
   if (!isUpgrade(request)) {
     return text(HTTP_UPGRADE_REQUIRED, 'websocket required');
   }
-  const verified = await verifyToken(bearerOf(request) || (new URL(request.url).searchParams.get('token') ?? ''), keysOf(env));
+  const verified = await verifyToken(bearerOf(request), keysOf(env));
   if (!verified.ok) {
     return text(HTTP_UNAUTHORIZED, 'invalid token. Update Feega if this keeps happening');
   }
@@ -98,7 +98,7 @@ async function auth(url: URL, sid: string, env: Env): Promise<Response> {
 }
 
 async function visitorOf(request: Request, sid: string, env: Env): Promise<Claims | null> {
-  const token = visitTokenOf(request.headers.get('cookie'));
+  const token = visitTokenOf(request.headers.get('cookie'), new URL(request.url).protocol);
   const verified = token ? await verifyToken(token, keysOf(env)) : null;
   return verified?.ok && verified.claims.sid === sid && isVisitorRole(verified.claims.role) && audienceOk(verified.claims, Audience.Visitor) ? verified.claims : null;
 }

@@ -1,6 +1,5 @@
 import { sidOfHost } from '../../packages/share-protocol/src/sid';
 import { ASK_PATH } from '../../packages/share-protocol/src/ask';
-import { legacyAccepted } from '../../packages/share-protocol/src/transition';
 import { AUTH_PATH, CLOSE_PATH, HOST_PATH, HOST_VISIT_COOKIE, VISIT_COOKIE, VISITOR_HEADER } from '../../packages/share-protocol/src/visitor';
 
 export enum Route {
@@ -16,9 +15,8 @@ export type Routed = { kind: Route.Host } | { kind: Route.Visitor; sid: string }
 
 const INTERNAL_PREFIX = 'x-feega-';
 const EDGE_PREFIX = 'cf-';
-const VISITOR_ADDRESS = new Set(['x-forwarded-for', 'x-real-ip', 'forwarded']);
+const VISITOR_ADDRESS = new Set(['x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'forwarded']);
 const LOCAL_PATH = /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/;
-const MS_PER_SECOND = 1000;
 
 export function routeOf(url: URL, visitorBase: string): Routed {
   const sid = sidOfHost(url.host, visitorBase);
@@ -42,9 +40,11 @@ export function fromOwnPage(origin: string | null, host: string): boolean {
 
 export const safeNext = (next: string | null) => (next && LOCAL_PATH.test(next) ? next : '/');
 
+const cookieNameFor = (protocol: string) => (protocol === 'https:' ? HOST_VISIT_COOKIE : VISIT_COOKIE);
+
 export const visitCookie = (token: string, maxAgeSeconds: number, protocol: string) => {
   const https = protocol === 'https:';
-  const name = https ? HOST_VISIT_COOKIE : VISIT_COOKIE;
+  const name = cookieNameFor(protocol);
   const secure = https ? ' Secure;' : '';
   return `${name}=${token}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly;${secure} SameSite=Lax`;
 };
@@ -57,8 +57,8 @@ export function cookieOf(header: string | null, name: string): string | null {
   return pair ? pair.slice(prefix.length) : null;
 }
 
-export function visitTokenOf(header: string | null, nowSeconds = Math.floor(Date.now() / MS_PER_SECOND)): string | null {
-  return cookieOf(header, HOST_VISIT_COOKIE) ?? (legacyAccepted(nowSeconds) ? cookieOf(header, VISIT_COOKIE) : null);
+export function visitTokenOf(header: string | null, protocol: string): string | null {
+  return cookieOf(header, HOST_VISIT_COOKIE) ?? cookieOf(header, cookieNameFor(protocol));
 }
 
 const VISIT_COOKIES = [VISIT_COOKIE, HOST_VISIT_COOKIE].map((name) => `${name}=`);

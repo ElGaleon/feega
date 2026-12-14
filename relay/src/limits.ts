@@ -8,6 +8,9 @@ export const MAX_OPEN_REQUESTS = 128;
 export const MAX_OPEN_ASKS = 32;
 export const MESSAGE_BURST = 400;
 export const MESSAGES_PER_SECOND = 200;
+export const REQUEST_BURST = 1000;
+export const REQUESTS_PER_SECOND = 100;
+export const MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 export const IDLE_MS = 30 * 60 * 1000;
 
 export enum Deadline {

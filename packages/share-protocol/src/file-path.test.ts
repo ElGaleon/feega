@@ -22,7 +22,7 @@ describe('guardedPath', () => {
     expect(guardedPath(undefined, Access.Read)).toMatchObject({ ok: false });
   });
 
-  it.each(['.env', '.env.local', 'app/.env.production', '.envrc', '.envrc.md', '.dev.vars', '.git/config', 'sub/.git/hooks/x', 'app/.git', '.aws/credentials', '.ssh/config', 'cert.pem', 'keys/id_rsa', 'keys/id_rsa.pub', '.npmrc', 'apps/web/.npmrc'])('refuses to read and to write %s', (path) => {
+  it.each(['.env', '.env.local', 'app/.env.production', '.envrc', '.envrc.md', '.dev.vars', '.git/config', 'sub/.git/hooks/x', 'app/.git', '.aws/credentials', '.ssh/config', 'cert.pem', 'keys/id_rsa', 'keys/id_rsa.pub', 'keys/id_ecdsa', 'keys/id_ecdsa_sk', '.npmrc', 'apps/web/.npmrc', '.netrc', '.pgpass', '.kube/config', '.docker/config.json', '.zsh_history', '.bash_history', 'terraform.tfstate', 'prod.terraform.tfvars'])('refuses to read and to write %s', (path) => {
     expect(guardedPath(path, Access.Read)).toMatchObject({ ok: false });
     expect(guardedPath(path, Access.Write)).toMatchObject({ ok: false });
   });

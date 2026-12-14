@@ -24,7 +24,7 @@ describe('what a visitor may ask of the shared app', () => {
   });
 
   it('refuses secret files however the path is written', () => {
-    for (const path of ['/.env', '/@fs/Users/me/app/.env.local', '/%2eenv', '/a/.git/config', '/@fs/home/me/.ssh/id_rsa', '/a%2F..%2F.env', '/cert.PEM']) {
+    for (const path of ['/.env', '/@fs/Users/me/app/.env.local', '/%2eenv', '/a/.git/config', '/@fs/home/me/.ssh/id_rsa', '/a%2F..%2F.env', '/cert.PEM', '/%2e%2e%2fetc%2fpasswd', '/%252e%252e%252f.env', '/@fs/Users/me/keys/id_ecdsa']) {
       expect(refusalOf('GET', url(path), 'editor')).toMatchObject({ status: 403 });
     }
     expect(refusalOf('GET', url('/%E0%A4%A'), 'editor')).toMatchObject({ status: 403 });

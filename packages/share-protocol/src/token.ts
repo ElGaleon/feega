@@ -1,7 +1,6 @@
 import { isSid } from './sid';
 import { isAskKind, isLevel, type AskKind, type Level } from './ask';
 import type { TokenRole } from './frame';
-import { legacyAccepted } from './transition';
 
 export enum Audience {
   Host = 'host',
@@ -111,6 +110,6 @@ export async function verifyToken(token: string, keys: Keys, nowSeconds = Math.f
   return claims.exp > nowSeconds ? { ok: true, claims } : { ok: false, fault: TokenFault.Expired };
 }
 
-export function audienceOk(claims: Claims, expected: Audience, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
-  return claims.aud === undefined ? legacyAccepted(nowSeconds) : claims.aud === expected;
+export function audienceOk(claims: Claims, expected: Audience): boolean {
+  return claims.aud === expected;
 }

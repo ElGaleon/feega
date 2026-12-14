@@ -71,6 +71,17 @@ Guest edits reach your editor over the connection and are applied one at a time 
 
 An edit that may change more than the element, such as a rule in a global stylesheet or a class that comes from props, is not applied on its own. It shows in your editor with the guest's name and the diff. **Apply** writes it; **Cancel** drops it. The guest sees that it is waiting for you and cannot approve their own edit.
 
+### What stays on your computer
+
+People with the link reach your app, not your computer:
+
+- They cannot open secrets (`.env` files, keys, `.ssh`, `.aws`, shell history, Terraform state) or any file outside the project, including through links that point out of it.
+- Their requests never carry the cookies you signed in to your app with, and cannot replace them.
+- Only you choose where edits go, apply, merge or discard them, open a pull request, approve an agent run, or answer a confirmation.
+- A remote agent changes a file only after you click **Allow** in VS Code. With `npx feega` those writes are refused.
+- Messages they send to your dev server's live reload are limited to the ones that keep reloads working.
+- Each person can make a limited number of requests per second, and very large responses are cut off.
+
 ## Review and undo
 
 Every applied guest edit appears in the **Changes** list with the name of the person who made it. **Revert** undoes it like any of your own edits.

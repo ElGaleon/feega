@@ -13,6 +13,9 @@ export type Env = {
   AGENT_PRESENT_MS?: string;
   MESSAGE_BURST?: string;
   MESSAGES_PER_SECOND?: string;
+  REQUEST_BURST?: string;
+  REQUESTS_PER_SECOND?: string;
+  MAX_RESPONSE_BYTES?: string;
 };
 
 export const keysOf = (env: Env): SigningKey[] => [

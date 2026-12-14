@@ -7,11 +7,9 @@ import { isSid } from './sid';
 import { roleIn, sessionById, sessionFor, type SessionRole, type SessionRow } from './sessions';
 import { relaySecret } from './relay-key';
 import { Audience, TokenCheck, verifyToken, type TokenClaims } from './token';
-import { legacyAccepted } from '../../../../packages/share-protocol/src/transition';
 import { visitorDb } from './visitor-db';
 
 const BEARER_PREFIX = 'Bearer ';
-const MS_PER_SECOND = 1000;
 
 export enum Http {
   Ok = 200,
@@ -81,8 +79,8 @@ const HOST_METHODS: Record<HostRoute, readonly string[]> = {
   [HostRoute.Revisions]: ['GET']
 };
 
-function hostAudience(claims: TokenClaims, nowMs: number): boolean {
-  return claims.aud === undefined ? legacyAccepted(Math.floor(nowMs / MS_PER_SECOND)) : claims.aud === Audience.Host;
+function hostAudience(claims: TokenClaims): boolean {
+  return claims.aud === Audience.Host;
 }
 
 async function sandboxHostOf(request: Request, session: SessionRow, route: HostRoute): Promise<{ id: string } | null> {
@@ -99,7 +97,7 @@ async function sandboxHostOf(request: Request, session: SessionRow, route: HostR
 
   const { claims } = verdict;
   const nowMs = Date.now();
-  const bound = claims.role === 'host' && claims.sid === session.id && claims.org === session.org_id && claims.sub === session.host_user_id && hostAudience(claims, nowMs);
+  const bound = claims.role === 'host' && claims.sid === session.id && claims.org === session.org_id && claims.sub === session.host_user_id && hostAudience(claims);
   const live = session.status === 'live' && Date.parse(session.expires_at) > nowMs;
 
   return bound && live ? { id: claims.sub } : null;
