@@ -12,9 +12,11 @@ import type { AgentEnv } from './agents';
 
 const SETTLE_MS = 50;
 
-function setup(installed: string[]) {
+function setup(installed: string[], folder = true) {
   const dir = mkdtempSync(join(tmpdir(), 'feega-default-agent-'));
-  mkdirSync(join(dir, '.feega', 'agents'), { recursive: true });
+  if (folder) {
+    mkdirSync(join(dir, '.feega', 'agents'), { recursive: true });
+  }
   const sent: ViewMessage[] = [];
   let handle: (message: HostMessage) => unknown = () => undefined;
   const env: AgentEnv = { path: ['/bin'], home: '/home/none', exists: (p) => installed.includes(p), appName: '', extensions: [] };
@@ -49,6 +51,30 @@ describe('the default sidebar agent', () => {
     await t.ask();
 
     expect(t.roster().map((def) => def.provider)).toEqual(['codex']);
+  });
+
+  it('seeds a single agent, Claude first, in a project with no agents folder', async () => {
+    const t = setup(['/bin/claude', '/bin/codex'], false);
+
+    await t.ask();
+
+    expect(t.roster().map((def) => def.provider)).toEqual(['claude']);
+  });
+
+  it('takes the next installed provider when Claude is missing, in a project with no agents folder', async () => {
+    const t = setup(['/bin/gemini'], false);
+
+    await t.ask();
+
+    expect(t.roster().map((def) => def.provider)).toEqual(['gemini']);
+  });
+
+  it('seeds nothing with no folder and no provider', async () => {
+    const t = setup([], false);
+
+    await t.ask();
+
+    expect(t.roster()).toEqual([]);
   });
 
   it('adds nothing when no provider is installed', async () => {

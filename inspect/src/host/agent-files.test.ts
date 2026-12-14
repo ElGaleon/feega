@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_AGENTS } from '../agents/agent-def';
-import { loadAgents, removeAgent, saveAgent } from './agent-files';
+import { loadAgents, removeAgent, saveAgent, withFirstAgent } from './agent-files';
 
 let root = '';
 
@@ -14,27 +14,27 @@ afterEach(async () => {
 const fresh = async () => (root = await mkdtemp(join(tmpdir(), 'feega-agents-')));
 
 describe('agent files', () => {
-  it('seeds the defaults as files the first time', async () => {
+  it('seeds one agent file the first time, on the given provider', async () => {
     await fresh();
 
-    const agents = await loadAgents(root);
+    const agents = await withFirstAgent(root, 'claude');
 
-    expect(agents.map((agent) => agent.name)).toEqual(DEFAULT_AGENTS.map((agent) => agent.name));
-    expect((await readdir(join(root, '.feega', 'agents'))).sort()).toEqual(DEFAULT_AGENTS.map((agent) => `${agent.slug}.md`).sort());
+    expect(agents.map((agent) => agent.provider)).toEqual(['claude']);
+    expect(await readdir(join(root, '.feega', 'agents'))).toEqual([`${agents[0].slug}.md`]);
   });
 
-  it('does not bring back a default the user deleted', async () => {
+  it('does not bring back an agent the user deleted', async () => {
     await fresh();
-    await loadAgents(root);
+    const [seeded] = await withFirstAgent(root, 'claude');
 
-    await removeAgent(root, 'copy-editor');
+    await removeAgent(root, seeded.slug);
 
-    expect((await loadAgents(root)).map((agent) => agent.slug)).not.toContain('copy-editor');
+    expect(await withFirstAgent(root, 'claude')).toEqual([]);
   });
 
   it('saves an edit to the markdown file so git and other agents see it', async () => {
     await fresh();
-    await loadAgents(root);
+    await saveAgent(root, DEFAULT_AGENTS[0]);
 
     await saveAgent(root, { ...DEFAULT_AGENTS[0], instructions: 'Be blunt.' });
 
@@ -44,7 +44,7 @@ describe('agent files', () => {
 
   it('skips files that are not agents', async () => {
     await fresh();
-    await loadAgents(root);
+    await saveAgent(root, DEFAULT_AGENTS[0]);
     await writeFile(join(root, '.feega', 'agents', 'notes.md'), 'no front matter');
 
     expect((await loadAgents(root)).map((agent) => agent.slug)).not.toContain('notes');

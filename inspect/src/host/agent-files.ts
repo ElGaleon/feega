@@ -37,9 +37,7 @@ async function names(root: string): Promise<string[] | null> {
 export async function loadAgents(root: string): Promise<AgentDef[]> {
   const found = await names(root);
   if (found === null) {
-    await Promise.all(DEFAULT_AGENTS.map((agent) => saveAgent(root, agent)));
-
-    return DEFAULT_AGENTS;
+    return [];
   }
   const agents = await Promise.all(
     found
