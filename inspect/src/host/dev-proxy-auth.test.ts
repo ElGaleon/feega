@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os';
 import { cookieApp, listen, oauthApp, provider, SESSION } from '../../test/fixtures/auth-apps/apps';
 import { OPEN_EXTERNAL } from '../messages';
 import { devProxy } from './dev-proxy';
-import { closeOauthReturn, oauthCallback, setReturnScheme } from './oauth-return';
+import { setOauthCookies, setOauthReady, type CarriedCookie } from './oauth-return';
 
 const open: Array<{ close: () => void }> = [];
 
 afterEach(() => {
   open.splice(0).forEach((s) => s.close());
-  setReturnScheme('');
-  return closeOauthReturn();
+  setOauthCookies(async () => null);
+  setOauthReady(() => undefined);
 });
 
 async function serve(server: Server): Promise<string> {
@@ -20,7 +20,7 @@ async function serve(server: Server): Promise<string> {
 }
 
 async function proxied(upstream: string) {
-  const proxy = await devProxy(upstream, tmpdir(), undefined, { returnPort: 0 });
+  const proxy = await devProxy(upstream, tmpdir());
   open.push(proxy);
   return new URL(proxy.url).origin;
 }
@@ -29,10 +29,6 @@ const noFollow = { redirect: 'manual' } as const;
 const document = { accept: 'text/html', 'sec-fetch-dest': 'document' };
 
 describe('devProxy with an app behind a login', () => {
-  it('the editor callback is one fixed loopback address', () => {
-    expect(oauthCallback('token-token-token')).toBe('http://127.0.0.1:52847/oauth/callback/token-token-token');
-  });
-
   it('the session cookie is stored for the preview, not for the app host', async () => {
     const preview = await proxied(await serve(cookieApp()));
 
@@ -76,23 +72,19 @@ describe('devProxy with an app behind a login', () => {
     expect(leave.headers.get('location')).toBe(`${auth}/authorize?redirect_uri=${encodeURIComponent(`${app}/callback`)}`);
   });
 
-  it('a document redirect to a login provider stays in the preview', async () => {
-    const preview = await proxied(await serve(remoteOAuth('https://provider.test')));
+  it('a document redirect to a login provider stays in the preview and opens the app address', async () => {
+    const app = await serve(remoteOAuth('https://provider.test'));
+    const preview = await proxied(app);
 
     const leave = await fetch(`${preview}/auth`, { ...noFollow, headers: { ...document, referer: `${preview}/login` } });
     const html = await leave.text();
-    const opened = html.match(/postMessage\((\{.*?\})/)?.[1];
-
-    const message = opened ? JSON.parse(opened) : null;
-    const redirect = message ? new URL(message.url).searchParams.get('redirect_uri') : null;
+    const message = JSON.parse(html.match(/postMessage\((\{.*?\})/)?.[1] ?? 'null');
 
     expect(leave.status).toBe(200);
     expect(leave.headers.get('location')).toBeNull();
-    expect(message?.type).toBe(OPEN_EXTERNAL);
-    expect(message?.url.startsWith('https://provider.test/authorize?')).toBe(true);
-    expect(redirect && new URL(redirect).pathname.startsWith('/oauth/callback/')).toBe(true);
-    expect(redirect && new URL(redirect).hostname).toBe('127.0.0.1');
+    expect(message).toEqual({ type: OPEN_EXTERNAL, url: `${app}/auth` });
     expect(html).toContain('href="/login"');
+    expect(html).not.toContain('52847');
   });
 
   it('a document redirect back to the app stays inside the preview', async () => {
@@ -104,34 +96,82 @@ describe('devProxy with an app behind a login', () => {
     expect(home.headers.get('location')).toBe(`${preview}/login`);
   });
 
-  it('the provider return finishes in another browser and the preview keeps the session', async () => {
-    const preview = await proxied(await serve(verifiedOAuth()));
-
-    await fetch(`${preview}/auth`, { ...noFollow, headers: document });
-    const callback = await fetch(`${preview}/callback?code=granted`);
-    const home = await fetch(`${preview}/home`);
-
-    expect(await callback.text()).toBe('session');
-    expect(await home.text()).toContain('sid=ok');
-  });
-
-  it('the browser return signs the preview in and points back at the editor', async () => {
-    setReturnScheme('cursor');
-    const preview = await proxied(await serve(verifiedOAuth()));
+  it('a Supabase-style code exchange keeps the app redirect and signs the preview in', async () => {
+    const app = await serve(pkceApp());
+    const preview = await proxied(app);
+    const held: CarriedCookie[] = [];
+    setOauthCookies(async () => held);
 
     const leave = await fetch(`${preview}/auth`, { ...noFollow, headers: document });
     const opened = JSON.parse((await leave.text()).match(/postMessage\((\{.*?\})/)?.[1] ?? 'null');
-    const redirect = new URL(opened.url).searchParams.get('redirect_uri') ?? '';
-    const back = await fetch(`${redirect}?code=granted`);
-    const next = await fetch(`${preview}/__feega/oauth-wait`);
-    const home = await fetch(`${preview}${await next.text()}`);
+    held.push(...(await browserSignsIn(opened.url)));
+    const next = await signedIn(preview);
 
-    expect(back.status).toBe(200);
-    expect(await back.text()).toContain('cursor://andreabuttarelli.feega/oauth');
-    expect(next.status).toBe(200);
-    expect(await home.text()).toContain('sid=ok');
+    expect(opened.url).toBe(`${app}/auth`);
+    expect(next).toContain('sid=ok');
+  });
+
+  it('a generic provider redirect keeps the app callback and signs the preview in', async () => {
+    const app = await serve(genericOAuth('https://provider.test'));
+    const preview = await proxied(app);
+    const held: CarriedCookie[] = [];
+    setOauthCookies(async () => held);
+
+    const leave = await fetch(`${preview}/login`, { ...noFollow, headers: document });
+    const opened = JSON.parse((await leave.text()).match(/postMessage\((\{.*?\})/)?.[1] ?? 'null');
+    const started = await browserLocation(opened.url);
+    const redirect = new URL(started.headers.get('location') ?? '', opened.url).searchParams.get('redirect_uri');
+    held.push(...(await browserSignsIn(opened.url)));
+    const next = await signedIn(preview);
+
+    expect(opened.url).toBe(`${app}/login`);
+    expect(redirect).toBe(`${app}/callback`);
+    expect(next).toContain('sid=ok');
   });
 });
+
+async function browserLocation(url: string) {
+  return fetch(url, { ...noFollow });
+}
+
+async function browserSignsIn(start: string): Promise<CarriedCookie[]> {
+  const jar = new Map<string, string>();
+  let url = start;
+  for (let hop = 0; hop < 6; hop++) {
+    const response = await fetch(url, { ...noFollow, headers: { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join('; ') } });
+    for (const raw of response.headers.getSetCookie()) {
+      const pair = raw.split(';')[0] ?? '';
+      const eq = pair.indexOf('=');
+      if (eq > 0) {
+        jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1));
+      }
+    }
+    const location = response.headers.get('location');
+    if (!location) {
+      break;
+    }
+    const next = new URL(location, url);
+    if (next.hostname === 'provider.test') {
+      url = `${next.searchParams.get('redirect_uri')}?code=granted`;
+      continue;
+    }
+    url = next.toString();
+  }
+
+  return [...jar].map(([name, value]) => ({ name, value, path: '/' }));
+}
+
+async function signedIn(preview: string): Promise<string> {
+  for (let i = 0; i < 20; i++) {
+    const wait = await fetch(`${preview}/__feega/oauth-wait`);
+    if (wait.status === 200) {
+      return fetch(`${preview}${await wait.text()}`).then((response) => response.text());
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+
+  return '';
+}
 
 function remoteOAuth(providerUrl: string): Server {
   return createServer((req, res) => {
@@ -144,7 +184,7 @@ function remoteOAuth(providerUrl: string): Server {
   });
 }
 
-function verifiedOAuth(): Server {
+function pkceApp(): Server {
   return createServer((req, res) => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
     if (url.pathname === '/auth') {
@@ -153,7 +193,22 @@ function verifiedOAuth(): Server {
     }
     if (url.pathname === '/callback') {
       const ok = (req.headers.cookie ?? '').includes('verifier=secret') && url.searchParams.get('code') === 'granted';
-      res.writeHead(ok ? 200 : 401, { 'content-type': 'text/plain', ...(ok ? { 'set-cookie': 'sid=ok; Path=/' } : {}) }).end(ok ? 'session' : 'no');
+      res.writeHead(ok ? 302 : 401, { ...(ok ? { location: '/', 'set-cookie': 'sid=ok; Path=/' } : {}) }).end(ok ? '' : 'no');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/plain' }).end(req.headers.cookie ?? '');
+  });
+}
+
+function genericOAuth(providerUrl: string): Server {
+  return createServer((req, res) => {
+    const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
+    if (url.pathname === '/login') {
+      res.writeHead(302, { location: `${providerUrl}/authorize?redirect_uri=${encodeURIComponent(`http://${req.headers.host}/callback`)}` }).end();
+      return;
+    }
+    if (url.pathname === '/callback' && url.searchParams.get('code') === 'granted') {
+      res.writeHead(302, { location: '/', 'set-cookie': 'sid=ok; Path=/' }).end();
       return;
     }
     res.writeHead(200, { 'content-type': 'text/plain' }).end(req.headers.cookie ?? '');

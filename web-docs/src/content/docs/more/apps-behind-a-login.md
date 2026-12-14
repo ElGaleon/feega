@@ -31,14 +31,14 @@ Nothing changes outside local development: only your own dev server's address is
 
 ## Login providers (OAuth)
 
-A login provider refuses to be shown inside the preview. Loading it there leaves the preview blank,
-and in VS Code, Cursor and Windsurf the panel can stay blank. Feega keeps the preview where it is
-and opens the provider in your browser.
+A login provider refuses to be shown inside the preview. Loading it there leaves the preview blank.
+Feega keeps the preview on a sign-in page and opens your app’s own sign-in address in the browser,
+so the provider still redirects to the callback your app already allows, such as
+`http://localhost:5173/auth/callback`. Nothing is added to the provider.
 
-The provider then sends the browser to one fixed address on this machine. Feega finishes the sign-in
-in the preview and opens the editor again, already signed in. Add this single redirect URL:
-
-`http://127.0.0.1:52847/**`
-
-Keep your app's own callback too, for example `http://localhost:3000/auth/callback`, for sign-in
-outside the preview.
+When that sign-in finishes, Feega reads the new session cookies from the browser and the preview
+continues signed in. The editor comes forward. A form that posts to the provider opens the sign-in
+page first: choose the provider there once. Feega can read Chrome, Edge, Brave, Firefox, Safari and
+the other browsers it already knows. The first time, macOS may ask for the keychain, and Safari may
+need Full Disk Access. If those cookies cannot be read, the preview stays on the sign-in page, with
+a way back to the app. It does not go blank.
