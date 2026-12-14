@@ -145,14 +145,25 @@
   });
 
   $effect(() => {
-    if (autoPicked || store !== ai || !ai.listed || store.agent !== null) {
+    if (autoPicked || !ai.listed) {
       return;
     }
-    const id = defaultAgent(ai.agents, ai.chats);
-    if (id) {
-      autoPicked = true;
-      tohost({ kind: ToHost.AiStart, agent: id as never });
+
+    const known = ai.agents.some((agent) => agent.id === store.agent);
+
+    if (store.agent !== null && known) {
+      return;
     }
+
+    const id = defaultAgent(ai.agents, ai.chats);
+
+    if (!id) {
+      return;
+    }
+
+    autoPicked = true;
+    store.agent = id;
+    tohost({ kind: ToHost.AiStart, agent: id as never, ...(slug ? { slug } : {}) });
   });
 
   $effect(() => {
@@ -166,16 +177,18 @@
   });
 
   function pick(id: string) {
+    if (id !== store.agent) {
+      store.agent = id;
+      onprovider?.(id);
+
+      if (store.items.length) {
+        tohost({ kind: ToHost.AiSwitch, agent: id as never });
+      } else {
+        tohost({ kind: ToHost.AiStart, agent: id as never, slug: slug ?? undefined });
+      }
+    }
+
     menu = false;
-    if (id === store.agent) {
-      return;
-    }
-    onprovider?.(id);
-    if (store.items.length) {
-      tohost({ kind: ToHost.AiSwitch, agent: id as never });
-      return;
-    }
-    tohost({ kind: ToHost.AiStart, agent: id as never, slug: slug ?? undefined });
   }
 
   function newChat() {
