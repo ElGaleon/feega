@@ -6,6 +6,7 @@ import { redirect } from './redirect-rules';
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PAGES = join(ROOT, '.svelte-kit/output/prerendered/pages');
 const STATIC = join(ROOT, 'static');
+const ROUTES = join(ROOT, 'src/routes');
 const BUILT = existsSync(PAGES);
 
 const HREF = /<a\b[^>]*\shref="(\/[^"]*)"/g;
@@ -18,7 +19,9 @@ const pathOf = (href: string): string => href.split(/[?#]/)[0];
 
 const exists = (path: string): boolean => {
   const target = path === '/' ? 'index' : path.slice(1);
-  return [join(PAGES, `${target}.html`), join(PAGES, target), join(STATIC, target)].some(existsSync);
+  const page = join(ROUTES, path === '/' ? '+page.svelte' : `${path.slice(1)}/+page.svelte`);
+
+  return [join(PAGES, `${target}.html`), join(PAGES, target), join(STATIC, target), page].some(existsSync);
 };
 
 function linksOf(): Map<string, string[]> {
