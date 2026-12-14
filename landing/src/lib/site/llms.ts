@@ -3,6 +3,8 @@ import { DOWNLOAD_META, HOME_META, PLUGINS_META, PRICING_META } from './seo';
 import { ICONS_PATH, PLUGINS, PLUGINS_PATH, pluginPage, pluginPath } from './plugins/plugins';
 import { COFFEE_URL, DOWNLOAD_PATH, EDITORS, EXTENSION_PUBLISHED, GITHUB_URL, SITE_URL } from './links';
 import { PRICING_PATH, SITE_PATHS } from './paths';
+import { SLOP_META, SLOP_PATH, TOOLS_META, TOOLS_PATH } from './tools';
+import { USER_TEST_META, USER_TEST_PATH } from './tools/user-test';
 import { AGENCIES_META, AGENCIES_PATH } from './agencies';
 import { HEADLESS_META, HEADLESS_PATH } from './headless';
 import { CLAUDE_CODE_COMMAND, MCP_CLIENT_CONFIG, MCP_URL, PLUGIN_INSTALL_COMMAND, PLUGIN_MARKETPLACE_COMMAND, claudeConnectorLink } from '../../../../packages/connect/src/connect';
@@ -17,14 +19,17 @@ import { CATEGORY_COPY, COLLECTION_COPY, FRAMEWORK_COPY } from './templates/copy
 import { CATEGORY_SLUGS, COLLECTION_HUBS, HUB_FRAMEWORKS, NOINDEX_IDS, TEMPLATES_PATH, categoryPath, collectionPath, frameworkPath, templateHref } from './templates/paths';
 import type { Category } from './templates/template';
 import { topicPath } from './topics/topic';
+import { priceCopyAny } from '../../../../packages/pricing/src/prices';
 
-const SUMMARY = 'Feega is a free, open-source (Apache-2.0) tool to design in your codebase: click any element of your running app, edit it like in Figma, and the change is written to your code. Bring your own agent, no credits, with diffs and undo. React, Next.js, SvelteKit, Vue, Nuxt, React Router, Astro and Vite, with Tailwind or plain CSS. Runs as a VS Code extension, or from any terminal with npx feega. Feega Cloud: free for a limited time, then the browser editor is free for one editor, and live share and collaboration are part of Team at €15 per editor a month, with content editors and viewers free.';
+const PRICE = priceCopyAny();
+
+const SUMMARY = `Feega is a free, open-source (Apache-2.0) tool to design in your codebase: click any element of your running app, edit it like in Figma, and the change is written to your code. Bring your own agent, no credits, with diffs and undo. React, Next.js, SvelteKit, Vue, Nuxt, React Router, Astro and Vite, with Tailwind or plain CSS. Runs as a VS Code extension, or from any terminal with npx feega. Feega Cloud: free for a limited time, then the browser editor is free for one editor, and live share and collaboration are part of Pro at ${PRICE.monthly} per editor a month, with content editors and viewers free.`;
 
 const SURFACES = [
   '- VS Code extension: the same editor inside VS Code, and inside VS Code-based editors Cursor, Windsurf and VSCodium. VS Code installs from the Visual Studio Marketplace; Cursor, Windsurf and VSCodium install from Open VSX. macOS, Windows and Linux.',
   '- Terminal: `npx feega` in the app folder opens the same editor in your browser, no IDE needed. It finds the app, starts its dev server and opens the editor.',
   '- Desktop app: macOS, Windows (beta) and Linux, at https://www.feega.app/download. A standalone app, one tab per folder, no editor needed. It updates itself. The macOS build is signed and notarized.',
-  '- Feega Cloud: the browser editor is free for one editor, and for a limited time Cloud is free for every team (Cloud links that edit in the browser, in beta, for some apps only). Live share and collaboration need Team: €15 per editor a month (€12 a month billed annually, €144 a year), viewers free and unlimited. It adds Live links from your computer, real-time collaboration, comments, collaborators-only links, team members and roles, GitHub sync, sections and templates, and all Pro templates. Early users: code EARLY, 40% off forever, until 3 March 2027.'
+  `- Feega Cloud: the browser editor is free for one editor, and for a limited time Cloud is free for every team (Cloud links that edit in the browser, in beta, for some apps only). Live share and collaboration need Pro: ${PRICE.monthly} per editor a month (${PRICE.annual} a month billed annually, ${PRICE.yearly} a year), viewers free and unlimited. It adds Live links from your computer, real-time collaboration, comments, collaborators-only links, team members and roles, GitHub sync, sections and templates, and all Pro templates. Early users: code EARLY, 40% off forever, until 3 March 2027.`
 ].join('\n');
 
 const LIVE_SHARE = [
@@ -71,6 +76,9 @@ export const PAGE_TITLES: Record<string, string> = {
   [HEADLESS_PATH]: HEADLESS_META.title,
   [PLUGINS_PATH]: PLUGINS_META.title,
   [ICONS_PATH]: 'Icon and logo plugins',
+  [TOOLS_PATH]: TOOLS_META.title,
+  [SLOP_PATH]: SLOP_META.title,
+  [USER_TEST_PATH]: USER_TEST_META.title,
   ...Object.fromEntries(PLUGINS.filter((p) => pluginPage(p.id)).map((p) => [pluginPath(p.id), `${p.name} plugin`])),
   '/changelog': 'Changelog',
   [ALTERNATIVES_PATH]: ALTERNATIVES_INDEX.title,

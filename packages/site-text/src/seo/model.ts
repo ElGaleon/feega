@@ -1,6 +1,8 @@
 export enum SeoKey {
   Title = 'title',
   Description = 'description',
+  OgTitle = 'ogTitle',
+  OgDescription = 'ogDescription',
   Image = 'image',
   Video = 'video',
   Canonical = 'canonical',
@@ -18,6 +20,7 @@ export enum Origin {
   Inherited = 'inherited',
   Absent = 'absent',
   Locked = 'locked',
+  Traced = 'traced',
   Translated = 'translated'
 }
 
@@ -30,9 +33,11 @@ export enum Framework {
   Html = 'html'
 }
 
+export const LOCKED_NOTE = 'Set by the developer';
+
 export const NOINDEX_ON = 'true';
 
-export type Reading = { value: string; state: State; expression?: string };
+export type Reading = { value: string; state: State; expression?: string; at?: number };
 
 export type Readings = Record<SeoKey, Reading>;
 

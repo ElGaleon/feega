@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { AgentView, EMPTY_FEED, MessageKind, NOT_CONNECTED, PROMPTS, Problem, StepKind, StepStatus, agentOf, connectLink, feedWith, lastStepFlash, undoable, working, type AgentFeed, type AgentStep, type CloudAgent } from './cloud-agent';
+import { AgentView, EMPTY_FEED, MessageKind, NOT_CONNECTED, PROMPTS, Problem, promise, StepKind, StepStatus, agentOf, connectLink, feedWith, lastStepFlash, undoable, working, type AgentFeed, type AgentStep, type CloudAgent } from './cloud-agent';
 import { qrMatrix } from './qr';
+import { Currency } from '../../../packages/pricing/src/currency';
+
+describe('the promise', () => {
+  it('says zero in the currency of the user', () => {
+    expect(promise(Currency.Eur)).toBe('€0 for AI. Use the Claude you already have.');
+    expect(promise(Currency.Usd)).toBe('$0 for AI. Use the Claude you already have.');
+  });
+});
 
 const step = (over: Partial<AgentStep>): AgentStep => ({ id: 's', kind: StepKind.Edit, label: 'Edited hero headline', at: 0, status: StepStatus.Done, ...over });
 const HERO = { file: 'src/routes/+page.svelte', line: 12, col: 4 };

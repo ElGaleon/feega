@@ -31,9 +31,13 @@
     onmedia: (source: string, attribute: MediaAttribute, value: string) => void;
     onupload: (source: string, file: File) => void;
     ondone: () => void;
+    seen: Rect | null;
+    onscroll: (dx: number, dy: number) => void;
+    followed: Rect | null;
+    ontrack: (source: Source | null) => void;
   };
 
-  let { scale, base, editing, writing, focusing, slash, at, again, probe, onedit, oninsert, onmedia, onupload, ondone }: Props = $props();
+  let { scale, base, editing, writing, focusing, slash, at, again, probe, onedit, oninsert, onmedia, onupload, ondone, seen, onscroll, followed, ontrack }: Props = $props();
 
   const HINT_MS = 2600;
   const FIND_TRIES = 14;
@@ -42,6 +46,7 @@
   const HANDLE = 22;
   const MENU_GAP = 6;
   const STRIP_ECHO_MS = 500;
+  const SCROLLBAR_PX = 14;
 
   let root = $state<HTMLDivElement | null>(null);
   let hovered = $state<Open | null>(null);
@@ -53,8 +58,15 @@
   let measuring = false;
   let strippedAt = 0;
 
+  const hoverRect = $derived(followed ?? hovered?.rect ?? null);
+
+  $effect(() => {
+    ontrack(hovered ? sourceFrom(hovered.source) : null);
+  });
+
   const box = (r: Rect) => `left:${r.x * scale}px;top:${r.y * scale}px;width:${r.width * scale}px;height:${r.height * scale}px`;
   const handleAt = (r: Rect) => `left:${Math.max(4, r.x * scale - HANDLE - 6)}px;top:${r.y * scale + Math.min(4, (r.height * scale - HANDLE) / 2)}px`;
+  const wheel = (e: WheelEvent) => onscroll(e.deltaX / scale, e.deltaY / scale);
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
   function pageAt(e: MouseEvent) {
@@ -70,7 +82,7 @@
       return;
     }
     const { x, y } = pageAt(e);
-    if (hovered && inGutter(hovered.rect, x, y)) {
+    if (hoverRect && inGutter(hoverRect, x, y)) {
       return;
     }
     measuring = true;
@@ -224,13 +236,16 @@
 
 </script>
 
-<div bind:this={root} class="editor" class:writing={editing} role="presentation" data-testid="content-editor" onpointermove={over} onpointerleave={() => (hovered = null)} onclick={press} ondragover={dragOver} ondragleave={() => (dropping = null)} ondrop={drop}>
-  {#if hovered && !editing}
-    <div class="outline" data-testid="hover-outline" style={box(hovered.rect)}></div>
-    <span class="tip" data-testid="hover-tip" style={`left:${hovered.rect.x * scale}px;top:${Math.max(2, hovered.rect.y * scale - 22)}px`}>{hoverTip(hovered.tag)}</span>
+<div bind:this={root} class="editor" class:writing={editing} role="presentation" data-testid="content-editor" style={`right:${SCROLLBAR_PX * scale}px;overflow:hidden`} onwheel={wheel} onpointermove={over} onpointerleave={() => (hovered = null)} onclick={press} ondragover={dragOver} ondragleave={() => (dropping = null)} ondrop={drop}>
+  {#if hovered && hoverRect && !editing}
+    <div class="outline" data-testid="hover-outline" style={box(hoverRect)}></div>
+    <span class="tip" data-testid="hover-tip" style={`left:${hoverRect.x * scale}px;top:${Math.max(2, hoverRect.y * scale - 22)}px`}>{hoverTip(hovered.tag)}</span>
     {#if blockOptions(hovered.tag).length}
-      <button type="button" class="handle" data-testid="add-handle" title="Add below" aria-label="Add below" style={handleAt(hovered.rect)} onclick={() => hovered && openAdd(hovered)}><Plus size={14} /></button>
+      <button type="button" class="handle" data-testid="add-handle" title="Add below" aria-label="Add below" style={handleAt(hoverRect)} onclick={() => hovered && openAdd(hovered)}><Plus size={14} /></button>
     {/if}
+  {/if}
+  {#if seen}
+    <div class="outline seen" data-testid="seen-outline" style={box(seen)}></div>
   {/if}
   {#if writing}
     <div class="outline writing-ring" data-testid="writing-outline" style={box(writing)}></div>
@@ -253,7 +268,9 @@
 <style>
   .editor {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
     cursor: text;
   }
 
@@ -267,6 +284,11 @@
     outline: 1.5px solid color-mix(in srgb, var(--ui-accent) 55%, transparent);
     outline-offset: 2px;
     pointer-events: none;
+  }
+
+  .outline.seen {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 0;
   }
 
   .outline.writing-ring {

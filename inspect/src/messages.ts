@@ -1,4 +1,7 @@
 import type { AgentDef } from './agents/agent-def';
+import type { SessionView } from './host/git-session/view';
+import type { EditConfirm, EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
+import type { RunView } from './host/agent-runs/run-view';
 import type { BuyerPersona, UnreadablePersona } from './personas/persona';
 import type { ReviewNote } from './personas/reviews';
 import type { ReviewPatch } from './host/reviews-store';
@@ -27,6 +30,7 @@ import type { CellWrite, Table as TranslationTable } from '@feega/site-text/i18n
 import type { Changes as SeoChanges, Seo } from '@feega/site-text/seo/index';
 import type { BlockKind } from './host/content/blocks';
 import type { CollectionView, EntryAsk, EntryReply } from '../../packages/md-collections/src/types';
+import type { AuditScope, DesignAuditResult } from './host/design-audit/design-audit';
 import type { ContentState } from './host/content/content-state';
 import type { PublishPolicy } from './host/content/publish-policy';
 import type { ShareVisibility } from './host/share-port';
@@ -61,6 +65,9 @@ import type { ClassTarget } from '@feega/live-edit/class-rule';
 import type { Scope } from '@feega/live-edit/scoped-rule';
 import type { DesignEdit, Kind as DesignKind } from '@feega/live-edit/design-system';
 import type { PageTarget } from '@feega/live-edit/page-rule';
+import type { TypeRow } from '@feega/live-edit/type-styles';
+import type { ButtonReport } from '@feega/live-edit/detached-buttons';
+import type { Repeated } from '@feega/live-edit/unlinked-text';
 import type { ElementState } from '@feega/live-edit/element-state';
 import type { EventHandler } from '@feega/live-edit/event-handlers';
 import type { GoAsk } from '@feega/live-edit/go-action';
@@ -99,6 +106,7 @@ export enum ImpactKind {
   Local = 'local',
   Component = 'component',
   Class = 'class',
+  Token = 'token',
   Unknown = 'unknown'
 }
 
@@ -108,7 +116,7 @@ export type ClassInfo = Omit<ClassEntry, 'uses'> & { uses: UseSite[]; elements: 
 
 export type ClassesView = { at: string; element: ClassInfo[]; inFile: ClassInfo[]; dynamic: boolean };
 
-export type Impact = { kind: ImpactKind.Local } | { kind: ImpactKind.Component; name: string; files: UsageSite[] } | { kind: ImpactKind.Class; name: string; elements: number; files: UsageSite[] } | { kind: ImpactKind.Unknown; reason: string };
+export type Impact = { kind: ImpactKind.Local } | { kind: ImpactKind.Component; name: string; files: UsageSite[] } | { kind: ImpactKind.Class; name: string; elements: number; files: UsageSite[] } | { kind: ImpactKind.Token; name: string; places: number; files: UsageSite[] } | { kind: ImpactKind.Unknown; reason: string };
 
 export type ReadAsk = { component: string; usage: string; which?: { index: number; count: number } };
 
@@ -233,7 +241,31 @@ export type DesignUse = { file: string; line: number; col: number; text: string;
 
 export type DesignItem = { id: string; kind: DesignKind; value: string; parts?: Record<string, string>; token?: string; modes?: Record<string, string>; count: number; uses: DesignUse[] };
 
-export type Palette = { document: string[]; tokens: { name: string; value: string }[]; fonts: string[]; missing: MissingFont[] };
+export type FontFaceInfo = { family: string; weight: string; style: string };
+
+export type Palette = { document: string[]; tokens: { name: string; value: string }[]; fonts: string[]; missing: MissingFont[]; faces?: FontFaceInfo[] };
+
+export type DriftPlace = { file: string; line: number; col: number };
+
+export type DriftOccurrence = DriftPlace & { literal: string; replacement: string; selector?: string };
+
+export type DriftStyle = { token: string; value: string; occurrences: DriftOccurrence[]; excepted: DriftOccurrence[] };
+
+export type DriftView = { styles: DriftStyle[]; excepted: number };
+
+export type TextDriftView = DriftView & { repeated: Repeated[] };
+
+export enum IgnoreOp {
+  Add = 'add',
+  Restore = 'restore'
+}
+
+export type Ignored = { id: string; text: string };
+
+export enum DriftScope {
+  Colour = 'colour',
+  Text = 'text'
+}
 
 export enum PluginCall {
   Project = 'project',
@@ -298,6 +330,8 @@ export type ViewContext = Record<string, string>;
 export enum ToHost {
   AgentPause = 'agent-pause',
   AgentUndo = 'agent-undo',
+  AgentRunApprove = 'agent-run-approve',
+  AgentRunReject = 'agent-run-reject',
   LogsClear = 'logs-clear',
   MotionScan = 'motion-scan',
   MotionEdit = 'motion-edit',
@@ -311,6 +345,11 @@ export enum ToHost {
   EditMany = 'edit-many',
   DesignRead = 'design-read',
   DesignApply = 'design-apply',
+  DriftLink = 'drift-link',
+  DriftExcept = 'drift-except',
+  DriftRestore = 'drift-restore',
+  IgnoreProblems = 'ignore-problems',
+  ButtonExcept = 'button-except',
   FigmaStatus = 'figma-status',
   FigmaConnect = 'figma-connect',
   FigmaDiff = 'figma-diff',
@@ -335,6 +374,11 @@ export enum ToHost {
   SignInOpenAccess = 'sign-in-open-access',
   SignInLogin = 'sign-in-login',
   Redo = 'redo',
+  SessionApply = 'session-apply',
+  SessionDiscard = 'session-discard',
+  EditDestination = 'edit-destination',
+  EditEnd = 'edit-end',
+  EditAnswer = 'edit-answer',
   Font = 'font',
   FontReplace = 'font-replace',
   FontLoad = 'font-load',
@@ -424,6 +468,8 @@ export enum ToHost {
   SeoWrite = 'seo-write',
   SeoUpload = 'seo-upload',
   AuditPaths = 'audit-paths',
+  DesignAudit = 'design-audit',
+  DesignAuditInstall = 'design-audit-install',
   CollectionsList = 'collections-list',
   Entry = 'entry',
   ContentInsert = 'content-insert',
@@ -475,6 +521,9 @@ export enum ToHost {
   AiRename = 'ai-rename',
   AiDelete = 'ai-delete',
   AgentAnswer = 'agent-answer',
+  VisualShots = 'visual-shots',
+  VisualGet = 'visual-get',
+  ReviewAsk = 'review-ask',
   AgentFile = 'agent-file',
   SwarmBegin = 'swarm-begin',
   SwarmTurn = 'swarm-turn',
@@ -576,9 +625,41 @@ export type BranchView = { state: GitState; branch: string | null; detached: str
 
 export type LaterEdit = { file: string; text: string };
 
-export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string };
+export enum DiffLineKind {
+  Context = 'context',
+  Added = 'added',
+  Removed = 'removed'
+}
 
-export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type DiffLine = { kind: DiffLineKind; old: number | null; now: number | null; text: string };
+
+export type DiffHunk = { lines: DiffLine[] };
+
+export type FileDiff = { path: string; added: number; removed: number; hunks: DiffHunk[]; truncated?: boolean };
+
+export type Blast = { name: string; places: number; sites: UsageSite[] };
+
+export enum VerdictKind {
+  Good = 'good',
+  Issue = 'issue',
+  Unclear = 'unclear'
+}
+
+export type Verdict = { kind: VerdictKind.Good } | { kind: VerdictKind.Issue; reason: string; suggestion?: string } | { kind: VerdictKind.Unclear };
+
+export enum ReviewState {
+  Running = 'running',
+  Done = 'done',
+  Failed = 'failed'
+}
+
+export type ReviewRow = { state: ReviewState.Running } | { state: ReviewState.Done; verdict: Verdict } | { state: ReviewState.Failed; reason: string };
+
+export type TextChange = { was: string; now: string };
+
+export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow };
+
+export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
@@ -642,6 +723,11 @@ export enum ToView {
   Status = 'status',
   Edited = 'edited',
   Design = 'design',
+  Ignored = 'ignored',
+  Drift = 'drift',
+  TextDrift = 'text-drift',
+  Buttons = 'buttons',
+  Typography = 'typography',
   Pick = 'pick',
   Change = 'change',
   Server = 'server',
@@ -649,6 +735,9 @@ export enum ToView {
   Phase = 'phase',
   Settings = 'settings',
   History = 'history',
+  Session = 'session',
+  EditDestination = 'edit-destination',
+  EditAsk = 'edit-ask',
   RevertNeeds = 'revert-needs',
   IconResults = 'icon-results',
   IconPreview = 'icon-preview',
@@ -698,6 +787,8 @@ export enum ToView {
   AiChat = 'ai-chat',
   AiImagePicked = 'ai-image-picked',
   AiImageData = 'ai-image-data',
+  Visual = 'visual',
+  AgentRuns = 'agent-runs',
   Alert = 'alert',
   AlertClear = 'alert-clear',
   ShowChat = 'show-chat',
@@ -732,6 +823,7 @@ export enum ToView {
   SeoImage = 'seo-image',
   FormMessages = 'form-messages',
   AuditPaths = 'audit-paths',
+  DesignFindings = 'design-findings',
   Collections = 'collections',
   EntryReply = 'entry-reply',
   Routes = 'routes',
@@ -804,6 +896,11 @@ export type HostMessage =
   | { kind: ToHost.EditMany; asks: EditAsk[]; google: boolean }
   | { kind: ToHost.DesignRead }
   | ({ kind: ToHost.DesignApply } & DesignEdit)
+  | { kind: ToHost.DriftLink; scope: DriftScope; token: string; at?: DriftPlace }
+  | { kind: ToHost.DriftExcept; scope: DriftScope; token: string; at: DriftPlace }
+  | { kind: ToHost.DriftRestore; scope: DriftScope; token: string; at: DriftPlace }
+  | { kind: ToHost.IgnoreProblems; op: IgnoreOp; entries: Ignored[] }
+  | { kind: ToHost.ButtonExcept; at: DriftPlace }
   | { kind: ToHost.FigmaStatus }
   | { kind: ToHost.FigmaConnect }
   | { kind: ToHost.FigmaDiff; file: string }
@@ -812,6 +909,8 @@ export type HostMessage =
   | { kind: ToHost.Undo }
   | { kind: ToHost.AgentPause; on: boolean }
   | { kind: ToHost.AgentUndo; id: string }
+  | { kind: ToHost.AgentRunApprove; id: string }
+  | { kind: ToHost.AgentRunReject; id: string }
   | { kind: ToHost.Open; at: Source }
   | { kind: ToHost.Picked; id: number; pick: Pick | null }
   | { kind: ToHost.Restart }
@@ -834,6 +933,11 @@ export type HostMessage =
   | { kind: ToHost.SignInOpenAccess }
   | { kind: ToHost.SignInLogin }
   | { kind: ToHost.Redo }
+  | { kind: ToHost.SessionApply }
+  | { kind: ToHost.SessionDiscard }
+  | { kind: ToHost.EditDestination; destination: EditDestination }
+  | { kind: ToHost.EditEnd; ending: EditEnding }
+  | { kind: ToHost.EditAnswer; id: number; yes: boolean }
   | { kind: ToHost.Font; ask: EditAsk; google: boolean }
   | { kind: ToHost.FontReplace; from: string; to: string; google: boolean }
   | { kind: ToHost.FontLoad; family: string }
@@ -923,6 +1027,8 @@ export type HostMessage =
   | { kind: ToHost.SeoWrite; route: string; changes: SeoChanges; locale: LocaleAsk }
   | { kind: ToHost.SeoUpload; name: string; data: string }
   | { kind: ToHost.AuditPaths }
+  | { kind: ToHost.DesignAudit; scope: AuditScope; url?: string }
+  | { kind: ToHost.DesignAuditInstall }
   | { kind: ToHost.CollectionsList }
   | { kind: ToHost.Entry; id: number; ask: EntryAsk }
   | { kind: ToHost.ContentInsert; at: string; block: BlockKind; placement: Placement }
@@ -959,7 +1065,7 @@ export type HostMessage =
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
-  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string }
+  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string; run?: AcpId }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
   | { kind: ToHost.AiCancel; chat?: string }
@@ -994,6 +1100,9 @@ export type HostMessage =
   | { kind: ToHost.GitCheckoutCommit; sha: string }
   | { kind: ToHost.GitOpenWorktree; path: string }
   | { kind: ToHost.AgentAnswer; id: number; png: string | null; text: string | null; error?: string }
+  | { kind: ToHost.VisualShots; change: number; before: string | null; after: string | null }
+  | { kind: ToHost.VisualGet; change: number }
+  | { kind: ToHost.ReviewAsk; change: number }
   | { kind: ToHost.AgentFile; id: number; ask: AgentAsk.Read | AgentAsk.Write; file: AgentFileAsk }
   | { kind: ToHost.SwarmBegin; personas: LivePersona[] }
   | { kind: ToHost.SwarmTurn; turn: Turn }
@@ -1018,9 +1127,18 @@ export type ViewMessage =
   | { kind: ToView.Settings; values: Settings; facts: ReportFacts }
   | { kind: ToView.RevertNeeds; id: number; count: number; shown: LaterEdit[]; more: number }
   | { kind: ToView.History; changes: ChangeRow[]; canUndo: boolean; canRedo: boolean }
+  | { kind: ToView.Session; view: SessionView }
+  | { kind: ToView.EditDestination; view: EditView }
+  | { kind: ToView.EditAsk; id: number; confirm: EditConfirm }
   | { kind: ToView.Status; text: string }
   | { kind: ToView.Design; items: DesignItem[] }
-  | { kind: ToView.Edited; ok: boolean; fromHistory?: boolean; reason?: string; written?: string; at?: Source; saved?: Source; note?: string; select?: Source; inject?: Record<string, string> }
+  | { kind: ToView.Ignored; entries: Ignored[] }
+  | ({ kind: ToView.Drift } & DriftView)
+  | ({ kind: ToView.TextDrift } & TextDriftView)
+  | { kind: ToView.Buttons; report: ButtonReport }
+  | { kind: ToView.Typography; rows: TypeRow[] }
+  | { kind: ToView.Visual; change: number; before: string | null; after: string | null }
+  | { kind: ToView.Edited; ok: boolean; change?: number; fromHistory?: boolean; reason?: string; written?: string; at?: Source; saved?: Source; note?: string; select?: Source; inject?: Record<string, string> }
   | { kind: ToView.Change; row: string; value: string }
   | { kind: ToView.Pick; id: number; x: number; y: number }
   | { kind: ToView.IconResults; id: number; library: string | null; hits: IconHit[]; error?: string }
@@ -1064,6 +1182,7 @@ export type ViewMessage =
   | { kind: ToView.SeoImage; src: string }
   | { kind: ToView.FormMessages; items: FormMessage[] }
   | { kind: ToView.AuditPaths; paths: string[] }
+  | ({ kind: ToView.DesignFindings; scope: AuditScope } & DesignAuditResult)
   | { kind: ToView.Collections; collections: CollectionView[] }
   | ({ kind: ToView.EntryReply; id: number } & EntryReply)
   | { kind: ToView.Routes; routes: PageRoute[] }
@@ -1097,6 +1216,7 @@ export type ViewMessage =
   | { kind: ToView.AiPolicy; policy: Policy }
   | { kind: ToView.AiImagePicked; name: string; data: string }
   | ({ kind: ToView.AiImageData; data: string } & ImageRef)
+  | { kind: ToView.AgentRuns; runs: RunView[] }
   | { kind: ToView.AiChats; chats: ChatRow[]; active: string | null }
   | { kind: ToView.Alert; alert: Alert }
   | { kind: ToView.AlertClear; chat: string }
@@ -1143,10 +1263,13 @@ export const CAPTURE = 'feega:capture';
 export const CAPTURED = 'feega:captured';
 export const PALETTE = 'feega:palette';
 export const PALETTE_RESULT = 'feega:palette:result';
+export const HEAD = 'feega:head';
+export const HEAD_RESULT = 'feega:head:result';
 export const TREE = 'feega:tree';
 export const TREE_RESULT = 'feega:tree:result';
 
-export type LayerNode = { name: string; tag: string; display: string; direction: string; position: string; source: Source | null; guessed?: boolean; component: boolean; count: number; instance: number; children: LayerNode[] };
+export type Seen = { display: string; visibility: string; width: number; height: number; ariaHidden: boolean; text: string; src?: string };
+export type LayerNode = { seen?: Seen; name: string; tag: string; display: string; direction: string; position: string; source: Source | null; guessed?: boolean; component: boolean; count: number; instance: number; children: LayerNode[] };
 export const SCROLL = 'feega:scroll';
 export const SCROLLED = 'feega:scrolled';
 export const REVEAL = 'feega:reveal';

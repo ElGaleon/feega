@@ -43,6 +43,8 @@
   import { DETAIL_RULES, ToolRows } from '../chat-detail';
   import { chatDetail } from './chat-detail.svelte';
   import { activityOf, changesAt } from './chat-activity';
+  import AgentReview from './AgentReview.svelte';
+  import type { AcpId } from '../host/ai/acp-agents';
   import { lineDiff } from './ai-diff';
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
@@ -134,20 +136,34 @@
   const rows = $derived(menuRows({ modes: store.modes, mode: store.mode, policy: ai.policy, agent: current?.label ?? null }));
   const selectionOff = $derived(context !== null && chip === null);
   const imageRow = $derived(imageRowView(store.images));
+  const isolated = $derived(store === ai && ai.run && store.agent !== null);
+  const runsHere = $derived(store.chat === null ? [] : ai.runs.filter((run) => run.chat === store.chat));
+  const RUN_NOTE = 'The agent edits a copy of your project. Nothing lands until you approve.';
 
   $effect(() => {
     tohost({ kind: ToHost.AiList });
   });
 
   $effect(() => {
-    if (autoPicked || store !== ai || !ai.listed || store.agent !== null) {
+    if (autoPicked || !ai.listed) {
       return;
     }
-    const id = defaultAgent(ai.agents, ai.chats);
-    if (id) {
-      autoPicked = true;
-      tohost({ kind: ToHost.AiStart, agent: id as never });
+
+    const known = ai.agents.some((agent) => agent.id === store.agent);
+
+    if (store.agent !== null && known) {
+      return;
     }
+
+    const id = defaultAgent(ai.agents, ai.chats);
+
+    if (!id) {
+      return;
+    }
+
+    autoPicked = true;
+    store.agent = id;
+    tohost({ kind: ToHost.AiStart, agent: id as never, ...(slug ? { slug } : {}) });
   });
 
   $effect(() => {
@@ -161,16 +177,18 @@
   });
 
   function pick(id: string) {
+    if (id !== store.agent) {
+      store.agent = id;
+      onprovider?.(id);
+
+      if (store.items.length) {
+        tohost({ kind: ToHost.AiSwitch, agent: id as never });
+      } else {
+        tohost({ kind: ToHost.AiStart, agent: id as never, slug: slug ?? undefined });
+      }
+    }
+
     menu = false;
-    if (id === store.agent) {
-      return;
-    }
-    onprovider?.(id);
-    if (store.items.length) {
-      tohost({ kind: ToHost.AiSwitch, agent: id as never });
-      return;
-    }
-    tohost({ kind: ToHost.AiStart, agent: id as never, slug: slug ?? undefined });
   }
 
   function newChat() {
@@ -209,7 +227,10 @@
       return;
     }
     aiSaid(question, chip ? context : null, store);
-    tohost({ kind: ToHost.AiSend, text: question, context: chip ? context : null, images: pictures });
+    const message = { kind: ToHost.AiSend as const, text: question, context: chip ? (isolated ? (ai.runContext ?? context) : context) : null, images: pictures };
+    isolated ? host({ ...message, run: store.agent as AcpId }) : tohost(message);
+    ai.run = false;
+    ai.runContext = null;
     text = '';
     pictures = [];
     refusal = null;
@@ -535,12 +556,18 @@
         </div>
       {/if}
     {/each}
+    {#each runsHere as run (run.id)}
+      <AgentReview {run} onapprove={() => host({ kind: ToHost.AgentRunApprove, id: run.id })} onreject={() => host({ kind: ToHost.AgentRunReject, id: run.id })} onagain={(again) => tohost({ kind: ToHost.AiSend, text: again, context: null, images: [] })} />
+    {/each}
     {#if activity}<p class="activity" data-testid="ai-activity" aria-live="polite">{activity}</p>{/if}
     {#if thinking}<div class="thinking" data-testid="ai-thinking" aria-label="Thinking"><span></span><span></span><span></span></div>{/if}
   </div>
 
   <div class="composer" role="group" aria-label="Message composer" {ondragover} {ondrop}>
     <input type="file" class="file" accept={ACCEPT} multiple tabindex="-1" aria-hidden="true" data-testid="ai-file" bind:this={fileInput} onchange={onfiles} />
+    {#if isolated}
+      <p class="run-note" data-testid="ai-run-note" role="status">{RUN_NOTE} <button type="button" class="link" data-testid="ai-run-off" onclick={() => (ai.run = false)}>Edit directly</button></p>
+    {/if}
     {#if chip}
       <span class="chip" data-testid="ai-chip" title={chip.title}>{@render chipBody(chip)}<button type="button" aria-label="Remove the selection from the message" onclick={() => (dropped = context)}><X size={11} /></button></span>
     {/if}
@@ -1262,6 +1289,24 @@
     margin: 0;
     color: var(--ui-orange);
     font-size: var(--ui-text-xs);
+  }
+
+  .run-note {
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: var(--ui-radius-md);
+    background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+  }
+
+  .run-note .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-accent);
+    font: inherit;
+    cursor: pointer;
   }
 
   .sent-images {

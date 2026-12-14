@@ -1,4 +1,5 @@
 import { POLICY_ROWS, Policy } from './host/ai/permission-policy';
+import { DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditDestination } from './host/edit-destination/destination';
 import { ChatDetail, DETAIL_DEFAULT, DETAIL_RULES } from './chat-detail';
 
 export enum SettingKey {
@@ -16,7 +17,8 @@ export enum SettingKey {
   NotifyPermission = 'feegaInspect.notifyPermission',
   RouteGenerators = 'feegaInspect.routeGenerators',
   Motion = 'feegaInspect.motion',
-  ChatDetail = 'feegaInspect.chatDetail'
+  ChatDetail = 'feegaInspect.chatDetail',
+  EditDestination = 'feegaInspect.editDestination'
 }
 
 export enum StylingChoice {
@@ -124,6 +126,13 @@ export const SETTINGS: SettingRow[] = [
     hint: 'Conversation: messages only, with one line saying what the agent is doing. Steps: adds one row per tool call. Full: everything the agent does, with its output.',
     fallback: DETAIL_DEFAULT,
     choices: Object.values(ChatDetail).map((level) => ({ value: level, label: DETAIL_RULES[level].label }))
+  },
+  {
+    key: SettingKey.EditDestination, group: SettingGroup.General,
+    label: 'Where my edits go',
+    hint: 'Default for new projects. Current branch: edits change the files of your checked-out branch. Separate worktree: edits go to a Feega worktree on a new feega/edit branch, so your branch and uncommitted work are never touched; merge it, open a pull request or discard it from the top bar. Each project remembers its own choice.',
+    fallback: DEFAULT_DESTINATION,
+    choices: Object.values(EditDestination).map((value) => ({ value, label: EDIT_DESTINATIONS[value].label }))
   },
   {
     key: SettingKey.Motion, group: SettingGroup.General,

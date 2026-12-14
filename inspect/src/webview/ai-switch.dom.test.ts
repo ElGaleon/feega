@@ -59,7 +59,9 @@ describe('the provider picker', () => {
     const tohost = open();
 
     (document.querySelector('[data-agent="codex"]') as HTMLButtonElement).click();
+    flushSync();
 
+    expect(document.querySelector('[data-testid="overlay-name"]')?.textContent).toBe('Codex');
     expect(tohost).toHaveBeenCalledWith(expect.objectContaining({ kind: ToHost.AiStart, agent: 'codex' }));
   });
 });

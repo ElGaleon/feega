@@ -31,3 +31,32 @@ Each item shows how many places use it. Open an item to see the list of places a
 When the project has light and dark (or other) themes, editing a token changes the value it has in the theme you are previewing, for example the `.dark` block. If that theme does not redeclare the token, the base value changes.
 
 The edit is one change in [Changes](/editing/undo-and-changes/), marked "design system". One undo restores every file. If a file changed after the list was built, nothing is written and you are asked to reopen the panel.
+
+## Unlinked colours
+
+When a colour style exists, every use of the same value should reference it. Each swatch shows an **N unlinked** badge, and the page shows the total, for example "12 unlinked colours". Open the badge to list the places as `file:line`, with the literal and the reference that would replace it.
+
+Every `file:line` on this page is a link: click it to open that line in your code editor. In VS Code and Cursor the file opens next to the Feega panel. With `npx feega` and the desktop app it opens in VS Code through the `code` command, then in `$VISUAL` or `$EDITOR`, then through the `vscode://` link.
+
+- **Link** replaces one literal with the reference in that file's syntax: `var(--white)` in CSS, style blocks, inline styles, JSX style objects and inline SVG attributes, and the utility in Tailwind classes (`bg-[#fff]` becomes `bg-white` for a theme colour, or `bg-[var(--white)]` for a plain variable).
+- **Link all** links every place of the swatch. It is one change in [Changes](/editing/undo-and-changes/), so one undo restores it.
+- **Exception** keeps one place raw on purpose. Exceptions are saved in `.feega/design.json` under `driftExceptions`, matched by file, line text and literal. Adding one is a change in [Changes](/editing/undo-and-changes/) and can be undone.
+- **Show exceptions** appears under the list when the swatch has any. Each exception has a **Restore** that puts the place back in the unlinked list. Restoring is a change too, so it can be undone. A swatch whose every place is an exception shows an **N excepted** badge, so it stays reachable.
+
+Literals count when they are equal, or within a barely visible difference (OKLab distance below 2), to a colour style: hex, rgb, hsl, oklch and named colours, and each stop of a gradient. A translucent colour such as `rgba(255,255,255,.5)` is a different value from white, unless a style with that alpha exists. SVG files are not read; inline SVG is.
+
+## Unlinked text styles
+
+Text with a hand-written font size, together with weight, line height or letter spacing, that equals or nearly equals a text style the project has (a theme token such as `--text-lg` or a Tailwind preset) shows an **N unlinked** badge on that style in the Typography preview. **Link** and **Link all** replace the size with `var(--text-lg)` in CSS and inline styles, or with `text-lg` in a class list. The same combination written by hand three or more times appears under **Repeated one-offs**; **Create text style** sends a precise request to your agent.
+
+## Typography
+
+The Typography section previews every text style: rules for headings, body and captions, theme font sizes and families, and Tailwind class combinations. Each row renders a sample in that style with its family, weight, size, line height and tracking. **Loaded fonts** shows each family with a weight ramp from the faces the running page loaded.
+
+## Components
+
+When the project has a shared button, the Components section counts the buttons that skip it: raw `button` elements, links styled as buttons and `role="button"` elements. The shared button is the component (such as `Button`) or class (such as `btn`) used most. Each row shows `file:line` and how it differs from the nearest variant in padding, radius, colour and font. **Use <Button variant="…">** sends your agent the exact place, variant and import, because turning an element into a component is not a mechanical edit.
+
+Every write from this page goes through the editor's own edit path: Link, Link all, Exception and Restore each appear in [Changes](/editing/undo-and-changes/) and in undo. **Create text style** and **Use <Button>** are requests to your agent, so its edits are tracked as agent changes.
+
+Agents get the same checks through `feega_unlinked_colors`, `feega_link_colors`, `feega_unlinked_text`, `feega_link_text` and `feega_detached_buttons`. `feega_link_colors` and `feega_link_text` go through the running editor, so they land in its undo and Changes; with no editor running they write the files directly and the result says so. Drift also appears in Checks.

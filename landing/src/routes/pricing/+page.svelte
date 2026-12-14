@@ -2,29 +2,44 @@
   import { PLAN } from '$lib/site/pricing/plan';
   import PriceGrid from '$lib/site/pricing/PriceGrid.svelte';
   import PricingFaq from '$lib/site/pricing/PricingFaq.svelte';
-  import { PRICING_META } from '$lib/site/seo';
-  import { FAQ } from '$lib/site/home';
+  import CurrencySwitch from '$lib/site/pricing/CurrencySwitch.svelte';
+  import { pricingMeta } from '$lib/site/seo';
+  import { faqFor } from '$lib/site/home';
   import { faqJsonLd } from '$lib/site/structured-data';
+  import type { Currency } from '../../../../packages/pricing/src/currency';
+  import { priceCopy } from '../../../../packages/pricing/src/prices';
+
+  let { data } = $props();
+
+  let chosen = $state<Currency | null>(null);
+
+  const currency = $derived(chosen ?? data.currency);
+
+  const price = $derived(priceCopy(currency));
+  const meta = $derived(pricingMeta(price));
+  const faq = $derived(faqFor(price));
 </script>
 
 <svelte:head>
-  <title>{PRICING_META.title}</title>
-  <meta name="description" content={PRICING_META.description} />
-  <meta property="og:title" content={PRICING_META.title} />
-  <meta property="og:description" content={PRICING_META.description} />
-  <meta name="twitter:title" content={PRICING_META.title} />
-  <meta name="twitter:description" content={PRICING_META.description} />
-  {@html faqJsonLd(FAQ)}
+  <title>{meta.title}</title>
+  <meta name="description" content={meta.description} />
+  <meta property="og:title" content={meta.title} />
+  <meta property="og:description" content={meta.description} />
+  <meta name="twitter:title" content={meta.title} />
+  <meta name="twitter:description" content={meta.description} />
+  {@html faqJsonLd(faq)}
 </svelte:head>
 
 <div class="raised">
 <main class="page site-wide">
   <h1>pricing</h1>
-  <p class="lead">Feega is free, and for a limited time so is all of Feega Cloud for every team. Cloud sandboxes are paid. Afterwards live share and collaboration are part of Team, €15 per editor a month, and viewers are free.</p>
+  <p class="lead">Feega is free, and for a limited time so is all of Feega Cloud for every team. Cloud sandboxes are paid. Afterwards live share and collaboration are part of Pro, {price.monthly} per editor a month, and viewers are free.</p>
 
-  <PriceGrid plan={PLAN} details="show" />
+  <div class="currency"><CurrencySwitch {currency} onchoose={(next) => (chosen = next)} /></div>
 
-  <PricingFaq />
+  <PriceGrid plan={PLAN} {currency} details="show" />
+
+  <PricingFaq items={faq} />
 </main>
 </div>
 
@@ -47,9 +62,14 @@
     letter-spacing: -0.05em;
   }
 
+  .currency {
+    display: flex;
+    margin: 0 0 16px;
+  }
+
   .lead {
     max-width: 760px;
-    margin: 20px 0 48px;
+    margin: 20px 0 24px;
     font-size: 20px;
     line-height: 1.35;
     opacity: 0.7;

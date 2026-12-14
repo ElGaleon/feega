@@ -1,4 +1,4 @@
-import { SOCKET_PATH, type HostMessage, type ViewMessage } from '../messages';
+import { SOCKET_PATH, ToHost, type HostMessage, type ViewMessage } from '../messages';
 import { plain } from './plain';
 import { HostKind } from './views';
 import { activityAnnouncer } from './activity';
@@ -61,6 +61,16 @@ const link = linkOf();
 
 const announce = activityAnnouncer({ post: (signal) => window.parent !== window && window.parent.postMessage({ feega: signal }, '*'), now: Date.now });
 
-export const toHost = (message: HostMessage) => (announce(message), link.send(message));
+const writers: ((at: string) => void)[] = [];
+
+export const onWrite = (heard: (at: string) => void) => void writers.push(heard);
+
+export const toHost = (message: HostMessage) => {
+  if (message.kind === ToHost.Edit) {
+    writers.forEach((heard) => heard(message.ask.at));
+  }
+  announce(message);
+  link.send(message);
+};
 
 export const fromHost = (handle: (message: ViewMessage) => void) => link.listen(handle);

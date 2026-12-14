@@ -1,12 +1,12 @@
 import { viewBlock } from './view-block';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AdapterState, AiState, ToView, type ChatRow, type ViewMessage } from '../../messages';
 import { AcpId } from './acp-agents';
-import { aiChat, MAX_LIVE, type ChatRecord } from './ai-chat';
+import { aiChat, MAX_LIVE, type ChatRecord, type ChatRuns } from './ai-chat';
 import { imageStore } from './image-store';
 import type { Adapters } from './adapters';
 import { AgentEventKind, type Launch, type OpenAgent } from './agent-session';
@@ -35,12 +35,14 @@ const eventually = async (check: () => boolean) => {
 
 const ADAPTER_LAUNCH = { command: '/node', args: ['/adapter/index.js'], env: { ELECTRON_RUN_AS_NODE: '1' } };
 
-type Options = { flags?: string[]; confirmed?: boolean; saved?: ChatRecord[]; ready?: AcpId[]; failing?: string; imagesDir?: string };
+type Options = { flags?: string[]; confirmed?: boolean; saved?: ChatRecord[]; ready?: AcpId[]; failing?: string; imagesDir?: string; runs?: ChatRuns };
 
-function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, imagesDir = join(mkdtempSync(join(tmpdir(), 'ai-chat-images-')), 'images') }: Options = {}) {
+function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, runs, imagesDir = join(mkdtempSync(join(tmpdir(), 'ai-chat-images-')), 'images') }: Options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ai-chat-'));
   writeFileSync(join(root, 'a.txt'), 'x');
   const sent: ViewMessage[] = [];
+  const writes: string[] = [];
+  const recorded: string[] = [];
   const opened: (string | null)[] = [];
   const created: [number, number][] = [];
   const configured: [string, string][] = [];
@@ -77,8 +79,9 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     view: () => viewShown,
     adapters,
     post: (message) => void sent.push(message),
-    write: async () => undefined,
-    record: async () => undefined,
+    write: async (path) => void writes.push(path),
+    record: async (path) => void recorded.push(path),
+    runs,
     policy: { get: () => Policy.Ask, set: () => undefined },
     store: { load: () => stored, save: (records) => void (stored = records) },
     now: () => ++clock,
@@ -93,7 +96,7 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
   const rows = (): ChatRow[] => sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1) ?? [];
   const snapshot = () => sent.flatMap((m) => (m.kind === ToView.AiChat ? [m] : [])).at(-1);
   const events = () => sent.flatMap((m) => (m.kind === ToView.AiEvent ? [m.event] : []));
-  return { chat, raised, cleared, sent, rows, snapshot, events, opened, created, configured, installs, launched, finish: () => release(), recover: () => ((reason = undefined), release()), saved: () => stored, root, imagesDir, imageFiles: () => (existsSync(imagesDir) ? readdirSync(imagesDir) : []) };
+  return { chat, writes, recorded, raised, cleared, sent, rows, snapshot, events, opened, created, configured, installs, launched, finish: () => release(), recover: () => ((reason = undefined), release()), saved: () => stored, root, imagesDir, imageFiles: () => (existsSync(imagesDir) ? readdirSync(imagesDir) : []) };
 }
 
 const done = (t: ReturnType<typeof setup>, count: number) => eventually(() => t.events().filter((e) => e.kind === AgentEventKind.Done).length >= count);
@@ -693,5 +696,108 @@ describe('several chats at once', () => {
 
     expect(t.opened.length).toBe(sessions + 1);
     t.chat.close();
+  });
+});
+
+describe('a run chat in its own worktree', () => {
+  function runSetup(flags: string[] = []) {
+    const worktree = mkdtempSync(join(tmpdir(), 'ai-chat-worktree-'));
+    mkdirSync(join(worktree, 'src'));
+    writeFileSync(join(worktree, 'src/Page.svelte'), 'in worktree\n');
+    const log: string[] = [];
+    const endings: { chat: string; summary: string; plan: string[] }[] = [];
+    let attached: [string, string] | null = null;
+    const runs: ChatRuns = {
+      begin: async (agent, prompt) => (log.push(`begin ${agent}: ${prompt}`), { id: 'run-1', dir: worktree }),
+      attach: (run, chat) => void (attached = [run, chat]),
+      dirOf: (chat) => (attached?.[1] === chat ? worktree : null),
+      began: (chat) => void log.push(`began ${chat}`),
+      ended: async (chat, ending) => void endings.push({ chat, ...ending }),
+      reject: async (run) => void log.push(`reject ${run}`)
+    };
+    const t = setup({ flags, runs });
+    writeFileSync(join(t.root, 'src.txt'), 'in project');
+
+    return { ...t, worktree, log, endings, runs };
+  }
+
+  it('starts the chat inside the worktree, so an agent that writes to disk never touches the project', async () => {
+    const t = runSetup();
+
+    expect(await t.chat.sendRun(AcpId.OpenCode, 'disk src/Page.svelte', null)).toBe(true);
+    await done(t, 1);
+
+    expect(readFileSync(join(t.worktree, 'src/Page.svelte'), 'utf8')).toBe('written by the agent\n');
+    expect(existsSync(join(t.root, 'src/Page.svelte'))).toBe(false);
+    expect(t.recorded).toEqual([]);
+    expect(t.log[0]).toBe('begin OpenCode: disk src/Page.svelte');
+  });
+
+  it('serves the file reads and writes of the agent from the worktree and never from the project', async () => {
+    const t = runSetup();
+    writeFileSync(join(t.root, 'a.txt'), 'project copy');
+    writeFileSync(join(t.worktree, 'a.txt'), 'worktree copy');
+
+    await t.chat.sendRun(AcpId.OpenCode, 'read a.txt', null);
+    await done(t, 1);
+
+    expect(t.events().some((e) => e.kind === AgentEventKind.Text && e.text === 'worktree copy')).toBe(true);
+  });
+
+  it('writes an ACP file write into the worktree, without the project history', async () => {
+    const t = runSetup();
+
+    void t.chat.sendRun(AcpId.OpenCode, 'write src/Page.svelte', null);
+    await eventually(() => t.events().some((e) => e.kind === AgentEventKind.Permission));
+    const ask = t.events().find((e) => e.kind === AgentEventKind.Permission)!;
+    await t.chat.answer(ask.kind === AgentEventKind.Permission ? ask.id : '', 'allow');
+    await done(t, 1);
+
+    expect(readFileSync(join(t.worktree, 'src/Page.svelte'), 'utf8')).toBe('written by the agent\n');
+    expect(t.writes).toEqual([]);
+    expect(existsSync(join(t.root, 'src/Page.svelte'))).toBe(false);
+  });
+
+  it('tells the registry when a turn begins and, with the reply as summary, when it ends', async () => {
+    const t = runSetup();
+
+    await t.chat.sendRun(AcpId.OpenCode, 'hello', null);
+    await done(t, 1);
+    await eventually(() => t.endings.length === 1);
+
+    expect(t.endings[0]).toMatchObject({ summary: 'Hello', plan: [] });
+    expect(t.log).toContain(`began ${t.endings[0].chat}`);
+
+    await t.chat.send('again', null, [], t.endings[0].chat);
+    await eventually(() => t.endings.length === 2);
+
+    expect(t.log.filter((l) => l.startsWith('began'))).toHaveLength(2);
+  });
+
+  it('carries the plan of the agent to the review', async () => {
+    const t = runSetup();
+
+    await t.chat.sendRun(AcpId.OpenCode, 'plan', null);
+    await done(t, 1);
+    await eventually(() => t.endings.length === 1);
+
+    expect(t.endings[0].plan).toEqual(['step one']);
+  });
+
+  it('reports nothing started when there is no git to isolate in, so the caller can fall back', async () => {
+    const t = setup({ runs: { begin: async () => null, attach: () => undefined, dirOf: () => null, began: () => undefined, ended: async () => undefined, reject: async () => undefined } });
+
+    expect(await t.chat.sendRun(AcpId.OpenCode, 'hello', null)).toBe(false);
+    expect(t.rows()).toEqual([]);
+  });
+
+  it('drops the run when the agent cannot start', async () => {
+    const t = runSetup();
+    const missing = AcpId.Codex;
+
+    expect(await t.chat.sendRun(missing, 'hello', null)).toBe(true);
+    await eventually(() => t.log.includes('reject run-1'));
+
+    expect(t.rows()).toEqual([]);
   });
 });

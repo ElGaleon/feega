@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentContext, agentContexts, commentContext, commentPrompt, type AgentView } from './agent-context';
+import { agentContext, agentContexts, askAgentContext, commentContext, commentPrompt, type AgentView } from './agent-context';
 import { selectorOfTarget, targetLines } from './snapshot-comments';
 import type { CloudComment } from '../host/cloud-api';
 import type { Pick } from '../messages';
@@ -120,5 +120,29 @@ describe('the context without a selection', () => {
     const focus = { name: 'Hero', source: { file: 'src/Hero.tsx', line: 3, col: 1 } };
 
     expect(agentContexts([pick], { route: '/', width: 800, focus })).toContain('focused component: Hero (src/Hero.tsx:3:1)');
+  });
+});
+
+describe('askAgentContext', () => {
+  const styled = { ...pick, name: 'button', ancestors: [{ source: { file: 'src/Page.tsx', line: 4, col: 3 }, name: 'Page' }, { source: { file: 'src/Hero.tsx', line: 2, col: 1 }, name: 'Hero' }], styles: { 'border-radius': '4px', color: 'rgb(0, 0, 0)' } } as unknown as Pick;
+
+  it('keeps the plain block and adds the breadcrumb and the computed styles', () => {
+    const text = askAgentContext(styled, view);
+
+    expect(text.startsWith(agentContext(styled, view))).toBe(true);
+    expect(text).toContain('path: Page › Hero › button');
+    expect(text).toContain('styles:\n  border-radius: 4px\n  color: rgb(0, 0, 0)');
+  });
+
+  it('leaves out the styles line when there are none', () => {
+    expect(askAgentContext({ ...styled, styles: {} } as Pick, view)).not.toContain('styles:');
+  });
+
+  it('caps the styles so the message stays short', () => {
+    const many = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`prop-${i}`, `${i}`]));
+    const lines = askAgentContext({ ...styled, styles: many } as Pick, view).split('\n').filter((line) => line.startsWith('  prop-'));
+
+    expect(lines.length).toBeLessThanOrEqual(30);
+    expect(lines.length).toBeGreaterThan(0);
   });
 });

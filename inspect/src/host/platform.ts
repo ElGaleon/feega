@@ -1,4 +1,6 @@
 import type { GitRun } from './git-panel';
+import type { SessionRepo } from './git-session/repo';
+import type { Worktrees } from './agent-runs/worktrees';
 import type { PublishedBridge } from './local-bridge/publish';
 import type { BridgeState } from './local-bridge/server';
 import type { AgentId, Browser, HostMessage, Source, ViewMessage } from '../messages';
@@ -33,9 +35,13 @@ export enum Stored {
   SkillInstalledSent = 'feegaInspect.skillInstalledSent',
   AiPolicy = 'feegaInspect.aiPolicy',
   AiChats = 'feegaInspect.aiChats',
-  SignInChoice = 'feegaInspect.signInChoice'
+  SignInChoice = 'feegaInspect.signInChoice',
+  Session = 'feegaInspect.session',
+  EditDestination = 'feegaInspect.editDestination',
+  EditSession = 'feegaInspect.editSession'
 }
 
+import type { EditTrees } from './edit-destination/trees';
 import type { Password } from './chrome-session/read';
 import type { Watch } from './file-watch';
 import type { NoticeHost } from './whats-new';
@@ -67,6 +73,10 @@ export type Platform = Transport & {
   openSettings: (key: SettingKey) => unknown;
   sourceControl: () => unknown;
   git?: (root: string) => GitRun;
+  sessionRepo?: (root: string) => SessionRepo;
+  agentWorktrees?: (root: string) => Worktrees;
+  editWorktrees?: (root: string) => Worktrees;
+  editTrees?: (root: string) => EditTrees;
   openProject?: (dir: string) => Promise<unknown>;
   notify: (text: string) => unknown;
   warn: (text: string, action?: string) => Promise<boolean>;

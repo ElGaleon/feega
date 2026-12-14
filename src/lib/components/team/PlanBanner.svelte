@@ -3,14 +3,16 @@
   import { Button } from '$lib/components/ui/button';
   import { Notice } from '$lib/components/ui/notice';
   import { BILLING_PATH } from '$lib/billing-path';
-  import { CLOUD_CURRENCY_SYMBOL, CLOUD_PRICES, CloudInterval } from '$lib/cloud-pricing';
+  import { CloudInterval } from '$lib/cloud-pricing';
+  import type { Currency } from '../../../../packages/pricing/src/currency';
+  import { formatMoney, priceOf } from '../../../../packages/pricing/src/prices';
   import { checkoutLink } from '$lib/settings/billing-links';
   import { TeamPlan, type PlanView } from '$lib/team/plan';
 
-  let { plan, canPay, seatsNeeded = null }: { plan: PlanView; canPay: boolean; seatsNeeded?: number | null } = $props();
+  let { plan, canPay, currency, seatsNeeded = null }: { plan: PlanView; canPay: boolean; currency: Currency; seatsNeeded?: number | null } = $props();
 
-  const PRICE = CLOUD_PRICES[CloudInterval.Monthly].perMonth;
-  const money = (amount: number) => `${CLOUD_CURRENCY_SYMBOL}${amount}`;
+  const PRICE = $derived(priceOf(currency, CloudInterval.Monthly).perMonth);
+  const money = (amount: number) => formatMoney(amount, currency);
 
   let opening = $state(false);
   let failed = $state(false);
@@ -20,7 +22,7 @@
   async function start() {
     opening = true;
     failed = false;
-    const link = await checkoutLink(CloudInterval.Monthly);
+    const link = await checkoutLink(CloudInterval.Monthly, currency);
     if (link.url) {
       window.location.assign(link.url);
       return;

@@ -7,7 +7,10 @@ import { AI_CRAWLERS } from './crawlers';
 import { GET as robots } from '../../routes/robots.txt/+server';
 import { FAQ, HERO_HEADLINE } from './home';
 import { HOME_META, OG, PRICING_META, robotsFor } from './seo';
-import { breadcrumbJsonLd, faqJsonLd, HOME_JSON_LD } from './structured-data';
+import { breadcrumbJsonLd, faqJsonLd, homeJsonLd } from './structured-data';
+import { Currency } from '../../../../packages/pricing/src/currency';
+
+const HOME_JSON_LD = homeJsonLd(Currency.Eur);
 import { llmsFullTxt, llmsTxt, trailOf } from './llms';
 import { SITE_PATHS } from './paths';
 import { ICONS_PATH, PLUGINS, PLUGINS_PATH, pluginPage, pluginPath } from './plugins/plugins';
@@ -143,7 +146,7 @@ describe('llms surfaces', () => {
       expect(text).toMatch(/Desktop app: macOS, Windows \(beta\) and Linux, at https:\/\/www\.feega\.app\/download/);
       expect(text).not.toMatch(/Desktop app: coming soon/);
       expect(text).toMatch(/Feega Cloud: the browser editor is free for one editor/);
-      expect(text).toMatch(/Live share and collaboration need Team/);
+      expect(text).toMatch(/Live share and collaboration need Pro/);
       expect(text).not.toMatch(/coming soon/i);
       expect(text).not.toMatch(/\.dmg|desktop-latest/);
     }

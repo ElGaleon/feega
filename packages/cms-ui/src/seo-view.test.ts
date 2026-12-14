@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SeoKey } from '@feega/site-text/seo/index';
-import { addressOf, cardOf, Hint, hintOf, Network, NETWORKS, networkCardOf, resultOf } from './seo-view';
+import { Origin, SeoKey, type Seo, Framework } from '@feega/site-text/seo/index';
+import { addressOf, renderedInto, cardOf, Hint, hintOf, Network, NETWORKS, networkCardOf, resultOf } from './seo-view';
 
 describe('the SEO panel model', () => {
   it('counts against the title and description limits', () => {
@@ -32,15 +32,13 @@ describe('the network previews', () => {
   const long = { title: 'a'.repeat(120), description: 'b'.repeat(400) };
 
   it('lists the networks in tab order', () => {
-    expect(NETWORKS).toEqual([Network.Google, Network.X, Network.LinkedIn, Network.Facebook, Network.Messages, Network.Slack]);
+    expect(NETWORKS).toEqual([Network.Google, Network.X, Network.LinkedIn, Network.Messages]);
   });
 
   it.each([
     [Network.X, 2, 70, 125],
     [Network.LinkedIn, 1.91, 70, 0],
-    [Network.Facebook, 1.91, 88, 110],
-    [Network.Messages, 1.91, 80, 160],
-    [Network.Slack, 1.91, 80, 300]
+    [Network.Messages, 1.91, 80, 160]
   ])('%s keeps its image ratio and cuts text at its own limits', (network, ratio, titleLimit, descriptionLimit) => {
     const card = networkCardOf(network, { origin: 'https://acme.com', base: 'https://acme.com', ...long, image: '/og.png', video: '' });
 
@@ -52,7 +50,6 @@ describe('the network previews', () => {
   it('shows the host the way each network writes it', () => {
     const input = { origin: 'https://acme.com', base: 'https://acme.com', title: 'T', description: 'D', image: '', video: '' };
 
-    expect(networkCardOf(Network.Facebook, input).host).toBe('ACME.COM');
     expect(networkCardOf(Network.LinkedIn, input).host).toBe('acme.com');
     expect(networkCardOf(Network.X, input).host).toBe('From acme.com');
   });
@@ -62,5 +59,14 @@ describe('the network previews', () => {
 
     expect(networkCardOf(Network.X, { ...input, video: '/a.mp4' }).video).toBe(true);
     expect(networkCardOf(Network.X, { ...input, video: '' }).video).toBe(false);
+  });
+
+  it('fills a field computed in code with the value the page renders, still locked', () => {
+    const seo: Seo = { framework: Framework.SvelteKit, file: 'a', fields: [{ key: SeoKey.Title, value: '', origin: Origin.Locked, file: 'a', note: 'Set by the developer' }, { key: SeoKey.Description, value: 'Own', origin: Origin.Page, file: 'a', note: '' }] };
+
+    const out = renderedInto(seo, { [SeoKey.Title]: 'Rendered', [SeoKey.Description]: 'Other' });
+
+    expect(out!.fields).toEqual([{ ...seo.fields[0], value: 'Rendered' }, seo.fields[1]]);
+    expect(renderedInto(null, {})).toBeNull();
   });
 });

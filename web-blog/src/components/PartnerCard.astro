@@ -1,0 +1,19 @@
+---
+interface Props {
+  name: string;
+  tagline: string;
+  href: string;
+  logo: string;
+}
+
+const { name, tagline, href, logo } = Astro.props;
+---
+
+<aside class="partner-card">
+  <img class="partner-logo" src={logo} alt={`${name} logo`} width="44" height="44" loading="lazy" />
+  <div class="partner-text">
+    <p class="partner-name">{name}</p>
+    <p class="partner-tagline">{tagline}</p>
+  </div>
+  <a class="sx-pill partner-go" href={href} target="_blank" rel="noopener">Get started</a>
+</aside>

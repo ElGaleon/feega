@@ -2,7 +2,6 @@ import type { Db } from '$lib/server/db/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendEmail } from '$lib/server/email';
 import { OrgRoleName } from '$lib/org-roles';
-import { PLAN } from '$lib/credit-ladder';
 import { BILLING_PATH } from '$lib/billing-path';
 
 type OwnerRow = { profiles?: { email?: string | null } | null };
@@ -19,7 +18,7 @@ export async function tellOwnerOfSeat(db: Db, input: { orgId: string; editorEmai
       return;
     }
     const who = input.editorEmail ? `${input.editorEmail} accepted your invite as an editor.` : 'Your team has more editors than your plan was billing.';
-    const text = `${who} Your plan now bills one more editor seat (€${PLAN.price} per month, prorated for the rest of this period), and the seat's credits are in your balance. Manage editors and billing at ${BILLING_PATH}.`;
+    const text = `${who} Your plan now bills one more editor seat (prorated for the rest of this period, in the currency your plan is billed in), and the seat's credits are in your balance. Manage editors and billing at ${BILLING_PATH}.`;
     await sendEmail({ to, subject: 'A new editor joined your feega team', html: `<p>${text}</p>`, text });
   } catch (e) {
     console.error('[seats] owner not told of a new seat', input.orgId, e);

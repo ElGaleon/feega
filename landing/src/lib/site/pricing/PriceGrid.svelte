@@ -3,9 +3,10 @@
   import { TEAM_URL } from '../links';
   import { primaryCta } from '../install';
   import PriceTag from './PriceTag.svelte';
-  import { FREE_FOR, FREE_LINES, FREE_NOTE, TEAM_FOR, TEAM_LINES, annualLine, earlyLine, priceLabel, priceUnit, type CloudPlan } from './plan';
+  import { FREE_FOR, FREE_LINES, TEAM_FOR, TEAM_LINES, priceLabel, priceUnit, type CloudPlan } from './plan';
+  import type { Currency } from '../../../../../packages/pricing/src/currency';
 
-  let { plan, details = 'hide' }: { plan: CloudPlan; details?: 'show' | 'hide' } = $props();
+  let { plan, currency, details = 'hide' }: { plan: CloudPlan; currency: Currency; details?: 'show' | 'hide' } = $props();
 
   const install = primaryCta();
 </script>
@@ -16,7 +17,6 @@
     <h3>Free</h3>
     <p class="for">{lower(FREE_FOR)}</p>
     <PriceTag amount="free" unit="forever" cta="get started" href={install.href} plan="extension" />
-    <p class="start">{lower(FREE_NOTE)}</p>
     <ul>
       {#each FREE_LINES as line (line)}<li>{lower(line)}</li>{/each}
     </ul>
@@ -26,8 +26,7 @@
     <div class="strip canvas" aria-hidden="true"></div>
     <h3>{plan.name}</h3>
     <p class="for">{lower(TEAM_FOR)}</p>
-    <PriceTag amount={priceLabel(plan)} unit={lower(priceUnit(plan))} cta="start a team" href={TEAM_URL} tone="outline" plan="cloud" />
-    <p class="start">{lower(annualLine(plan))} {lower(earlyLine())}</p>
+    <PriceTag amount={priceLabel(currency)} unit={lower(priceUnit(plan))} cta="go pro" href={TEAM_URL} tone="outline" plan="cloud" />
     <ul>
       {#each TEAM_LINES as line (line)}<li>{lower(line)}</li>{/each}
     </ul>
@@ -68,9 +67,6 @@
     opacity: 0.7;
   }
 
-  .start {
-    color: #fff;
-  }
 
 
   ul {

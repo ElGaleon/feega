@@ -7,6 +7,9 @@ import type { Structured } from '@feega/live-edit/move-into';
 import { containedFull, inside, liveAtOf, reader, tokenOf } from '@feega/live-edit/live-ask';
 import { ClassFamily, LiveProp } from '@feega/live-edit/live-fields';
 import { callSiteText } from '@feega/live-edit/call-site-text';
+import { DESIGN_CONFIG, ExceptionOp, configText, withExceptions } from './design-config';
+import { IgnoreOp, type Ignored } from '../messages';
+import { IGNORED_CONFIG, ignoredText, withIgnored } from './ignored-config';
 import { formMessageWritten } from './content/form-messages';
 import { formatWritten } from './content/formats';
 import { cellWritten, translatedText } from './content/translations';
@@ -31,6 +34,10 @@ import { motionMeta } from '@feega/live-edit/motion-meta';
 import { DEFAULT_ANIMATION_CSS, declaresKeyframes, keyframed, sheetOf } from '@feega/live-edit/motion-add';
 import { scanMotion } from '@feega/live-edit/motion-scan';
 import { planDesign, scanDesign, type DesignEdit, type Item } from '@feega/live-edit/design-system';
+import { scanTypography } from '@feega/live-edit/type-styles';
+import { scanButtons } from '@feega/live-edit/detached-buttons';
+import { scanUnlinkedText } from '@feega/live-edit/unlinked-text';
+import { planLink, scanUnlinked, type Exception, type Occurrence } from '@feega/live-edit/unlinked-colours';
 import { planImport, type ImportRow, type Skipped as ImportSkipped } from '@feega/live-edit/token-import';
 import { structureMany, type Skipped, type Target } from '@feega/live-edit/structure-many';
 import { pageRule } from '@feega/live-edit/page-rule';
@@ -65,6 +72,7 @@ import { proposalChanges } from './proposal';
 import { filesIn } from './wiring';
 import { scanProject } from './project-scan';
 import { overrideOf, removeOverride, writeOverride } from '../../../packages/source-map/src/variants-store';
+import { Kind, bytesOf, type Sessions } from './git-session/sessions';
 
 export type StructureAsk = { op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace; markup?: string }; wrap?: WrapTag };
 
@@ -160,7 +168,25 @@ const FIGMA_LABEL = 'Figma';
 
 export type ActiveVariant = () => string | null;
 
-export function fileEdits(root: string, choice: () => StylingChoice = () => StylingChoice.Auto, saved?: Snapshot, settle: Settle = async () => undefined, activeVariant: ActiveVariant = () => null) {
+export type Checkpoints = Pick<Sessions, 'record' | 'discardPlan'>;
+
+const AGENT_PROP = 'agent';
+
+const labelOf = (change: Change) => (change.prop === AGENT_PROP && change.scope ? change.scope : [change.prop, change.value, change.at && `at ${change.at}`].filter(Boolean).join(' '));
+
+export type AgentDelta = { path: string; before: Buffer | null; after: Buffer | null };
+
+const textOf = (bytes: Buffer | null): { text: string; encoding?: 'base64' } => {
+  if (bytes === null) {
+    return { text: '' };
+  }
+
+  const text = bytes.toString('utf8');
+
+  return Buffer.from(text, 'utf8').equals(bytes) ? { text } : { text: bytes.toString('base64'), encoding: 'base64' };
+};
+
+export function fileEdits(root: string, choice: () => StylingChoice = () => StylingChoice.Auto, saved?: Snapshot, settle: Settle = async () => undefined, activeVariant: ActiveVariant = () => null, checkpoints?: Checkpoints) {
   const readNow = (): ReadFile => {
     const id = activeVariant();
     const real = reader(root);
@@ -185,7 +211,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     return next;
   };
 
-  async function writtenAll(changes: FileChange[], token: string, note?: string, mode = Commit.Write): Promise<Written> {
+  async function writtenAll(changes: FileChange[], token: string, note?: string, mode = Commit.Write, kind = Kind.Edit, deleted: string[] = []): Promise<Written> {
     const step: Step = [];
     const moving = changes.filter((c) => c.before !== c.after);
     if (mode === Commit.Preview) {
@@ -205,15 +231,24 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     if (mode === Commit.Write) {
       await Promise.all(step.filter((s) => !s.variant).map((s) => mkdir(dirname(s.full), { recursive: true })));
       await Promise.all(step.map((s) => staged(s.full, s.before, s.after, s.encoding, s.variant)));
-      await Promise.all(step.map((s) => (s.variant ? put(s.full, s.after, s.encoding, s.variant) : writeFile(s.full, s.after, s.encoding))));
+      const removes = kind === Kind.Discard;
+      await Promise.all(step.map((s) => (s.variant || removes || deleted.includes(relative(root, s.full)) ? put(s.full, s.after, s.encoding, s.variant) : writeFile(s.full, s.after, s.encoding))));
     }
     steps.push(step);
     undone.length = 0;
     const change = { ...meta, id: ++nextId, files: moving.map((c) => c.path), time: Date.now() };
     log.unshift(change);
     paths.set(step, change);
+    await checkpointed(kind, step, change);
     return { ok: true, path: changes[0]?.path ?? '', written: token, note, touched: moving };
   }
+
+  const checkpointed = async (kind: Kind, step: Step, change: Change, from: 'before' | 'after' = 'before', to: 'before' | 'after' = 'after') => {
+    const files = step.filter((s) => !s.variant).map((s) => ({ path: relative(root, s.full), before: bytesOf(s[from], s.encoding), after: bytesOf(s[to], s.encoding) }));
+    if (checkpoints && files.length) {
+      await checkpoints.record({ kind, label: labelOf(change), files, agent: change.prop === AGENT_PROP ? change.value : undefined });
+    }
+  };
 
   const callers = async () => (await scanProject(root, Infinity)).sources.map((full) => relative(root, full));
 
@@ -337,6 +372,35 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     const wiring = await fontWiring(afterChanges(readNow(), planned.changes), edit.loads ?? '', edit.loads !== undefined);
     const out = await writtenAll(mergedChanges(planned.changes, wiring.changes), '');
     return out.ok && wiring.unloaded ? { ...out, note: FONT_NOT_LOADED } : out;
+  }
+
+  async function driftLinked(occurrences: Occurrence[]): Promise<Written> {
+    const planned = await planLink(readNow(), occurrences);
+    if (!planned.ok) {
+      return planned;
+    }
+    meta = { at: '', prop: 'style', value: `link ${occurrences.length}`, scope: DESIGN_SCOPE };
+
+    return writtenAll(planned.changes, '');
+  }
+
+  const EXCEPTION_VALUES: Record<ExceptionOp, (list: Exception[]) => string> = {
+    [ExceptionOp.Add]: (list) => (list.length === 1 ? list[0].literal : `${list.length} exceptions`),
+    [ExceptionOp.Restore]: (list) => `restore ${list.length === 1 ? list[0].literal : `${list.length} exceptions`}`
+  };
+
+  async function exceptionsEdited(op: ExceptionOp, list: Exception[]): Promise<Written> {
+    const before = await configText(root);
+    meta = { at: '', prop: 'exception', value: EXCEPTION_VALUES[op](list), scope: DESIGN_SCOPE };
+
+    return writtenAll([{ path: DESIGN_CONFIG, before, after: withExceptions(before, op, list) }], '');
+  }
+
+  async function ignoredEdited(op: IgnoreOp, list: Ignored[]): Promise<Written> {
+    const before = await ignoredText(root);
+    meta = { at: '', prop: 'ignore', value: `${op === IgnoreOp.Restore ? 'restore ' : ''}${list.length === 1 ? list[0].text : `${list.length} problems`}`, scope: DESIGN_SCOPE };
+
+    return writtenAll([{ path: IGNORED_CONFIG, before, after: withIgnored(before, op, list) }], '');
   }
 
   async function tokensImported(rows: ImportRow[]): Promise<{ written: Written; skipped: ImportSkipped[] }> {
@@ -569,7 +633,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     }
   }
 
-  async function replay(from: Step[], to: Step[], expect: 'before' | 'after', write: 'before' | 'after', empty: string): Promise<Written> {
+  async function replay(from: Step[], to: Step[], expect: 'before' | 'after', write: 'before' | 'after', empty: string, kind: Kind): Promise<Written> {
     const step = from.at(-1);
     if (!step) {
       return { ok: false, reason: empty };
@@ -582,11 +646,12 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     await Promise.all(step.map((s) => staged(s.full, s[expect], s[write], s.encoding, s.variant)));
     await Promise.all(step.map((s) => put(s.full, s[write], s.encoding, s.variant)));
     to.push(step);
+    await checkpointed(kind, step, paths.get(step)!, expect, write);
     return { ok: true, path: step[0]?.full ?? '', written: '' };
   }
 
   async function undoStep(): Promise<Written> {
-    const out = await replay(steps, undone, 'after', 'before', NOTHING_TO_UNDO);
+    const out = await replay(steps, undone, 'after', 'before', NOTHING_TO_UNDO, Kind.Undo);
     const step = undone.at(-1);
     if (out.ok && step) {
       log.splice(log.indexOf(paths.get(step)!), 1);
@@ -595,7 +660,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
   }
 
   async function redoOne(): Promise<Written> {
-    const out = await replay(undone, steps, 'before', 'after', NOTHING_TO_REDO);
+    const out = await replay(undone, steps, 'before', 'after', NOTHING_TO_REDO, Kind.Redo);
     const step = steps.at(-1);
     if (out.ok && step) {
       log.unshift(paths.get(step)!);
@@ -728,9 +793,35 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     return writtenAll([{ path, before, after: content }], '');
   }
 
+  async function agentApplied(deltas: AgentDelta[], agent: string, summary: string): Promise<Written> {
+    meta = { at: deltas[0]?.path ?? '', prop: AGENT_PROP, value: agent, scope: summary };
+    const changes = deltas.map(({ path, before, after }) => {
+      const was = textOf(before);
+      const now = textOf(after);
+
+      return { path, before: was.text, after: now.text, encoding: was.encoding ?? now.encoding };
+    });
+
+    return writtenAll(changes, '', undefined, Commit.Write, Kind.Edit, deltas.filter((d) => d.after === null).map((d) => d.path));
+  }
+
   async function agentRecorded(path: string, before: string, after: string, agent: string): Promise<Written> {
     meta = { at: path, prop: 'agent', value: agent, scope: '' };
     return writtenAll([{ path, before, after }], '', undefined, Commit.Record);
+  }
+
+  async function sessionDiscarded(): Promise<Written> {
+    meta = { at: '', prop: 'discard', value: 'session', scope: '' };
+    const plan = await checkpoints!.discardPlan();
+    const changes = plan.restore.map((r) => {
+      const before = textOf(r.before);
+      const after = textOf(r.after);
+
+      return { path: r.path, before: before.text, after: after.text, encoding: before.encoding ?? after.encoding };
+    });
+    const note = plan.left.length ? `Not restored, changed since Feega: ${plan.left.map((l) => l.path).join(', ')}` : undefined;
+
+    return writtenAll(changes, '', note, Commit.Write, Kind.Discard);
   }
 
   const skippedNote = (total: number, skipped: Skipped[]): string | undefined => {
@@ -783,6 +874,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     figma: (at: string, html: string, place: OpPlace) => inTurn(() => figmaPasted(at, html, place)),
     agentWrite: (path: string, content: string, agent: string) => inTurn(() => agentWritten(path, content, agent)),
     agentRecord: (path: string, before: string, after: string, agent: string) => inTurn(() => agentRecorded(path, before, after, agent)),
+    agentApply: (deltas: AgentDelta[], agent: string, summary: string) => inTurn(() => agentApplied(deltas, agent, summary)),
     saveVariable: (ask: EditAsk, name: string) => inTurn(() => variableSaved(ask, name)),
     structure: (ask: StructureAsk) => inTurn(() => restructured(ask)),
     detach: (ask: DetachAsk) => inTurn(() => detached(ask.at, ask.usage, ask.which)),
@@ -797,6 +889,13 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     motion: (edit: MotionEdit) => inTurn(() => motionWritten(edit)),
     motionAdd: (at: string) => inTurn(() => motionAdded(at)),
     designApply: (edit: DesignEdit) => inTurn(() => designApplied(edit)),
+    colourDrift: (exceptions: Exception[]) => inTurn(async () => scanUnlinked(await projectSources(), exceptions)),
+    driftLink: (occurrences: Occurrence[]) => inTurn(() => driftLinked(occurrences)),
+    driftExceptions: (op: ExceptionOp, list: Exception[]) => inTurn(() => exceptionsEdited(op, list)),
+    problemsIgnored: (op: IgnoreOp, list: Ignored[]) => inTurn(() => ignoredEdited(op, list)),
+    textDrift: (exceptions: Exception[]) => inTurn(async () => scanUnlinkedText(await projectSources(), exceptions)),
+    buttonScan: (exceptions: Exception[]) => inTurn(async () => scanButtons(await projectSources(), exceptions)),
+    typeScan: () => inTurn(async () => scanTypography(await projectSources())),
     tokensImport: (rows: ImportRow[]) => inTurn(() => tokensImported(rows)),
     preview: (ask: EditAsk) => inTurn(() => edited(ask, [], Commit.Preview)),
     targets: (ask: ImpactAsk) => inTurn(() => targetsOf(ask)),
@@ -817,6 +916,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     propsPlan: (ask: ApplyAsk) => inTurn(() => propsPlanned(ask)),
     applyProps: (ask: ApplyAsk) => inTurn(() => propsWritten(ask)),
     go: (at: string, ask: GoAsk) => inTurn(() => goWritten(at, ask)),
+    discardSession: () => inTurn(sessionDiscarded),
     undo: () => inTurn(undoStep),
     redo: () => inTurn(redoStep),
     undoThrough: (id: number) => inTurn(() => undoThroughStep(id)),
@@ -831,6 +931,10 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     beforeOf: (id: number): { full: string; before: string }[] => {
       const step = [...paths].find(([, c]) => c.id === id)?.[0];
       return step ? step.map(({ full, before }) => ({ full, before })) : [];
+    },
+    changesOf: (id: number): FileChange[] => {
+      const entry = [...paths].find(([, c]) => c.id === id);
+      return entry ? entry[0].map((s, i) => ({ path: entry[1].files[i] ?? s.full, before: s.before, after: s.after, encoding: s.encoding })) : [];
     },
     snapshot: (): Snapshot => ({ steps: steps.map((step) => ({ step, change: paths.get(step)! })), undone: undone.map((step) => ({ step, change: paths.get(step)! })) })
   };

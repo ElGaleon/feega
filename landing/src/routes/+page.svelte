@@ -3,16 +3,21 @@
   import Compare from '$lib/site/home/Compare.svelte';
   import Codebase from '$lib/site/home/Codebase.svelte';
   import EditorGuide from '$lib/site/home/EditorGuide.svelte';
-  import TemplatesTeaser from '$lib/site/home/TemplatesTeaser.svelte';
   import Pricing from '$lib/site/pricing/Pricing.svelte';
   import { PLAN } from '$lib/site/pricing/plan';
   import FreeSection from '$lib/site/home/FreeSection.svelte';
   import Closing from '$lib/site/home/Closing.svelte';
-  import { HOME_JSON_LD } from '$lib/site/structured-data';
+  import { homeJsonLd } from '$lib/site/structured-data';
 
   import { HOME_META } from '$lib/site/seo';
+  import type { Currency } from '../../../packages/pricing/src/currency';
 
   let { data } = $props();
+
+  let chosen = $state<Currency | null>(null);
+
+  const currency = $derived(chosen ?? data.currency);
+
 </script>
 
 <svelte:head>
@@ -22,7 +27,7 @@
   <meta property="og:description" content={HOME_META.description} />
   <meta name="twitter:title" content={HOME_META.title} />
   <meta name="twitter:description" content={HOME_META.description} />
-  {@html HOME_JSON_LD}
+  {@html homeJsonLd(currency)}
 </svelte:head>
 
 <div class="site-home">
@@ -34,11 +39,10 @@
 
 <EditorGuide />
 
-<TemplatesTeaser count={data.freeTemplates} />
 
 <div class="cool">
-  <FreeSection />
-  <Pricing plan={PLAN} />
+  <FreeSection {currency} />
+  <Pricing plan={PLAN} {currency} onchoose={(next) => (chosen = next)} />
 </div>
 
 

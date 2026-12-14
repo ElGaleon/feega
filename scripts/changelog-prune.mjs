@@ -2,7 +2,7 @@ import { readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const MAX_ENTRIES = 40;
+export const MAX_ENTRIES = 42;
 export const MAX_LINE_LENGTH = 90;
 
 const CHANGELOG_DIR = fileURLToPath(new URL('../src/lib/content/changelog', import.meta.url));

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -13,17 +13,18 @@ import type { CloudDeps } from './tools';
 const project = mkdtempSync(join(tmpdir(), 'loop-tools-'));
 const shop: EditorEntry = { projectRoot: project, port: 4001, token: 'tk-shop', pid: 1, lastActiveAt: 5 };
 
-function rig(answer: unknown, cwd = project) {
+function rig(answer: unknown, cwd = project, editor: EditorEntry = shop) {
   const asked: string[] = [];
-  const registry: EditorRegistry = { list: () => [shop], save: () => undefined, drop: () => undefined };
-  const send = (async (url: string) => (asked.push(url), { ok: true, json: async () => answer })) as unknown as typeof fetch;
+  const bodies: unknown[] = [];
+  const registry: EditorRegistry = { list: () => [editor], save: () => undefined, drop: () => undefined };
+  const send = (async (url: string, init?: { body?: string }) => (asked.push(url), bodies.push(init?.body && JSON.parse(init.body)), { ok: true, json: async () => answer })) as unknown as typeof fetch;
   const deps = { registry, send, cwd, git: async () => '', cloud: 'http://localhost:4700' };
   const tools = localTools(deps);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 't', version: '0' });
   const ready = Promise.all([mcpServer({ cwd } as CloudDeps, '0.0.0', tools).connect(serverSide), client.connect(clientSide)]).then(() => client);
 
-  return { tools, asked, ready };
+  return { tools, asked, bodies, ready };
 }
 
 describe('feega_look', () => {
@@ -102,5 +103,106 @@ describe('feega_design_brief', () => {
     expect(brief.colours.map((c) => c.token)).toContain('--brand');
     expect(brief.rules).toContain('pill shaped');
     expect(brief.styling).toBe('css');
+  });
+});
+
+describe('feega_unlinked_colors and feega_link_colors', () => {
+  function drifted() {
+    const root = mkdtempSync(join(tmpdir(), 'drift-tool-'));
+    mkdirSync(join(root, 'src'));
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, 'src/app.css'), ':root { --white: #fff; }\n.a { color: #ffffff; }\n');
+
+    return root;
+  }
+
+  it('lists the unlinked colours of the folder without asking an editor', async () => {
+    const { tools, asked } = rig({}, drifted());
+
+    const report = (await tools.feega_unlinked_colors.run({})) as { total: number; styles: { token: string; occurrences: { file: string; line: number }[] }[] };
+
+    expect(asked).toEqual([]);
+    expect(report.total).toBe(1);
+    expect(report.styles[0]).toMatchObject({ token: '--white', occurrences: [{ file: 'src/app.css', line: 2 }] });
+  });
+
+  it('links them through the same tool server an agent calls', async () => {
+    const root = drifted();
+    const { ready } = rig({}, root);
+
+    const result = (await (await ready).callTool({ name: 'feega_link_colors', arguments: { token: '--white' } })) as { content: { text: string }[] };
+
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ ok: true, changed: 1 });
+    expect(readFileSync(join(root, 'src/app.css'), 'utf8')).toContain('.a { color: var(--white); }');
+  });
+
+  it('throws when nothing matches', async () => {
+    const { tools } = rig({}, drifted());
+
+    await expect(tools.feega_link_colors.run({ token: '--none' })).rejects.toThrow('no unlinked colour matches');
+  });
+
+  it('says it wrote the files directly when no editor is running', async () => {
+    const root = drifted();
+    const { tools, asked } = rig({}, root);
+
+    const out = (await tools.feega_link_colors.run({ token: '--white' })) as { ok: boolean; changed: number; note: string };
+
+    expect(asked).toEqual([]);
+    expect(out).toMatchObject({ ok: true, changed: 1 });
+    expect(out.note).toContain('No Feega editor is running');
+    expect(out.note).toContain('undo');
+  });
+
+  it('says it wrote the files directly for text styles too', async () => {
+    const root = drifted();
+    writeFileSync(join(root, 'src/app.css'), '@theme {\n  --text-lg: 1.125rem;\n}\n');
+    writeFileSync(join(root, 'src/Title.svelte'), '<h2 style="font-size: 18px; font-weight: 600">a</h2>\n');
+    const { tools, asked } = rig({}, root);
+
+    const out = (await tools.feega_link_text.run({ token: 'text-lg' })) as { note: string };
+
+    expect(asked).toEqual([]);
+    expect(out.note).toContain('No Feega editor is running');
+  });
+
+  describe('with an editor running in the project', () => {
+    it('hands the link to the editor, so it lands in its undo and Changes, and writes no file', async () => {
+      const root = drifted();
+      const entry: EditorEntry = { ...shop, projectRoot: root };
+      const { tools, asked, bodies } = rig({ ok: true, changed: 1 }, root, entry);
+
+      const out = await tools.feega_link_colors.run({ token: '--white', file: 'src/app.css', line: 2 });
+
+      expect(asked).toEqual(['http://127.0.0.1:4001/design/link']);
+      expect(bodies).toEqual([{ kind: 'colour', token: '--white', file: 'src/app.css', line: 2, action: 'link' }]);
+      expect(out).toEqual({ ok: true, changed: 1, via: 'editor' });
+      expect(readFileSync(join(root, 'src/app.css'), 'utf8')).toContain('color: #ffffff');
+    });
+
+    it('hands an exception to the editor', async () => {
+      const root = drifted();
+      const { tools, bodies } = rig({ ok: true, changed: 1 }, root, { ...shop, projectRoot: root });
+
+      await tools.feega_link_colors.run({ action: 'except' });
+
+      expect(bodies).toEqual([{ kind: 'colour', action: 'except' }]);
+    });
+
+    it('hands text styles to the editor as the text kind', async () => {
+      const root = drifted();
+      const { tools, bodies } = rig({ ok: true, changed: 3 }, root, { ...shop, projectRoot: root });
+
+      await tools.feega_link_text.run({ token: 'text-lg' });
+
+      expect(bodies).toEqual([{ kind: 'text', token: 'text-lg', action: 'link' }]);
+    });
+
+    it('throws what the editor refused', async () => {
+      const root = drifted();
+      const { tools } = rig({ error: 'no unlinked colour matches' }, root, { ...shop, projectRoot: root });
+
+      await expect(tools.feega_link_colors.run({ token: '--none' })).rejects.toThrow('no unlinked colour matches');
+    });
   });
 });

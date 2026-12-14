@@ -10,6 +10,8 @@ const ensureOrgCustomer = vi.fn();
 const createSubscriptionCheckout = vi.fn();
 const subscriptionPriceId = vi.fn();
 const cloudPriceId = vi.fn();
+const customerCurrency = vi.fn();
+const sellableCurrencies = vi.fn();
 const billingGrantsReady = vi.fn();
 
 vi.mock('$lib/server/cli-auth', () => ({
@@ -28,8 +30,10 @@ vi.mock('$lib/server/stripe', () => ({
 	ensureOrgCustomer: (...args: unknown[]) => ensureOrgCustomer(...args),
 	createSubscriptionCheckout: (...args: unknown[]) => createSubscriptionCheckout(...args),
 	subscriptionPriceId: (...args: unknown[]) => subscriptionPriceId(...args),
-	cloudPriceId: (...args: unknown[]) => cloudPriceId(...args)
+	cloudPriceId: (...args: unknown[]) => cloudPriceId(...args),
+	customerCurrency: (...args: unknown[]) => customerCurrency(...args)
 }));
+vi.mock('$lib/server/cloud-price-env', () => ({ sellableCurrencies: () => sellableCurrencies() }));
 vi.mock('$lib/server/billing-readiness', () => ({
 	billingGrantsReady: (...args: unknown[]) => billingGrantsReady(...args)
 }));
@@ -41,6 +45,7 @@ import { openOrg, checkApiKeyWriteAccess } from '$lib/server/cli-auth';
 
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_live_plan';
 const PLANS = [{ credits: 500, label: '€9 / editor / month' }];
+const USD_AND_EUR = ['EUR', 'USD'];
 
 const ORG_BILLING = {
 	orgId: 'org-1',
@@ -56,10 +61,10 @@ const ORG_BILLING_NO_SUBSCRIPTION = {
 	subscriptionId: null
 };
 
-function call(body: unknown = {}) {
+function call(body: unknown = {}, headers: Record<string, string> = {}) {
 	const url = new URL(`https://feega.test/api/v1/org/billing/checkout`);
 	return (POST as (event: unknown) => Promise<Response>)({
-		request: new Request(url, { method: 'POST', body: JSON.stringify(body) }),
+		request: new Request(url, { method: 'POST', body: JSON.stringify(body), headers }),
 		url
 	}).then(async (res) => ({ res, body: await res.json().catch(() => null) }));
 }
@@ -76,7 +81,9 @@ beforeEach(() => {
 	ensureOrgCustomer.mockResolvedValue('cus_org');
 	createSubscriptionCheckout.mockResolvedValue(CHECKOUT_URL);
 	subscriptionPriceId.mockResolvedValue('price_sub_9');
-	cloudPriceId.mockImplementation((interval: string) => (interval === 'annual' ? 'price_cloud_y' : 'price_cloud_m'));
+	customerCurrency.mockResolvedValue(null);
+	sellableCurrencies.mockReturnValue(['EUR']);
+	cloudPriceId.mockImplementation((interval: string, currency: string = 'EUR') => currency === 'USD' ? `price_usd_${interval}` : (interval === 'annual' ? 'price_cloud_y' : 'price_cloud_m'));
 	billingGrantsReady.mockResolvedValue(true);
 });
 
@@ -113,12 +120,69 @@ describe('POST /api/v1/org/billing/checkout with an interval', () => {
 	});
 });
 
+describe('POST /api/v1/org/billing/checkout in a currency', () => {
+	beforeEach(() => sellableCurrencies.mockReturnValue(USD_AND_EUR));
+
+	it('charges the dollar price the buyer sees', async () => {
+		const { res, body } = await call({ interval: 'monthly', currency: 'USD' });
+
+		expect(res.status).toBe(200);
+		expect(cloudPriceId).toHaveBeenCalledWith('monthly', 'USD');
+		expect(createSubscriptionCheckout).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_usd_monthly' }));
+		expect(body.currency).toBe('USD');
+	});
+
+	it('charges the euro price when euros are asked', async () => {
+		const { body } = await call({ interval: 'annual', currency: 'EUR' });
+
+		expect(createSubscriptionCheckout).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_cloud_y' }));
+		expect(body.currency).toBe('EUR');
+	});
+
+	it('keeps euros while the dollar price is not configured', async () => {
+		sellableCurrencies.mockReturnValue(['EUR']);
+
+		const { body } = await call({ interval: 'monthly', currency: 'USD' });
+
+		expect(createSubscriptionCheckout).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_cloud_m' }));
+		expect(body.currency).toBe('EUR');
+	});
+
+	it('keeps the currency the Stripe customer already pays in', async () => {
+		customerCurrency.mockResolvedValue('EUR');
+
+		const { body } = await call({ interval: 'monthly', currency: 'USD' });
+
+		expect(createSubscriptionCheckout).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_cloud_m' }));
+		expect(body.currency).toBe('EUR');
+	});
+
+	it('uses the visitor country when no currency is asked', async () => {
+		const { body } = await call({ interval: 'monthly' }, { 'x-vercel-ip-country': 'US' });
+
+		expect(body.currency).toBe('USD');
+	});
+
+	it('uses euros for the original plan, which has no dollar price', async () => {
+		const { body } = await call({}, { 'x-vercel-ip-country': 'US' });
+
+		expect(subscriptionPriceId).toHaveBeenCalled();
+		expect(body.currency).toBe('EUR');
+	});
+
+	it('refuses a currency we do not sell in', async () => {
+		const { res } = await call({ interval: 'monthly', currency: 'GBP' });
+
+		expect(res.status).toBe(400);
+	});
+});
+
 describe('POST /api/v1/org/billing/checkout', () => {
 	it('starts a real first subscription on the one plan and names it', async () => {
 		const { res, body } = await call();
 
 		expect(res.status).toBe(200);
-		expect(body).toEqual({ ok: true, url: CHECKOUT_URL, plans: PLANS });
+		expect(body).toEqual({ ok: true, url: CHECKOUT_URL, plans: PLANS, currency: 'EUR' });
 		expect(ensureOrgCustomer).toHaveBeenCalledWith(
 			{ id: 'org-1', name: 'Acme', stripe_customer_id: 'cus_org' },
 			'ana@example.com'

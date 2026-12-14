@@ -17,14 +17,14 @@
   import { ElementState } from '@feega/live-edit/element-state';
   import type { Styles } from './controls';
   import X from '@lucide/svelte/icons/x';
-  import { onMount, untrack } from 'svelte';
-  import { MOVES, Shortcut, isMac, isRedo, letterOf, needsBareFocus, shortcutOf, typingIn } from './selection-keys';
+  import { onMount, tick, untrack } from 'svelte';
+  import { MOVES, Shortcut, isBadgesKey, isMac, isRedo, letterOf, needsBareFocus, shortcutOf, typingIn } from './selection-keys';
   import { emailMoment } from './email-moment';
   import { typingGuard } from './typing-guard';
   import { Click, NONE, Surface, clickOf, contains, extend, keyOf, only, primary, refOf, siblingsOf, toggle, visibleRows, type Selection } from './selection';
   import type { SupportItem } from '../support';
-  import { AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, type ChangeRow, type DesignItem, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
-  import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, toHost } from './host';
+  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
+  import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, onWrite, toHost } from './host';
   import SessionEnded from './SessionEnded.svelte';
   import { imageSaved } from './image-file.svelte';
   import { iconDrawn, iconsFound } from './icon-search.svelte';
@@ -76,7 +76,8 @@
   import ContentSide from './ContentSide.svelte';
   import PageForm from './PageForm.svelte';
   import SeoPanel from '../../../packages/cms-ui/src/SeoPanel.svelte';
-  import { Fix, findingsOf, h1Of } from '../audit';
+  import { renderedInto, renderedOf, type Rendered } from '../../../packages/cms-ui/src/seo-view';
+  import { Check, Fix, findingsOf, h1Of } from '../audit';
   import type { Changes as SeoChanges, Seo } from '@feega/site-text/seo/index';
   import { Part, SavedNote, looksOf, roleOfVisitor, Role } from './content-chrome';
   import { dataEntry, humanChange, inOrder, type Entry } from './content-changes';
@@ -106,8 +107,13 @@
   import { columnsFit } from './chat-columns';
   import { viewContext } from './view-context';
   import { viewFacts } from './view-facts.svelte';
-  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
+  import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, TopBar, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
+  import { BottomItem, bottomItemsOf } from './bottom-bar';
+  import EditDestinationMenu from './EditDestinationMenu.svelte';
+  import type { SessionView } from '../host/git-session/view';
+  import type { EditConfirm, EditView } from '../host/edit-destination/destination';
+  import { probeOutline } from './outline-probe';
   import { nextKindAfter, type BlockKind } from '../host/content/blocks';
   import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
   import type { ContentState } from '../host/content/content-state';
@@ -122,7 +128,9 @@
   import NoticesStack from './Notices.svelte';
   import type { Notices } from '../host/whats-new';
   import BranchMenu from './BranchMenu.svelte';
+  import { BranchLabel } from './branch-view';
   import ChecksMenu from './ChecksMenu.svelte';
+  import BadgesToggle from './BadgesToggle.svelte';
   import FeegaMenu from './FeegaMenu.svelte';
   import { CLOUD_STARTING, envPageUrlOf, sandboxCloudOf } from './cloud-menu';
   import { previewLockedOf } from './client-preview-view';
@@ -193,13 +201,16 @@
   import MotionPanel from './MotionPanel.svelte';
   import LogsPanel from './LogsPanel.svelte';
   import { logs, logsHeard, openLogs, wireLogs } from './logs-state.svelte';
-  import { BOTTOM_PANELS, BottomPanel, shownPanel } from './bottom-panel';
+  import { BOTTOM_PANELS, BottomPanel, ITEM_OF_PANEL, shownPanel } from './bottom-panel';
   import AnimationsSection from './AnimationsSection.svelte';
   import MotionSection from './MotionSection.svelte';
   import VariantsSection from './VariantsSection.svelte';
   import { motionHeard, variantsHeard } from './variants-motion-state.svelte';
   import { motion, motionLiveHeard, openMotion, wireMotion } from './motion-state.svelte';
   import DesignPanel from './DesignPanel.svelte';
+  import { unlinkedTotal } from './design-drift';
+  import type { TypeRow } from '@feega/live-edit/type-styles';
+  import type { ButtonReport } from '@feega/live-edit/detached-buttons';
   import { lastSessionOf, type LastSession } from './last-session';
   import PagesList from './PagesList.svelte';
   import PagesCanvas from './PagesCanvas.svelte';
@@ -210,6 +221,7 @@
   import { RecordPhase, flowsState } from './flows-state.svelte';
   import { marksOf } from './flow-status';
   import { FocusKind, type FlowsFocus } from './flows-focus';
+  import { matchRoute } from '../route-match';
   import type { SnapTarget } from './snapshot-target';
   import { uniqueSlug } from '../host/flow-record';
   import RecordingBar from './RecordingBar.svelte';
@@ -239,6 +251,8 @@
   import { layerState, passThrough, type LayerFlag, type SavedLayers } from './layer-state';
   import { ClassFamily } from '@feega/live-edit/live-fields';
   import Breadcrumb from './Breadcrumb.svelte';
+  import AskAgentPill from './AskAgentPill.svelte';
+  import { pillPlace } from './pill-place';
   import { SettingKey, type ReportFacts, type Settings } from '../settings';
   import { Group, ROWS, type Hint, type Row } from './controls';
   import { hintBoxes } from './hint-boxes';
@@ -248,20 +262,35 @@
   import StructureMenu from './StructureMenu.svelte';
   import ImpactLabel from './ImpactLabel.svelte';
   import PreviewBar from './PreviewBar.svelte';
-  import { applyMessage, heldOf, muteMessage, type Held } from './preview-gate';
+  import { applyMessage, elementMessage, heldOf, muteMessage, type Held } from './preview-gate';
   import { detachState } from './detach';
   import LibraryDialog from './LibraryDialog.svelte';
   import ComponentParams from './ComponentParams.svelte';
   import PageAddress from './PageAddress.svelte';
   import { pageBarOf } from './params-bar';
   import { LIBRARY_DRAG_TYPE } from './library';
-  import { agentContexts, commentContext, commentPrompt, type AgentView } from './agent-context';
+  import { agentContexts, askAgentContext, commentContext, commentPrompt, type AgentView } from './agent-context';
   import CommentsList from './CommentsList.svelte';
   import AiPanel from './AiPanel.svelte';
   import FlowsSidebar from './FlowsSidebar.svelte';
   import { aiDraft } from './ai-state.svelte';
   import { siteChecks } from './site-checks.svelte';
-  import { openOfIssue } from './site-fix';
+  import { fixPrompt, openOfIssue } from './site-fix';
+  import PageHub from './PageHub.svelte';
+  import ElementIssues from './ElementIssues.svelte';
+  import ElementTabs from './ElementTabs.svelte';
+  import { barSelection } from './right-bar';
+  import { ElementTab } from './tabs';
+  import ProblemBadges from './ProblemBadges.svelte';
+  import { HubSection, fieldsOnPage, hubRows } from './page-hub';
+  import { BadgeVisibility, Origin as ProblemOrigin, SOURCES, onPage, buttonProblems, checkProblems, driftIgnoredProblems, driftProblems, ignoredEntry, splitIgnored, selectorsOf, copyProblems, designProblems, flagsOf, personaProblems, problemPins, problemsAt, worstFirst, type Problem, type ProblemPin, type Resolved } from './problem-pins';
+  import { designFixPrompt } from './design-fix';
+  import { ProblemAction } from './problem-actions';
+  import { MANY, everyMatch, narrowTo, resolveKey, type Candidate } from './selector-match';
+  import { copyFindings, copyFixPrompt } from './copy-checks';
+  import { AuditScope, AuditState, type DesignFinding } from '../host/design-audit/design-audit';
+  import { problemTracking } from './problem-tracking.svelte';
+  import { Severity as SiteSeverity } from './site-issues';
   import type { Issue, PageProblems } from './site-issues';
   import { ACCOUNT_URL, AGENT_FLASH_MS, AGENT_FLASH_SLOT, LOCAL_AGENT_URL, agentOf, lastStepFlash } from './cloud-agent';
   import { cloudAgent, cloudAgentHeard } from './cloud-agent-state.svelte';
@@ -269,11 +298,15 @@
   import { BRIDGE_GRACE_MS, PREVIEW_STALL_MS, emptyText, loadedPage, Preview, previewOf, serverAfterLoad, stallCause } from './preview-load';
   import { MATCHED_NOTICE, clickMiss, noticeOf } from '../source-missing';
   import { answerAsk, fileAsker } from './agent-ask';
-  import { ai, aiHeard, aiSaid } from './ai-state.svelte';
+  import { ai, aiHeard, aiRun, aiSaid } from './ai-state.svelte';
   import { dictationHeard } from './dictation.svelte';
   import { rosterHeard } from './roster.svelte';
   import { branchHeard } from './branch-state.svelte';
   import { gitHeard } from './git-state.svelte';
+  import { visualHeard } from './visual-state.svelte';
+  import { visualShots } from './visual-shots';
+  import { downscaledPair } from './shot-scale';
+  import { suggestionPrompt } from '../host/visual/verdict';
   import { withImpact } from './ai-context';
   import type { CloudComment, CloudRevisions, CommentDraft } from '../host/cloud-api';
   import { CommentsTab, pinIdOf, pinSlot, pinsOf, seenAfter, sourceOfComment, threadsOf, unreadOf, type PageTarget } from './comments';
@@ -309,6 +342,7 @@
   import { contextMenuItems, parseItemId, pluginDrop, popoverOf } from './plugin-menus';
   import PluginPopover from './PluginPopover.svelte';
 
+  const ASK_SHOT_NAME = 'element.png';
   const HTML_TYPE = 'text/html';
   const FIGMA_MARK = '(figma)';
   const SETTLE_MS = 1200;
@@ -387,6 +421,7 @@
   const selectedKeys = $derived(new Set(selection.refs.map((r) => sourceText(r.source))));
   const selectionId = $derived(selection.refs.map(keyOf).join(' '));
   const several = $derived(selection.refs.length > 1);
+  const barShown = $derived(barSelection(mode, { picked, several }));
 
   function setSingle(pick: Pick | null) {
     picked = pick;
@@ -481,6 +516,12 @@
 
   let tab = $state<string>(DEFAULT_TAB);
   let design = $state<DesignItem[] | null>(null);
+  let drift = $state<DriftView | null>(null);
+  let ignoredEntries = $state<Ignored[]>([]);
+  let stageEl = $state<HTMLElement | null>(null);
+  let typography = $state<TypeRow[]>([]);
+  let textDrift = $state<TextDriftView | null>(null);
+  let buttons = $state<ButtonReport | null>(null);
   let figma = $state<FigmaView | null>(null);
   let figmaOpen = $state(false);
 
@@ -528,6 +569,21 @@
   let peerRects = $state<Record<string, Pick['rect'] | null>>({});
   const reviewTrack = reviewTracking((slot, source) => bridge.track(slot, source));
   const reviewPins = $derived(pinsOnRoute(personasShared.notes, shownRoute));
+  const hubPage = $derived(pages.find((one) => one.route === shownRoute) ?? pages.find((one) => one.dynamic && matchRoute(one.route, shownRoute)));
+  const hubProblems = $derived(siteChecks.problems(pages).find((one) => one.route === (hubPage?.route ?? shownRoute)));
+  const hubIssues = $derived(hubProblems?.issues ?? []);
+  let sourcesShown = $state<ProblemOrigin[]>([...SOURCES]);
+  let badgeVisibility = $state(BadgeVisibility.Shown);
+  let elementTab = $state<ElementTab>(ElementTab.Style);
+  let wantIssues = false;
+  let designSource = $state<DesignFinding[]>([]);
+  let designBrowser = $state<{ route: string; findings: DesignFinding[] } | null>(null);
+  let designResolved = $state<Resolved>({});
+  let designState = $state(AuditState.Ready);
+  let designRunning = $state(false);
+  let checksOpen = $state(false);
+  const DRIFT_CHECKS = new Set([Check.StyleDrift, Check.TextDrift, Check.DetachedButtons]);
+  const DESIGN_SCAN_DEBOUNCE_MS = 1500;
   const personaFolk = $derived(folkOf(personasShared.personas));
   const fileOfRoute = (at: string) => pages.find((row) => row.route === at)?.file ?? null;
   personasShared.connect({
@@ -585,30 +641,24 @@
   let notices = $state<{ notices: Notices; updateHow: string | null } | null>(null);
   let contentState = $state<ContentState | null>(null);
   let editorMode = $state<EditorMode>(DEFAULT_EDITOR_MODE);
+  let sessionView = $state<SessionView | null>(null);
+  let editView = $state<EditView | null>(null);
+  let editAsk = $state<{ id: number; confirm: EditConfirm } | null>(null);
   let dataViews = $state<DataSummary[]>([]);
   let dataResults = $state<Record<string, DataResult>>({});
   let dataOpen = $state<string | null>(null);
   let dataBusy = $state(false);
   let dataOutcomes = $state<DataOutcomes>({});
   const outline = $derived(outlineOf(layers));
-  const OUTLINE_PROBE_CAP = 80;
   let probed = $state<Record<string, Probe>>({});
 
   $effect(() => {
-    const items = outline.slice(0, OUTLINE_PROBE_CAP);
-    if (editorMode !== EditorMode.Cms || !bridged || role === Role.Client) {
+    const items = outline;
+    if (!bridged || role === Role.Client) {
       return;
     }
     let live = true;
-    void (async () => {
-      for (const item of items) {
-        const found = await probe(sourceText(item.source), 1);
-        if (!live) {
-          return;
-        }
-        probed[outlineKey(item)] = found;
-      }
-    })();
+    void probeOutline(items, (item) => probe(sourceText(item.source), 1), (item, found) => (probed[outlineKey(item)] = found), () => live);
 
     return () => {
       live = false;
@@ -616,6 +666,8 @@
   });
   const CLIENT_CAN_EDIT = 'Your client can now edit this in the CMS';
   const WRITING_SLOT = 'writing';
+  const CMS_HOVER_SLOT = 'cms-hover';
+  let cmsHover = $state<Pick['rect'] | null>(null);
   let contentWriting = $state<Pick['rect'] | null>(null);
   $effect(() => {
     if (!editing && contentWriting) {
@@ -752,6 +804,8 @@
   const active = $derived(switchOf(editorMode));
   const row = $derived(MODES[active]);
   const cms = $derived(active === SwitchMode.Cms);
+  const bottom = $derived(bottomItemsOf(editorMode));
+  const inBottom = (item: BottomItem) => bottom.includes(item);
   const railBadges = $derived({ ...(changes.length ? { [SwitchMode.Changes]: String(changes.length) } : {}) });
   const LEFT_COLUMN: Record<LeftPanel, () => number> = {
     [LeftPanel.Collections]: () => (cmsLeftClosed ? 0 : CMS_LEFT_PX),
@@ -948,14 +1002,37 @@
   }
 
   let seo = $state<Seo | null>(null);
+  let liveHead = $state<Rendered>({});
+  const seoShown = $derived(renderedInto(seo, liveHead));
   const seoRoute = $derived(cms ? (cmsAt.kind === CollectionKind.Pages ? cmsAt.route : null) : shownRoute);
 
   $effect(() => {
     seoRoute !== null && toHost({ kind: ToHost.SeoRead, route: seoRoute, locale: localeAsk() });
+    seoRoute !== null && bridged && bridge.head();
   });
 
   let auditPaths = $state<string[]>([]);
-  const findings = $derived(findingsOf({ seo, h1: h1Of(layers), paths: auditPaths }));
+  const findings = $derived(findingsOf({ seo, h1: h1Of(layers), paths: auditPaths, drift: unlinkedTotal(drift), textDrift: unlinkedTotal(textDrift), detached: buttons?.detached.length ?? 0 }));
+  const copyList = $derived(copyFindings(formItems(outline, probed).filter((one) => (one.kind === FormKind.Short || one.kind === FormKind.Long) && !one.locked && one.patch === Patch.Text).map((one) => ({ at: one.at, tag: one.tag, text: one.source ?? one.value }))));
+  const detected = $derived([...checkProblems(hubIssues), ...copyProblems(copyList), ...driftProblems(DriftScope.Colour, drift, designResolved), ...driftProblems(DriftScope.Text, textDrift, designResolved), ...buttonProblems(buttons?.detached ?? []), ...personaProblems(personasShared.notes, shownRoute), ...designProblems([...designSource, ...(designBrowser?.route === shownRoute ? designBrowser.findings : [])], designResolved)]);
+  const ignoredSplit = $derived(splitIgnored(detected, ignoredEntries));
+  const allProblems = $derived(ignoredSplit.live);
+  const ignoredProblemList = $derived([...ignoredSplit.ignored, ...driftIgnoredProblems(DriftScope.Colour, drift), ...driftIgnoredProblems(DriftScope.Text, textDrift)]);
+  const shownProblems = $derived(onPage(allProblems, sourcesShown, badgeVisibility));
+  const problemList = $derived(problemPins(shownProblems));
+  const problemFlags = $derived(flagsOf(shownProblems));
+  const pickedIgnored = $derived(picked ? worstFirst(problemsAt(picked.source, ignoredProblemList)) : []);
+  const pickedProblems = $derived(picked ? worstFirst(problemsAt(picked.source, allProblems)) : []);
+  const problemTrack = problemTracking((slot, source) => bridge.track(slot, source));
+  const hubFacts = $derived({
+    route: hubPage?.route ?? shownRoute,
+    pages,
+    notes: personasShared.notes,
+    findings: findings.filter((one) => !DRIFT_CHECKS.has(one.check)).length,
+    issues: { errors: allProblems.filter((one) => one.origin !== ProblemOrigin.Persona && one.severity === SiteSeverity.Error).length, total: allProblems.filter((one) => one.origin !== ProblemOrigin.Persona).length, checked: hubProblems?.checked ?? false },
+    fields: fieldsOnPage((contentState?.fields ?? []).map((field) => ({ at: field.at, value: field.value })), hubPage?.file),
+    changes
+  });
   $effect(() => {
     void seoRoute;
     toHost({ kind: ToHost.AuditPaths });
@@ -1160,9 +1237,10 @@
     },
     focusReady: () => untrack(() => (viewing === View.Focus && syncView(), selectPending())),
     motion: motionLiveHeard,
-    moved: (path) => ((lastPath = path), visited(routeOf(path, url)), askLocales(), bridge.tree()),
+    moved: (path) => ((lastPath = path), visited(routeOf(path, url)), askLocales(), bridge.tree(), bridge.head()),
     links: (paths) => (linked = linkedRoutes(linked, paths)),
     tree: (tree) => ((layers = tree), askPalette()),
+    head: (head) => (liveHead = renderedOf(head)),
     mounted: (status) => {
       mount = { controls: controlsOf(status.controls, status.props), values: status.props, touched: mount?.touched ?? [], dynamic: mount?.dynamic ?? [] };
       untrack(() => focus && (componentProps.controls[keyOfFocus(focus)] = status.controls));
@@ -1191,7 +1269,7 @@
         agentFlash = rect && flashedStep ? { rect, id: flashedStep } : null;
         return;
       }
-      if (reviewTrack.rect(slot, rect)) {
+      if (reviewTrack.rect(slot, rect) || problemTrack.rect(slot, rect)) {
         return;
       }
       const peer = peerIdOf(slot);
@@ -1201,6 +1279,10 @@
       }
       if (slot === WRITING_SLOT) {
         contentWriting = rect;
+        return;
+      }
+      if (slot === CMS_HOVER_SLOT) {
+        cmsHover = rect;
         return;
       }
       const pin = pinIdOf(slot);
@@ -1287,6 +1369,13 @@
     reviewPins;
     if (bridged) {
       untrack(() => reviewTrack.sync(reviewPins));
+    }
+  });
+
+  $effect(() => {
+    problemList;
+    if (bridged) {
+      untrack(() => problemTrack.sync(problemList));
     }
   });
 
@@ -1535,6 +1624,45 @@
   }
   let landing = $state<FlowsFocus | null>(null);
 
+  let selectionBar = $state<{ top: number; height: number } | null>(null);
+
+  $effect(() => {
+    void picked?.rect;
+    void fit.scale;
+    void tick().then(() => {
+      const tag = stageEl?.querySelector('.outline.picked .tags');
+      const layer = tag?.closest('.overlay');
+      if (!tag || !layer) {
+        selectionBar = null;
+        return;
+      }
+      const bar = tag.getBoundingClientRect();
+      const host = layer.getBoundingClientRect();
+      selectionBar = { top: bar.top - host.top, height: bar.height };
+    });
+  });
+
+  const pillAt = $derived(
+    picked && !lostSlots[Slot.Selected] && !editing && !drag?.active && !dragging && !(viewing === View.Focus && showGrid) && !hides(Part.Agent)
+      ? pillPlace({ x: picked.rect.x * fit.scale, y: picked.rect.y * fit.scale, width: picked.rect.width * fit.scale, height: picked.rect.height * fit.scale }, { w: fit.width * fit.scale, h: fit.height * fit.scale }, selectionBar ?? undefined)
+      : null
+  );
+
+  function askAgentToFix(prompt: string) {
+    openAgents();
+    aiRun(prompt);
+  }
+
+  async function askAgentAboutSelection() {
+    if (!picked) {
+      return;
+    }
+    const text = several ? await agentText() : askAgentContext(picked, agentView());
+    const shot = await shoot(true);
+    aiRun('', shot ? [{ name: ASK_SHOT_NAME, data: shot }] : [], text);
+    openAgents();
+  }
+
   function askAiAbout(prompt: string) {
     openAgents();
     aiDraft(prompt);
@@ -1560,6 +1688,146 @@
   let pendingPath: PathStep[] | null = null;
 
   let pendingState: PageStateChoice | null = null;
+
+  function act(problem: Problem, action: ProblemAction) {
+    const run: Record<ProblemAction, () => void> = {
+      [ProblemAction.Agent]: () => askAboutProblem(problem),
+      [ProblemAction.Text]: () => applyCopy(problem),
+      [ProblemAction.Link]: () => problem.drift && toHost({ kind: ToHost.DriftLink, ...problem.drift }),
+      [ProblemAction.Ignore]: () => ignore(problem),
+      [ProblemAction.Restore]: () => restoreProblem(problem)
+    };
+    run[action]();
+  }
+
+  function ignore(problem: Problem) {
+    if (problem.drift) {
+      toHost({ kind: ToHost.DriftExcept, ...problem.drift });
+      return;
+    }
+    if (problem.button) {
+      toHost({ kind: ToHost.ButtonExcept, at: { file: problem.button.file, line: problem.button.line, col: problem.button.col } });
+      return;
+    }
+    toHost({ kind: ToHost.IgnoreProblems, op: IgnoreOp.Add, entries: [ignoredEntry(problem)] });
+  }
+
+  function restoreProblem(problem: Problem) {
+    if (problem.drift) {
+      toHost({ kind: ToHost.DriftRestore, ...problem.drift });
+      return;
+    }
+    toHost({ kind: ToHost.IgnoreProblems, op: IgnoreOp.Restore, entries: [ignoredEntry(problem)] });
+  }
+
+  function applyCopy(problem: Problem) {
+    const found = problem.copy;
+    if (!found?.fixed) {
+      return;
+    }
+    toHost({ kind: ToHost.Edit, ask: { at: found.at, prop: LiveProp.Text, value: found.fixed, was: found.was, locale: localeAsk(Origin.Page) } });
+  }
+
+  function askAboutProblem(problem: Problem) {
+    if (problem.origin === ProblemOrigin.Persona && problem.note) {
+      askAgentToFix(fixNotePrompt(problem.note, fileOfRoute(problem.note.route)));
+      return;
+    }
+    if (problem.origin === ProblemOrigin.Copy && problem.copy) {
+      askAgentToFix(copyFixPrompt(problem.copy, shownRoute));
+      return;
+    }
+    if (problem.origin === ProblemOrigin.Drift) {
+      askAgentToFix(driftFixPrompt(problem, shownRoute, hubPage?.file ?? null));
+      return;
+    }
+    if (problem.origin === ProblemOrigin.Design) {
+      askAgentToFix(designFixPrompt(problem, shownRoute, hubPage?.file ?? null));
+      return;
+    }
+    problem.issue && askAgentToFix(fixPrompt(hubProblems ?? { route: shownRoute, path: shownRoute, issues: [problem.issue], count: 1, worst: problem.issue.severity, checked: true, changed: false }, hubPage?.file ?? null, problem.issue));
+  }
+
+  async function matchesOf(selector: string): Promise<Candidate[]> {
+    const found: Candidate[] = [];
+    for (let index = 0; index <= MANY; index++) {
+      const hit = await bridge.find(selector, index);
+      if (!hit) {
+        break;
+      }
+      found.push({ source: sourceText(hit.source), text: hit.inner ?? hit.rendered ?? '', colour: hit.styles.color ?? '' });
+    }
+
+    return found;
+  }
+
+  async function resolveSelectors(wanted: { selector: string; snippet?: string }[]) {
+    const found: Resolved = {};
+    for (const { selector, snippet } of wanted) {
+      const key = resolveKey(selector, snippet);
+      if (key in found) {
+        continue;
+      }
+      const matches = await matchesOf(selector);
+      found[key] = snippet === undefined ? everyMatch(matches) : narrowTo(matches, snippet);
+    }
+    designResolved = { ...designResolved, ...found };
+  }
+
+  function designFound(m: { scope: AuditScope; state: AuditState; findings: DesignFinding[] }) {
+    designState = m.state;
+    designRunning = false;
+    if (m.scope === AuditScope.Source) {
+      designSource = m.findings;
+      return;
+    }
+    designBrowser = { route: shownRoute, findings: m.findings };
+    void resolveSelectors(m.findings.flatMap((one) => (one.selector ? [{ selector: one.selector, snippet: one.snippet }] : [])));
+  }
+
+  $effect(() => {
+    shownRoute;
+    const wanted = [...selectorsOf(drift), ...selectorsOf(textDrift)];
+    if (!bridged || wanted.length === 0) {
+      return;
+    }
+    untrack(() => void resolveSelectors(wanted.map((selector) => ({ selector }))));
+  });
+
+  function auditDesign() {
+    designRunning = true;
+    toHost({ kind: ToHost.DesignAudit, scope: AuditScope.Browser, url: url ? pageUrlOf(shownRoute, url) : undefined });
+  }
+
+  $effect(() => {
+    filesChanged;
+    if (!bridged) {
+      return;
+    }
+    const timer = setTimeout(() => (toHost({ kind: ToHost.DesignAudit, scope: AuditScope.Source }), toHost({ kind: ToHost.DesignRead })), DESIGN_SCAN_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    picked?.source.file;
+    picked?.source.line;
+    untrack(() => {
+      elementTab = wantIssues ? ElementTab.Issues : ElementTab.Style;
+      wantIssues = false;
+    });
+  });
+
+
+  const HUB_OPEN: Record<HubSection, () => void> = {
+    [HubSection.Flow]: () => (pickSwitch(SwitchMode.Flows), (landing = { kind: FocusKind.Card, key: `${hubFacts.route}::${Size.Desktop}` })),
+    [HubSection.Personas]: () => pickSwitch(SwitchMode.Personas),
+    [HubSection.Checks]: () => ((checksOpen = true), toHost({ kind: ToHost.AuditPaths })),
+    [HubSection.Content]: () => (pickSwitch(SwitchMode.Cms), (cmsAt = { kind: CollectionKind.Pages, route: hubFacts.route })),
+    [HubSection.Changes]: () => pickSwitch(SwitchMode.Changes)
+  };
+
+  const openHub = (section: HubSection) => HUB_OPEN[section]();
 
   function openIssue(page: PageProblems, issue: Issue) {
     siteChecks.seen(page.route);
@@ -1807,7 +2075,7 @@
   }
 
   function savePrefs() {
-    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, agentPinned: agentFocus.pinned, agentDock: dock.slugs, agentWidth, starPromptDone: starDone, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
+    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, agentPinned: agentFocus.pinned, agentDock: dock.slugs, agentWidth, starPromptDone: starDone, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, problemSources: sourcesShown, problemsHidden: badgeVisibility === BadgeVisibility.Hidden, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
   }
 
   function restore(prefs: Prefs | null) {
@@ -1835,6 +2103,8 @@
     manual = prefs.examples ?? manual;
     chosenExamples = prefs.chosenExamples ?? chosenExamples;
     sectionsClosed = prefs.sectionsClosed ?? sectionsClosed;
+    sourcesShown = (prefs.problemSources ?? sourcesShown) as ProblemOrigin[];
+    badgeVisibility = prefs.problemsHidden ? BadgeVisibility.Hidden : BadgeVisibility.Shown;
     editorMode = editorModeOf(prefs.editorMode);
     tab = DEFAULT_TAB;
     editorMode === EditorMode.Cms && (toHost({ kind: ToHost.Content }), toHost({ kind: ToHost.Data }), toHost({ kind: ToHost.CollectionsList }), toHost({ kind: ToHost.FormMessages }));
@@ -1862,6 +2132,9 @@
     [ToView.RevertNeeds]: (m) => (revertNeeds = m),
     [ToView.Apps]: (m) => (appChoices = m.apps.length ? { apps: m.apps, current: m.current } : null),
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
+    [ToView.Session]: (m) => (sessionView = m.view),
+    [ToView.EditDestination]: (m) => (editView = m.view),
+    [ToView.EditAsk]: (m) => (editAsk = { id: m.id, confirm: m.confirm }),
     [ToView.Settings]: (m) => {
       settings = m.values;
       chatDetail.level = detailOf(m.values[SettingKey.ChatDetail]);
@@ -1892,11 +2165,17 @@
     [ToView.Status]: (m) => (problem = { text: m.text }),
     [ToView.RemoteWrite]: (m) => (remoteWrite = { path: m.path, agent: m.agent }),
     [ToView.Design]: (m) => (design = m.items),
+    [ToView.Ignored]: (m) => (ignoredEntries = m.entries),
+    [ToView.Drift]: (m) => (drift = { styles: m.styles, excepted: m.excepted }),
+    [ToView.Typography]: (m) => (typography = m.rows),
+    [ToView.TextDrift]: (m) => (textDrift = { styles: m.styles, excepted: m.excepted, repeated: m.repeated }),
+    [ToView.Buttons]: (m) => (buttons = m.report),
     [ToView.Figma]: (m) => (figma = m.view),
     [ToView.Edited]: (m) => {
       const unsavedText = textPending;
       textPending = null;
       if (!m.ok) {
+        visualCapture.refused();
         reloadAfterCell = false;
         if (unsavedText) {
           bridge.restoreText(unsavedText);
@@ -1945,6 +2224,9 @@
         if (picked) {
           bridge.settle(picked.source, writtenState);
         }
+        if (m.change !== undefined) {
+          void visualCapture.settled(m.change);
+        }
       }, SETTLE_MS);
     },
     [ToView.Plugin]: (m) => plugins.answer(m.id, m.result),
@@ -1972,6 +2254,7 @@
     [ToView.StarPrompt]: (m) => (starAllowed = m.allowed),
     [ToView.Support]: (m) => (support = m.done),
     [ToView.Agents]: (m) => (agents = m.found),
+    [ToView.Visual]: visualHeard,
     [ToView.AiAgents]: aiHeard,
     [ToView.Dictation]: dictationHeard,
     [ToView.AgentDefs]: rosterHeard,
@@ -1993,9 +2276,11 @@
     [ToView.AiChat]: aiHeard,
     [ToView.AiImagePicked]: aiHeard,
     [ToView.AiImageData]: aiHeard,
+    [ToView.AgentRuns]: aiHeard,
     [ToView.SwarmAct]: (m) => swarmLink.pilot.deliver(m.persona, m.action),
     [ToView.Personas]: (m) => personasShared.listed(m.personas, m.unreadable),
     [ToView.Reviews]: (m) => personasShared.noted(m.notes),
+    [ToView.DesignFindings]: designFound,
     [ToView.SwarmCmd]: (m) => toHost({ kind: ToHost.SwarmCmdDone, id: m.id, reply: runCmd(swarmDock, m.cmd) }),
     [ToView.AgentAsk]: (m) => void answerAsk(m, { capture: shoot, context: () => (aiContext === null ? null : withImpact(aiContext, impact)), changes: () => changes, file: fileAsks.ask }).then(toHost),
     [ToView.AgentFile]: (m) => fileAsks.answer(m),
@@ -2283,6 +2568,7 @@
 
   function editContent(target: { x: number; y: number } | { source: Source }, source: Source) {
     editing = true;
+    seeing = false;
     bridge.track(WRITING_SLOT, source);
     frame?.focus();
     'source' in target ? bridge.editBlock(target.source) : bridge.editText(target.x, target.y, true);
@@ -2499,6 +2785,19 @@
   };
 
   const jumpToPeer = (target: { selection?: string; view?: ViewState }) => jumpTo(target, { route, shown, focus, size, custom, scheme: userScheme }, jumpEnv);
+
+  let seeing = $state(false);
+
+  async function seeInPreview(at: string) {
+    seeing = true;
+    await select(sourceFrom(at));
+  }
+
+  $effect(() => {
+    if (!cms) {
+      seeing = false;
+    }
+  });
 
   async function select(source: Source, instance = 0) {
     bridge.reveal(source, instance);
@@ -2877,10 +3176,13 @@
 
   const CANVAS_VIEW: Record<CanvasKind, ViewKind> = { [CanvasKind.Pages]: ViewKind.PagesCanvas, [CanvasKind.Components]: ViewKind.ComponentsCanvas };
   const shown = $derived(canvasShown ? CANVAS_VIEW[canvasShown] : focus && viewing === View.Focus ? ViewKind.Focus : ViewKind.Editor);
+  const viewsPage = $derived(shown === ViewKind.Editor && seoRoute !== null);
+  const tabShown = $derived(elementTab === ElementTab.Seo && !viewsPage ? ElementTab.Style : elementTab);
   $effect.pre(() => {
     editorMode = modeAfterView(shown, editorMode);
   });
   const bare = $derived(chromeOf(shown) === Chrome.Bare);
+  const slim = $derived(row.topBar === TopBar.Git || (bare && shown !== ViewKind.PagesCanvas));
   const beside = $derived(besideOf(shown));
   const viewTabs = $derived(tabsOf({ focus: focus?.name ?? null, components: componentsOpen }, shown));
 
@@ -2957,6 +3259,14 @@
     }
   }
 
+  function elementHeld() {
+    const message = held && elementMessage(held);
+    if (message) {
+      toHost(message);
+      held = null;
+    }
+  }
+
   function cancelHeld() {
     held = null;
     if (picked) {
@@ -3010,6 +3320,40 @@
   });
 
   const shoot = (selection: boolean) => bridge.capture(selection && picked ? picked.source : null, picked?.instanceIndex);
+
+  const VISUAL_WAIT_MS = 100;
+  const instanceOfText = (text: string) => (picked && sourceText(picked.source) === text ? picked.instanceIndex : 0);
+  const visualCapture = visualShots({
+    shoot: async (text) => {
+      const source = sourceOfText(text);
+      return source ? bridge.capture(source, instanceOfText(text)) : null;
+    },
+    found: async (text) => {
+      const source = sourceOfText(text);
+      return source ? (await bridge.again(source, instanceOfText(text))) !== null : false;
+    },
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    keep: (change, before, after) => void downscaledPair({ before, after }).then((pair) => toHost({ kind: ToHost.VisualShots, change, ...pair }))
+  });
+  onWrite((at) => visualCapture.writing(at));
+
+  $effect(() => {
+    const at = picked ? sourceText(picked.source) : null;
+    if (!bridged) {
+      return;
+    }
+    const timer = setTimeout(() => void visualCapture.baseline(at), VISUAL_WAIT_MS);
+    return () => clearTimeout(timer);
+  });
+
+  function applySuggestion(id: number) {
+    const row = changes.find((change) => change.id === id);
+    const review = row?.review;
+    if (!row || review?.state !== ReviewState.Done || review.verdict.kind !== VerdictKind.Issue || !review.verdict.suggestion) {
+      return;
+    }
+    askAiAbout(suggestionPrompt({ prop: row.prop, value: row.value, at: row.at, reason: review.verdict.reason, suggestion: review.verdict.suggestion }));
+  }
 
   async function agentText(): Promise<string | null> {
     if (!picked) {
@@ -3180,6 +3524,11 @@
   });
 
   const COMMENT_KEY = 'c';
+  const toggleBadges = () => {
+    badgeVisibility = badgeVisibility === BadgeVisibility.Shown ? BadgeVisibility.Hidden : BadgeVisibility.Shown;
+    savePrefs();
+  };
+
   const HISTORY_LETTERS = new Set(['z', 'y']);
 
   let escapeHeldByPopover = false;
@@ -3212,6 +3561,11 @@
     if (e.key === '/' && picked && mode === Mode.Design && !editing && !typing(e) && !cmd) {
       e.preventDefault();
       openAddMenu(window.innerWidth / 2, window.innerHeight / 3);
+      return;
+    }
+    if (isBadgesKey(e) && !typing(e) && !editing) {
+      e.preventDefault();
+      toggleBadges();
       return;
     }
     const shortcuts: Record<string, () => void> = {
@@ -3261,7 +3615,7 @@
 
 {#if rowShown}<TabBar tabs={rowTabsOf(project || VIEWS[ViewKind.Editor].title(''), viewTabs)} onselect={showView} onclose={closeView} bind:height={rowH} />{/if}
 {#snippet seoEditor()}
-  {#if seoRoute !== null}<section class="seo-bar" data-testid="seo-bar"><h3>Page SEO</h3><SeoPanel {seo} route={seoRoute} origin={url} base={url} developer={role !== Role.Client} uploads onsave={saveSeo} onupload={uploadSeoImage} /></section>{:else}<p class="empty">Open a page to edit its SEO.</p>{/if}
+  {#if seoRoute !== null}<section class="seo-bar" data-testid="seo-bar"><h3>Page SEO</h3><SeoPanel seo={seoShown} route={seoRoute} origin={url} base={url} developer={role !== Role.Client} uploads onsave={saveSeo} onupload={uploadSeoImage} onopen={(at) => toHost({ kind: ToHost.Open, at })} /></section>{:else}<p class="empty">Open a page to edit its SEO.</p>{/if}
 {/snippet}
 
 <div class="shell" class:phone style={`--row: ${rowPx}px`}>
@@ -3276,10 +3630,11 @@
 {#if dockShown}
   <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
 {/if}
-<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:no-bar={!row.topBar} class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
+<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:slim-bar={slim} class:beside class:flows={shown === ViewKind.PagesCanvas} data-mode={active} data-left={row.left} data-view={row.view} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <SideToggle side={Side.Left} on={cms ? !cmsLeftClosed : !leftClosed} title={cms ? 'Collections' : 'Layers (⇧⌘\\)'} label="Toggle sidebar" testid="left-toggle" onclick={() => ((cms ? (cmsLeftClosed = !cmsLeftClosed) : (leftClosed = !leftClosed)), savePrefs())} />
+    {#if editView}<EditDestinationMenu view={editView} session={sessionView} ask={editAsk} onanswer={(id, yes) => ((editAsk = null), toHost({ kind: ToHost.EditAnswer, id, yes }))} onapply={() => toHost({ kind: ToHost.SessionApply })} ondiscard={() => toHost({ kind: ToHost.SessionDiscard })} onchanges={() => setEditorMode(EditorMode.Changes)} onchoose={(destination) => toHost({ kind: ToHost.EditDestination, destination })} onend={(ending) => toHost({ kind: ToHost.EditEnd, ending })} />{/if}
     </div>
     <div class="tb-center">
     {#if !hides(Part.TopBar)}
@@ -3293,8 +3648,9 @@
     {#if !hides(Part.Address)}
     <form class="address" onsubmit={(e) => (e.preventDefault(), goTyped(address))}>
       <ServerPopover state={server} reason={serverReason} info={serverInfo} onopen={(link) => external.link(link)} onaction={serverAction} />
-      <BranchMenu edits={changes.length} oncommit={() => (toHost({ kind: ToHost.GitOpen, open: true }), pickSwitch(SwitchMode.Changes))} />
-      <ChecksMenu {findings} seo={seoEditor} onshow={() => toHost({ kind: ToHost.AuditPaths })} />
+      <BranchMenu label={editView ? BranchLabel.IconOnly : BranchLabel.Name} edits={changes.length} oncommit={() => (toHost({ kind: ToHost.GitOpen, open: true }), pickSwitch(SwitchMode.Changes))} />
+      <BadgesToggle visibility={badgeVisibility} ontoggle={toggleBadges} />
+      <ChecksMenu bind:open={checksOpen} design={{ state: designState, running: designRunning }} onaudit={auditDesign} oninstall={() => toHost({ kind: ToHost.DesignAuditInstall })} shown={sourcesShown} onshown={(next) => ((sourcesShown = next), savePrefs())} {findings} seo={seoEditor} onshow={() => toHost({ kind: ToHost.AuditPaths })} />
       {#if focusRow}<ComponentParams row={focusRow} props={componentProps} />{:else}<PageAddress bar={pageBar} bind:address path={shownRoute} onopen={goTyped} onadd={typedExample} />{/if}
       {#if sign}<SignInMenu {sign} onsync={(browser) => toHost({ kind: ToHost.SignInSync, browser })} onforget={() => toHost({ kind: ToHost.SignInForget })} onaccess={() => toHost({ kind: ToHost.SignInOpenAccess })} />{/if}
       <PageStateSwitch active={pageState} onpick={pickPageState} />
@@ -3325,7 +3681,7 @@
     {#if row.left === LeftPanel.Collections}
       <CollectionsBar pages={contentPages} views={dataViews} dots={pageDotsNow} selection={cmsAt} sets={collectionSets} onset={(id) => (cmsAt = { kind: CollectionKind.Entries, id })} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
     {:else if row.left === LeftPanel.Changes}
-      <ChangesList {changes} asking={revertNeeds?.id ?? null} onselect={select} onopen={(at) => toHost({ kind: ToHost.Open, at })} ondiff={(id) => toHost({ kind: ToHost.Diff, id })} onrevert={(id) => toHost({ kind: ToHost.Revert, id })} onrevertall={() => toHost({ kind: ToHost.Revert, id: null })} onscm={() => toHost({ kind: ToHost.SourceControl })} onai={openAgents} />
+      <ChangesList {changes} asking={revertNeeds?.id ?? null} onselect={select} onopen={(at) => toHost({ kind: ToHost.Open, at })} ondiff={(id) => toHost({ kind: ToHost.Diff, id })} onrevert={(id) => toHost({ kind: ToHost.Revert, id })} onrevertall={() => toHost({ kind: ToHost.Revert, id: null })} onscm={() => toHost({ kind: ToHost.SourceControl })} onai={openAgents} onvisual={(id) => toHost({ kind: ToHost.VisualGet, change: id })} onreview={(id) => toHost({ kind: ToHost.ReviewAsk, change: id })} onfix={applySuggestion} />
     {:else if row.left === LeftPanel.Flows}
       <FlowsSidebar flows={flows.state.flows} rows={pages} marks={flowMarks} onfocus={(focus) => (landing = focus)} problems={siteChecks.problems(pages)} order={siteChecks.order} fileOf={(route) => pages.find((row) => row.route === route)?.file ?? null} onissue={openIssue} onfix={askAiAbout} onorder={(order) => (siteChecks.order = order)} onreset={resetFlowsLayout} />
       <AddWebPage added={flowsView.externals} offers={externalOffers} oncheck={() => toHost({ kind: ToHost.ExternalOffersList })} onadd={addExternal} onremove={removeExternal} onopen={landOnExternal} />
@@ -3341,7 +3697,7 @@
     </div>
     <Tabs.Content value={LeftTab.Layers}>
     <div class="layers" role="tree" aria-label="Layers" data-testid="layers">
-      <LayersTree nodes={layers} {picked} selected={selectedKeys} badge={badgeOf(elementState)} open={layersOpen} onselect={selectRow} onhover={hoverLayer} onopen={(at) => toHost({ kind: ToHost.Open, at })} onmove={moveLayer} onusage={moveUsage} dragging={layerDrag} hidden={hiddenNow} locked={lockedNow} ontoggle={toggleFlag} oncontext={openLayerMenu} onadd={layerAdd} onfocus={(node) => viewing === View.Page && enterFocus(rowFocus(node))} ondelete={deleteRow} />
+      <LayersTree nodes={layers} flags={problemFlags} {picked} selected={selectedKeys} badge={badgeOf(elementState)} open={layersOpen} onselect={selectRow} onhover={hoverLayer} onopen={(at) => toHost({ kind: ToHost.Open, at })} onmove={moveLayer} onusage={moveUsage} dragging={layerDrag} hidden={hiddenNow} locked={lockedNow} ontoggle={toggleFlag} oncontext={openLayerMenu} onadd={layerAdd} onfocus={(node) => viewing === View.Page && enterFocus(rowFocus(node))} ondelete={deleteRow} />
     </div>
     </Tabs.Content>
     <Tabs.Content value={LeftTab.Pages}>
@@ -3371,7 +3727,7 @@
 
     {#if flows.state.phase !== RecordPhase.Idle && shown !== ViewKind.PagesCanvas}<RecordingBar phase={flows.state.phase} steps={flows.state.rec?.actions.length ?? 0} onstop={() => flows.stop()} onsave={saveFlowAs} ondiscard={() => flows.discard()} />{/if}
     <ForcedStateFrame active={pageState} onreset={() => pickPageState(PageStateChoice.Default)} />
-    <div class="backdrop" role="presentation" bind:clientWidth={stage.w} bind:clientHeight={stage.h} onpointermove={resizeFrame} onpointerup={endDrag}>
+    <div class="backdrop" role="presentation" bind:this={stageEl} bind:clientWidth={stage.w} bind:clientHeight={stage.h} onpointermove={resizeFrame} onpointerup={endDrag}>
       <div class="frame" class:framed={size !== Size.Full} class:device={deviceFrame} style={`width:${fit.width * fit.scale}px;height:${fit.height * fit.scale}px${deviceFrame ? `;--bezel:${deviceFrame.bezel * fit.scale}px;--screen-radius:${deviceFrame.radius * fit.scale}px` : ''}`}>
         <div class="screen">
         <div class="page" style={`left:${pageBox.left * fit.scale}px;top:${pageBox.top * fit.scale}px;width:${pageBox.width * fit.scale}px;height:${pageBox.height * fit.scale}px`}>
@@ -3379,7 +3735,7 @@
         {#if agentFlash}{#key agentFlash.id}<div class="outline agent-flash" data-testid="agent-flash" style={`left:${agentFlash.rect.x * fit.scale}px;top:${agentFlash.rect.y * fit.scale}px;width:${agentFlash.rect.width * fit.scale}px;height:${agentFlash.rect.height * fit.scale}px`}></div>{/key}{/if}
         {#if url && !everBridged && previewState === Preview.Loading}<div class="loading" data-testid="preview-loading" role="status"><span class="spinner"></span><span class="loading-text">{phase ?? 'Loading the page…'}</span></div>{/if}
         {#if cms && bridged}
-          <ContentEditor scale={fit.scale} base={url ?? ''} {editing} writing={contentWriting} focusing={contentFocus} slash={contentSlash} at={bridge.at} again={(source) => bridge.again(source)} {probe} onedit={editContent} oninsert={insertBlock} onmedia={(at, attribute, value) => toHost({ kind: ToHost.ContentMedia, at, attribute, value })} onupload={uploadImage} ondone={() => ((contentFocus = null), (contentSlash = null))} />
+          <ContentEditor scale={fit.scale} base={url ?? ''} {editing} writing={contentWriting} focusing={contentFocus} slash={contentSlash} at={bridge.at} again={(source) => bridge.again(source)} {probe} onedit={editContent} oninsert={insertBlock} onmedia={(at, attribute, value) => toHost({ kind: ToHost.ContentMedia, at, attribute, value })} onupload={uploadImage} ondone={() => ((contentFocus = null), (contentSlash = null))} seen={cms && seeing && picked && !lostSlots[Slot.Selected] ? picked.rect : null} onscroll={(dx, dy) => bridge.scroll(dx, dy)} followed={cmsHover} ontrack={(source) => ((cmsHover = null), bridge.track(CMS_HOVER_SLOT, source))} />
         {:else if mode === Mode.Design && bridged && !editing}
           <div class="overlay" role="presentation" onpointerdown={pressOverlay} onpointermove={(e) => (pointed(e), dragOverlay(e))} onpointerleave={() => ((hover = null), toHost({ kind: ToHost.Cursor, at: null }))} onclick={onPick} oncontextmenu={onMenu} ondragover={overAdd} ondragleave={() => (addSpot = null)} ondrop={dropAdd} ondblclick={onDouble} onwheel={wheelOnFocus}>
             {#if hover && !lostSlots[Slot.Hovered]}<div class="outline hover" style={box(hover)}>{#if hoverTranslation}<div class="tags"><TranslationBadge name={hoverTranslation.key} /></div>{/if}</div>{/if}
@@ -3392,8 +3748,10 @@
           {#if picked}<PluginOverlay {plugins} {picked} scale={fit.scale} />{/if}
           {#each others as other (keyOf(refOf(other.source, other.instanceIndex)))}<div class="outline picked" data-testid="selected-outline" style={box(other)}></div>{/each}
           <PeerLayer {peers} rects={peerRects} scale={fit.scale} />
+          <ProblemBadges area={stageEl} viewKey={`${route}|${zoomNow}`} pins={problemList} rects={problemTrack.rects} scale={fit.scale} onact={act} onselect={(pin) => ((wantIssues = true), select(pin.source))} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
           <ReviewPins pins={reviewPins} rects={reviewTrack.rects} notes={personasShared.notes} folk={personaFolk} scale={fit.scale} onfix={(note) => askAiAbout(fixNotePrompt(note, fileOfRoute(note.route)))} onreview={(note) => askAiAbout(reviewPrompt(note.route, note.persona, note.device ?? 'desktop', personasShared.notes))} onresolve={(note) => personasShared.update(note.id, { status: ReviewStatus.Resolved })} />
           {#if picked && !lostSlots[Slot.Selected]}<div class="outline picked" style={box(picked)}><div class="tags">{#if !(viewing === View.Focus && showGrid)}<span class="label"><Breadcrumb pick={picked} onselect={select} compact state={elementState} /></span>{/if}{#if translation}<TranslationBadge name={translation.key} onopen={openTranslations} />{/if}</div></div>{/if}
+          {#if pillAt}<div class="ask-pill" style="left:{pillAt.left}px;top:{pillAt.top}px"><AskAgentPill onask={askAgentAboutSelection} /></div>{/if}
           {#each pins as pin (pin.id)}
             {@const rect = pinRects[pin.id]}
             {#if rect}
@@ -3505,22 +3863,24 @@
         {/each}
       </div>
     </div>
-    {#if bottomPanel !== BottomPanel.None}{@const Panel = BOTTOM_PANELS[bottomPanel]}<Panel />{/if}
+    {#if bottomPanel !== BottomPanel.None && inBottom(ITEM_OF_PANEL[bottomPanel])}{@const Panel = BOTTOM_PANELS[bottomPanel]}<Panel />{/if}
     <footer class="strip" data-testid="strip">
-      {#if !hides(Part.DesignSwitch)}<ModeSwitch {mode} onmode={setMode} />{/if}
-      <button type="button" class="icon" title="Undo (⌘Z)" disabled={!canUndo} onclick={() => toHost({ kind: ToHost.Undo })}><Undo2 size={13} /></button>
-      <button type="button" class="icon" title="Redo (⇧⌘Z)" disabled={!canRedo} onclick={() => toHost({ kind: ToHost.Redo })}><Redo2 size={13} /></button>
-      <QuickAskRunning tohost={toHost} onopenchat={() => !hides(Part.Agent) && openAgents()} />
+      {#if inBottom(BottomItem.DesignSwitch) && !hides(Part.DesignSwitch)}<ModeSwitch {mode} onmode={setMode} />{/if}
+      {#if inBottom(BottomItem.Undo)}<button type="button" class="icon" title="Undo (⌘Z)" disabled={!canUndo} onclick={() => toHost({ kind: ToHost.Undo })}><Undo2 size={13} /></button>{/if}
+      {#if inBottom(BottomItem.Redo)}<button type="button" class="icon" title="Redo (⇧⌘Z)" disabled={!canRedo} onclick={() => toHost({ kind: ToHost.Redo })}><Redo2 size={13} /></button>{/if}
+      {#if inBottom(BottomItem.QuickAsk)}<QuickAskRunning tohost={toHost} onopenchat={() => !hides(Part.Agent) && openAgents()} />{/if}
       <span class="spacer"></span>
-      <VariantNote view={pageVariantView} />
-      {#if runtimeBadge}<RuntimeBadge badge={runtimeBadge} />{/if}
-      {#if barControlsOf(shown).length}<FocusControls controls={barControlsOf(shown)} notice={snapshotNotice} transparent={transparentCanvas} ontransparent={toggleTransparent} zoom={zoomNow} onzoom={(request) => bridge.zoom(request)} onstep={(direction) => bridge.zoom({ mode: 'set', value: stepZoom(zoomNow, direction) })} />{/if}
-      {#if cloudOn}<button type="button" class="icon logs-toggle" class:on={leftTab === LeftTab.Comments} title="Comments" aria-label="Toggle Comments" aria-pressed={leftTab === LeftTab.Comments} data-testid="comments-toggle" onclick={() => ((leftTab = leftTab === LeftTab.Comments ? LeftTab.Layers : LeftTab.Comments), savePrefs())}><TabComments size={13} />{#if tabCount(unreadComments, COMMENTS_BADGE_CAP)}{@const badge = tabCount(unreadComments, COMMENTS_BADGE_CAP)}<span class="badge" data-testid="comments-badge">{badge?.text}</span>{/if}</button>{/if}
-      <button type="button" class="icon" class:on={motionOn} title="Motion" aria-label="Toggle Motion" aria-pressed={motionOn} data-testid="motion-toggle" onclick={toggleMotion}><Clapperboard size={13} /></button>
+      {#if inBottom(BottomItem.Variant)}<VariantNote view={pageVariantView} />{/if}
+      {#if inBottom(BottomItem.Runtime) && runtimeBadge}<RuntimeBadge badge={runtimeBadge} />{/if}
+      {#if inBottom(BottomItem.Focus) && barControlsOf(shown).length}<FocusControls controls={barControlsOf(shown)} notice={snapshotNotice} transparent={transparentCanvas} ontransparent={toggleTransparent} zoom={zoomNow} onzoom={(request) => bridge.zoom(request)} onstep={(direction) => bridge.zoom({ mode: 'set', value: stepZoom(zoomNow, direction) })} />{/if}
+      {#if inBottom(BottomItem.Comments) && cloudOn}<button type="button" class="icon logs-toggle" class:on={leftTab === LeftTab.Comments} title="Comments" aria-label="Toggle Comments" aria-pressed={leftTab === LeftTab.Comments} data-testid="comments-toggle" onclick={() => ((leftTab = leftTab === LeftTab.Comments ? LeftTab.Layers : LeftTab.Comments), savePrefs())}><TabComments size={13} />{#if tabCount(unreadComments, COMMENTS_BADGE_CAP)}{@const badge = tabCount(unreadComments, COMMENTS_BADGE_CAP)}<span class="badge" data-testid="comments-badge">{badge?.text}</span>{/if}</button>{/if}
+      {#if inBottom(BottomItem.Motion)}<button type="button" class="icon" class:on={motionOn} title="Motion" aria-label="Toggle Motion" aria-pressed={motionOn} data-testid="motion-toggle" onclick={toggleMotion}><Clapperboard size={13} /></button>{/if}
+      {#if inBottom(BottomItem.Logs)}
       <button type="button" class="icon logs-toggle" class:on={logs.open} title="Logs" aria-label="Toggle Logs" aria-pressed={logs.open} data-testid="logs-toggle" onclick={() => openLogs(!logs.open)}>
         <TerminalIcon size={13} />
         {#if logs.unseen}<span class="badge" data-testid="logs-badge">{logs.unseen > 99 ? '99+' : logs.unseen}</span>{/if}
       </button>
+      {/if}
     </footer>
   </section>
   <InviteClient open={inviteOpen} request={inviteRequest} onclose={() => { inviteOpen = false; inviteRequest = null; }} />
@@ -3547,6 +3907,7 @@
       </ScrollTabs>
       {/if}
       <Tabs.Content value={Tab.Properties}>
+        {@const { picked, several } = barShown}
         {#if mount && viewing === View.Focus && mount.controls.length}
           <ComponentProps controls={mount.controls} values={mount.values} grid={showGrid} {variants} dynamic={mount.dynamic} apply={{ ready: Boolean(applyPlan), usage: Boolean(focus?.usage), skipped: applyPlan?.skipped ?? [] }} onchange={setProp} ongrid={setGrid} onapply={applyToPage} closed={sectionsClosed} ontoggle={toggleSection} />
         {/if}
@@ -3566,10 +3927,16 @@
             <Properties {format} {formatHint} onformat={changeFormat} {translation} ontranslate={translate} onopentranslations={openTranslations} pick={picked} {others} {breakpoints} {scales} {palette} {baseline} onpreview={preview} onchange={change} onsavevar={saveVar} onhint={(h) => (hint = h)} onfont={pickFont} onfontreplace={replaceFont} onfontload={loadFont} onnotice={showToast} />
           {/if}
         {:else if picked}
+          <ElementTabs value={tabShown} issues={pickedProblems.length} onPage={viewsPage} onpick={(next) => (elementTab = next)} />
+          {#if tabShown === ElementTab.Issues}
+            <ElementIssues items={pickedProblems} ignored={pickedIgnored} onact={act} />
+          {:else if tabShown === ElementTab.Seo}
+            <div class="element-seo" data-testid="element-seo"><SeoPanel seo={seoShown} route={seoRoute!} origin={url} base={url} developer={role !== Role.Client} uploads onsave={saveSeo} onupload={uploadSeoImage} onopen={(at) => toHost({ kind: ToHost.Open, at })} /></div>
+          {:else}
           <div class="what" data-testid="selection">
             <Breadcrumb pick={picked} onselect={select} state={elementState} />
             <ImpactLabel {impact} instances={picked.instances} detachable={!classInfo && detachState(picked).show} detachReason={detachState(picked).reason} ondetach={detach} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
-            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
+            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="ask-agent" title="Ask your agent to change this element. Its work waits for your approval." onclick={askAgentAboutSelection}>Ask agent</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
             {#if authored(picked.classes)}<code class="classes">{authored(picked.classes)}</code>{/if}
           </div>
           <BreakpointBar badge={reachBadge} theme={themeBadge(themeName)} items={reachItems(breakpoints)} choice={reach} onchoose={(id) => (reach = id)} />
@@ -3584,7 +3951,7 @@
             <button type="button" class:on={scope === Scope.Class} disabled={!picked.classCount || styling === Styling.Tailwind} onclick={() => (scope = Scope.Class)} title={styling === Styling.Tailwind ? 'Class scope needs CSS rules, not Tailwind' : `Every element with this class: ${picked.classCount}`}>All .{picked.classes.split(' ')[0] || 'class'}{picked.classCount ? ` (${picked.classCount})` : ''}</button>
           </div>
           {/if}
-          {#if held}<PreviewBar {held} onapply={applyHeld} oncancel={cancelHeld} onmute={muteHeld} />{/if}
+          {#if held}<PreviewBar {held} onapply={applyHeld} oncancel={cancelHeld} onmute={muteHeld} onelement={elementMessage(held) ? elementHeld : null} />{/if}
           <Properties {format} {formatHint} onformat={changeFormat} {translation} ontranslate={translate} onopentranslations={openTranslations} pick={picked} {breakpoints} {scales} {palette} {elementState} {baseline} onstate={chooseState} onpreview={preview} onchange={change} onsavevar={saveVar} onhint={(h) => (hint = h)} onfont={pickFont} onfontreplace={replaceFont} onfontload={loadFont} onnotice={showToast} />
           <ClassesSection pick={picked} {changes} onselect={select} closed={sectionsClosed} ontoggle={toggleSection} />
           <Attributes pick={picked} {palette} closed={sectionsClosed} ontoggle={toggleSection} />
@@ -3593,8 +3960,13 @@
           <VariantsSection pick={picked} closed={sectionsClosed} ontoggle={toggleSection} />
           <MotionSection pick={picked} closed={sectionsClosed} ontoggle={toggleSection} />
           <AnimationsSection pick={picked} enabled={motionOn} closed={sectionsClosed} ontoggle={toggleSection} />
+          {/if}
         {:else}
-          <p class="empty">{emptyText(previewState)}</p>
+          {#if previewState === Preview.Ready}
+            <PageHub route={hubFacts.route} title={pageTitle(shownRoute, localeCodes)} file={hubPage?.file ?? null} rows={hubRows(hubFacts)} hint={emptyText(previewState)} onopen={openHub} />
+          {:else}
+            <p class="empty">{emptyText(previewState)}</p>
+          {/if}
         {/if}
       </Tabs.Content>
       {#each plugins.sidePanel as panel (panel.plugin + panel.entry.id)}
@@ -3632,7 +4004,7 @@
             <p class="data-hint" data-testid="collection-missing">This collection is no longer in the project.</p>
           {/if}
         {:else}
-          <div class="cms-scroll"><PageForm title={pageTitle(cmsAt.route, localeCodes)} onsibling={setSibling} sections={formSections} base={url ?? ''} ready={bridged || role === Role.Client} uploads={role !== Role.Client} onset={setText} onsrc={setSrc} onalt={(item, value) => toHost({ kind: ToHost.ContentMedia, at: item.at, attribute: MediaAttribute.Alt, value })} onupload={(item, file) => uploadImage(item.at, file)} trailOf={trailFor} peers={peers} agents={cloudAgent.feed.present} ontyping={(item, value) => bridge.previewText(sourceFrom(item.at), value)} onpicture={(item, src) => bridge.previewSrc(sourceFrom(item.at), src)} />{#if seoRoute !== null}<section class="seo-form" data-testid="seo-form"><h3>SEO</h3><SeoPanel {seo} route={seoRoute} origin={url} base={url} developer={role !== Role.Client} uploads={role !== Role.Client} onsave={saveSeo} onupload={uploadSeoImage} /></section>{/if}</div>
+          <div class="cms-scroll"><PageForm title={pageTitle(cmsAt.route, localeCodes)} onsibling={setSibling} sections={formSections} base={url ?? ''} ready={bridged || role === Role.Client} uploads={role !== Role.Client} onset={setText} onsrc={setSrc} onalt={(item, value) => toHost({ kind: ToHost.ContentMedia, at: item.at, attribute: MediaAttribute.Alt, value })} onupload={(item, file) => uploadImage(item.at, file)} trailOf={trailFor} peers={peers} agents={cloudAgent.feed.present} ontyping={(item, value) => bridge.previewText(sourceFrom(item.at), value)} onpicture={(item, src) => bridge.previewSrc(sourceFrom(item.at), src)} onsee={(item) => seeInPreview(item.at)} />{#if seoRoute !== null}<section class="seo-form" data-testid="seo-form"><h3>SEO</h3><SeoPanel seo={seoShown} route={seoRoute} origin={url} base={url} developer={role !== Role.Client} uploads={role !== Role.Client} onsave={saveSeo} onupload={uploadSeoImage} onopen={(at) => toHost({ kind: ToHost.Open, at })} /></section>{/if}</div>
         {/if}
       </div>
       {#if changesOpen}
@@ -3643,7 +4015,7 @@
       {#if showPreview}<span class="preview-edge" role="separator" aria-orientation="vertical" aria-label="Resize preview" title="Drag to resize" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (previewSizing = { x: e.clientX, width: previewPx }))} onpointermove={(e) => previewSizing && (previewWidth = previewSizing.width - (e.clientX - previewSizing.x))} onpointerup={() => (previewSizing = null)}></span>{/if}
     </div>
   {:else if row.centre === Centre.DesignSystem}
-    <div class="agents-main" data-testid="design-system-main"><DesignPanel items={design} {palette} theme={shownScheme ?? themeName} onedit={(edit) => toHost({ kind: ToHost.DesignApply, ...edit })} onopen={(at) => toHost({ kind: ToHost.Open, at })} onpreview={bridge.token} onsettle={bridge.settleToken} onfigma={openFigma} /></div>
+    <div class="agents-main" data-testid="design-system-main"><DesignPanel items={design} {palette} theme={shownScheme ?? themeName} onedit={(edit) => toHost({ kind: ToHost.DesignApply, ...edit })} onopen={(at) => toHost({ kind: ToHost.Open, at })} onpreview={bridge.token} onsettle={bridge.settleToken} onfigma={openFigma} {drift} {typography} {textDrift} {buttons} onlink={(scope, token, at) => toHost({ kind: ToHost.DriftLink, scope, token, at })} onexcept={(scope, token, at) => toHost({ kind: ToHost.DriftExcept, scope, token, at })} onrestore={(scope, token, at) => toHost({ kind: ToHost.DriftRestore, scope, token, at })} onbutton={(at) => toHost({ kind: ToHost.ButtonExcept, at })} onagent={askAiAbout} /></div>
   {:else if row.centre === Centre.Personas}
     <div class="agents-main" data-testid="personas-main"><PersonasScreen onask={askAiAbout} onstart={() => (pickSwitch(SwitchMode.Flows), swarmDock.open())} /></div>
   {/if}
@@ -3857,6 +4229,10 @@
     font-weight: 600;
   }
 
+  .element-seo {
+    padding: 12px 12px 24px;
+  }
+
   .seo-bar {
     padding: 16px 12px 24px;
     border-top: 1px solid var(--ui-divider);
@@ -3899,14 +4275,10 @@
     visibility: hidden;
   }
 
-  main.bare:not(.flows) .toolbar,
-  main.no-bar .toolbar {
+  main.slim-bar .tb-center,
+  main.slim-bar .tb-right,
+  main.slim-bar .tb-left > :global(.side-toggle) {
     display: none;
-  }
-
-  main.no-bar > .agents-main,
-  main.no-bar > .cms-main {
-    border-top: 1px solid var(--ui-divider);
   }
 
   main.flows .tb-center,
@@ -4273,6 +4645,11 @@
 
   .hint.margin {
     background: rgb(255 159 10 / 0.35);
+  }
+
+  .ask-pill {
+    position: absolute;
+    z-index: 5;
   }
 
   .tags {

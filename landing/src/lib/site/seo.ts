@@ -1,8 +1,10 @@
+import { priceCopyAny, type PriceCopy } from '../../../../packages/pricing/src/prices';
 import { HERO_HEADLINE } from './home';
 import { SITE_URL } from './links';
 import { NOINDEX_PLUGIN_PATHS } from './plugins/plugins';
 import { NOINDEX_PATHS } from './templates/paths';
 import { THANKS_PATH } from './download/path';
+import { SLOP_REPORT_PATH } from './tools';
 
 export const HOME_META = {
   title: 'Feega: the visual editor for real apps',
@@ -16,10 +18,12 @@ export const OG = {
   video: { url: `${SITE_URL}/og.mp4`, type: 'video/mp4', width: 1200, height: 630 }
 } as const;
 
-export const PRICING_META = {
-  title: 'Pricing: Feega is free, Team from €15 | Feega',
-  description: 'Feega is free. Team is €15 per editor a month, or €12 billed annually, with live share, collaboration, GitHub sync, roles, sections and templates. Viewers are free.'
-} as const;
+export const pricingMeta = (price: PriceCopy) => ({
+  title: `Pricing: Feega is free, Pro from ${price.monthly} | Feega`,
+  description: `Feega is free. Pro is ${price.monthly} per editor a month, or ${price.annual} billed annually, with live share, collaboration, GitHub sync, roles, sections and templates. Viewers are free.`
+});
+
+export const PRICING_META = pricingMeta(priceCopyAny());
 
 export const PLUGINS_META = {
   title: 'Plugins for Feega | Feega',
@@ -34,7 +38,7 @@ export const ICONS_META = {
 const ROBOTS_DEFAULT = 'max-image-preview:large';
 const ROBOTS_NOINDEX = `noindex, follow, ${ROBOTS_DEFAULT}`;
 
-export const robotsFor = (path: string): string => ([...NOINDEX_PATHS, ...NOINDEX_PLUGIN_PATHS, THANKS_PATH].includes(path) ? ROBOTS_NOINDEX : ROBOTS_DEFAULT);
+export const robotsFor = (path: string): string => ([...NOINDEX_PATHS, ...NOINDEX_PLUGIN_PATHS, THANKS_PATH, SLOP_REPORT_PATH].includes(path) ? ROBOTS_NOINDEX : ROBOTS_DEFAULT);
 
 export const DOWNLOAD_META = {
   title: 'Download Feega: free VS Code extension | Feega',

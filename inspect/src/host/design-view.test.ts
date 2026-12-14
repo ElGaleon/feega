@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Kind, Rewrite, type Item, type Use } from '@feega/live-edit/design-system';
-import { MAX_VIEW_USES, viewOf } from './design-view';
+import { MAX_VIEW_USES, driftOf, viewOf } from './design-view';
 
 const use = (line: number): Use => ({ file: 'src/a.css', line, col: 1, text: 'x', rewrite: Rewrite.Css, prefix: '', part: '' });
 
@@ -29,5 +29,29 @@ describe('viewOf', () => {
     const token = { ...item(0), token: { name: '--c', raw: '#fff', at, modes: { Light: { raw: '#fff', at }, Dark: { raw: '#000', at } } } };
 
     expect(viewOf([token])[0].modes).toEqual({ Light: '#fff', Dark: '#000' });
+  });
+});
+
+describe('driftOf', () => {
+  const occurrence = (line: number, literal = '#fff') => ({ token: '--white', file: 'src/a.css', line, col: 4, text: literal, literal, context: `color: ${literal} ${line};`, replacement: 'var(--white)' });
+  const everything = (...occurrences: ReturnType<typeof occurrence>[]) => ({ styles: [{ id: 'colour:--white', token: '--white', value: '#fff', occurrences }], excepted: 0 });
+  const kept = (line: number, literal = '#fff') => ({ file: 'src/a.css', context: `color: ${literal} ${line};`, literal });
+
+  it('sends the place, literal and replacement of each unlinked occurrence', () => {
+    expect(driftOf(everything(occurrence(2)), [])).toEqual({ excepted: 0, styles: [{ token: '--white', value: '#fff', occurrences: [{ file: 'src/a.css', line: 2, col: 4, literal: '#fff', replacement: 'var(--white)' }], excepted: [] }] });
+  });
+
+  it('splits an excepted occurrence from the unlinked ones and counts it', () => {
+    const view = driftOf(everything(occurrence(2), occurrence(3)), [kept(3)]);
+
+    expect(view.excepted).toBe(1);
+    expect(view.styles[0].occurrences.map((o) => o.line)).toEqual([2]);
+    expect(view.styles[0].excepted.map((o) => o.line)).toEqual([3]);
+  });
+
+  it('keeps a style whose every occurrence is an exception, so it can be restored', () => {
+    const view = driftOf(everything(occurrence(3)), [kept(3)]);
+
+    expect(view.styles.map((s) => [s.token, s.occurrences.length, s.excepted.length])).toEqual([['--white', 0, 1]]);
   });
 });

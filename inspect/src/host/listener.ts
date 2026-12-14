@@ -8,6 +8,8 @@ const run = promisify(execFile);
 const HAS_LSOF = process.platform !== 'win32';
 
 export type CwdOf = (port: number) => Promise<string | null>;
+export type CommandOf = (port: number) => Promise<string>;
+export type Listener = { port: number; command: string };
 
 const field = (out: string, tag: string) =>
   out
@@ -33,6 +35,24 @@ export const listenerCwd: CwdOf = async (port) => {
   }
 };
 
+const commandLine = async (pid: string): Promise<string> => {
+  const { stdout } = await run('ps', ['-o', 'command=', '-p', pid]);
+  return stdout.trim();
+};
+
+export const listenerCommand: CommandOf = async (port) => {
+  if (!HAS_LSOF) {
+    return '';
+  }
+  try {
+    const { stdout: pids } = await run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp']);
+    const pid = field(pids, 'p');
+    return pid ? await commandLine(pid) : '';
+  } catch {
+    return '';
+  }
+};
+
 const MANIFEST = 'package.json';
 
 function ownedBy(cwd: string, root: string): boolean {
@@ -55,12 +75,24 @@ export async function servesWorkspace(port: number, appRoot: string, cwdOf: CwdO
   return within(cwd, root);
 }
 
-export type Lsof = { listening: () => Promise<string>; cwds: (pids: number[]) => Promise<string> };
+export type Lsof = { listening: () => Promise<string>; cwds: (pids: number[]) => Promise<string>; commands: (pids: number[]) => Promise<string> };
 
 const SYSTEM_LSOF: Lsof = {
   listening: () => (!HAS_LSOF ? Promise.resolve('') : run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpn']).then((r) => r.stdout, () => '')),
-  cwds: (pids) => run('lsof', ['-a', '-p', pids.join(','), '-d', 'cwd', '-Fpn']).then((r) => r.stdout, () => '')
+  cwds: (pids) => run('lsof', ['-a', '-p', pids.join(','), '-d', 'cwd', '-Fpn']).then((r) => r.stdout, () => ''),
+  commands: (pids) => (!HAS_LSOF ? Promise.resolve('') : run('ps', ['-o', 'pid=,command=', '-p', pids.join(',')]).then((r) => r.stdout, () => ''))
 };
+
+function commandsByPid(out: string): Map<number, string> {
+  const rows = new Map<number, string>();
+  for (const line of out.split('\n')) {
+    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
+    if (match) {
+      rows.set(Number(match[1]), match[2]);
+    }
+  }
+  return rows;
+}
 
 function byPid(out: string): [number, string][] {
   let pid = 0;
@@ -77,7 +109,7 @@ function byPid(out: string): [number, string][] {
   return rows;
 }
 
-export async function portsServing(appRoot: string, lsof: Lsof = SYSTEM_LSOF, own: ReadonlySet<number>): Promise<number[]> {
+export async function portsServing(appRoot: string, lsof: Lsof = SYSTEM_LSOF, own: ReadonlySet<number>): Promise<Listener[]> {
   const ports = byPid(await lsof.listening())
     .filter(([pid]) => pid !== process.pid && !own.has(pid))
     .map(([pid, addr]) => [pid, Number(addr.slice(addr.lastIndexOf(':') + 1))] as const);
@@ -85,7 +117,16 @@ export async function portsServing(appRoot: string, lsof: Lsof = SYSTEM_LSOF, ow
     return [];
   }
   const root = await realpath(appRoot).catch(() => appRoot);
-  const cwds = new Map(byPid(await lsof.cwds([...new Set(ports.map(([pid]) => pid))])));
-  const mine = ports.filter(([pid]) => within(cwds.get(pid) ?? '', root)).map(([, port]) => port);
-  return [...new Set(mine)];
+  const pids = [...new Set(ports.map(([pid]) => pid))];
+  const cwds = new Map(byPid(await lsof.cwds(pids)));
+  const mine = ports.filter(([pid]) => within(cwds.get(pid) ?? '', root));
+  if (!mine.length) {
+    return [];
+  }
+  const commands = commandsByPid(await lsof.commands([...new Set(mine.map(([pid]) => pid))]));
+  const byPort = new Map<number, Listener>();
+  for (const [pid, port] of mine) {
+    byPort.set(port, { port, command: commands.get(pid) ?? '' });
+  }
+  return [...byPort.values()];
 }

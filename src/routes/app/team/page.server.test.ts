@@ -53,6 +53,7 @@ vi.mock('$lib/server/cloud/plan', () => ({
   planOf: repo.planOf,
   isBypassOrg: () => false
 }));
+vi.mock('$lib/server/cloud-price-env', () => ({ sellableCurrencies: () => ['EUR', 'USD'] }));
 vi.mock('$lib/server/team/writer', () => ({ teamWriter: () => ({ tag: 'writer' }) }));
 vi.mock('$lib/server/team/invite-mail', () => ({ inviteMailer: () => repo.mail }));
 vi.mock('$lib/server/repos/profiles', () => ({ ensureProfile: async () => ({ name: 'Marta Rossi', email: 'marta@dazero.co' }) }));
@@ -106,6 +107,22 @@ beforeEach(() => {
   repo.createInvite.mockResolvedValue({ invite: { id: 'i1' }, token: 'tok' });
   repo.renewInvite.mockResolvedValue({ email: 'ana@dazero.co', role: 'viewer', token: 'tok2' });
   asRole('owner');
+});
+
+describe('team page currency', () => {
+  const asVisitor = (country: string) => ({ ...(event() as object), request: new Request('https://oh.feega.app/app/team', { headers: { 'x-vercel-ip-country': country } }) });
+  const loadFor = (country: string) => (load as (e: never) => Promise<any>)(asVisitor(country) as never);
+
+  it('prices the plan in the currency of the visitor', async () => {
+    expect((await loadFor('US')).currency).toBe('USD');
+    expect((await loadFor('DE')).currency).toBe('EUR');
+  });
+
+  it('keeps a paying team in the currency it is billed in', async () => {
+    repo.seatStatus.mockResolvedValue({ ...FREE_SEATS, paid: true, currency: 'EUR' });
+
+    expect((await loadFor('US')).currency).toBe('EUR');
+  });
 });
 
 describe('team page load', () => {
