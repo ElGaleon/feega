@@ -35,7 +35,7 @@ import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
 import { starPromptAllowed } from './star-prompt';
-import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
+import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type Blast, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
 import { addPlugin } from './add-plugin';
@@ -72,8 +72,10 @@ import { viewOf } from './design-view';
 import { driftHost } from './drift-host';
 import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
+import { agentEdit } from './edit-destination/agent-edit';
 import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
-import { DEFAULT_DESTINATION, isDestination } from './edit-destination/destination';
+import { userAsk } from './edit-destination/user-ask';
+import { DEFAULT_DESTINATION, EditOutcome, type EditReply, isDestination } from './edit-destination/destination';
 import { appliedText } from './git-session/view';
 import { fileEdits, type Change, type Snapshot, type Written } from './file-edits';
 import { editQueue } from './edit-queue';
@@ -83,8 +85,6 @@ import { usageIndex } from './usages';
 import { fsWatch } from './file-watch';
 import { diffOf } from './diff-preview';
 import { reviewOf } from './change-diff';
-import { captureRegistry, diskShotStore } from './visual/capture-registry';
-import { reviewHost } from './visual/review-host';
 import { blastOf, tokenImpactOf } from './blast';
 import type { KeptServers } from './kept-servers';
 import { forget, remember, type Memo } from './orphans';
@@ -170,7 +170,6 @@ import { impeccableAudit, installImpeccable } from './design-audit/impeccable';
 
 const ADAPTER_DIR = 'feega-adapters';
 const CHAT_IMAGES_DIR = 'feega-chat-images';
-const VISUAL_DIR = '.feega/visual';
 const DICTATION_DIR = 'feega-dictation';
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
@@ -490,13 +489,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   }
 
-  async function applySession() {
+  async function applySession(): Promise<EditReply> {
     const out = await book?.apply();
-    if (out) {
-      await platform.notify(out.ok ? appliedText(out) : `Could not apply: ${out.reason}`);
-    }
+    out && (await platform.notify(out.ok ? appliedText(out) : `Could not apply: ${out.reason}`));
     await gitChanges.refresh();
     await postSession();
+
+    return !out ? { outcome: EditOutcome.Failed, text: 'There is no session.' } : out.ok ? { outcome: EditOutcome.Done, text: appliedText(out) } : { outcome: EditOutcome.Failed, text: out.reason };
   }
 
   async function discardSession() {
@@ -507,35 +506,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const reviews = new Map<number, { summary: string; diffs: FileDiff[] }>();
   const blasts = new Map<number, Blast>();
   let blastNext: Blast | null = null;
-  let lastRows: ChangeRow[] = [];
-  const texts = new Map<number, TextChange>();
-  const shots = captureRegistry({ store: diskShotStore(join(root, VISUAL_DIR)) });
-  const shotsLoaded = shots.load();
-  const reviewing = reviewHost({
-    row: (id) => lastRows.find((row) => row.id === id),
-    shot: async (id) => (await shotsLoaded, shots.get(id)),
-    ask: async (prompt, images) => ai.send(prompt, null, images),
-    changed: () => void postHistory()
-  });
 
   function reviewed(change: Change): { summary: string; diffs: FileDiff[]; blast?: Blast } {
     if (!reviews.has(change.id)) {
       reviews.set(change.id, reviewOf(change, edits.changesOf(change.id)));
     }
     const blast = blasts.get(change.id);
-    const text = texts.get(change.id);
-    const review = reviewing.of(change.id);
 
-    return { ...reviews.get(change.id)!, ...(blast ? { blast } : {}), ...(shots.has(change.id) ? { shots: true } : {}), ...(text ? { text } : {}), ...(review ? { review } : {}) };
+    return { ...reviews.get(change.id)!, ...(blast ? { blast } : {}) };
   }
 
   async function postHistory() {
     await platform.store(Stored.History, edits.snapshot());
     await postSession();
     await post({ kind: ToView.Ignored, entries: await ignoredProblems(root) });
-    await shotsLoaded;
-    lastRows = edits.history().map((change) => ({ ...change, ...reviewed(change), by: authors.get(change.id), agent: change.prop === AGENT_PROP }));
-    await post({ kind: ToView.History, changes: lastRows, canUndo: edits.canUndo(), canRedo: edits.canRedo() });
+    await post({ kind: ToView.History, changes: edits.history().map((change) => ({ ...change, ...reviewed(change), by: authors.get(change.id), agent: change.prop === AGENT_PROP })), canUndo: edits.canUndo(), canRedo: edits.canRedo() });
   }
 
   async function editDetails(out: Written & { ok: true }, ask: EditAsk | null, replay: Replay): Promise<EditDetails> {
@@ -645,15 +630,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     if (out.ok && replay === Replay.Fresh && blastNext && written !== null) {
       blasts.set(written, blastNext);
     }
-    if (out.ok && replay === Replay.Fresh && written !== null && ask?.prop === LiveProp.Text && ask.was !== undefined && ask.value !== undefined) {
-      texts.set(written, { was: ask.was, now: ask.value });
-    }
     blastNext = null;
     usages.invalidate();
     classes.invalidate();
     await postHistory();
     const saved = ask ? (liveAtOf(ask.at) ?? undefined) : undefined;
-    await post(out.ok ? { kind: ToView.Edited, ok: true, change: replay === Replay.Fresh ? (written ?? undefined) : undefined, fromHistory: replay === Replay.History, written: out.written, saved, note: out.note, select: out.selected, inject: out.created ? ask?.css : undefined } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
+    await post(out.ok ? { kind: ToView.Edited, ok: true, fromHistory: replay === Replay.History, written: out.written, saved, note: out.note, select: out.selected, inject: out.created ? ask?.css : undefined } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
     return out;
   }
 
@@ -1142,8 +1124,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let agentContext: string | null = null;
   let viewNow: ViewContext | null = null;
   const designLoop = sessionLoop({ root: () => root, appUrl: () => running?.url ?? null, variants: () => pageVariantsNow.view(), pages: routesNow });
+  const userAsks = userAsk({ post: (id, confirm) => void post({ kind: ToView.EditAsk, id, confirm }) });
+  const agentEditing = destination
+    ? agentEdit({
+        view: destination.view,
+        session: async () => (await book?.view()) ?? null,
+        choose: destination.choose,
+        end: destination.end,
+        apply: applySession,
+        discard: async () => (await discardSession(), { outcome: EditOutcome.Done, text: 'Discarded every change of this session.' }),
+        ask: userAsks.ask
+      })
+    : undefined;
   const published = platform
     .localBridge?.(workspace, {
+      edit: agentEditing,
       root: () => root,
       selection: () => agentContext,
       where: () => viewNow,
@@ -1714,6 +1709,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.SessionDiscard]: discardSession,
     [ToHost.EditDestination]: (m) => destination?.choose(m.destination),
     [ToHost.EditEnd]: (m) => destination?.end(m.ending),
+    [ToHost.EditAnswer]: (m) => userAsks.answer(m.id, m.yes),
     [ToHost.Revert]: (m) => revert(m.id),
     [ToHost.RevertThrough]: (m) => revertThrough(m.id),
     [ToHost.Diff]: (m) => showDiff(m.id),
@@ -1884,13 +1880,6 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AiPickImage]: aiImagePicked,
     [ToHost.AiImageGet]: (m) => void ai.image(m.image),
     [ToHost.AgentAnswer]: viewAsks.answer,
-    [ToHost.VisualShots]: async (m) => (await shotsLoaded, await shots.record(m.change, { before: m.before, after: m.after }), postHistory()),
-    [ToHost.VisualGet]: async (m) => {
-      await shotsLoaded;
-      const shot = await shots.get(m.change);
-      await post({ kind: ToView.Visual, change: m.change, before: shot?.before ?? null, after: shot?.after ?? null });
-    },
-    [ToHost.ReviewAsk]: (m) => reviewing.run(m.change),
     [ToHost.SwarmBegin]: (m) => swarmBox.begin(m.personas),
     [ToHost.SwarmTurn]: (m) => swarmBox.offer(m.turn),
     [ToHost.SwarmFinish]: (m) => swarmBox.finish(m.result),

@@ -1,5 +1,5 @@
 import type { Leftover, Worktrees } from '../agent-runs/worktrees';
-import { BUSY_LABEL, BUSY_OF_ENDING, DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditBusy, EditDestination, EditEnding, type EditOption, type EditView } from './destination';
+import { BUSY_LABEL, BUSY_OF_ENDING, DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditBusy, EditDestination, EditEnding, EditOutcome, type EditOption, type EditReply, type EditView } from './destination';
 import type { EditTrees, Probe, Tree } from './trees';
 
 export type SavedTree = { id: string; base: string; pr: string | null };
@@ -65,9 +65,9 @@ export function editDestination(deps: DestinationDeps) {
 
   const fail = (text: string) => ((error = text), deps.notify(text));
 
-  async function running(kind: EditBusy, work: () => Promise<unknown>) {
+  async function running(kind: EditBusy, work: () => Promise<unknown>): Promise<EditReply> {
     if (busy) {
-      return;
+      return { outcome: EditOutcome.Busy, text: 'Another edit action is still running.' };
     }
 
     busy = kind;
@@ -81,6 +81,8 @@ export function editDestination(deps: DestinationDeps) {
       busy = null;
       await show();
     }
+
+    return error ? { outcome: EditOutcome.Failed, text: error } : { outcome: EditOutcome.Done, text: 'Done.' };
   }
 
   async function create(probe: Probe): Promise<Held> {
@@ -142,7 +144,7 @@ export function editDestination(deps: DestinationDeps) {
 
   const BUSY_OF_DESTINATION: Record<EditDestination, EditBusy> = { [EditDestination.CurrentBranch]: EditBusy.ToBranch, [EditDestination.Worktree]: EditBusy.ToWorktree };
 
-  const choose = (next: EditDestination) => (next === choice ? undefined : running(BUSY_OF_DESTINATION[next], () => chosen(next)));
+  const choose = async (next: EditDestination): Promise<EditReply> => (next === choice ? { outcome: EditOutcome.Done, text: 'Already there.' } : running(BUSY_OF_DESTINATION[next], () => chosen(next)));
 
   async function chosen(next: EditDestination) {
     const probe = await deps.trees.probe();
@@ -223,14 +225,16 @@ export function editDestination(deps: DestinationDeps) {
     [EditEnding.Discard]: discard
   };
 
-  async function end(ending: EditEnding) {
+  async function end(ending: EditEnding): Promise<EditReply> {
     if (!tree) {
       fail(NO_TREE);
-      return show();
+      await show();
+      return { outcome: EditOutcome.Failed, text: NO_TREE };
     }
 
     const held = tree;
-    await running(BUSY_OF_ENDING[ending], () => ENDINGS[ending](held));
+
+    return running(BUSY_OF_ENDING[ending], () => ENDINGS[ending](held));
   }
 
   return { resume, choose, end, show, view, root: (): Tree | null => tree };

@@ -112,7 +112,7 @@
   import { BottomItem, bottomItemsOf } from './bottom-bar';
   import EditDestinationMenu from './EditDestinationMenu.svelte';
   import type { SessionView } from '../host/git-session/view';
-  import type { EditView } from '../host/edit-destination/destination';
+  import type { EditConfirm, EditView } from '../host/edit-destination/destination';
   import { probeOutline } from './outline-probe';
   import { nextKindAfter, type BlockKind } from '../host/content/blocks';
   import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
@@ -643,6 +643,7 @@
   let editorMode = $state<EditorMode>(DEFAULT_EDITOR_MODE);
   let sessionView = $state<SessionView | null>(null);
   let editView = $state<EditView | null>(null);
+  let editAsk = $state<{ id: number; confirm: EditConfirm } | null>(null);
   let dataViews = $state<DataSummary[]>([]);
   let dataResults = $state<Record<string, DataResult>>({});
   let dataOpen = $state<string | null>(null);
@@ -2115,6 +2116,7 @@
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
     [ToView.Session]: (m) => (sessionView = m.view),
     [ToView.EditDestination]: (m) => (editView = m.view),
+    [ToView.EditAsk]: (m) => (editAsk = { id: m.id, confirm: m.confirm }),
     [ToView.Settings]: (m) => {
       settings = m.values;
       chatDetail.level = detailOf(m.values[SettingKey.ChatDetail]);
@@ -3614,7 +3616,7 @@
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <SideToggle side={Side.Left} on={cms ? !cmsLeftClosed : !leftClosed} title={cms ? 'Collections' : 'Layers (⇧⌘\\)'} label="Toggle sidebar" testid="left-toggle" onclick={() => ((cms ? (cmsLeftClosed = !cmsLeftClosed) : (leftClosed = !leftClosed)), savePrefs())} />
-    {#if editView}<EditDestinationMenu view={editView} session={sessionView} onapply={() => toHost({ kind: ToHost.SessionApply })} ondiscard={() => toHost({ kind: ToHost.SessionDiscard })} onchanges={() => setEditorMode(EditorMode.Changes)} onchoose={(destination) => toHost({ kind: ToHost.EditDestination, destination })} onend={(ending) => toHost({ kind: ToHost.EditEnd, ending })} />{/if}
+    {#if editView}<EditDestinationMenu view={editView} session={sessionView} ask={editAsk} onanswer={(id, yes) => ((editAsk = null), toHost({ kind: ToHost.EditAnswer, id, yes }))} onapply={() => toHost({ kind: ToHost.SessionApply })} ondiscard={() => toHost({ kind: ToHost.SessionDiscard })} onchanges={() => setEditorMode(EditorMode.Changes)} onchoose={(destination) => toHost({ kind: ToHost.EditDestination, destination })} onend={(ending) => toHost({ kind: ToHost.EditEnd, ending })} />{/if}
     </div>
     <div class="tb-center">
     {#if !hides(Part.TopBar)}

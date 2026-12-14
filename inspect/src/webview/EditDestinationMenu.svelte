@@ -10,9 +10,9 @@
   import { SessionState, type SessionView } from '../host/git-session/view';
   import { shortName } from './short-name';
 
-  type Props = { view: EditView; session: SessionView | null; onchoose: (destination: EditDestination) => void; onend: (ending: EditEnding) => void; onapply: () => void; ondiscard: () => void; onchanges: () => void };
+  type Props = { view: EditView; session: SessionView | null; ask?: { id: number; confirm: EditConfirm } | null; onanswer?: (id: number, yes: boolean) => void; onchoose: (destination: EditDestination) => void; onend: (ending: EditEnding) => void; onapply: () => void; ondiscard: () => void; onchanges: () => void };
 
-  let { view, session, onchoose, onend, onapply, ondiscard, onchanges }: Props = $props();
+  let { view, session, ask: asked = null, onanswer, onchoose, onend, onapply, ondiscard, onchanges }: Props = $props();
 
   const BUSY_OF_DESTINATION: Record<EditDestination, EditBusy> = { [EditDestination.CurrentBranch]: EditBusy.ToBranch, [EditDestination.Worktree]: EditBusy.ToWorktree };
   const DESTINATION_OF_BUSY: Partial<Record<EditBusy, EditDestination>> = { [EditBusy.ToBranch]: EditDestination.CurrentBranch, [EditBusy.ToWorktree]: EditDestination.Worktree };
@@ -48,10 +48,37 @@
   });
 
   $effect(() => {
+    if (!asked) {
+      return;
+    }
+
+    open = true;
+    confirming = asked.confirm;
+    tick().then(() => cancel?.focus());
+  });
+
+  $effect(() => {
     if (!open) {
       confirming = null;
     }
   });
+
+  $effect(() => {
+    if (asked && confirming !== asked.confirm) {
+      reply(asked.id, false);
+    }
+  });
+
+  let answered = 0;
+
+  function reply(id: number, yes: boolean) {
+    if (id === answered) {
+      return;
+    }
+
+    answered = id;
+    onanswer?.(id, yes);
+  }
 
   async function ask(kind: EditConfirm) {
     if (busy) {
@@ -66,6 +93,11 @@
   function confirmed() {
     const kind = confirming;
     confirming = null;
+    if (asked) {
+      reply(asked.id, true);
+      return;
+    }
+
     kind && !busy && ACTIONS[kind]();
   }
 
@@ -103,6 +135,7 @@
 
 {#snippet confirm(kind: EditConfirm)}
   <div class="confirm" role="alertdialog" aria-label={CONFIRMS[kind].ask(facts)} data-testid="edit-confirm" data-confirm={kind}>
+    {#if asked}<p class="by" data-testid="edit-confirm-by">Agent wants to {CONFIRMS[kind].agent}.</p>{/if}
     <p>{CONFIRMS[kind].ask(facts)}</p>
     <div class="buttons">
       <button type="button" class="btn" bind:this={cancel} data-testid="edit-confirm-cancel" onclick={() => (confirming = null)}>Cancel</button>
@@ -449,6 +482,12 @@
     padding: 8px;
     border-radius: var(--ui-radius-sm);
     background: color-mix(in srgb, var(--ui-danger, #e5484d) 10%, transparent);
+  }
+
+  .by {
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+    font-weight: 600;
   }
 
   .confirm .buttons {

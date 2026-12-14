@@ -56,6 +56,12 @@ After an ending, edits go to the current branch again. Pick the worktree again f
 
 Feega resumes the same worktree and its session. If the folder was deleted outside Feega, it says so and edits go to your current branch.
 
+### For your agent
+
+Every action of the branch menu is a tool of the Feega MCP server, and of the agents inside Feega: `feega_edit_state`, `feega_edit_set_destination`, `feega_session_apply`, `feega_session_discard`, `feega_edit_open_pr`, `feega_edit_merge` and `feega_edit_discard_worktree`; `feega_changes` lists the edits. They run the same code as the menu, including the guard against a second request.
+
+An agent never discards, merges or pushes on its own. Those four tools open the branch menu with **Agent wants to ...** and the same Cancel and confirm buttons, and wait up to five minutes. If you cancel or do not answer, the tool returns `cancelled` and nothing changes.
+
 ## Agent runs
 
 When you approve an agent's work from [Ask your agent](/more/ask-your-agent/), it is recorded as one checkpoint titled `Feega by agent: ...` with a `Co-authored-by` trailer naming the agent, and Apply repeats that trailer in your commit.
