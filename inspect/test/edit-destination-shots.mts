@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { EditDestination } from '../src/host/edit-destination/destination.ts';
 import { DARK, openPanel } from './harness.mts';
 
-const SHOTS = process.env.SHOTS_DIR ?? '/private/tmp/claude-501/s/025841473338/scratchpad/editdest/v2';
+const SHOTS = process.env.SHOTS_DIR ?? '/private/tmp/claude-501/s/025841473338/scratchpad/editdest/v3';
 const SOURCE = fileURLToPath(new URL('./fixtures/sveltekit-css', import.meta.url));
 const MODULES = fileURLToPath(new URL('../../node_modules', import.meta.url));
 const PAGE = 'src/routes/+page.svelte';
@@ -38,15 +38,15 @@ const padding = (value: string) => ({ at: AT, prop: 'padding', value, css: { pad
 const text = (page: import('playwright').Page, id: string) => page.locator(`[data-testid=${id}]`).first().innerText();
 
 async function shots(page: import('playwright').Page, name: string, menu = true) {
-  const bar = await page.locator('[data-testid=session-bar]').boundingBox();
+  const bar = await page.locator('[data-testid=strip]').boundingBox();
   await page.screenshot({ path: join(SHOTS, `${name}-full.png`) });
   await page.screenshot({ path: join(SHOTS, `${name}-topbar.png`), clip: { x: 0, y: 0, width: 1440, height: 44 } });
-  bar && (await page.screenshot({ path: join(SHOTS, `${name}-bottom.png`), clip: { x: 0, y: bar.y - 12, width: 1440, height: 48 } }));
+  bar && (await page.screenshot({ path: join(SHOTS, `${name}-bottom.png`), clip: { x: 0, y: bar.y - 4, width: 1440, height: bar.height + 8 } }));
   if (menu) {
     await page.locator('[data-testid=edit-destination-trigger]').click();
     await page.waitForSelector('[data-testid=edit-destination-menu]');
     await page.waitForTimeout(400);
-    await page.screenshot({ path: join(SHOTS, `${name}-menu.png`), clip: { x: 0, y: 0, width: 700, height: 420 } });
+    await page.screenshot({ path: join(SHOTS, `${name}-menu.png`), clip: { x: 0, y: 0, width: 700, height: 560 } });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
@@ -54,9 +54,9 @@ async function shots(page: import('playwright').Page, name: string, menu = true)
 
 async function clipped(page: import('playwright').Page) {
   return page.evaluate(() => {
-    const bar = document.querySelector('[data-testid=session-bar]') as HTMLElement | null;
+    const strip = document.querySelector('[data-testid=strip]') as HTMLElement | null;
 
-    return bar ? bar.scrollWidth > bar.clientWidth : false;
+    return strip ? strip.scrollWidth > strip.clientWidth : false;
   });
 }
 
@@ -69,7 +69,9 @@ const first = await openPanel(root, DARK, undefined, undefined, { session: true,
   await send({ kind: 'edit', ask: padding('52px') });
   await page.waitForTimeout(SETTLE_MS);
   check('current branch: bar shows main', (await text(page, 'edit-where')) === 'main', await text(page, 'edit-where'));
-    check('current branch: file edited in place', readFileSync(join(root, PAGE), 'utf8') !== git('show', `HEAD:${PAGE}`));
+    check('current branch: badge shows 1 pending change', (await text(page, 'edit-badge')) === '1');
+  check('bottom bar has no session items', (await page.locator('[data-testid=strip] [data-testid^=session-]').count()) === 0);
+  check('current branch: file edited in place', readFileSync(join(root, PAGE), 'utf8') !== git('show', `HEAD:${PAGE}`));
   check('current branch: bottom bar not clipped', !(await clipped(page)));
   await shots(page, '01-current-branch');
 
@@ -150,5 +152,23 @@ const third = await openPanel(bare, DARK, undefined, undefined, { session: true,
   await shots(page, '05-not-git');
 }
 await third.close();
+
+const LONG = 'feat/very-long-branch-name-for-the-hero-section-end';
+git('checkout', '-q', '-b', LONG);
+const fourth = await openPanel(root, DARK, undefined, undefined, { session: true, destination: { project: root } });
+{
+  const { page } = fourth;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const send = (m: unknown) => page.evaluate((msg) => (window as unknown as { toHost: (m: unknown) => Promise<void> }).toHost(msg), m);
+  await page.waitForTimeout(SETTLE_MS);
+  await send({ kind: 'edit', ask: padding('40px') });
+  await page.waitForTimeout(SETTLE_MS);
+  const shown = await text(page, 'edit-where');
+  check('long branch: trigger is cut to the cap with the ends kept', shown.length <= 24 && shown.includes('…') && shown.startsWith('feat/') && shown.endsWith('-end'), shown);
+  check('long branch: full name in the tooltip', (await page.locator('[data-testid=edit-where]').getAttribute('title')) === LONG);
+  check('long branch: bottom bar not clipped', !(await clipped(page)));
+  await shots(page, '06-long-branch');
+}
+await fourth.close();
 
 process.exit(failed ? 1 : 0);

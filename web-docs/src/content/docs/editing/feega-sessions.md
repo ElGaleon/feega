@@ -13,20 +13,19 @@ Your files still change on disk, so your dev server reloads as before. Your chec
 git log refs/feega/sessions/<id>
 ```
 
-## The session bar
+## The session menu
 
-The bottom bar always shows:
+The branch button at the left of the top bar is visible from every view. It shows the branch you are on and a badge with the number of pending changes, such as `main 3`. Long branch names are cut in the middle; hover for the full name. Its menu opens with **This session**:
 
-- the branch you are on;
 - **N changes · M files**, counting the files that differ from how the session found them;
 - the state: **On Feega session** after the first edit, **Applied** once you apply;
-- **Changes**, which opens the Changes tab, **Apply** and **Discard all**.
+- **Apply**, **Discard all** and **Changes**, which opens the Changes tab.
 
-Without a git repository the bar says **No git** and offers only **Changes**.
+Without a git repository the menu says **No git** and offers only **Changes**. The bottom bar holds only Design and Navigate and undo and redo.
 
 ## Where your edits go
 
-The branch button at the left of the top bar, beside the sidebar toggle, shows where your own edits, the ones you make by hand in Feega, land. It does not change where [agent runs](/more/ask-your-agent/) work: they always use their own worktree.
+The same menu has **Where my edits go**, which sets where your own edits, the ones you make by hand in Feega, land. It does not change where [agent runs](/more/ask-your-agent/) work: they always use their own worktree.
 
 - **Current branch** (default): edits change the files of your checked-out branch, with the session described above.
 - **Separate worktree**: edits go to a Feega worktree on a new branch, `feega/edit-<id>`, based on your current commit. It lives in `.feega-worktrees/<id>` beside your project. Your branch, your index and your uncommitted work are never touched. The preview runs from the worktree: Feega restarts the dev server there, and installs dependencies once if the worktree has none.

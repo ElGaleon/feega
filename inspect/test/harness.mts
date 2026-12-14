@@ -197,13 +197,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         newId: () => randomUUID().slice(0, 8)
       })
     : undefined;
-  let kept = options.destination?.saved;
-  const destination = options.destination
+  const wanted = options.destination ?? (options.session ? { project: appRoot } : undefined);
+  let kept = wanted?.saved;
+  const destination = wanted
     ? editDestination({
-        trees: gitEditTrees(options.destination.project),
-        worktrees: gitWorktrees(options.destination.project, process.env, WorktreeKind.Edit),
+        trees: gitEditTrees(wanted.project),
+        worktrees: gitWorktrees(wanted.project, process.env, WorktreeKind.Edit),
         stored: { load: () => kept, save: (saved) => void (kept = saved) },
-        fallback: () => options.destination?.fallback ?? EditDestination.CurrentBranch,
+        fallback: () => wanted?.fallback ?? EditDestination.CurrentBranch,
         pending: async () => (await book?.view())?.changes ?? 0,
         settle: async () => void (await book?.apply()),
         useRoot: async () => undefined,

@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditDestination, EditEnding, type EditView } from '../host/edit-destination/destination';
+import { SessionState, type SessionView } from '../host/git-session/view';
 import EditDestinationMenu from './EditDestinationMenu.svelte';
 
 let mounted: ReturnType<typeof mount> | null = null;
@@ -18,11 +19,13 @@ const OPTIONS = [
 const ON_BRANCH: EditView = { choice: EditDestination.CurrentBranch, where: 'main', options: OPTIONS, tree: null, warning: null };
 const IN_TREE: EditView = { choice: EditDestination.Worktree, where: 'worktree feega/edit-ab12', options: OPTIONS, tree: { branch: 'feega/edit-ab12', base: 'main', pr: null }, warning: null };
 
+const ACTIVE: SessionView = { state: SessionState.Active, label: 'On Feega session', branch: 'main', changes: 3, files: 2, dirty: [], canApply: true, canDiscard: true };
+
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
-async function show(view: EditView, pending = 2) {
-  const calls = { choose: vi.fn(), end: vi.fn() };
-  mounted = mount(EditDestinationMenu, { target: document.body, props: { view, pending, onchoose: calls.choose, onend: calls.end } });
+async function show(view: EditView, session: SessionView | null = ACTIVE) {
+  const calls = { choose: vi.fn(), end: vi.fn(), apply: vi.fn(), discard: vi.fn(), changes: vi.fn() };
+  mounted = mount(EditDestinationMenu, { target: document.body, props: { view, session, onchoose: calls.choose, onend: calls.end, onapply: calls.apply, ondiscard: calls.discard, onchanges: calls.changes } });
   flushSync();
   q('edit-destination-trigger')!.click();
   await vi.waitFor(() => expect(q('edit-destination-menu')).not.toBeNull());
@@ -43,12 +46,12 @@ describe('the edit destination menu in the top bar', () => {
     expect(q('edit-where')?.textContent).toBe('feega/edit-ab12');
   });
 
-  it('lists the destinations, marks the current one and reports the pending changes', async () => {
-    await show(ON_BRANCH, 3);
+  it('lists the destinations and marks the current one', async () => {
+    await show(ON_BRANCH);
 
     const rows = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="edit-option"]')];
-    expect(rows.map((r) => r.disabled)).toEqual([true, false]);
-    expect(q('edit-pending')?.textContent).toBe('3 pending changes in main');
+    expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(rows.map((r) => r.disabled)).toEqual([false, false]);
     expect(q('edit-end-merge')).toBeNull();
   });
 
@@ -96,5 +99,87 @@ describe('the edit destination menu in the top bar', () => {
     await show({ ...IN_TREE, warning: 'Your uncommitted changes are not in the worktree: it starts from the last commit.' });
 
     expect(q('edit-warning')?.textContent).toContain('not in the worktree');
+  });
+
+  it('focuses the checked option when the menu opens, not the first one', async () => {
+    await show(IN_TREE);
+
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-destination')).toBe(EditDestination.Worktree));
+  });
+
+  it('does nothing when the current option is clicked', async () => {
+    const calls = await show(ON_BRANCH);
+
+    document.querySelector<HTMLButtonElement>(`[data-destination="${EditDestination.CurrentBranch}"]`)!.click();
+
+    expect(calls.choose).not.toHaveBeenCalled();
+  });
+
+  it('cuts a long branch name in the middle on the trigger and keeps the full name in the tooltip', async () => {
+    const long = 'feat/very-long-branch-name-for-the-hero-section-end';
+    await show({ ...ON_BRANCH, where: long });
+
+    expect(q('edit-where')?.textContent).toBe('feat/very-lo…section-end');
+    expect(q('edit-where')?.getAttribute('title')).toBe(long);
+  });
+
+  describe('the session', () => {
+    it('shows a badge with the pending changes on the trigger, and none without', async () => {
+      await show(ON_BRANCH);
+      expect(q('edit-badge')?.textContent).toBe('3');
+
+      unmount(mounted!);
+      document.body.innerHTML = '';
+      await show(ON_BRANCH, { ...ACTIVE, changes: 0, files: 0 });
+      expect(q('edit-badge')).toBeNull();
+    });
+
+    it('shows the counts and the state first in the menu', async () => {
+      await show(ON_BRANCH);
+
+      expect(q('session-count')?.textContent).toBe('3 changes · 2 files');
+      expect(q('session-state')?.textContent).toBe('On Feega session');
+      const order = [...document.querySelectorAll('h4')].map((h) => h.textContent);
+      expect(order[0]).toBe('This session');
+      expect(order[1]).toBe('Where my edits go');
+    });
+
+    it('sends Apply, Discard all and Changes', async () => {
+      const calls = await show(ON_BRANCH);
+
+      q('session-apply')!.click();
+      q('edit-destination-trigger')!.click();
+      await vi.waitFor(() => expect(q('session-discard')).not.toBeNull());
+      q('session-discard')!.click();
+      q('edit-destination-trigger')!.click();
+      await vi.waitFor(() => expect(q('session-changes')).not.toBeNull());
+      q('session-changes')!.click();
+
+      expect(calls.apply).toHaveBeenCalledOnce();
+      expect(calls.discard).toHaveBeenCalledOnce();
+      expect(calls.changes).toHaveBeenCalledOnce();
+    });
+
+    it('disables Apply and Discard all when there is nothing to apply', async () => {
+      await show(ON_BRANCH, { ...ACTIVE, state: SessionState.Applied, label: 'Applied', canApply: false, canDiscard: false });
+
+      expect((q('session-apply') as HTMLButtonElement).disabled).toBe(true);
+      expect(q('session-state')?.textContent).toBe('Applied');
+    });
+
+    it('warns about files that hold the work of the user', async () => {
+      await show(ON_BRANCH, { ...ACTIVE, dirty: ['src/a.svelte'] });
+
+      expect(q('session-dirty')?.textContent).toBe('1 file with your own changes');
+    });
+
+    it('offers only Changes outside a git repository', async () => {
+      await show(ON_BRANCH, { state: SessionState.Off, label: 'No git', branch: null, changes: 0, files: 0, dirty: [], canApply: false, canDiscard: false });
+
+      expect(q('session-apply')).toBeNull();
+      expect(q('session-changes')).not.toBeNull();
+      expect(q('session-count')).toBeNull();
+      expect(q('session-state')?.textContent).toBe('No git');
+    });
   });
 });

@@ -3,50 +3,83 @@
   import Check from '@lucide/svelte/icons/check';
   import GitBranch from '@lucide/svelte/icons/git-branch';
   import { EditDestination, EditEnding, type EditView } from '../host/edit-destination/destination';
+  import { SessionState, type SessionView } from '../host/git-session/view';
+  import { shortName } from './short-name';
 
-  type Props = { view: EditView; pending: number; onchoose: (destination: EditDestination) => void; onend: (ending: EditEnding) => void };
+  type Props = { view: EditView; session: SessionView | null; onchoose: (destination: EditDestination) => void; onend: (ending: EditEnding) => void; onapply: () => void; ondiscard: () => void; onchanges: () => void };
 
-  let { view, pending, onchoose, onend }: Props = $props();
+  let { view, session, onchoose, onend, onapply, ondiscard, onchanges }: Props = $props();
 
   let open = $state(false);
+  let keyboard = $state(false);
+  let content = $state<HTMLElement | null>(null);
 
   const trigger = $derived(view.choice === EditDestination.Worktree && view.tree ? view.tree.branch : view.where);
   const into = $derived(view.tree?.base || 'your branch');
-  const changes = $derived(`${pending} pending change${pending === 1 ? '' : 's'}`);
+  const pending = $derived(session?.changes ?? 0);
+  const tracked = $derived(session !== null && session.state !== SessionState.Off);
+  const counts = $derived(`${plural(pending, 'change')} · ${plural(session?.files ?? 0, 'file')}`);
+
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  function act(action: () => void) {
+    open = false;
+    action();
+  }
 
   function end(ending: EditEnding) {
     open = false;
     onend(ending);
   }
 
+  function focusCurrent(event: Event) {
+    event.preventDefault();
+    content?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }
+
   function choose(destination: EditDestination) {
+    if (destination === view.choice) {
+      return;
+    }
+
     open = false;
     onchoose(destination);
   }
 </script>
 
 <Popover.Root bind:open>
-  <Popover.Trigger class="edit-trigger" title={`Where your edits go: ${view.where}`} aria-label={`Edits go to ${view.where}`} data-testid="edit-destination-trigger">
-    <GitBranch size={12} /><span class="edit-name" data-testid="edit-where">{trigger}</span>
+  <Popover.Trigger class="edit-trigger" onpointerdown={() => (keyboard = false)} onkeydown={() => (keyboard = true)} title={`Where your edits go: ${view.where}`} aria-label={`Edits go to ${view.where}`} data-testid="edit-destination-trigger">
+    <GitBranch size={12} /><span class="edit-name" data-testid="edit-where" title={trigger}>{shortName(trigger)}</span>{#if pending > 0}<span class="edit-badge" data-testid="edit-badge" title={counts}>{pending}</span>{/if}
   </Popover.Trigger>
   <Popover.Portal>
-    <Popover.Content class="review-popover edit-popover" align="start" sideOffset={10} data-testid="edit-destination-menu">
+    <Popover.Content bind:ref={content} data-keyboard={keyboard} onkeydown={() => (keyboard = true)} onOpenAutoFocus={focusCurrent} class="review-popover edit-popover" align="start" sideOffset={10} data-testid="edit-destination-menu">
+      {#if session}
+        <h4>This session</h4>
+        <p class="state" data-testid="session-state-line">{#if tracked}<span data-testid="session-count">{counts}</span>{' · '}{/if}<span data-testid="session-state">{session.label}</span></p>
+        {#if session.dirty.length}<p class="notice" data-testid="session-dirty" title={session.dirty.join(', ')}>{plural(session.dirty.length, 'file')} with your own changes</p>{/if}
+        <ul class="list">
+          {#if tracked}
+            <li><button type="button" class="row" data-testid="session-apply" disabled={!session.canApply} title="Commit this session's changes onto your branch" onclick={() => act(onapply)}><span class="mark"></span><span class="grow">Apply</span></button></li>
+            <li><button type="button" class="row" data-testid="session-discard" disabled={!session.canDiscard} title="Restore every file Feega touched to how it was" onclick={() => act(ondiscard)}><span class="mark"></span><span class="grow">Discard all</span></button></li>
+          {/if}
+          <li><button type="button" class="row" data-testid="session-changes" onclick={() => act(onchanges)}><span class="mark"></span><span class="grow">Changes</span></button></li>
+        </ul>
+      {/if}
       <h4>Where my edits go</h4>
       <ul class="list">
         {#each view.options as option (option.destination)}
           <li>
-            <button type="button" class="row" class:current={option.destination === view.choice} disabled={option.reason !== null || option.destination === view.choice} title={option.reason ?? ''} data-testid="edit-option" data-destination={option.destination} onclick={() => choose(option.destination)}>
+            <button type="button" class="row" class:current={option.destination === view.choice} disabled={option.reason !== null} role="menuitemradio" aria-checked={option.destination === view.choice} title={option.reason ?? ''} data-testid="edit-option" data-destination={option.destination} onclick={() => choose(option.destination)}>
               <span class="mark">{#if option.destination === view.choice}<Check size={12} />{/if}</span><span class="grow">{option.label}</span>
             </button>
             {#if option.reason}<p class="reason" data-testid="edit-reason">{option.reason}</p>{/if}
           </li>
         {/each}
       </ul>
-      <p class="state" data-testid="edit-pending">{changes} in {view.where}</p>
       {#if view.warning}<p class="notice" data-testid="edit-warning">{view.warning}</p>{/if}
       <p class="hint">Switching moves nothing: edits already made stay where they are until you merge or discard them.</p>
       {#if view.tree}
-        <h4>Worktree {view.tree.branch}</h4>
+        <h4 title={view.tree.branch}>Worktree {shortName(view.tree.branch)}</h4>
         <ul class="list">
           <li>
             {#if view.tree.pr}
@@ -70,7 +103,7 @@
     gap: 4px;
     height: 24px;
     min-width: 0;
-    max-width: 170px;
+    max-width: 320px;
     flex: 0 1 auto;
     padding: 0 8px;
     border: 0;
@@ -87,6 +120,17 @@
   :global(.edit-trigger[data-state='open']) {
     background: var(--ui-hover, rgba(127, 127, 127, 0.18));
     color: var(--ui-text);
+  }
+
+  .edit-badge {
+    min-width: 14px;
+    padding: 0 4px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    font-size: 10px;
+    line-height: 14px;
+    text-align: center;
   }
 
   .edit-name {
@@ -165,6 +209,15 @@
 
   .row:hover:not(:disabled) {
     background: var(--ui-input);
+  }
+
+  .row:focus {
+    outline: none;
+  }
+
+  :global([data-keyboard='true']) .row:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -2px;
   }
 
   .row:disabled {

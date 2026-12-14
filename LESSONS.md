@@ -1926,4 +1926,4 @@ bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.
 
 ## Un controllo della barra in basso sparisce senza errori
 
-**Segnale:** un'azione nuova nella `SessionBar` non compare negli screenshot a 1440 px: la barra `strip` taglia a destra, senza scroll. **Mossa:** i controlli di destinazione non vanno nella barra in basso ma nel menu in alto a sinistra (`EditDestinationMenu`); verificare con una shot a 1440 px. Nei test dom i `select` di Svelte 5 reagiscono solo a `change` con `bubbles: true` (eventi delegati).
+**Segnale:** un'azione nuova nella `SessionBar` non compare negli screenshot a 1440 px: la barra `strip` taglia a destra, senza scroll. **Mossa:** la barra in basso è solo dell'editor e si taglia: sessione e destinazione vivono nel menu in alto a sinistra (`EditDestinationMenu`), visibile da ogni vista; verificare con una shot a 1440 px. Nei test dom i `select` di Svelte 5 reagiscono solo a `change` con `bubbles: true` (eventi delegati).
