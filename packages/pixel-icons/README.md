@@ -13,4 +13,4 @@ the package directly.
 ## Icons
 
 `start` `editing` `stack` `help` `plugin` `templates` `mesh-gradient` `object-3d` `lucide` `brand-logos` `gradient-presets` `phosphor` `heroicons` `blobs` `shadergradient` `digit-1`
-`digit-2` `digit-3` `sign-in` `support` `star` `x` `discord` `coffee` `share` `cursor` `screens` `components` `grid` `sun` `history`
+`digit-2` `digit-3` `sign-in` `support` `star` `x` `discord` `coffee` `share` `cursor` `screens` `components` `grid` `sun` `history` `gauge`
