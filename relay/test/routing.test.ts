@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_CUTOFF_S } from '../../packages/share-protocol/src/transition';
 import { Route, cookieOf, forwardHeaders, loginUrl, routeOf, safeNext, visitCookie, visitTokenOf } from '../src/routing';
 
 const SID = 'abcdefghij';
@@ -98,13 +97,10 @@ describe('the host only cookie', () => {
     expect(visitCookie('tok', 60, 'http:')).toMatch(/^feega_visit=tok;/);
   });
 
-  it('reads the __Host- cookie first and the old name until the cutoff', () => {
-    const now = LEGACY_CUTOFF_S - 1;
-
-    expect(visitTokenOf('a=1; __Host-feega_visit=new; feega_visit=old', now)).toBe('new');
-    expect(visitTokenOf('feega_visit=old', now)).toBe('old');
-    expect(visitTokenOf('feega_visit=old', LEGACY_CUTOFF_S + 1)).toBeNull();
-    expect(visitTokenOf('__Host-feega_visit=new', LEGACY_CUTOFF_S + 1)).toBe('new');
+  it('reads only the cookie name its protocol sets', () => {
+    expect(visitTokenOf('a=1; __Host-feega_visit=new; feega_visit=old', 'https:')).toBe('new');
+    expect(visitTokenOf('feega_visit=old', 'https:')).toBeNull();
+    expect(visitTokenOf('feega_visit=local', 'http:')).toBe('local');
   });
 
   it('strips both names before a request reaches the host', () => {

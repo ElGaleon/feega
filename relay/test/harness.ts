@@ -73,7 +73,7 @@ export enum Via {
   Header = 'header'
 }
 
-export async function connectHost(sid: string, over: Partial<Claims> = {}, via = Via.Query): Promise<Peer> {
+export async function connectHost(sid: string, over: Partial<Claims> = {}, via = Via.Header): Promise<Peer> {
   const token = await tokenFor(sid, { role: 'host', ...over });
   const response = await exports.default.fetch(via === Via.Query ? `http://127.0.0.1:8787/host?token=${token}` : 'http://127.0.0.1:8787/host', { headers: { Upgrade: 'websocket', ...(via === Via.Header && { authorization: `Bearer ${token}` }) } });
   if (response.status !== 101 || !response.webSocket) {

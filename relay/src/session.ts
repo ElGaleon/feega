@@ -7,7 +7,7 @@ import { AGENT_HEADER, ASK_HEADER, CloseCode, EXP_HEADER, INTENT_HEADER, Intent,
 import { takeToken, type Bucket } from './bucket';
 import { guestAdmittable } from './guest-rate';
 import { refusalOf } from './guards';
-import { Deadline, MAX_BODY_BYTES, MAX_GUESTS, MAX_MESSAGE_BYTES, MAX_OPEN_ASKS, MAX_OPEN_REQUESTS, MAX_VISITORS, MESSAGES_PER_SECOND, MESSAGE_BURST, deadlineOf } from './limits';
+import { Deadline, MAX_BODY_BYTES, MAX_GUESTS, MAX_MESSAGE_BYTES, MAX_OPEN_ASKS, MAX_OPEN_REQUESTS, MAX_RESPONSE_BYTES, MAX_VISITORS, MESSAGES_PER_SECOND, MESSAGE_BURST, REQUESTS_PER_SECOND, REQUEST_BURST, deadlineOf } from './limits';
 import { forwardHeaders, isPageVisit, isUpgrade, offlineUrl, snapshotUrl } from './routing';
 import { Wanted, failure, pendingResponse, type Pending } from './streams';
 
@@ -17,6 +17,7 @@ const HTTP_GONE = 410;
 const HTTP_OK = 200;
 const HTTP_PAYLOAD_TOO_LARGE = 413;
 const HTTP_TOO_MANY = 429;
+const RESPONSE_TOO_LARGE = 'the response is too large to share';
 const WS_POLICY = 1008;
 const WS_TOO_BIG = 1009;
 const HTTP_FOUND = 302;
@@ -46,7 +47,7 @@ enum Key {
   Block = 'streamBlock'
 }
 
-type Attachment = { host: true } | { host: false; streamId: number; visitor: VisitorInfo; editor: boolean };
+type Attachment = { host: true; replaced?: true } | { host: false; streamId: number; visitor: VisitorInfo; editor: boolean };
 
 const streamTag = (id: number) => `s:${id}`;
 const userTag = (id: string) => `u:${id}`;
@@ -58,6 +59,8 @@ export class Session extends DurableObject<Env> {
   private asking = new Map<number, (answer: Answered | null) => void>();
   private agents = new Map<string, { name: string; until: number }>();
   private buckets = new Map<string, Bucket>();
+  private requestBuckets = new Map<string, Bucket>();
+  private sent = new Map<number, number>();
   private guestsSeen = new Map<string, number>();
   private next = 1;
 
@@ -203,6 +206,7 @@ export class Session extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [Tag.Host]);
     server.serializeAttachment({ host: true } satisfies Attachment);
     await this.ctx.storage.put(Key.Exp, Number(request.headers.get(EXP_HEADER)));
+    previous?.serializeAttachment({ host: true, replaced: true } satisfies Attachment);
     previous?.close(CloseCode.Replaced, 'replaced by a newer host connection');
     await this.markPresence(this.visitorSockets().length > 0);
     this.announce();
@@ -232,6 +236,9 @@ export class Session extends DurableObject<Env> {
     const visitor = await this.roleOf(decoded);
     if (await this.isKicked(visitor.userId)) {
       return failure(HTTP_FORBIDDEN, 'removed from this session');
+    }
+    if (!isUpgrade(request) && this.tooManyRequests(visitor.userId)) {
+      return failure(HTTP_TOO_MANY, 'too many requests, slow down');
     }
     const refusal = refusalOf(request.method, new URL(request.url), visitor.role);
     if (refusal) {
@@ -282,7 +289,7 @@ export class Session extends DurableObject<Env> {
     const url = new URL(request.url);
     const { response, pending } = pendingResponse(request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html') ? Wanted.Page : Wanted.Other);
     this.pending.set(streamId, pending);
-    const forget = () => void this.pending.delete(streamId);
+    const forget = () => this.forgetStream(streamId);
     const timer = setTimeout(() => (pending.timeout(), this.sendToHost(jsonFrame(streamId, FrameType.Error, { message: 'timeout' }))), HEAD_TIMEOUT_MS);
     request.signal.addEventListener('abort', () => (clearTimeout(timer), forget(), this.sendToHost(jsonFrame(streamId, FrameType.Error, { message: 'cancelled' }))));
     this.sendToHost(jsonFrame(streamId, FrameType.ReqHead, { method: request.method, path: url.pathname + url.search, headers } satisfies ReqHead));
@@ -312,7 +319,7 @@ export class Session extends DurableObject<Env> {
   }
 
   private refuseBody(streamId: number, pending: Pending) {
-    this.pending.delete(streamId);
+    this.forgetStream(streamId);
     this.sendToHost(jsonFrame(streamId, FrameType.Error, { message: 'the request body is too large' }));
     pending.head({ status: HTTP_PAYLOAD_TOO_LARGE, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     pending.body(new TextEncoder().encode('the request body is too large'));
@@ -334,7 +341,7 @@ export class Session extends DurableObject<Env> {
   async webSocketMessage(socket: WebSocket, message: ArrayBuffer | string) {
     const attachment = socket.deserializeAttachment() as Attachment;
     if (attachment.host) {
-      typeof message === 'string' || this.fromHost(message);
+      attachment.replaced || typeof message === 'string' || this.fromHost(message);
       return;
     }
     const { streamId, editor, visitor } = attachment;
@@ -356,8 +363,8 @@ export class Session extends DurableObject<Env> {
     const socket = this.ctx.getWebSockets(streamTag(frame.streamId))[0];
     const handlers: Partial<Record<FrameType, () => void>> = {
       [FrameType.ResHead]: () => pending?.head(jsonOf<ResHead>(frame) ?? { status: 502, headers: {} }),
-      [FrameType.ResBody]: () => pending?.body(frame.payload),
-      [FrameType.ResEnd]: () => (pending?.end(), this.pending.delete(frame.streamId)),
+      [FrameType.ResBody]: () => this.bodyFromHost(frame),
+      [FrameType.ResEnd]: () => (pending?.end(), this.forgetStream(frame.streamId)),
       [FrameType.Error]: () => this.streamFailed(frame),
       [FrameType.WsText]: () => socket?.send(textOf(frame.payload) ?? ''),
       [FrameType.WsBinary]: () => socket?.send(frame.payload),
@@ -370,10 +377,36 @@ export class Session extends DurableObject<Env> {
     handlers[frame.type]?.();
   }
 
+  private tooManyRequests(userId: string): boolean {
+    const taken = takeToken(this.requestBuckets.get(userId), Date.now(), Number(this.env.REQUEST_BURST ?? REQUEST_BURST), Number(this.env.REQUESTS_PER_SECOND ?? REQUESTS_PER_SECOND));
+    this.requestBuckets.set(userId, taken.bucket);
+
+    return !taken.allowed;
+  }
+
+  private bodyFromHost(frame: Frame) {
+    const pending = this.pending.get(frame.streamId);
+    const total = (this.sent.get(frame.streamId) ?? 0) + frame.payload.length;
+    if (total <= Number(this.env.MAX_RESPONSE_BYTES ?? MAX_RESPONSE_BYTES)) {
+      this.sent.set(frame.streamId, total);
+      pending?.body(frame.payload);
+      return;
+    }
+
+    pending?.fail(RESPONSE_TOO_LARGE);
+    this.forgetStream(frame.streamId);
+    this.sendToHost(jsonFrame(frame.streamId, FrameType.Error, { message: RESPONSE_TOO_LARGE }));
+  }
+
+  private forgetStream(streamId: number) {
+    this.pending.delete(streamId);
+    this.sent.delete(streamId);
+  }
+
   private streamFailed(frame: Frame) {
     const pending = this.pending.get(frame.streamId);
     pending?.fail(jsonOf<ErrorBody>(frame)?.message ?? 'host error');
-    this.pending.delete(frame.streamId);
+    this.forgetStream(frame.streamId);
   }
 
   private closeFromHost(socket: WebSocket, close: WsClose | null) {

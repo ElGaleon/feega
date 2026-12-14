@@ -1,4 +1,4 @@
-import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -151,11 +151,11 @@ describe('shareClient', () => {
       expect(relay.tokens).toEqual([{ token: 'long-token', via: 'header' }]);
     });
 
-    it('falls back to the URL when an older relay refuses the header, and then keeps working', async () => {
+    it('never puts the token in the URL, even when the relay refuses the header', async () => {
       const relay = await fakeRelay({ olderRelay: true });
-      await connect(relay, async () => 'ticket-1');
 
-      expect(relay.tokens).toEqual([{ token: 'ticket-1', via: 'url' }]);
+      await expect(connect(relay, async () => 'ticket-1')).rejects.toThrow(/401/);
+      expect(relay.tokens).toEqual([]);
     });
   });
 
@@ -219,6 +219,22 @@ describe('shareClient', () => {
     const { relay, app } = await rig({ projectRoot: root });
 
     await relay.send(reqHead(4, `/@fs${root}/notes.txt`));
+    await relay.send(emptyFrame(4, FrameType.ReqEnd));
+
+    const error = await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4);
+    expect(jsonOf<{ message: string }>(error)?.message).toContain('not part of the shared app');
+    expect(app.seen).toEqual([]);
+  });
+
+  it('does not serve a public file that links out of the project', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'feega-share-'));
+    const outside = mkdtempSync(join(tmpdir(), 'feega-out-'));
+    writeFileSync(join(outside, 'secret.txt'), 'secret');
+    mkdirSync(join(root, 'public'));
+    symlinkSync(join(outside, 'secret.txt'), join(root, 'public', 'notes.txt'));
+    const { relay, app } = await rig({ projectRoot: root });
+
+    await relay.send(reqHead(4, '/notes.txt'));
     await relay.send(emptyFrame(4, FrameType.ReqEnd));
 
     const error = await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4);
@@ -498,6 +514,22 @@ describe('shareClient', () => {
     expect(textOf((await relay.next((f) => f.type === FrameType.WsText && f.streamId === 9)).payload)).toBe('{"type":"update"}');
     local.socket.send(Buffer.from([1, 2]));
     expect([...(await relay.next((f) => f.type === FrameType.WsBinary && f.streamId === 9)).payload]).toEqual([1, 2]);
+  });
+
+  it('passes a visitor only the dev server messages that keep reloads alive, never a plugin event or binary', async () => {
+    const { relay, app } = await rig();
+
+    await relay.send(jsonFrame(9, FrameType.WsOpen, { path: '/', headers: { 'x-feega-visitor': encodeVisitor(vera), origin: VISITOR_ORIGIN }, protocols: ['vite-hmr'] }));
+    const local = await waitFor(() => app.sockets[0], 'local hmr socket');
+
+    await relay.send(textFrame(9, '{"type":"custom","event":"db:run","data":"drop table users"}'));
+    await relay.send(bytesFrame(9, FrameType.WsBinary, new Uint8Array([1, 2])));
+    await relay.send(textFrame(9, 'not json'));
+    await relay.send(textFrame(9, '{"type":"custom","event":"vite:invalidate","data":{"path":"/a.ts"}}'));
+    await relay.send(textFrame(9, '{"event":"ping","page":"/"}'));
+
+    await waitFor(() => local.messages.length === 2 && local.messages, 'the allowed messages');
+    expect(local.messages).toEqual(['{"type":"custom","event":"vite:invalidate","data":{"path":"/a.ts"}}', '{"event":"ping","page":"/"}']);
   });
 
   it('closes the local socket when the relay closes the stream and tells the relay when the local one closes', async () => {

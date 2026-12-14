@@ -13,6 +13,7 @@ import type { HostAnswers } from './host-answers';
 import { localHeaders, localRequest } from './local';
 import { viewForVisitor } from './view-filter';
 import { sharePathAllowed } from './remote-path';
+import { appMessageAllowed } from './app-socket';
 import { Target, targetOfRequest, targetOfSocket } from './routes';
 import { CONTEXT_HEADER, enroll } from './visitor-registry';
 
@@ -22,11 +23,6 @@ const BACKOFF_FACTOR = 2;
 const BODY_CHUNK = 64 * 1024;
 const NORMAL_CLOSE = 1000;
 const GOING_AWAY = 1001;
-const HTTP_UNAUTHORIZED = 401;
-
-enum Attempt {
-  Retry = 'retry'
-}
 
 export enum Ended {
   Idle = 'idle',
@@ -90,7 +86,6 @@ export function shareClient(options: ShareClientOptions): ShareClient {
   const signals = new Map<string, Signal>();
   let stopped = false;
   let wasOpen = false;
-  let tokenInUrl = false;
 
   const send = (frame: Frame) => relay?.readyState === WebSocket.OPEN && relay.send(encodeFrame(frame));
   const sendJson = (streamId: number, type: FrameType, value: unknown) => send(jsonFrame(streamId, type, value));
@@ -223,11 +218,16 @@ export function shareClient(options: ShareClientOptions): ShareClient {
       return;
     }
     if (frame.type === FrameType.WsBinary) {
-      socket.target === Target.Editor || socket.forward(Buffer.from(frame.payload));
       return;
     }
     const text = textOf(frame.payload) ?? '';
-    socket.target === Target.Editor ? guarded(socket.visitor, frame.streamId, text, socket.forward) : socket.forward(text);
+    if (socket.target === Target.Editor) {
+      guarded(socket.visitor, frame.streamId, text, socket.forward);
+      return;
+    }
+    if (appMessageAllowed(text)) {
+      socket.forward(text);
+    }
   }
 
   function onFrame(frame: Frame) {
@@ -270,9 +270,6 @@ export function shareClient(options: ShareClientOptions): ShareClient {
     let delay = BACKOFF_FIRST_MS;
     while (!stopped) {
       const code = await connectOnce();
-      if (code === Attempt.Retry) {
-        continue;
-      }
       dropStreams();
       const ended = code === null ? undefined : FINAL_CODES[code];
       if (ended || stopped) {
@@ -285,10 +282,10 @@ export function shareClient(options: ShareClientOptions): ShareClient {
     }
   }
 
-  async function connectOnce(): Promise<number | null | Attempt> {
+  async function connectOnce(): Promise<number | null> {
     const token = (await ticket?.().catch(() => null)) ?? hostToken;
     return new Promise((resolve) => {
-      const socket = tokenInUrl ? new WebSocket(`${relayUrl}?token=${encodeURIComponent(token)}`) : new WebSocket(relayUrl, { headers: { authorization: `Bearer ${token}` } });
+      const socket = new WebSocket(relayUrl, { headers: { authorization: `Bearer ${token}` } });
       relay = socket;
       socket.on('open', () => ((wasOpen = true), settled()));
       socket.on('message', (data: Buffer, isBinary) => {
@@ -296,11 +293,6 @@ export function shareClient(options: ShareClientOptions): ShareClient {
         frame && onFrame(frame);
       });
       socket.on('unexpected-response', (_request, response) => {
-        if (response.statusCode === HTTP_UNAUTHORIZED && !tokenInUrl) {
-          tokenInUrl = true;
-          resolve(Attempt.Retry);
-          return;
-        }
         failed(new Error(`the relay refused the connection (${response.statusCode})`));
         stopped = true;
         resolve(null);

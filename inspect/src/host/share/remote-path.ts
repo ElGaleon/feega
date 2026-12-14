@@ -1,8 +1,9 @@
-import { realpathSync } from 'node:fs';
-import { dirname, sep } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { blockedSharePath } from '../../../../packages/share-protocol/src/file-path';
 
 const FS_MARK = '/@fs';
+const SERVED_DIRS = ['', 'public', 'static'];
 
 function nearestReal(file: string): string {
   try {
@@ -47,15 +48,21 @@ function insideRoot(root: string, file: string): boolean {
   }
 }
 
+function servedInside(root: string, pathname: string): boolean {
+  const served = SERVED_DIRS.map((dir) => join(root, dir, decodeURIComponent(pathname))).filter((file) => existsSync(file));
+
+  return served.every((file) => insideRoot(root, file));
+}
+
 export function sharePathAllowed(requestPath: string, root: string | undefined): boolean {
   const pathname = requestPath.split('?')[0].split('#')[0];
   if (blockedSharePath(pathname)) {
     return false;
   }
   const file = fsPathOf(pathname);
-  if (file === null) {
-    return true;
+  if (file !== null) {
+    return root !== undefined && insideRoot(root, file);
   }
 
-  return root !== undefined && insideRoot(root, file);
+  return root === undefined || servedInside(root, pathname);
 }
