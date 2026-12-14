@@ -27,7 +27,7 @@ type Proof = (origin: string, appRoot: string) => Promise<boolean>;
 const viteServesProject: Proof = async (origin, appRoot) => {
   const client = await probe(`${origin}${VITE_CLIENT}`);
   if (client?.status !== HTTP_OK) {
-    return true;
+    return false;
   }
   const file = `${origin}/@fs/${appRoot.replace(/\\/g, '/').replace(/^\//, '')}/package.json`;
   return (await probe(file))?.status === HTTP_OK;

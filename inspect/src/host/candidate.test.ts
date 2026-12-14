@@ -40,6 +40,11 @@ describe('verdictOf', () => {
     expect(await verdictOf(url, n('/w/app'), Launch.Vite)).toBe(Verdict.Ours);
   });
 
+  it('rifiuta un processo che non e Vite, come il server locale di un agente nella cartella del progetto', async () => {
+    const url = await serve(() => ({ status: 404, headers: { 'content-type': 'text/plain' }, body: 'not found' }));
+    expect(await verdictOf(url, n('/w/app'), Launch.Vite)).toBe(Verdict.OtherProject);
+  });
+
   it('accetta un server di un altro framework senza prove ulteriori', async () => {
     const url = await serve(() => ({ status: 200 }));
     expect(await verdictOf(url, n('/w/app'), Launch.Next)).toBe(Verdict.Ours);
