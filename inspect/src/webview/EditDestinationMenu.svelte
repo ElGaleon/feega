@@ -16,7 +16,7 @@
 
   const trigger = $derived(view.choice === EditDestination.Worktree && view.tree ? view.tree.branch : view.where);
   const into = $derived(view.tree?.base || 'your branch');
-  const pending = $derived(session?.changes ?? 0);
+  const pending = $derived(session?.state === SessionState.Active && session.files > 0 ? session.changes : 0);
   const tracked = $derived(session !== null && session.state !== SessionState.Off);
   const counts = $derived(`${plural(pending, 'change')} · ${plural(session?.files ?? 0, 'file')}`);
 

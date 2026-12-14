@@ -134,6 +134,16 @@ describe('the edit destination menu in the top bar', () => {
       expect(q('edit-badge')).toBeNull();
     });
 
+    it('hides the badge once the session is applied or its files are all restored', async () => {
+      await show(ON_BRANCH, { ...ACTIVE, state: SessionState.Applied, changes: 3, files: 2 });
+      expect(q('edit-badge')).toBeNull();
+
+      unmount(mounted!);
+      document.body.innerHTML = '';
+      await show(ON_BRANCH, { ...ACTIVE, changes: 2, files: 0 });
+      expect(q('edit-badge')).toBeNull();
+    });
+
     it('shows the counts and the state first in the menu', async () => {
       await show(ON_BRANCH);
 
