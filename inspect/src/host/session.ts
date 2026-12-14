@@ -1357,6 +1357,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     rebind(History.Fresh);
     running && (await startServer(Attach.Never));
     designRead && (await showDesign());
+    await Promise.all([personasNow.show(), flowsNow.show()]);
     await postHistory();
     await destination?.show();
   }

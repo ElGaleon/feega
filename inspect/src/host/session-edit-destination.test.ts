@@ -93,6 +93,17 @@ describe('edit destination, from the bar to git', () => {
     await vi.waitFor(() => expect(designed(s).length).toBeGreaterThan(0));
   });
 
+  it('reads personas and flows again from the new root when the destination changes', async () => {
+    const s = open();
+    await s.ready();
+    s.sent.length = 0;
+
+    await s.choose(EditDestination.Worktree);
+
+    await vi.waitFor(() => expect(s.sent.some((m) => m.kind === ToView.Personas)).toBe(true));
+    expect(s.sent.some((m) => m.kind === ToView.Flows)).toBe(true);
+  });
+
   it('refreshes the design system by itself when the destination changes', async () => {
     const s = open();
     await s.ready();
