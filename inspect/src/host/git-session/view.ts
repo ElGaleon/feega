@@ -25,10 +25,6 @@ const LEFT_TEXT: Record<LeftReason, string> = {
   [LeftReason.Staged]: 'has staged changes of your own'
 };
 
-export const DISCARD_QUESTION = 'Discard every Feega change in this session? Your own uncommitted work stays as it was.';
-
-export const DISCARD_ACTION = 'Discard all';
-
 const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`;
 
 export function appliedText(out: Extract<ApplyResult, { ok: true }>): string {

@@ -7,10 +7,10 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { BranchOutcome, ToHost } from '../messages';
   import { branch } from './branch-state.svelte';
-  import { commitLine, dirtyLabel, filterBranches, newBranchName, triggerOf, worktreeLabel } from './branch-view';
+  import { BranchLabel, commitLine, dirtyLabel, filterBranches, newBranchName, triggerOf, worktreeLabel } from './branch-view';
   import { toHost } from './host';
 
-  let { edits, oncommit }: { edits: number; oncommit: () => void } = $props();
+  let { edits, oncommit, label = BranchLabel.Name }: { edits: number; oncommit: () => void; label?: BranchLabel } = $props();
 
   let open = $state(false);
   let query = $state('');
@@ -60,7 +60,7 @@
 {#if trigger && view}
   <Popover.Root bind:open onOpenChange={opened}>
     <Popover.Trigger class="branch-trigger" title="Branch, worktree and commit" aria-label={`Branch ${trigger.text}`} data-detached={trigger.detached} data-dirty={trigger.dirty} data-testid="branch-button">
-      <GitBranch size={12} /><span class="branch-name" data-testid="branch-name">{trigger.text}</span>{#if trigger.dirty}<span class="branch-dot" title={dirtyLabel(view.dirty)} data-testid="branch-dirty"></span>{/if}
+      <GitBranch size={12} />{#if label === BranchLabel.Name}<span class="branch-name" data-testid="branch-name">{trigger.text}</span>{/if}{#if trigger.dirty}<span class="branch-dot" title={dirtyLabel(view.dirty)} data-testid="branch-dirty"></span>{/if}
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content class="review-popover branch-popover" align="start" sideOffset={10} data-testid="branch-popover">

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BranchOutcome, GitState, ToHost, type BranchView } from '../messages';
 import BranchMenu from './BranchMenu.svelte';
 import { branch } from './branch-state.svelte';
+import { BranchLabel } from './branch-view';
 
 const sent = vi.hoisted(() => [] as { kind: string; [key: string]: unknown }[]);
 
@@ -59,6 +60,14 @@ describe('the branch control in the top bar', () => {
     show();
 
     expect(sent).toContainEqual({ kind: ToHost.GitBranches });
+  });
+
+  it('shows only the icon when the edit menu already names the branch', () => {
+    mounted = mount(BranchMenu, { target: document.body, props: { edits: 0, oncommit: vi.fn(), label: BranchLabel.IconOnly } });
+    flushSync();
+
+    expect(q('branch-name')).toBeNull();
+    expect(q('branch-button')).not.toBeNull();
   });
 
   it('shows the current branch', () => {

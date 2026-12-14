@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RailIcon, RightPanel, SWITCH_LABEL, SWITCH_SHOWN, SwitchMode, ViewRole, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
+import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RailIcon, RightPanel, SWITCH_LABEL, SWITCH_SHOWN, SwitchMode, TopBar, ViewRole, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
 import { ViewKind } from './views';
 import { Tab } from './tabs';
 
@@ -105,9 +105,10 @@ describe('tabsOfSwitch', () => {
 });
 
 describe('the top bar', () => {
-  it('is hidden on the design system page and shown on every other mode', () => {
-    const hidden = Object.values(SwitchMode).filter((mode) => !MODES[mode].topBar);
+  it('is full on every mode and git-only on the design system page, never absent', () => {
+    const slim = Object.values(SwitchMode).filter((mode) => MODES[mode].topBar === TopBar.Git);
 
-    expect(hidden).toEqual([SwitchMode.DesignSystem]);
+    expect(slim).toEqual([SwitchMode.DesignSystem]);
+    expect(Object.values(SwitchMode).every((mode) => Object.values(TopBar).includes(MODES[mode].topBar))).toBe(true);
   });
 });
