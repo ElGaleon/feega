@@ -11,6 +11,8 @@ import { IMAGE_EXTENSIONS } from './image-copy';
 import { nodeGit } from './node-git';
 import { gitRepo } from './git-session/git-cli';
 import { gitWorktrees } from './agent-runs/git-worktrees';
+import { WorktreeKind } from './agent-runs/worktrees';
+import { gitEditTrees } from './edit-destination/git-edit-trees';
 import { catalogFile } from './library';
 import { pluginsRoot } from '@feega/plugin-store/registry';
 import { machineAgents } from './agents';
@@ -175,6 +177,8 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
     git: (at) => nodeGit(at),
     sessionRepo: (at) => gitRepo(at),
     agentWorktrees: (at) => gitWorktrees(at),
+    editWorktrees: (at) => gitWorktrees(at, process.env, WorktreeKind.Edit),
+    editTrees: (at) => gitEditTrees(at),
     openProject: host.openFolder,
     notify: (text) => vscode.window.showInformationMessage(`Feega: ${text}`),
     warn: async (text, action) => (await vscode.window.showWarningMessage(`Feega: ${text}`, ...(action ? [action] : []))) === action,

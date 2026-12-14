@@ -1,5 +1,6 @@
 import type { AgentDef } from './agents/agent-def';
 import type { SessionView } from './host/git-session/view';
+import type { EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
 import type { RunView } from './host/agent-runs/run-view';
 import type { BuyerPersona, UnreadablePersona } from './personas/persona';
 import type { ReviewNote } from './personas/reviews';
@@ -375,6 +376,8 @@ export enum ToHost {
   Redo = 'redo',
   SessionApply = 'session-apply',
   SessionDiscard = 'session-discard',
+  EditDestination = 'edit-destination',
+  EditEnd = 'edit-end',
   Font = 'font',
   FontReplace = 'font-replace',
   FontLoad = 'font-load',
@@ -711,6 +714,7 @@ export enum ToView {
   Settings = 'settings',
   History = 'history',
   Session = 'session',
+  EditDestination = 'edit-destination',
   RevertNeeds = 'revert-needs',
   IconResults = 'icon-results',
   IconPreview = 'icon-preview',
@@ -907,6 +911,8 @@ export type HostMessage =
   | { kind: ToHost.Redo }
   | { kind: ToHost.SessionApply }
   | { kind: ToHost.SessionDiscard }
+  | { kind: ToHost.EditDestination; destination: EditDestination }
+  | { kind: ToHost.EditEnd; ending: EditEnding }
   | { kind: ToHost.Font; ask: EditAsk; google: boolean }
   | { kind: ToHost.FontReplace; from: string; to: string; google: boolean }
   | { kind: ToHost.FontLoad; family: string }
@@ -1094,6 +1100,7 @@ export type ViewMessage =
   | { kind: ToView.RevertNeeds; id: number; count: number; shown: LaterEdit[]; more: number }
   | { kind: ToView.History; changes: ChangeRow[]; canUndo: boolean; canRedo: boolean }
   | { kind: ToView.Session; view: SessionView }
+  | { kind: ToView.EditDestination; view: EditView }
   | { kind: ToView.Status; text: string }
   | { kind: ToView.Design; items: DesignItem[] }
   | { kind: ToView.Ignored; entries: Ignored[] }

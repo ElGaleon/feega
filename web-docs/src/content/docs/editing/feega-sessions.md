@@ -13,16 +13,44 @@ Your files still change on disk, so your dev server reloads as before. Your chec
 git log refs/feega/sessions/<id>
 ```
 
-## The session bar
+## The session menu
 
-The bottom bar always shows:
+The branch button at the left of the top bar is visible from every view. It shows the branch you are on and a badge with the number of pending changes, such as `main 3`. Long branch names are cut in the middle; hover for the full name. Its menu opens with **This session**:
 
-- the branch you are on;
 - **N changes · M files**, counting the files that differ from how the session found them;
 - the state: **On Feega session** after the first edit, **Applied** once you apply;
-- **Changes**, which opens the Changes tab, **Apply** and **Discard all**.
+- **Apply**, **Discard all** and **Changes**, which opens the Changes tab.
 
-Without a git repository the bar says **No git** and offers only **Changes**.
+Without a git repository the menu says **No git** and offers only **Changes**. The bottom bar holds only Design and Navigate and undo and redo.
+
+## Where your edits go
+
+The same menu has **Where my edits go**, which sets where your own edits, the ones you make by hand in Feega, land. It does not change where [agent runs](/more/ask-your-agent/) work: they always use their own worktree.
+
+- **Current branch** (default): edits change the files of your checked-out branch, with the session described above.
+- **Separate worktree**: edits go to a Feega worktree on a new branch, `feega/edit-<id>`, based on your current commit. It lives in `.feega-worktrees/<id>` beside your project. Your branch, your index and your uncommitted work are never touched. The preview runs from the worktree: Feega restarts the dev server there, and installs dependencies once if the worktree has none.
+
+The setting `feegaInspect.editDestination` is the default for new projects. The bar remembers the choice per project.
+
+The worktree menu is disabled, with the reason, when the folder is not a git repository or HEAD is detached (merge and pull request need a branch). Your uncommitted changes are not in the worktree, because it starts from the last commit; Feega says so.
+
+### Switching
+
+Switching moves nothing. Edits already made stay where they are until you merge or discard them, and Feega asks first when there are any. A worktree with edits keeps its endings in the menu while edits go back to the current branch. Switching clears the in-memory Undo history; your files and the session commits are kept.
+
+### Finishing a worktree
+
+With a worktree, the menu also lists:
+
+- **Open pull request**: asks first, then pushes `feega/edit-<id>` to `origin` and runs `gh pr create`. Needs the [GitHub CLI](https://cli.github.com) signed in; if it is missing or signed out, or there is no `origin`, nothing is pushed and Feega says why. The worktree stays; the menu links to the pull request.
+- **Merge into <branch>**: commits what is in the worktree, merges it with `--no-ff` into the branch you started from, then removes the worktree and its branch. On a conflict Feega stops, names the files, aborts the merge so your branch is as it was, and keeps the worktree. The same happens if you have uncommitted changes in a file the merge touches.
+- **Discard worktree**: asks first, then deletes the worktree and its branch. A branch already pushed stays on the remote.
+
+After an ending, edits go to the current branch again. Pick the worktree again for a new one.
+
+### After a restart
+
+Feega resumes the same worktree and its session. If the folder was deleted outside Feega, it says so and edits go to your current branch.
 
 ## Agent runs
 

@@ -110,8 +110,9 @@
   import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
   import { BottomItem, bottomItemsOf } from './bottom-bar';
-  import SessionBar from './SessionBar.svelte';
+  import EditDestinationMenu from './EditDestinationMenu.svelte';
   import type { SessionView } from '../host/git-session/view';
+  import type { EditView } from '../host/edit-destination/destination';
   import { probeOutline } from './outline-probe';
   import { nextKindAfter, type BlockKind } from '../host/content/blocks';
   import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
@@ -636,6 +637,7 @@
   let contentState = $state<ContentState | null>(null);
   let editorMode = $state<EditorMode>(DEFAULT_EDITOR_MODE);
   let sessionView = $state<SessionView | null>(null);
+  let editView = $state<EditView | null>(null);
   let dataViews = $state<DataSummary[]>([]);
   let dataResults = $state<Record<string, DataResult>>({});
   let dataOpen = $state<string | null>(null);
@@ -2107,6 +2109,7 @@
     [ToView.Apps]: (m) => (appChoices = m.apps.length ? { apps: m.apps, current: m.current } : null),
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
     [ToView.Session]: (m) => (sessionView = m.view),
+    [ToView.EditDestination]: (m) => (editView = m.view),
     [ToView.Settings]: (m) => {
       settings = m.values;
       chatDetail.level = detailOf(m.values[SettingKey.ChatDetail]);
@@ -3566,6 +3569,7 @@
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <SideToggle side={Side.Left} on={cms ? !cmsLeftClosed : !leftClosed} title={cms ? 'Collections' : 'Layers (⇧⌘\\)'} label="Toggle sidebar" testid="left-toggle" onclick={() => ((cms ? (cmsLeftClosed = !cmsLeftClosed) : (leftClosed = !leftClosed)), savePrefs())} />
+    {#if editView}<EditDestinationMenu view={editView} session={sessionView} onapply={() => toHost({ kind: ToHost.SessionApply })} ondiscard={() => toHost({ kind: ToHost.SessionDiscard })} onchanges={() => setEditorMode(EditorMode.Changes)} onchoose={(destination) => toHost({ kind: ToHost.EditDestination, destination })} onend={(ending) => toHost({ kind: ToHost.EditEnd, ending })} />{/if}
     </div>
     <div class="tb-center">
     {#if !hides(Part.TopBar)}
@@ -3801,7 +3805,6 @@
       {#if inBottom(BottomItem.Redo)}<button type="button" class="icon" title="Redo (⇧⌘Z)" disabled={!canRedo} onclick={() => toHost({ kind: ToHost.Redo })}><Redo2 size={13} /></button>{/if}
       {#if inBottom(BottomItem.QuickAsk)}<QuickAskRunning tohost={toHost} onopenchat={() => !hides(Part.Agent) && openAgents()} />{/if}
       <span class="spacer"></span>
-      {#if inBottom(BottomItem.Session)}<SessionBar view={sessionView} onapply={() => toHost({ kind: ToHost.SessionApply })} ondiscard={() => toHost({ kind: ToHost.SessionDiscard })} onchanges={() => setEditorMode(EditorMode.Changes)} />{/if}
       {#if inBottom(BottomItem.Variant)}<VariantNote view={pageVariantView} />{/if}
       {#if inBottom(BottomItem.Runtime) && runtimeBadge}<RuntimeBadge badge={runtimeBadge} />{/if}
       {#if inBottom(BottomItem.Focus) && barControlsOf(shown).length}<FocusControls controls={barControlsOf(shown)} notice={snapshotNotice} transparent={transparentCanvas} ontransparent={toggleTransparent} zoom={zoomNow} onzoom={(request) => bridge.zoom(request)} onstep={(direction) => bridge.zoom({ mode: 'set', value: stepZoom(zoomNow, direction) })} />{/if}

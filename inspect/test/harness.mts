@@ -55,6 +55,10 @@ import type { AcpId } from '../src/host/ai/acp-agents.ts';
 import { randomUUID } from 'node:crypto';
 import { agentRuns } from '../src/host/agent-runs/runs.ts';
 import { gitWorktrees } from '../src/host/agent-runs/git-worktrees.ts';
+import { WorktreeKind } from '../src/host/agent-runs/worktrees.ts';
+import { editDestination, type Saved as SavedDestination } from '../src/host/edit-destination/controller.ts';
+import { EditDestination, type EditEnding } from '../src/host/edit-destination/destination.ts';
+import { gitEditTrees } from '../src/host/edit-destination/git-edit-trees.ts';
 import { startBridge } from '../src/host/local-bridge/server.ts';
 import { mailbox } from '../src/swarm/mailbox.ts';
 import { signIn, type Choice } from '../src/host/chrome-session/sign-in.ts';
@@ -99,7 +103,7 @@ export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foregrou
 
 export type AiOverride = { env: () => AgentEnv; open: OpenAgent };
 
-export type PanelOptions = { session?: boolean; runs?: boolean; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
+export type PanelOptions = { session?: boolean; runs?: boolean; destination?: { project: string; saved?: SavedDestination; fallback?: EditDestination }; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
 
 const CLIENT = { userId: 'client-1', name: 'Cleo Rossi', role: 'client' as const };
 const WEB = 'https://www.feega.app';
@@ -191,6 +195,24 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         },
         post: (list) => void reply({ kind: ToView.AgentRuns, runs: list }),
         newId: () => randomUUID().slice(0, 8)
+      })
+    : undefined;
+  const wanted = options.destination ?? (options.session ? { project: appRoot } : undefined);
+  let kept = wanted?.saved;
+  const destination = wanted
+    ? editDestination({
+        trees: gitEditTrees(wanted.project),
+        worktrees: gitWorktrees(wanted.project, process.env, WorktreeKind.Edit),
+        stored: { load: () => kept, save: (saved) => void (kept = saved) },
+        fallback: () => wanted?.fallback ?? EditDestination.CurrentBranch,
+        pending: async () => (await book?.view())?.changes ?? 0,
+        settle: async () => void (await book?.apply()),
+        useRoot: async () => undefined,
+        confirm: async () => true,
+        notify: (text) => void notes.push(text),
+        open: (url) => void notes.push(`open ${url}`),
+        post: (view) => void reply({ kind: ToView.EditDestination, view }),
+        newId: () => randomUUID().slice(0, 4)
       })
     : undefined;
   const ai = aiOverride
@@ -314,7 +336,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       out.ok && (await reply({ kind: ToView.PageCreated, route: out.route }));
       await variantsShown(out.ok ? undefined : out.reason);
     }
+    if (m.kind === ToHost.EditDestination) {
+      await destination?.choose((m as unknown as { destination: EditDestination }).destination);
+    }
+    if (m.kind === ToHost.EditEnd) {
+      await destination?.end((m as unknown as { ending: EditEnding }).ending);
+    }
     if (m.kind === ToHost.Ready) {
+      await destination?.resume();
       await showApp();
       await reply({ kind: ToView.Server, state: ServerState.Running });
       await browserSession?.attach();

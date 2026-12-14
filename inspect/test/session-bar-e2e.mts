@@ -34,7 +34,8 @@ const { page } = panel;
 await page.setViewportSize({ width: 1440, height: 900 });
 const send = (m: unknown) => page.evaluate((msg) => (window as unknown as { toHost: (m: unknown) => Promise<void> }).toHost(msg), m);
 const pause = () => page.waitForTimeout(SETTLE_MS);
-const bar = (id: string) => page.locator(`[data-testid=${id}]`).first().innerText();
+const menu = async () => (await page.locator('[data-testid=edit-destination-trigger]').click(), page.waitForSelector('[data-testid=edit-destination-menu]'));
+const bar = async (id: string) => (await menu(), (await page.locator(`[data-testid=${id}]`).first().innerText()));
 const refs = () => git('for-each-ref', '--format=%(refname)', 'refs/feega/sessions').split('\n').filter(Boolean);
 const sessionLog = () => git('log', '--format=%s', refs()[0]).split('\n');
 const padding = (value: string) => ({ at: AT, prop: 'padding', value, css: { padding: value } });
@@ -49,9 +50,10 @@ check('session ref has the edit commit', refs().length === 1 && sessionLog()[0].
 check('branch untouched', git('rev-parse', 'HEAD') === head && git('symbolic-ref', '--short', 'HEAD') === 'main');
 check('only the working tree file changed', afterEdit === `M ${PAGE}`, afterEdit);
 check('index has nothing staged', git('diff', '--cached', '--name-only') === '');
-check('bar shows branch', (await bar('session-branch')) === 'main');
-check('bar shows 1 change 1 file', (await bar('session-count')) === '1 change · 1 file', await bar('session-count'));
-check('bar says On Feega session', (await bar('session-state')) === 'On Feega session');
+check('top bar shows branch', (await page.locator('[data-testid=edit-where]').innerText()) === 'main');
+check('menu shows 1 change 1 file', (await bar('session-count')) === '1 change · 1 file');
+check('menu says On Feega session', (await bar('session-state')) === 'On Feega session');
+await page.keyboard.press('Escape');
 
 await send({ kind: 'undo' });
 await pause();
@@ -62,11 +64,13 @@ await send({ kind: 'edit', ask: padding('60px') });
 await pause();
 await panel.page.screenshot({ path: SHOT });
 
+await menu();
 await page.locator('[data-testid=session-apply]').click();
 await pause();
 check('apply committed on the branch', git('log', '-1', '--format=%s') === 'Feega: 1 change in 1 file', git('log', '-1', '--format=%s'));
 check('apply left the tree clean', git('status', '--porcelain', '--untracked-files=no') === '');
-check('bar says Applied', (await bar('session-state')) === 'Applied');
+check('menu says Applied', (await bar('session-state')) === 'Applied');
+await page.keyboard.press('Escape');
 
 await send({ kind: 'edit', ask: padding('20px') });
 await pause();
