@@ -17,7 +17,7 @@
   import { ElementState } from '@feega/live-edit/element-state';
   import type { Styles } from './controls';
   import X from '@lucide/svelte/icons/x';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { MOVES, Shortcut, isBadgesKey, isMac, isRedo, letterOf, needsBareFocus, shortcutOf, typingIn } from './selection-keys';
   import { emailMoment } from './email-moment';
   import { typingGuard } from './typing-guard';
@@ -1624,9 +1624,27 @@
   }
   let landing = $state<FlowsFocus | null>(null);
 
+  let selectionBar = $state<{ top: number; height: number } | null>(null);
+
+  $effect(() => {
+    void picked?.rect;
+    void fit.scale;
+    void tick().then(() => {
+      const tag = stageEl?.querySelector('.outline.picked .tags');
+      const layer = tag?.closest('.overlay');
+      if (!tag || !layer) {
+        selectionBar = null;
+        return;
+      }
+      const bar = tag.getBoundingClientRect();
+      const host = layer.getBoundingClientRect();
+      selectionBar = { top: bar.top - host.top, height: bar.height };
+    });
+  });
+
   const pillAt = $derived(
     picked && !lostSlots[Slot.Selected] && !editing && !drag?.active && !dragging && !(viewing === View.Focus && showGrid) && !hides(Part.Agent)
-      ? pillPlace({ x: picked.rect.x * fit.scale, y: picked.rect.y * fit.scale, width: picked.rect.width * fit.scale, height: picked.rect.height * fit.scale }, { w: fit.width * fit.scale, h: fit.height * fit.scale })
+      ? pillPlace({ x: picked.rect.x * fit.scale, y: picked.rect.y * fit.scale, width: picked.rect.width * fit.scale, height: picked.rect.height * fit.scale }, { w: fit.width * fit.scale, h: fit.height * fit.scale }, selectionBar ?? undefined)
       : null
   );
 
