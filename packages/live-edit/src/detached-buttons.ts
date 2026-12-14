@@ -65,7 +65,7 @@ function rulesIn(files: Sheet[]): { file: string; selector: string; props: Props
 function winnerOf(elements: Element[]): { name: string; kind: 'component' | 'class'; uses: number } | null {
   const counts = new Map<string, { kind: 'component' | 'class'; uses: number }>();
   for (const el of elements) {
-    const names = COMPONENT_NAME.test(el.tag) ? [[el.tag, 'component' as const]] : [...new Set(el.classes.map((c) => BUTTON_CLASS.exec(c)?.[1]).filter((c): c is string => Boolean(c)))].map((c) => [c, 'class' as const]);
+    const names: [string, 'component' | 'class'][] = COMPONENT_NAME.test(el.tag) ? [[el.tag, 'component'] as [string, 'component']] : [...new Set(el.classes.map((c) => BUTTON_CLASS.exec(c)?.[1]).filter((c): c is string => Boolean(c)))].map((c) => [c, 'class'] as [string, 'class']);
     for (const [name, kind] of names) {
       counts.set(name, { kind, uses: (counts.get(name)?.uses ?? 0) + 1 });
     }
