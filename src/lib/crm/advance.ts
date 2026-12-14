@@ -5,6 +5,7 @@ type Advance = { from: readonly Stage[]; to: Stage };
 
 const ADVANCES: Partial<Record<EventKind, Advance>> = {
   [EventKind.EmailSent]: { from: [Stage.Lead], to: Stage.Contacted },
+  [EventKind.FollowUp]: { from: [Stage.Lead], to: Stage.Contacted },
   [EventKind.Reply]: { from: [Stage.Lead, Stage.Contacted], to: Stage.Replied }
 };
 

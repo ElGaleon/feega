@@ -1,6 +1,29 @@
-import type { ContactDraft } from './types';
+import { PartyKind, channelOf, isPartyKind, type ContactDraft } from './types';
 
-type Field = 'name' | 'company' | 'role' | 'email' | 'website' | 'sourceUrl' | 'profileUrl' | 'country' | 'tags' | 'nextAction' | 'nextActionAt' | 'score' | 'notes';
+type Field =
+  | 'name'
+  | 'company'
+  | 'role'
+  | 'email'
+  | 'website'
+  | 'sourceUrl'
+  | 'profileUrl'
+  | 'country'
+  | 'tags'
+  | 'nextAction'
+  | 'nextActionAt'
+  | 'score'
+  | 'notes'
+  | 'stack'
+  | 'hook'
+  | 'hookSource'
+  | 'hookAt'
+  | 'fitReason'
+  | 'contactFormUrl'
+  | 'kind'
+  | 'channel'
+  | 'dealValueEur'
+  | 'lostReason';
 
 const COLUMN_FIELDS: Record<string, Field> = {
   name: 'name',
@@ -22,7 +45,23 @@ const COLUMN_FIELDS: Record<string, Field> = {
   score: 'score',
   fit_1_5: 'score',
   notes: 'notes',
-  pain_quote: 'notes'
+  pain_quote: 'notes',
+  stack: 'stack',
+  stack_evidence: 'stack',
+  hook: 'hook',
+  hook_source: 'hookSource',
+  hook_at: 'hookAt',
+  post_date: 'hookAt',
+  fit_reason: 'fitReason',
+  why_feega_fits: 'fitReason',
+  contact_form_url: 'contactFormUrl',
+  contact_form: 'contactFormUrl',
+  kind: 'kind',
+  party: 'kind',
+  channel: 'channel',
+  deal_value_eur: 'dealValueEur',
+  deal_value: 'dealValueEur',
+  lost_reason: 'lostReason'
 };
 
 const TAG_SEPARATOR = /[;|,]/;
@@ -33,7 +72,10 @@ const MAX_SCORE = 5;
 const EMAIL_COLUMNS = ['email', 'contact_channel', 'contact_route'];
 const PROFILE_COLUMN = 'contact_route';
 const FIRST_EMAIL_COLUMNS = ['email_first_line', 'email_subject'];
+const FIRST_EMAIL_LINE = 'email_first_line';
 const FIRST_EMAIL_ACTION = 'Send first email';
+const CONTACT_CHANNEL = 'contact_channel';
+const CONTACT_FORM = /^https?:\/\/\S*contact/i;
 const IGNORED_COLUMNS = ['id'];
 
 export function parseCsv(text: string): string[][] {
@@ -92,7 +134,31 @@ function scoreOf(value: string | undefined) {
 }
 
 function emptyDraft(): ContactDraft {
-  return { name: '', company: null, role: null, email: null, website: null, sourceUrl: null, profileUrl: null, country: null, tags: [], nextAction: null, nextActionAt: null, score: null, notes: '' };
+  return {
+    name: '',
+    kind: PartyKind.Person,
+    company: null,
+    role: null,
+    email: null,
+    website: null,
+    sourceUrl: null,
+    profileUrl: null,
+    contactFormUrl: null,
+    country: null,
+    channel: null,
+    stack: null,
+    hook: null,
+    hookSource: null,
+    hookAt: null,
+    fitReason: null,
+    tags: [],
+    nextAction: null,
+    nextActionAt: null,
+    score: null,
+    dealValueEur: null,
+    lostReason: null,
+    notes: ''
+  };
 }
 
 function draftOf(headers: readonly string[], cells: readonly string[]): ContactDraft {
@@ -109,11 +175,47 @@ function draftOf(headers: readonly string[], cells: readonly string[]): ContactD
     const email = EMAIL_COLUMNS.includes(header) ? value.match(EMAIL)?.[0] : undefined;
     if (email) {
       draft.email = email;
+      draft.channel ??= channelOf('email');
+    } else if (header === CONTACT_CHANNEL) {
+      const channel = channelOf(value);
+      if (channel) {
+        draft.channel = channel;
+      }
+      if (CONTACT_FORM.test(value)) {
+        draft.contactFormUrl = value;
+      }
+      extra.push(`${header}: ${value}`);
     } else if (header === PROFILE_COLUMN) {
       draft.profileUrl = value;
     } else if (FIRST_EMAIL_COLUMNS.includes(header)) {
       draft.nextAction = FIRST_EMAIL_ACTION;
-      extra.push(`${header}: ${value}`);
+      if (header === FIRST_EMAIL_LINE) {
+        draft.hook = value;
+      } else {
+        extra.push(`${header}: ${value}`);
+      }
+    } else if (field === 'kind') {
+      if (isPartyKind(value)) {
+        draft.kind = value;
+      } else {
+        extra.push(`${header}: ${value}`);
+      }
+    } else if (field === 'channel') {
+      const channel = channelOf(value);
+      if (channel) {
+        draft.channel = channel;
+      } else {
+        extra.push(`${header}: ${value}`);
+      }
+    } else if (field === 'dealValueEur') {
+      const amount = Number(value);
+      draft.dealValueEur = Number.isFinite(amount) && amount >= 0 ? amount : null;
+    } else if (field === 'hookAt') {
+      if (DAY.test(value)) {
+        draft.hookAt = value;
+      } else {
+        extra.push(`${header}: ${value}`);
+      }
     } else if (field === 'tags') {
       draft.tags.push(...value.split(TAG_SEPARATOR).map((tag) => tag.trim()).filter(Boolean));
     } else if (field === 'score') {
@@ -130,6 +232,9 @@ function draftOf(headers: readonly string[], cells: readonly string[]): ContactD
   });
 
   draft.company ??= blankToNull(draft.name);
+  if (draft.hook && !draft.hookSource && draft.sourceUrl) {
+    draft.hookSource = draft.sourceUrl;
+  }
   draft.notes = extra.join('\n');
 
   return draft;

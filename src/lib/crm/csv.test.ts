@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contactsFromCsv, parseCsv } from './csv';
+import { Channel, PartyKind } from './types';
 
 const HEADER = 'name,website,country,size_estimate,stack_evidence,public_repo,repo_notes,contact_channel,contact_type,why_feega_fits,fit_1_5';
 
@@ -28,8 +29,9 @@ describe('contactsFromCsv', () => {
     expect(skipped).toBe(0);
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({ name: 'Acme Studio', company: 'Acme Studio', website: 'https://acme.test', country: 'IT', email: 'hi@acme.test', score: 4, tags: ['agency'] });
-    expect(drafts[0].notes).toContain('ships client sites');
-    expect(drafts[0].notes).toContain('stack_evidence: Next.js');
+    expect(drafts[0].stack).toBe('Next.js');
+    expect(drafts[0].fitReason).toBe('ships client sites');
+    expect(drafts[0].notes).not.toContain('stack_evidence');
     expect(drafts[0].notes).toContain('size_estimate: 11-50');
   });
 
@@ -73,11 +75,24 @@ describe('contactsFromCsv', () => {
         profileUrl: null,
         score: 5,
         tags: ['agency', 'hot', 'italy'],
-        nextAction: 'Send first email'
+        nextAction: 'Send first email',
+        hook: 'Saw your post',
+        hookAt: '2026-12-01',
+        hookSource: 'https://x.test/post/1',
+        fitReason: 'shows the pain',
+        channel: Channel.Email
       });
       expect(drafts[0].notes).toContain('hates rebuilding the site, again');
       expect(drafts[0].notes).toContain('email_subject: Your site rebuild');
+      expect(drafts[0].notes).not.toContain('email_first_line');
       expect(drafts[0].notes).not.toContain('id: 1');
+    });
+
+    it('stores a contact form and a company separately from the notes', () => {
+      const { drafts } = contactsFromCsv('name,contact_channel,kind\nAcme,https://acme.test/contact,company\n');
+
+      expect(drafts[0]).toMatchObject({ email: null, contactFormUrl: 'https://acme.test/contact', channel: Channel.ContactForm, kind: PartyKind.Company });
+      expect(drafts[0].notes).toContain('contact_channel: https://acme.test/contact');
     });
 
     it('keeps a route that is not an email as the profile url', () => {

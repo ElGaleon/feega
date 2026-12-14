@@ -33,7 +33,7 @@ describe('overdue and due today', () => {
 
 describe('filterContacts', () => {
   const rows = [
-    contact({ id: 'a', name: 'Marta Rossi', company: 'Studio Nove', stage: Stage.Lead, tags: ['agency', 'it'], score: 5 }),
+    contact({ id: 'a', name: 'Marta Rossi', company: 'Studio Nove', stage: Stage.Lead, tags: ['agency', 'it'], score: 5, stack: 'Astro' }),
     contact({ id: 'b', name: 'John Doe', company: 'Pixel Co', stage: Stage.Replied, tags: ['agency'], score: 2 }),
     contact({ id: 'c', name: 'Ana', company: 'Solo', stage: Stage.Replied, tags: [], score: null, email: 'ana@solo.dev' })
   ];
@@ -49,6 +49,7 @@ describe('filterContacts', () => {
     expect(ids({ search: 'nove' })).toEqual(['a']);
     expect(ids({ search: 'ANA@' })).toEqual(['c']);
     expect(ids({ search: 'agency' })).toEqual(['a', 'b']);
+    expect(ids({ search: 'astro' })).toEqual(['a']);
   });
 
   it('combines filters', () => {

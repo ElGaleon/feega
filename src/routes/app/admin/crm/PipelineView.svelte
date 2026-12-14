@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { euro } from '$lib/crm/format';
   import { stageLabel } from '$lib/crm/stages';
   import type { Funnel } from '$lib/crm/funnel';
 
@@ -11,7 +12,9 @@
 <div class="tiles" data-testid="crm-pipeline-tiles">
   <div class="tile"><span class="value">{total}</span><span class="label">Contacts</span></div>
   <div class="tile"><span class="value">{percent(funnel.replyRate)}</span><span class="label">Replies ÷ contacted</span></div>
-  <div class="tile"><span class="value">{funnel.callsThisWeek}</span><span class="label">Calls this week</span></div>
+  <div class="tile"><span class="value">{funnel.callsThisWeek}</span><span class="label">Demos this week</span></div>
+  <div class="tile"><span class="value">{euro(funnel.pilotEur)}</span><span class="label">In pilot</span></div>
+  <div class="tile"><span class="value">{euro(funnel.wonEur)}</span><span class="label">Won value</span></div>
 </div>
 
 <h2>Funnel</h2>

@@ -55,7 +55,7 @@ export function memoryRepo(seed: { contacts?: Contact[]; events?: CrmEvent[]; in
     },
     listEvents: async (_org, contactId) => events.filter((event) => !contactId || event.contactId === contactId),
     addEvent: async (_org, event) => {
-      events.push({ ...event, id: nextId('e') });
+      events.push({ channel: null, templateId: null, ...event, id: nextId('e') });
     },
     listInfluencers: async () => [...influencers],
     getInfluencer: async (_org, id) => influencers.find((row) => row.id === id) ?? null,

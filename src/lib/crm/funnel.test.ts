@@ -70,6 +70,17 @@ describe('funnelOf', () => {
     expect(funnelOf(contacts, [], NOW).replyRate).toBeNull();
   });
 
+  it('sums the euro sitting in pilot and the euro already won', () => {
+    const rows = [
+      contact({ stage: Stage.Trial, dealValueEur: 1500 }),
+      contact({ stage: Stage.Trial }),
+      contact({ stage: Stage.Paying, dealValueEur: 800 }),
+      contact({ stage: Stage.Lost, dealValueEur: 9000 })
+    ];
+
+    expect(funnelOf(rows, [], NOW)).toMatchObject({ pilotEur: 1500, wonEur: 800 });
+  });
+
   it('counts calls logged this week plus calls booked for this week', () => {
     const events = [
       event({ kind: EventKind.Call, at: '2026-12-07T09:00:00Z' }),
