@@ -20,6 +20,27 @@ function rebased(value: string, from: (url: URL) => boolean, to: string): string
 
 export const inPreview = (value: string, origins: Origins) => rebased(value, (url) => isApp(url, origins), origins.preview);
 
+const RETURN_KEYS = new Set(['redirect_uri', 'redirect_to', 'redirectto', 'return_to']);
+
+export function providerReturn(location: string, origins: Origins): string {
+  const url = URL.canParse(location) ? new URL(location) : null;
+  if (!url) {
+    return location;
+  }
+
+  for (const key of [...url.searchParams.keys()]) {
+    if (!RETURN_KEYS.has(key.toLowerCase())) {
+      continue;
+    }
+    const next = inPreview(url.searchParams.get(key) ?? '', origins);
+    if (next) {
+      url.searchParams.set(key, next);
+    }
+  }
+
+  return url.toString();
+}
+
 const toPreview: Rewrite = (value, origins) => inPreview(value, origins) ?? value;
 
 const toApp: Rewrite = (value, origins) => rebased(value, (url) => url.origin === origins.preview, origins.app.origin) ?? value;

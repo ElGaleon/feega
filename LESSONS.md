@@ -37,6 +37,15 @@ un provider OAuth), e la pagina finisce sull'origine originale. Mossa: nel fixtu
 navigazione da un clic (pagina di consenso con link), non da un 302; il desktop usa
 `webRequest.onBeforeRequest`, che i redirect li vede.
 
+### OAuth inside the preview blanks the editor
+**Signal:** signing in with a provider from the preview turns the VS Code, Cursor or Windsurf panel
+white, and it stays that way. **Cause:** the iframe follows the redirect to the provider.
+`X-Frame-Options` / `frame-ancestors` and the panel `frame-src` then paint nothing. **Move:** a
+document redirect off the app stays on the preview and asks the host to open the provider. The
+return address in that URL is the preview, and the proxy keeps the session cookies for the next
+request. Supabase needs `http://127.0.0.1:*/**` on the redirect allow list, because the preview port
+changes.
+
 ### Spostare nel DOM un nodo che contiene un iframe lo ricarica vuoto
 Segnale: la preview motion montata altrove (dentro un nodo della tela) resta nera, la timeline
 scorre, nessun errore in console. Mossa: non riparentare il player; ancorarlo sopra il bersaglio

@@ -1238,6 +1238,7 @@
     focusReady: () => untrack(() => (viewing === View.Focus && syncView(), selectPending())),
     motion: motionLiveHeard,
     moved: (path) => ((lastPath = path), visited(routeOf(path, url)), askLocales(), bridge.tree(), bridge.head()),
+    openExternal: (next) => external.link(next),
     links: (paths) => (linked = linkedRoutes(linked, paths)),
     tree: (tree) => ((layers = tree), askPalette()),
     head: (head) => (liveHead = renderedOf(head)),

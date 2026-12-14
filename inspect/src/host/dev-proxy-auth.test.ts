@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import type { Server } from 'node:http';
 import { cookieApp, listen, oauthApp, provider, SESSION } from '../../test/fixtures/auth-apps/apps';
+import { OPEN_EXTERNAL } from '../messages';
 import { devProxy } from './dev-proxy';
 
 const open: Array<{ close: () => void }> = [];
@@ -20,6 +21,7 @@ async function proxied(upstream: string) {
 }
 
 const noFollow = { redirect: 'manual' } as const;
+const document = { accept: 'text/html', 'sec-fetch-dest': 'document' };
 
 describe('devProxy with an app behind a login', () => {
   it('the session cookie is stored for the preview, not for the app host', async () => {
@@ -64,4 +66,64 @@ describe('devProxy with an app behind a login', () => {
 
     expect(leave.headers.get('location')).toBe(`${auth}/authorize?redirect_uri=${encodeURIComponent(`${app}/callback`)}`);
   });
+
+  it('a document redirect to a login provider stays in the preview', async () => {
+    const preview = await proxied(await serve(remoteOAuth('https://provider.test')));
+
+    const leave = await fetch(`${preview}/auth`, { ...noFollow, headers: { ...document, referer: `${preview}/login` } });
+    const html = await leave.text();
+    const opened = html.match(/postMessage\((\{.*?\})/)?.[1];
+
+    expect(leave.status).toBe(200);
+    expect(leave.headers.get('location')).toBeNull();
+    expect(opened && JSON.parse(opened)).toEqual({ type: OPEN_EXTERNAL, url: `https://provider.test/authorize?redirect_uri=${encodeURIComponent(`${preview}/callback`)}` });
+    expect(html).toContain('href="/login"');
+  });
+
+  it('a document redirect back to the app stays inside the preview', async () => {
+    const preview = await proxied(await serve(cookieApp()));
+
+    const home = await fetch(`${preview}/`, { ...noFollow, headers: document });
+
+    expect(home.status).toBe(302);
+    expect(home.headers.get('location')).toBe(`${preview}/login`);
+  });
+
+  it('the provider return finishes in another browser and the preview keeps the session', async () => {
+    const preview = await proxied(await serve(verifiedOAuth()));
+
+    await fetch(`${preview}/auth`, { ...noFollow, headers: document });
+    const callback = await fetch(`${preview}/callback?code=granted`);
+    const home = await fetch(`${preview}/home`);
+
+    expect(await callback.text()).toBe('session');
+    expect(await home.text()).toContain('sid=ok');
+  });
 });
+
+function remoteOAuth(providerUrl: string): Server {
+  return createServer((req, res) => {
+    const host = `http://${req.headers.host}`;
+    if (new URL(req.url ?? '/', host).pathname === '/auth') {
+      res.writeHead(302, { location: `${providerUrl}/authorize?redirect_uri=${encodeURIComponent(`${host}/callback`)}` }).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('home');
+  });
+}
+
+function verifiedOAuth(): Server {
+  return createServer((req, res) => {
+    const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
+    if (url.pathname === '/auth') {
+      res.writeHead(302, { location: `https://provider.test/authorize?redirect_uri=${encodeURIComponent(`http://${req.headers.host}/callback`)}`, 'set-cookie': 'verifier=secret; Path=/; HttpOnly' }).end();
+      return;
+    }
+    if (url.pathname === '/callback') {
+      const ok = (req.headers.cookie ?? '').includes('verifier=secret') && url.searchParams.get('code') === 'granted';
+      res.writeHead(ok ? 200 : 401, { 'content-type': 'text/plain', ...(ok ? { 'set-cookie': 'sid=ok; Path=/' } : {}) }).end(ok ? 'session' : 'no');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/plain' }).end(req.headers.cookie ?? '');
+  });
+}

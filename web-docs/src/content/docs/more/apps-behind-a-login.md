@@ -31,9 +31,15 @@ Nothing changes outside local development: only your own dev server's address is
 
 ## Login providers (OAuth)
 
-Keep your provider's allowed redirect URL as your app's own address, for example
-`http://localhost:3000/auth/callback`. Do not add the preview address.
+A login provider refuses to be shown inside the preview. Loading it there leaves the preview blank,
+and in VS Code, Cursor and Windsurf the panel can stay blank. Feega keeps the preview where it is
+and opens the provider in your browser.
 
-In the desktop app the return from the provider lands back in the preview by itself. In VS Code and
-`npx feega` the provider sends you back to your app's own address, outside the preview: log in with
-a provider from the desktop app.
+The provider then sends you back to the preview, so the session is there when you return to the app.
+Allow that address. The preview port changes every time Feega starts, so one fixed address will not
+match. On Supabase, add this to the redirect allow list:
+
+`http://127.0.0.1:*/**`
+
+Keep your app's own callback too, for example `http://localhost:3000/auth/callback`, for sign-in
+outside the preview.
