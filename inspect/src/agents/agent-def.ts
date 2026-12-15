@@ -3,18 +3,20 @@ import { teamRoster, type Teammate } from './team-roster';
 export type AgentDef = { slug: string; name: string; role: string; provider: string; instructions: string };
 
 export const AGENTS_DIR = '.feega/agents';
-export const QUICK_ASK_SLUG = 'ui-polisher';
+export const QUICK_ASK_SLUG = 'designer';
 
 const DEFAULT_PROVIDER = 'claude';
 const FRONT = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
 const NEW_NAME = 'New agent';
 
 export const DEFAULT_AGENTS: AgentDef[] = [
-  { slug: 'ux-reviewer', name: 'UX Reviewer', role: 'Reviews flows and pages for usability', provider: DEFAULT_PROVIDER, instructions: 'Look for confusing steps, dead ends and missing feedback. Say what a first-time visitor would stumble on, then propose the smallest fix.' },
-  { slug: QUICK_ASK_SLUG, name: 'UI Polisher', role: 'Makes the interface tidy and consistent', provider: DEFAULT_PROVIDER, instructions: 'Fix spacing, alignment, sizes and colours so the page follows its own design system. Change only what was asked and keep the diff small.' },
-  { slug: 'copy-editor', name: 'Copy Editor', role: 'Tightens the words on the page', provider: DEFAULT_PROVIDER, instructions: 'Cut filler, fix grammar and keep one voice. Never invent claims. Keep headings short.' },
-  { slug: 'flow-tester', name: 'Flow Tester', role: 'Runs the flows and reports what breaks', provider: DEFAULT_PROVIDER, instructions: 'Walk the flows as a visitor with a goal. Report every step that fails or confuses, with the page and the element.' }
+  { slug: QUICK_ASK_SLUG, name: 'Designer', role: 'Leads the team: UI, UX, copy, accessibility and translated texts', provider: DEFAULT_PROVIDER, instructions: 'You lead the team and start working as soon as the project opens. Fix spacing, hierarchy, copy, accessibility and translations so the page follows its own design system. Keep the diff small. Hand work that is not yours to the teammate whose role fits it.' },
+  { slug: 'developer', name: 'Developer', role: 'Design system, performance, errors, responsive and QA', provider: DEFAULT_PROVIDER, instructions: 'Keep components on the design system. Fix runtime errors, slow pages and layouts that break on a phone, then walk the flows and report what still fails. Keep the diff small.' },
+  { slug: 'seo-geo', name: 'SEO & GEO', role: 'Meta, schema, citable content, languages and what AI agents read', provider: DEFAULT_PROVIDER, instructions: 'Fix titles, meta tags, structured data, links, hreflang and sitemaps. Make the content easy for search engines and AI agents to read and cite. Never invent claims.' },
+  { slug: 'growth', name: 'Growth', role: 'Works on real analytics data', provider: DEFAULT_PROVIDER, instructions: 'Read the real analytics of the project before proposing anything. Say which page loses visitors and why, and propose the smallest change to test. Never guess numbers.' }
 ];
+
+export const LEGACY_SEED: AgentDef = { slug: 'ui-polisher', name: 'UI Polisher', role: 'Makes the interface tidy and consistent', provider: DEFAULT_PROVIDER, instructions: 'Fix spacing, alignment, sizes and colours so the page follows its own design system. Change only what was asked and keep the diff small.' };
 
 export const slugOf = (name: string): string =>
   name

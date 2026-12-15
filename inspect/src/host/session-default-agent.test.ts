@@ -45,20 +45,20 @@ function setup(installed: string[], folder = true) {
 }
 
 describe('the default sidebar agent', () => {
-  it('adds one on the first available provider when the editor opens with none', async () => {
+  it('adds the team on the first available provider when the editor opens with none', async () => {
     const t = setup(['/bin/codex', '/bin/gemini']);
 
     await t.ask();
 
-    expect(t.roster().map((def) => def.provider)).toEqual(['codex']);
+    expect(t.roster().map((def) => def.provider)).toEqual(Array(4).fill('codex'));
   });
 
-  it('seeds a single agent, Claude first, in a project with no agents folder', async () => {
+  it('seeds the team, Claude first, in a project with no agents folder', async () => {
     const t = setup(['/bin/claude', '/bin/codex'], false);
 
     await t.ask();
 
-    expect(t.roster().map((def) => def.provider)).toEqual(['claude']);
+    expect(t.roster().map((def) => def.provider)).toEqual(Array(4).fill('claude'));
   });
 
   it('takes the next installed provider when Claude is missing, in a project with no agents folder', async () => {
@@ -66,7 +66,7 @@ describe('the default sidebar agent', () => {
 
     await t.ask();
 
-    expect(t.roster().map((def) => def.provider)).toEqual(['gemini']);
+    expect(t.roster().map((def) => def.provider)).toEqual(Array(4).fill('gemini'));
   });
 
   it('seeds nothing with no folder and no provider', async () => {
@@ -89,7 +89,9 @@ describe('the default sidebar agent', () => {
     const t = setup(['/bin/codex']);
     await t.ask();
 
-    await t.remove(t.roster()[0].slug);
+    for (const { slug } of t.roster()) {
+      await t.remove(slug);
+    }
     await t.ask();
 
     expect(t.roster()).toEqual([]);

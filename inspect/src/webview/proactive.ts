@@ -1,6 +1,7 @@
 import { AgentCheckout } from '../host/agent-runs/checkout';
 import type { ProjectReport, ReportItem } from './project-report';
-import { Severity } from './site-issues';
+import { QUICK_ASK_SLUG } from '../agents/agent-def';
+import { Group, RULES, Severity } from './site-issues';
 
 export const FIXES_PER_DAY = 3;
 
@@ -22,6 +23,15 @@ export function nextFixes(report: ProjectReport, ledger: Ledger, today: string):
 export function ledgerAfter(ledger: Ledger, started: ReportItem[], today: string): Ledger {
   return { day: today, started: spentOn(ledger, today) + started.length, keys: [...new Set([...ledger.keys, ...started.map(fixKey)])] };
 }
+
+const AGENT_OF_GROUP: Record<Group, string> = {
+  [Group.Design]: QUICK_ASK_SLUG,
+  [Group.Errors]: 'developer',
+  [Group.Mobile]: 'developer',
+  [Group.Links]: 'seo-geo'
+};
+
+export const agentFor = ({ issue }: ReportItem): string => AGENT_OF_GROUP[RULES[issue.kind].group];
 
 export const providerOf = (open: string | null, agents: { id: string; installed: boolean }[]): string | null => open ?? agents.find((agent) => agent.installed)?.id ?? null;
 

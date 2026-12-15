@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentCheckout } from '../host/agent-runs/checkout';
-import { FIXES_PER_DAY, fixBatch, ledgerAfter, nextFixes, providerOf, type Ledger } from './proactive';
+import { FIXES_PER_DAY, agentFor, fixBatch, ledgerAfter, nextFixes, providerOf, type Ledger } from './proactive';
 import { IssueKind, Severity, pageProblems, type Issue } from './site-issues';
 import type { ProjectReport } from './project-report';
 
@@ -65,5 +65,16 @@ describe('fixBatch', () => {
 
   it('waits in the main checkout while an agent is busy', () => {
     expect(fixBatch(fixes, AgentCheckout.Main, 1)).toEqual([]);
+  });
+});
+
+describe('agentFor', () => {
+  const at = (kind: IssueKind) => ({ page, issue: issue(kind, Severity.Warning) });
+
+  it('hands each group to its agent, the designer first', () => {
+    expect(agentFor(at(IssueKind.TitleLong))).toBe('designer');
+    expect(agentFor(at(IssueKind.Exception))).toBe('developer');
+    expect(agentFor(at(IssueKind.PageOverflow))).toBe('developer');
+    expect(agentFor(at(IssueKind.LinkBroken))).toBe('seo-geo');
   });
 });

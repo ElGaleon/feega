@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_AGENTS, rolePrompt } from './agent-def';
 import { Refusal, TEAM_LIMITS, vet, type Run } from './team';
 
-const polisher = DEFAULT_AGENTS.find((agent) => agent.slug === 'ui-polisher')!;
+const polisher = DEFAULT_AGENTS.find((agent) => agent.slug === 'designer')!;
 const run = (messages = 0): Run => ({ messages, stopped: false });
 
 describe('the team in the role prompt', () => {
@@ -10,12 +10,12 @@ describe('the team in the role prompt', () => {
     const prompt = rolePrompt(polisher, DEFAULT_AGENTS);
 
     expect(prompt).toContain('Your team');
-    expect(prompt).toContain('Copy Editor (copy-editor, claude): Tightens the words on the page');
-    expect(prompt).toContain('UX Reviewer (ux-reviewer, claude)');
+    expect(prompt).toContain('Growth (growth, claude): Works on real analytics data');
+    expect(prompt).toContain('Developer (developer, claude)');
   });
 
   it('leaves the agent itself out of the list', () => {
-    expect(rolePrompt(polisher, DEFAULT_AGENTS)).not.toContain('(ui-polisher, claude)');
+    expect(rolePrompt(polisher, DEFAULT_AGENTS)).not.toContain('(designer, claude)');
   });
 
   it('says how to reach a teammate', () => {
@@ -30,15 +30,15 @@ describe('the team in the role prompt', () => {
 
 describe('who may message whom', () => {
   it('lets a first message through', () => {
-    expect(vet({ chain: ['ui-polisher'], to: 'copy-editor', run: run(), blocked: false })).toBeNull();
+    expect(vet({ chain: ['designer'], to: 'growth', run: run(), blocked: false })).toBeNull();
   });
 
   it('refuses an agent messaging itself', () => {
-    expect(vet({ chain: ['ui-polisher'], to: 'ui-polisher', run: run(), blocked: false })).toBe(Refusal.Self);
+    expect(vet({ chain: ['designer'], to: 'designer', run: run(), blocked: false })).toBe(Refusal.Self);
   });
 
   it('refuses a message back along the chain', () => {
-    expect(vet({ chain: ['ui-polisher', 'copy-editor'], to: 'ui-polisher', run: run(), blocked: false })).toBe(Refusal.Cycle);
+    expect(vet({ chain: ['designer', 'growth'], to: 'designer', run: run(), blocked: false })).toBe(Refusal.Cycle);
   });
 
   it('refuses a hop past the depth limit', () => {

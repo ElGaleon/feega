@@ -1,6 +1,6 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DEFAULT_AGENTS, QUICK_ASK_SLUG, agentFromMarkdown, agentToMarkdown, type AgentDef } from '../agents/agent-def';
+import { DEFAULT_AGENTS, LEGACY_SEED, agentFromMarkdown, agentToMarkdown, type AgentDef } from '../agents/agent-def';
 
 const DIR = join('.feega', 'agents');
 const EXT = '.md';
@@ -49,13 +49,21 @@ export async function loadAgents(root: string): Promise<AgentDef[]> {
 
 const hasRemovals = (root: string): Promise<boolean> => readFile(join(root, DIR, REMOVED_MARK)).then(() => true, () => false);
 
-export async function withFirstAgent(root: string, provider: string | null): Promise<AgentDef[]> {
+const sameAs = (a: AgentDef, b: AgentDef): boolean => a.slug === b.slug && a.name === b.name && a.role === b.role && a.instructions === b.instructions;
+
+const isOnlyLegacy = (agents: AgentDef[]): boolean => agents.length === 1 && sameAs(agents[0], LEGACY_SEED);
+
+export async function withTeam(root: string, provider: string | null): Promise<AgentDef[]> {
   const agents = await loadAgents(root);
-  if (agents.length > 0 || provider === null || (await hasRemovals(root))) {
+  const empty = agents.length === 0 && !(await hasRemovals(root));
+  if (provider === null || !(empty || isOnlyLegacy(agents))) {
     return agents;
   }
-  const first = { ...DEFAULT_AGENTS.find((agent) => agent.slug === QUICK_ASK_SLUG)!, provider };
-  await saveAgent(root, first);
+  if (!empty) {
+    await rm(fileOf(root, LEGACY_SEED.slug), { force: true });
+  }
+  const team = DEFAULT_AGENTS.map((agent) => ({ ...agent, provider }));
+  await Promise.all(team.map((agent) => saveAgent(root, agent)));
 
-  return [first];
+  return team;
 }

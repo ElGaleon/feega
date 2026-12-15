@@ -41,7 +41,7 @@ describe('the agent overlay', () => {
   it('shows the agent name and its chat', () => {
     overlay();
 
-    expect(q('overlay-name')?.textContent).toBe('UI Polisher');
+    expect(q('overlay-name')?.textContent).toBe('Developer');
     expect(q('ai-panel')).not.toBeNull();
   });
 
@@ -89,9 +89,9 @@ describe('the agent overlay', () => {
     flushSync();
 
     expect(q('settings-card')).not.toBeNull();
-    expect(q('settings-card')!.textContent).toContain('Settings · UI Polisher');
+    expect(q('settings-card')!.textContent).toContain('Settings · Developer');
     expect(q('ai-thread')).not.toBeNull();
-    expect(q('def-name') as HTMLInputElement | null).toHaveProperty('value', 'UI Polisher');
+    expect(q('def-name') as HTMLInputElement | null).toHaveProperty('value', 'Developer');
   });
 
   it('opens one card at a time, history after settings', () => {

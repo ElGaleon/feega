@@ -282,7 +282,7 @@
   import { siteChecks } from './site-checks.svelte';
   import ProjectReportCard from './ProjectReportCard.svelte';
   import { projectReport, reportSummary } from './project-report';
-  import { fixBatch, ledgerAfter, nextFixes, providerOf, type Ledger } from './proactive';
+  import { agentFor, fixBatch, ledgerAfter, nextFixes, providerOf, type Ledger } from './proactive';
   import { checkoutOf } from '../host/agent-runs/checkout';
   import type { Entered } from '../host/agent-runs/entry';
   import { RunStatus } from '../host/agent-runs/run-view';
@@ -618,8 +618,9 @@
     }
     ledger = ledgerAfter(ledger, fixes, today);
     savePrefs();
-    for (const { page, issue } of fixes) {
-      toHost({ kind: ToHost.AiSend, text: `${fixPrompt(page, fileOfRoute(page.route), issue)}\n${FIX_ASK}`, context: null, images: [], run: provider as AcpId });
+    for (const item of fixes) {
+      const { page, issue } = item;
+      toHost({ kind: ToHost.AiSend, text: `${fixPrompt(page, fileOfRoute(page.route), issue)}\n${FIX_ASK}`, context: null, images: [], run: provider as AcpId, slug: agentFor(item) });
     }
   }
 

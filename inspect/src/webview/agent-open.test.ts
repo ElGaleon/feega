@@ -9,7 +9,7 @@ describe('opening an agent', () => {
   it('opens its latest chat', () => {
     const tohost = vi.fn();
 
-    openAgent(DEFAULT_AGENTS[2], [chat('old', 'copy-editor', 1), chat('new', 'copy-editor', 9), chat('x', 'ux-reviewer', 99)], tohost);
+    openAgent(DEFAULT_AGENTS[2], [chat('old', 'seo-geo', 1), chat('new', 'seo-geo', 9), chat('x', 'designer', 99)], tohost);
 
     expect(tohost).toHaveBeenCalledWith({ kind: ToHost.AiOpen, chat: 'new' });
   });
@@ -19,6 +19,6 @@ describe('opening an agent', () => {
 
     openAgent(DEFAULT_AGENTS[0], [], tohost);
 
-    expect(tohost).toHaveBeenCalledWith({ kind: ToHost.AiStart, agent: 'claude', slug: 'ux-reviewer' });
+    expect(tohost).toHaveBeenCalledWith({ kind: ToHost.AiStart, agent: 'claude', slug: 'designer' });
   });
 });
