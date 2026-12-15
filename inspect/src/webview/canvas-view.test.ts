@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, CanvasKey, canvasKeyOf, fitView, isTyping, glideView, groupBounds, panBy, percentOf, stepView, wheelOf, zoomAround } from './canvas-view';
+import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, CanvasKey, canvasKeyOf, fitView, isTyping, glideView, groupBounds, panBy, percentOf, stepView, viewChanged, wheelOf, zoomAround } from './canvas-view';
 
 const press = (over: Partial<Parameters<typeof canvasKeyOf>[0]> = {}) => ({ key: '', code: '', shiftKey: false, metaKey: false, ctrlKey: false, ...over });
 const wheel = (over: Partial<Parameters<typeof wheelOf>[0]> = {}) => ({ deltaX: 0, deltaY: 0, ctrlKey: false, metaKey: false, ...over });
@@ -176,5 +176,20 @@ describe('glideView with a curve', () => {
     const to = { scale: 1, x: 1000, y: 0 };
 
     expect(glideView(from, to, 0.1, easeInOut).x).toBeLessThan(glideView(from, to, 0.1, easeOut).x);
+  });
+});
+
+describe('viewChanged', () => {
+  const at = { scale: 0.5, x: 10, y: 20 };
+  const screen = { w: 1200, h: 800 };
+
+  it('is false when the canvas only reports the same view again', () => {
+    expect(viewChanged({ view: at, viewport: screen }, { view: { ...at }, viewport: { ...screen } })).toBe(false);
+  });
+
+  it('is true when the view pans, zooms or the screen resizes', () => {
+    expect(viewChanged({ view: at, viewport: screen }, { view: { ...at, x: 11 }, viewport: screen })).toBe(true);
+    expect(viewChanged({ view: at, viewport: screen }, { view: { ...at, scale: 0.6 }, viewport: screen })).toBe(true);
+    expect(viewChanged({ view: at, viewport: screen }, { view: at, viewport: { w: 1000, h: 800 } })).toBe(true);
   });
 });
