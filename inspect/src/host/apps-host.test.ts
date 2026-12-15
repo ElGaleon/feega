@@ -8,10 +8,11 @@ const SLACK = { slug: 'slack', name: 'Slack', description: 'Chat', logo: null, c
 function setup(api: Partial<AppsApi> | undefined, signedIn = true) {
   const shown: AppsView[] = [];
   const opened: string[] = [];
+  const logged: string[] = [];
   const full: AppsApi = { list: async () => ({ team: 'Acme', canManage: true, toolkits: [SLACK] }), connect: async (toolkit) => ({ redirectUrl: `https://connect.test/${toolkit}` }), disconnect: async () => undefined, ...api };
-  const host = appsHost({ api: api === undefined ? undefined : full, signedIn: async () => signedIn, shown: (view) => void shown.push(view), openExternal: (url) => void opened.push(url) });
+  const host = appsHost({ api: api === undefined ? undefined : full, signedIn: async () => signedIn, shown: (view) => void shown.push(view), openExternal: (url) => void opened.push(url), log: (line) => void logged.push(line) });
 
-  return { host, shown, opened };
+  return { host, shown, opened, logged };
 }
 
 describe('appsHost', () => {
@@ -52,10 +53,11 @@ describe('appsHost', () => {
   });
 
   it('says the apps are unavailable when the account service fails', async () => {
-    const { host, shown } = setup({ list: async () => Promise.reject(new Error('boom')) });
+    const { host, shown, logged } = setup({ list: async () => Promise.reject(Object.assign(new Error('request failed (404)'), { status: 404 })) });
 
     await host.list({ search: '', category: AppCategory.All });
 
     expect(shown[0]).toMatchObject({ step: AppsStep.Ready, toolkits: [], error: 'Apps could not be reached. Try again in a minute.' });
+    expect(logged).toEqual(['connect apps failed (404): request failed (404)']);
   });
 });

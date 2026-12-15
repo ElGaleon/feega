@@ -18,13 +18,29 @@ export type AppsHostDeps = {
   signedIn: () => Promise<boolean>;
   shown: (view: AppsView) => unknown;
   openExternal: (url: string) => unknown;
+  log?: (line: string) => unknown;
 };
 
 const UNAVAILABLE_TEXT = 'Apps could not be reached. Try again in a minute.';
 
 const SIGNED_OUT: AppsView = { step: AppsStep.SignedOut, team: null, canManage: false, toolkits: [] };
 
-export function appsHost({ api, signedIn, shown, openExternal }: AppsHostDeps) {
+function statusOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('status' in error)) {
+    return undefined;
+  }
+  const status = (error as { status?: unknown }).status;
+
+  return typeof status === 'number' ? status : undefined;
+}
+
+function noteFailure(error: unknown, log?: (line: string) => unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  const status = statusOf(error);
+  log?.(`connect apps failed${status === undefined ? '' : ` (${status})`}: ${message}`);
+}
+
+export function appsHost({ api, signedIn, shown, openExternal, log }: AppsHostDeps) {
   let last: AppsView = SIGNED_OUT;
 
   async function list(filter: AppFilter): Promise<void> {
@@ -35,7 +51,8 @@ export function appsHost({ api, signedIn, shown, openExternal }: AppsHostDeps) {
     try {
       const { team, canManage, toolkits } = await api.list(filter);
       last = { step: AppsStep.Ready, team, canManage, toolkits };
-    } catch {
+    } catch (error) {
+      noteFailure(error, log);
       last = { ...last, step: AppsStep.Ready, toolkits: [], error: UNAVAILABLE_TEXT };
     }
     await shown(last);
@@ -47,7 +64,8 @@ export function appsHost({ api, signedIn, shown, openExternal }: AppsHostDeps) {
     }
     try {
       openExternal((await api.connect(toolkit)).redirectUrl);
-    } catch {
+    } catch (error) {
+      noteFailure(error, log);
       await shown({ ...last, error: UNAVAILABLE_TEXT });
     }
   }
@@ -58,7 +76,8 @@ export function appsHost({ api, signedIn, shown, openExternal }: AppsHostDeps) {
     }
     try {
       await api.disconnect(toolkit);
-    } catch {
+    } catch (error) {
+      noteFailure(error, log);
       await shown({ ...last, error: UNAVAILABLE_TEXT });
       return;
     }

@@ -1341,7 +1341,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     api: platform.teams?.apps,
     signedIn: async () => Boolean(await platform.account.read()),
     shown: (view) => post({ kind: ToView.ConnectedApps, view }),
-    openExternal: platform.openExternal
+    openExternal: platform.openExternal,
+    log: (line) => platform.log(line)
   });
 
   const figma = figmaHost({

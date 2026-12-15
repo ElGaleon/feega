@@ -14,6 +14,7 @@ import { inspectSession } from './session';
 const SLACK = { slug: 'slack', name: 'Slack', description: 'Chat', logo: null, category: AppCategory.Communication, recommended: false, connected: false };
 
 const opened: string[] = [];
+const logged: string[] = [];
 
 const api: AppsApi = {
   list: async (filter) => ({ team: 'Acme', canManage: true, toolkits: filter.category === AppCategory.Analytics ? [] : [SLACK] }),
@@ -35,7 +36,7 @@ async function setup(api: AppsApi) {
     settings: () => ({ [SettingKey.PreviewUnknown]: false }),
     stored: () => undefined,
     store: async () => undefined,
-    log: () => undefined,
+    log: (line: string) => void logged.push(line),
     account,
     onboarding: memoryOnboardingStore(),
     teams: { teamUrl: 'x', teams: async () => [], chooseTeam: async () => undefined, apps: api },
@@ -63,5 +64,15 @@ describe('Connect apps through the session', () => {
 
     await send({ kind: ToHost.AppsDisconnect, toolkit: 'slack', filter: { search: '', category: AppCategory.Analytics } });
     expect(last(sent).toolkits).toEqual([]);
+  });
+
+  it('logs the status when the account service refuses the list', async () => {
+    logged.length = 0;
+    const { sent, send } = await setup({ ...api, list: async () => Promise.reject(Object.assign(new Error('request failed (404)'), { status: 404 })) });
+
+    await send({ kind: ToHost.AppsList, filter: { search: '', category: AppCategory.All } });
+
+    expect(last(sent)).toMatchObject({ error: 'Apps could not be reached. Try again in a minute.', toolkits: [] });
+    expect(logged).toEqual(['connect apps failed (404): request failed (404)']);
   });
 });

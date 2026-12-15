@@ -20,6 +20,17 @@ const CATALOG = {
 };
 
 describe('composioToolkits', () => {
+  it('reads the current catalog shape and the team connection', async () => {
+    const { fetcher } = fake({
+      '/toolkits': { items: [{ slug: 'github', name: 'GitHub', meta: { description: 'Repos', logo: 'https://logos.test/github.png', categories: [{ id: 'developer-tools', name: 'Tools' }] } }] },
+      '/connected_accounts': { items: [{ id: 'ca_1', toolkit: { slug: 'github' } }] }
+    });
+
+    const list = await composioToolkits({ apiKey: 'k', fetcher }).list('org-1', { search: '', category: Category.All });
+
+    expect(list[0]).toMatchObject({ slug: 'github', name: 'GitHub', connected: true, category: Category.Productivity, description: 'Repos', logo: 'https://logos.test/github.png' });
+  });
+
   it('lists toolkits with the connected state of the team and a category bucket', async () => {
     const { fetcher, calls } = fake(CATALOG);
 
@@ -57,5 +68,28 @@ describe('composioToolkits', () => {
 
     const deleted = calls().filter(([, init]) => init?.method === 'DELETE').map(([url]) => url.split('/').pop());
     expect(deleted).toEqual(['ca_1', 'ca_2']);
+  });
+
+  it('refuses to call Composio when the project key is empty', async () => {
+    const { fetcher } = fake({});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(composioToolkits({ apiKey: ' \n', fetcher }).list('org-1', { search: '', category: Category.All })).rejects.toThrow('COMPOSIO_API_KEY is empty');
+
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('COMPOSIO_API_KEY is empty'));
+    logged.mockRestore();
+  });
+
+  it('logs the upstream status and message when Composio refuses the catalog', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'Invalid API key: ak_**', status: 401 } }), { status: 401 }));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(composioToolkits({ apiKey: '  ak_live \n', fetcher: fetcher as unknown as typeof fetch }).list('org-1', { search: '', category: Category.All })).rejects.toThrow('Invalid API key: ak_**');
+
+    const headers = fetcher.mock.calls[0][1] as RequestInit;
+    expect((headers.headers as Record<string, string>)['x-api-key']).toBe('ak_live');
+    expect(logged.mock.calls.some(([line]) => String(line).includes('401') && String(line).includes('Invalid API key: ak_**'))).toBe(true);
+    logged.mockRestore();
   });
 });
