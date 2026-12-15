@@ -50,7 +50,7 @@ afterEach(() => {
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
 
 function review(run: RunView) {
-  const handlers = { onapprove: vi.fn(), onreject: vi.fn(), onagain: vi.fn() };
+  const handlers = { onapprove: vi.fn(), onreject: vi.fn(), onagain: vi.fn(), onenter: vi.fn() };
   mounted = mount(AgentReview, { target: document.body, props: { run, ...handlers } });
   flushSync();
 
@@ -104,6 +104,22 @@ describe('the review card', () => {
 
     expect(q('agent-review-approve')).toBeNull();
     expect(q('agent-review-reject')?.textContent).toBe('Stop and discard');
+  });
+
+  it('blinks a working dot and offers Follow while the agent works', () => {
+    const { onenter } = review({ ...RUN, status: RunStatus.Working, files: [], summary: '' });
+
+    expect(q('agent-review')!.querySelector('[data-testid="working-dot"]')).not.toBeNull();
+    expect(q('agent-review-enter')?.textContent).toBe('Follow');
+    q('agent-review-enter')!.click();
+    expect(onenter).toHaveBeenCalledOnce();
+  });
+
+  it('opens the worktree of a finished run, with no working dot', () => {
+    review(RUN);
+
+    expect(q('agent-review')!.querySelector('[data-testid="working-dot"]')).toBeNull();
+    expect(q('agent-review-enter')?.textContent).toBe('Open worktree');
   });
 
   it('cannot approve an empty result', () => {

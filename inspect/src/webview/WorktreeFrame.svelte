@@ -7,7 +7,7 @@
 {#if entered}
   <div class="border" data-testid="worktree-border" aria-hidden="true"></div>
   <div class="label" data-testid="worktree-label" role="status">
-    <span>{entered.agent} · worktree {entered.label}</span>
+    <span>{entered.following ? `Following ${entered.agent}` : `${entered.agent} · worktree ${entered.label}`}</span>
     <button type="button" data-testid="worktree-back" onclick={onback}>Back to main</button>
   </div>
 {/if}

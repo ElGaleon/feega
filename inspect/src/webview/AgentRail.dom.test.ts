@@ -41,6 +41,8 @@ describe('the agents in the rail', () => {
     rail({ chats: [chat('1', 'copy-editor', true)], unread: { 'ux-reviewer': true }, needsReply: 'flow-tester' });
 
     expect(agent('copy-editor').dataset.status).toBe('working');
+    expect(agent('copy-editor').querySelector('[data-testid="working-dot"]')).not.toBeNull();
+    expect(agent('ux-reviewer').querySelector('[data-testid="working-dot"]')).toBeNull();
     expect(agent('ux-reviewer').dataset.status).toBe('done');
     expect(agent('flow-tester').dataset.status).toBe('needs-reply');
     expect(agent('ui-polisher').querySelector('[data-testid="agent-dot"]')).toBeNull();

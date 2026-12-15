@@ -173,7 +173,7 @@ export function agentRuns(deps: RunsDeps) {
   function enterable(id: string) {
     const row = table.get(id);
 
-    return row ? { dir: row.checkout.dir, agent: row.view.agent } : null;
+    return row ? { dir: row.checkout.dir, agent: row.view.agent, working: row.view.status === RunStatus.Working } : null;
   }
 
   async function closeAll() {
