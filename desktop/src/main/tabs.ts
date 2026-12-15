@@ -1,4 +1,4 @@
-import { session, WebContentsView, WebFrameMain, type BrowserWindow, type WebContents } from 'electron';
+import { session, WebContentsView, webFrameMain, type BrowserWindow, type WebContents } from 'electron';
 import { basename, join } from 'node:path';
 import { chosenApp } from '../../../inspect/src/host/app-root';
 import { inPreview, type Origins } from '../../../inspect/src/host/preview-headers';
@@ -134,7 +134,7 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
         return;
       }
       const next = tab?.origins ? frameAfterFailure(tab.origins.preview, failedUrl) : null;
-      const frame = WebFrameMain.fromId(frameProcessId, frameRoutingId);
+      const frame = webFrameMain?.fromId(frameProcessId, frameRoutingId);
       const parent = frame?.parent;
       if (!next || !parent || parent.isDestroyed()) {
         return;
