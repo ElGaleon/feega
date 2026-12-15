@@ -1,40 +1,47 @@
 import { safeStorage, shell } from 'electron';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { type Account } from '../../../inspect/src/host/account';
+import { readFileSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { accountToken, adoptLegacyAccount, cliSessionPath, liveAccount, readAccountFile, type Account } from '../../../inspect/src/host/account';
 import type { SignInProvider } from '../../../inspect/src/messages';
 import { SignInClient, SignInEnd, signIn } from '../../../inspect/src/host/sign-in';
 
-const MS_PER_SECOND = 1000;
+const LEGACY_FILE = 'account.bin';
 
-export function accountStore(userData: string) {
-  const path = join(userData, 'account.bin');
+const readLegacy = (path: string): Account | null => {
+  try {
+    const account = JSON.parse(safeStorage.decryptString(readFileSync(path))) as Account;
+
+    return account?.refresh_token && account.user?.email ? account : null;
+  } catch {
+    return null;
+  }
+};
+
+export function accountStore(userData: string, home: string = homedir()) {
+  const legacyPath = join(userData, LEGACY_FILE);
+  const sessionPath = cliSessionPath(home);
+  adoptLegacyAccount(readLegacy(legacyPath), sessionPath, () => rmSync(legacyPath, { force: true }));
+
+  const shared = liveAccount(process.env, sessionPath);
+  let held = readAccountFile(sessionPath);
   let signing: AbortController | null = null;
-
-  const read = (): Account | null => {
-    try {
-      return JSON.parse(safeStorage.decryptString(readFileSync(path)));
-    } catch {
-      return null;
-    }
-  };
-
-  const write = (account: Account) => {
-    if (!safeStorage.isEncryptionAvailable()) {
-      return;
-    }
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, safeStorage.encryptString(JSON.stringify(account)), { mode: 0o600 });
-  };
-
-  let held = read();
   let waiting = false;
+  let notify = () => {};
+
+  shared.subscribe?.(() => {
+    held = readAccountFile(sessionPath);
+    notify();
+  });
 
   return {
     email: () => held?.user.email ?? null,
-    token: async () => (held && held.expires_at > Date.now() / MS_PER_SECOND ? held.access_token : null),
+    token: () => accountToken(shared),
     waiting: () => waiting,
     cancel: () => signing?.abort(),
+    follow: (fn: () => void) => {
+      notify = fn;
+    },
     start: async (changed: () => void, provider?: SignInProvider): Promise<boolean> => {
       signing?.abort();
       const mine = (signing = new AbortController());
@@ -48,13 +55,14 @@ export function accountStore(userData: string) {
         return false;
       }
       held = outcome.account;
-      write(held);
+      await shared.write(held);
       return true;
     },
     clear: () => {
       signing?.abort();
+      waiting = false;
       held = null;
-      rmSync(path, { force: true });
+      void shared.clear();
     }
   };
 }

@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import type { HostMessage, Source } from '../messages';
 import { SettingKey, settingsWith } from '../settings';
 import { Column, openTarget, revealColumn } from './open-source';
-import { accountToken, renewAt, renewing, type Account, type AccountStore } from './account';
+import { accountToken, extensionAccount } from './account';
 import { CLOUD_BASE, cloudApi } from './cloud-api';
 import { IMAGE_EXTENSIONS } from './image-copy';
 import { nodeGit } from './node-git';
@@ -35,7 +35,6 @@ const BEFORE_SCHEME = 'feega-before';
 const COLUMNS: Record<Column, vscode.ViewColumn> = { [Column.First]: vscode.ViewColumn.One, [Column.Beside]: vscode.ViewColumn.Beside };
 
 const WEB_URL_VAR = 'FEEGA_WEB_URL';
-const SECRET_KEY = 'feegaInspect.account';
 const OPEN_ACTION = 'Open';
 
 let reportItem: vscode.StatusBarItem | undefined;
@@ -65,19 +64,6 @@ const config = () => vscode.workspace.getConfiguration();
 export type VsCodeHost = { context: vscode.ExtensionContext; output: vscode.OutputChannel; launcher: string; openFolder?: (dir: string) => Promise<unknown> };
 
 export type PanelLike = Pick<vscode.WebviewPanel, 'viewColumn' | 'visible' | 'reveal'> & { webview: Pick<vscode.Webview, 'postMessage' | 'onDidReceiveMessage'> };
-
-export const secretAccountStore = (secrets: Pick<vscode.SecretStorage, 'get' | 'store' | 'delete'>): AccountStore => ({
-  read: async () => {
-    const raw = await secrets.get(SECRET_KEY);
-    try {
-      return raw ? (JSON.parse(raw) as Account) : null;
-    } catch {
-      return null;
-    }
-  },
-  write: (account) => Promise.resolve(secrets.store(SECRET_KEY, JSON.stringify(account))),
-  clear: () => Promise.resolve(secrets.delete(SECRET_KEY))
-});
 
 export const vsCodeUsage = (context: vscode.ExtensionContext): UsageHost => ({
   identity: () => ({
@@ -149,7 +135,13 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
     return uri ? { name: basename(uri.fsPath), bytes: await vscode.workspace.fs.readFile(uri) } : null;
   }
 
-  const account = renewing(secretAccountStore(context.secrets), renewAt(process.env[WEB_URL_VAR] ?? CLOUD_BASE));
+  const account = extensionAccount(
+    {
+      get: (key) => context.secrets.get(key),
+      delete: (key) => context.secrets.delete(key)
+    },
+    process.env
+  );
   const accountApi = cloudApi({ base: process.env[WEB_URL_VAR], token: () => accountToken(account) });
 
   const alertWindows: Record<AlertKind, (text: string, action: string) => Thenable<string | undefined>> = {
