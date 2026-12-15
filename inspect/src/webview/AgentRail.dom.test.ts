@@ -41,6 +41,8 @@ describe('the agents in the rail', () => {
     rail({ chats: [chat('1', 'seo-geo', true)], unread: { 'developer': true }, needsReply: 'growth' });
 
     expect(agent('seo-geo').dataset.status).toBe('working');
+    expect(agent('seo-geo').querySelector('[data-testid="working-dot"]')).not.toBeNull();
+    expect(agent('developer').querySelector('[data-testid="working-dot"]')).toBeNull();
     expect(agent('developer').dataset.status).toBe('done');
     expect(agent('growth').dataset.status).toBe('needs-reply');
     expect(agent('designer').querySelector('[data-testid="agent-dot"]')).toBeNull();

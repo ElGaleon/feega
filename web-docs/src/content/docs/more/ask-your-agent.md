@@ -30,9 +30,13 @@ The setting **Agents work in** (`feegaInspect.agentCheckout`) picks the place:
 
 In the main checkout, the fixes Feega starts on its own begin one at a time: the next one waits until no agent is busy.
 
-## Open an agent's worktree
+## Follow an agent
 
-On the review card, **Open its worktree** moves Feega to that agent's copy: the preview restarts from it, and your own edits and the Changes tab now work on the copy. A coloured border surrounds the editor, and a label at the top reads `<agent> · worktree <id>`. Click **Back to main** to return to your project. Approving or rejecting a run takes you back first, and so does the run disappearing.
+A green dot blinks beside an agent in the rail, the chat header and its run card while it works.
+
+On the run card, **Follow** moves Feega to the agent's copy while it works: the preview restarts from it and updates as the agent writes files. A coloured border surrounds the editor and a label at the top reads `Following <agent>`. Following ends when the agent finishes. Once a run is ready for review the button reads **Open worktree**: it moves Feega to the copy and stays there, labelled `<agent> · worktree <id>`.
+
+Click **Back to main** to return to your project at any time. Approving or rejecting a run takes you back first, and so does the run disappearing.
 
 The copy has no `node_modules`: Feega installs dependencies for the preview the same way as for your project.
 

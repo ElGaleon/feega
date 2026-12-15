@@ -1,7 +1,8 @@
-export type Entered = { run: string; agent: string; label: string };
+export type Entered = { run: string; agent: string; label: string; following: boolean };
+export type Listed = { id: string; working: boolean };
 
 export type EntryDeps = {
-  find: (run: string) => { dir: string; agent: string } | null;
+  find: (run: string) => { dir: string; agent: string; working: boolean } | null;
   where: () => string;
   useRoot: (dir: string | null) => Promise<unknown>;
   post: (entered: Entered | null) => unknown;
@@ -21,7 +22,7 @@ export function agentEntry(deps: EntryDeps) {
 
     origin ??= deps.where();
     await deps.useRoot(found.dir);
-    entered = { run, agent: found.agent, label: run.slice(0, SHORT_ID_CHARS) };
+    entered = { run, agent: found.agent, label: run.slice(0, SHORT_ID_CHARS), following: found.working };
     deps.post(entered);
   }
 
@@ -37,8 +38,9 @@ export function agentEntry(deps: EntryDeps) {
     deps.post(null);
   }
 
-  async function listed(runs: string[]) {
-    if (entered && !runs.includes(entered.run)) {
+  async function listed(runs: Listed[]) {
+    const here = entered && runs.find((run) => run.id === entered!.run);
+    if (entered && (!here || (entered.following && !here.working))) {
       await leave();
     }
   }

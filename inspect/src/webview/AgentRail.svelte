@@ -5,6 +5,7 @@
   import type { ChatRow } from '../messages';
   import { Badge } from './agent-badge';
   import AgentAvatar from './AgentAvatar.svelte';
+  import WorkingDot from './WorkingDot.svelte';
   import RailTip from './RailTip.svelte';
   import { AgentStatus, lastTitle, statusOf, type Unread } from './agent-status';
 
@@ -24,7 +25,7 @@
             <RailTip label={def.name} detail={lastTitle(def.slug, chats)}>
               <button type="button" class="agent" class:on={current === def.slug || open.includes(def.slug)} data-open={open.includes(def.slug) ? '' : undefined} aria-label={def.name} data-testid="rail-agent" data-slug={def.slug} data-status={status} onclick={() => onpick(def)}>
                 <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={26} badge={Badge.Hidden} />
-                {#if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
+                {#if status === AgentStatus.Working}<span class="dot working" data-testid="agent-dot"><WorkingDot /></span>{:else if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
               </button>
             </RailTip>
           </span>
@@ -127,8 +128,10 @@
   }
 
   .dot.working {
-    background: var(--ui-accent);
-    animation: pulse 1.2s ease-in-out infinite;
+    display: grid;
+    place-items: center;
+    border: 0;
+    --working-dot-size: 9px;
   }
 
   .dot.done {
@@ -156,11 +159,5 @@
   .add:hover {
     color: var(--ui-text);
     background: var(--ui-hover);
-  }
-
-  @keyframes pulse {
-    50% {
-      opacity: 0.35;
-    }
   }
 </style>

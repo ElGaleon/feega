@@ -77,6 +77,7 @@ import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
 import { AgentCheckout, checkoutOf } from './agent-runs/checkout';
 import { agentEntry } from './agent-runs/entry';
+import { RunStatus } from './agent-runs/run-view';
 import { agentEdit } from './edit-destination/agent-edit';
 import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
 import { userAsk } from './edit-destination/user-ask';
@@ -394,7 +395,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
         base: async () => (await book?.tip()) ?? null,
         working: (path) => readFile(join(root, path)).catch(() => null),
         apply: (changes, by) => agentApplied(changes, by),
-        post: (runs) => void (post({ kind: ToView.AgentRuns, runs }), entry.listed(runs.map((run) => run.id))),
+        post: (runs) => void (post({ kind: ToView.AgentRuns, runs }), entry.listed(runs.map((run) => ({ id: run.id, working: run.status === RunStatus.Working })))),
         newId: () => randomUUID().slice(0, EDIT_ID_CHARS)
       })
     : undefined;
