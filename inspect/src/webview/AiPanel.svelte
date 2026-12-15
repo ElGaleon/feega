@@ -45,6 +45,7 @@
   import { chatDetail } from './chat-detail.svelte';
   import { activityOf, changesAt } from './chat-activity';
   import AgentReview from './AgentReview.svelte';
+  import WorkingDot from './WorkingDot.svelte';
   import type { AcpId } from '../host/ai/acp-agents';
   import { lineDiff } from './ai-diff';
   import { markdown } from './ai-markdown';
@@ -397,7 +398,7 @@
             <button type="button" class="chat-open" onclick={() => openChat(chat.id)}>
               {@render glyph(chat.agent, agent?.label ?? chat.agent, 14)}
               <span class="chat-title">{chat.title || 'New chat'}</span>
-              {#if chat.running}<span class="dot green pulse" title="Working" data-testid="ai-chat-running"></span>{/if}
+              {#if chat.running}<span data-testid="ai-chat-running"><WorkingDot /></span>{/if}
               <span class="chat-ago">{agoOf(now, chat.updatedAt)}</span>
             </button>
             <button type="button" class="chat-action" aria-label="Rename chat" data-testid="ai-chat-rename-action" onclick={() => beginRename(chat.id, chat.title)}><Pencil size={12} /></button>
@@ -418,7 +419,7 @@
     {#snippet picked(chevron: boolean)}
       <span class="provider-logo">
         {#if current}{@render glyph(current.id, current.label, HEADER_LOGO_PX)}{:else}<Bot size={HEADER_LOGO_PX} />{/if}
-        <span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>
+        {#if store.state === AiState.Busy}<WorkingDot />{:else}<span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>{/if}
       </span>
       {#if chevron}<ChevronDown size={HEADER_CHEVRON_PX} />{/if}
     {/snippet}
@@ -912,10 +913,6 @@
     background: var(--ui-input);
     color: var(--ui-text);
     font: inherit;
-  }
-
-  .pulse {
-    animation: pulse 1.2s ease-in-out infinite;
   }
 
   :global(.agent-trigger) {

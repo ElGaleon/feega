@@ -2,6 +2,7 @@
   import { diffStat } from '../host/change-diff';
   import { FileKind, RunStatus, type RunView } from '../host/agent-runs/run-view';
   import type { FileDiff } from '../messages';
+  import WorkingDot from './WorkingDot.svelte';
   import DiffView from './DiffView.svelte';
 
   let { run, onapprove, onreject, onagain, onenter }: { run: RunView; onapprove: () => void; onreject: () => void; onagain: (text: string) => void; onenter: () => void } = $props();
@@ -37,7 +38,7 @@
 </script>
 
 <section class="card" data-testid="agent-review" data-status={run.status} aria-label="Agent changes to review">
-  <h4 class="head"><span class="who">{run.agent}</span> {HEAD[run.status]}</h4>
+  <h4 class="head">{#if run.status === RunStatus.Working}<WorkingDot />{/if} <span class="who">{run.agent}</span> {HEAD[run.status]}</h4>
   <p class="asked" data-testid="agent-review-prompt">{run.prompt}</p>
 
   {#if run.summary && run.status !== RunStatus.Working}<p class="summary" data-testid="agent-review-summary">{run.summary}</p>{/if}
@@ -80,7 +81,7 @@
       <button type="button" class="primary" data-testid="agent-review-approve" disabled={empty || run.status === RunStatus.Conflict} onclick={onapprove}>Approve</button>
       <button type="button" data-testid="agent-review-again" onclick={() => (asking = !asking)}>Ask again</button>
     {/if}
-    <button type="button" data-testid="agent-review-enter" disabled={run.status === RunStatus.Applying} onclick={onenter}>Open its worktree</button>
+    <button type="button" data-testid="agent-review-enter" disabled={run.status === RunStatus.Applying} onclick={onenter}>{run.status === RunStatus.Working ? 'Follow' : 'Open worktree'}</button>
     <button type="button" class="reject" data-testid="agent-review-reject" disabled={run.status === RunStatus.Applying} onclick={onreject}>{run.status === RunStatus.Working ? 'Stop and discard' : 'Reject'}</button>
   </div>
 </section>
