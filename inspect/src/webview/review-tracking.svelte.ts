@@ -34,6 +34,9 @@ export function reviewTracking(track: Track) {
       rects[id] = rect;
 
       return true;
+    },
+    drop() {
+      followed = new Map();
     }
   };
 }
