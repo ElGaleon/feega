@@ -33,23 +33,23 @@ describe('the agents in the rail', () => {
     rail();
 
     expect(document.querySelectorAll('[data-testid="rail-agent"]')).toHaveLength(DEFAULT_AGENTS.length);
-    expect(agent('ux-reviewer').querySelector('[data-testid="provider-badge"]')).toBeNull();
+    expect(agent('developer').querySelector('[data-testid="provider-badge"]')).toBeNull();
     expect(document.querySelector('[data-testid="rail-agent-new"]')).not.toBeNull();
   });
 
   it('marks working, done and needs-reply, and nothing for an idle agent', () => {
-    rail({ chats: [chat('1', 'copy-editor', true)], unread: { 'ux-reviewer': true }, needsReply: 'flow-tester' });
+    rail({ chats: [chat('1', 'seo-geo', true)], unread: { 'developer': true }, needsReply: 'growth' });
 
-    expect(agent('copy-editor').dataset.status).toBe('working');
-    expect(agent('ux-reviewer').dataset.status).toBe('done');
-    expect(agent('flow-tester').dataset.status).toBe('needs-reply');
-    expect(agent('ui-polisher').querySelector('[data-testid="agent-dot"]')).toBeNull();
+    expect(agent('seo-geo').dataset.status).toBe('working');
+    expect(agent('developer').dataset.status).toBe('done');
+    expect(agent('growth').dataset.status).toBe('needs-reply');
+    expect(agent('designer').querySelector('[data-testid="agent-dot"]')).toBeNull();
   });
 
   it('picks an agent', () => {
     const { onpick } = rail();
 
-    agent('copy-editor').click();
+    agent('seo-geo').click();
 
     expect(onpick).toHaveBeenCalledWith(DEFAULT_AGENTS[2]);
   });

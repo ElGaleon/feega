@@ -399,14 +399,14 @@ export function aiChat(deps: AiChatDeps) {
     return sendIn(chat, { text, context, images });
   }
 
-  async function sendRun(agent: AcpId, text: string, context: string | null, images: Picture[] = []): Promise<boolean> {
+  async function sendRun(agent: AcpId, text: string, context: string | null, images: Picture[] = [], role: RoleStart | null = null): Promise<boolean> {
     load();
     const checkout = await deps.runs?.begin(labelOf(agent), text);
     if (!deps.runs || !checkout) {
       return false;
     }
 
-    const chat = created(agent, null);
+    const chat = created(agent, role);
     deps.runs.attach(checkout.id, chat.record.id);
     active = chat.record.id;
     snapshot(chat);

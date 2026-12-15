@@ -131,7 +131,7 @@ import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
 import { dictation } from './dictation/dictation';
 import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
-import { loadAgents, removeAgent, saveAgent, withFirstAgent } from './agent-files';
+import { loadAgents, removeAgent, saveAgent, withTeam } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
 import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
@@ -375,7 +375,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       })
     : () => undefined;
   const firstProvider = (): string | null => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).find((agent) => agent.installed)?.id ?? null;
-  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withFirstAgent(root, firstProvider()) });
+  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withTeam(root, firstProvider()) });
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
     const agents = await loadAgents(root);
     const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
@@ -622,12 +622,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   async function sentFromPanel(m: Extract<HostMessage, { kind: ToHost.AiSend }>) {
     const asked = m.run && !m.chat ? m.run : null;
     const isolate = asked !== null && checkoutNow() === AgentCheckout.Worktree;
-    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images) : false;
+    const role = asked ? await roleOf(m.slug) : null;
+    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images, role) : false;
     if (isolate && !started) {
       void platform.notify(NOT_ISOLATED);
     }
     if (asked && !isolate) {
-      await ai.start(asked);
+      await ai.start(asked, role);
     }
     if (!started) {
       await ai.send(m.text, m.context, m.images, m.chat);
