@@ -6,12 +6,43 @@ vi.hoisted(() => {
   } as never;
 });
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AiState } from '../messages';
 import { ItemKind } from '../host/ai/transcript';
 import AiPanel from './AiPanel.svelte';
 import { ai } from './ai-state.svelte';
+
+const unwrapGlobal = (css: string) => {
+  let out = '';
+  let at = 0;
+  const token = ':global(';
+
+  while (at < css.length) {
+    const start = css.indexOf(token, at);
+    if (start < 0) {
+      out += css.slice(at);
+      break;
+    }
+    out += css.slice(at, start);
+    let depth = 1;
+    let cursor = start + token.length;
+    while (cursor < css.length && depth > 0) {
+      depth += css[cursor] === '(' ? 1 : css[cursor] === ')' ? -1 : 0;
+      if (depth > 0) {
+        cursor += 1;
+      }
+    }
+    out += css.slice(start + token.length, cursor);
+    at = cursor + 1;
+  }
+
+  return out;
+};
+
+const SOURCE_CSS = unwrapGlobal(/<style>([\s\S]*)<\/style>/.exec(readFileSync(resolve(__dirname, 'AiPanel.svelte'), 'utf8'))![1]);
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -34,6 +65,10 @@ afterEach(() => {
   ai.agent = null;
   ai.agents = [];
   ai.state = AiState.Idle;
+});
+
+beforeAll(() => {
+  document.head.insertAdjacentHTML('beforeend', `<style>${SOURCE_CSS}</style>`);
 });
 
 describe('an agent message', () => {
@@ -68,6 +103,36 @@ describe('an agent message', () => {
     (message.querySelector('[data-copy]') as HTMLButtonElement).click();
 
     expect(writeText).toHaveBeenCalledWith('npm test');
+  });
+
+  it('reads at a comfortable size, with space between paragraphs, lists and headings', () => {
+    const message = say('Hello there.\n\nSecond paragraph.\n\n- one\n- two\n\n## Title\n\nUse `npm i` now.');
+    const body = getComputedStyle(message);
+    const paragraph = message.querySelector('p') as HTMLElement;
+    const item = message.querySelector('li') as HTMLElement;
+    const heading = message.querySelector('h4') as HTMLElement;
+    const code = message.querySelector('code') as HTMLElement;
+
+    expect(body.fontSize).toBe('16px');
+    expect(body.lineHeight).toBe('1.6');
+    expect(getComputedStyle(paragraph).marginBottom).toBe('12px');
+    expect(getComputedStyle(item).marginBottom).toBe('8px');
+    expect(getComputedStyle(heading).fontSize).toBe('18px');
+    expect(getComputedStyle(code).fontSize).toBe('15px');
+  });
+
+  it('keeps the user message at the same body size', () => {
+    ai.agents = [{ id: 'claude', label: 'Claude Code', installed: true } as never];
+    ai.agent = 'claude';
+    ai.state = AiState.Ready;
+    ai.items = [{ kind: ItemKind.User, text: 'Make the heading larger', context: null }];
+    mounted = mount(AiPanel, { target: document.body, props: { context: null, tohost: vi.fn(), capture: async () => null } });
+    flushSync();
+    const user = document.querySelector('.user') as HTMLElement;
+
+    expect(getComputedStyle(user).fontSize).toBe('16px');
+    expect(getComputedStyle(user).lineHeight).toBe('1.6');
+    expect(getComputedStyle(document.querySelector('textarea')!).fontSize).toBe('15px');
   });
 
   it('escapes raw html instead of running it', () => {

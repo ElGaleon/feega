@@ -21,6 +21,7 @@ afterEach(() => {
   mounted && unmount(mounted);
   mounted = null;
   document.body.innerHTML = '';
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
 });
 
 const overlay = (pinned = false, width?: number) => {
@@ -210,6 +211,28 @@ describe('the header icons and the pinned column', () => {
     overlay(true);
 
     expect(q('overlay-pin')!.getAttribute('aria-label')).toBe('Unpin');
+  });
+
+  it('opens at the default width until a saved width is passed', () => {
+    overlay();
+
+    expect(q('agent-overlay')!.style.getPropertyValue('--overlay-w')).toBe('640px');
+  });
+
+  it('does not drag wider than a narrow window', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 420 });
+    const { onwidth } = overlay(false, 400);
+    const edge = q('overlay-resize')!;
+    edge.setPointerCapture = () => undefined;
+
+    edge.dispatchEvent(new PointerEvent('pointerdown', { clientX: 400, bubbles: true }));
+    edge.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, bubbles: true }));
+    flushSync();
+
+    const shown = parseFloat(q('agent-overlay')!.style.getPropertyValue('--overlay-w'));
+    expect(shown).toBeLessThanOrEqual(420 - 48);
+    edge.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    expect(onwidth).toHaveBeenCalledWith(shown);
   });
 
   it('takes the saved width while pinned, with a handle to resize it, and no scrim', () => {
