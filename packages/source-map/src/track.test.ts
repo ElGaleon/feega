@@ -48,6 +48,31 @@ describe('the outline follows the element', () => {
   });
 });
 
+describe('scroll, including a box that scrolls on its own', () => {
+  it('sends the element where it sits now, so a badge can leave the screen with it', () => {
+    const win = new JSDOM(`<body><div id="box"><h1 data-feega-src="${SOURCE}">Title</h1></div></body>`).window;
+    const frames: (() => void)[] = [];
+    let shift = 0;
+    Object.assign(win, { requestAnimationFrame: (run: () => void) => frames.push(run), ResizeObserver: class { observe() {} disconnect() {} } });
+    win.HTMLElement.prototype.getBoundingClientRect = function () {
+      return { x: 4, y: 80 - shift, width: 100, height: 20, top: 80 - shift, left: 4, right: 104, bottom: 100 - shift, toJSON() {} } as DOMRect;
+    };
+    const sent: number[] = [];
+    const tracker = trackRects(win, (_, rect) => sent.push(rect?.y ?? -1));
+    tracker.follow('problem:a', SOURCE);
+    frames.splice(0).forEach((f) => f());
+
+    shift = 50;
+    win.document.getElementById('box')!.dispatchEvent(new win.Event('scroll'));
+    frames.splice(0).forEach((f) => f());
+    shift = 200;
+    win.dispatchEvent(new win.Event('scroll'));
+    frames.splice(0).forEach((f) => f());
+
+    expect(sent).toEqual([80, 30, -120]);
+  });
+});
+
 describe('a repeated element', () => {
   it('follows the instance it was given, not the first one', () => {
     const win = new JSDOM(`<body>${[10, 20, 30].map((h) => `<li data-feega-src="${SOURCE}" data-h="${h}">x</li>`).join('')}</body>`).window;

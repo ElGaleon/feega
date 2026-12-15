@@ -1298,7 +1298,11 @@
         showToast('Page reloaded · scroll and selection kept');
       }
       quietReload = false;
+      const reloaded = bridged;
       bridged = true;
+      if (reloaded) {
+        rebindPage();
+      }
       everBridged = true;
       phase = null;
       if (injected) {
@@ -1474,6 +1478,19 @@
       }
     }
     tracking = wanted;
+  }
+
+  function rebindPage() {
+    problemTrack.drop();
+    reviewTrack.drop();
+    pinned = new Set();
+    tracking = new Map();
+    problemTrack.sync(problemList);
+    reviewTrack.sync(reviewPins);
+    trackPins();
+    trackPeers();
+    bridge.track(Slot.Selected, picked?.source ?? null, picked?.instanceIndex);
+    bridge.track(Slot.Hovered, hover?.source ?? null, hover?.instanceIndex);
   }
 
   $effect(() => {

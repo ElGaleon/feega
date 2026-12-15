@@ -1424,6 +1424,10 @@ Signal: a test of code under `packages/` hangs or ignores your edit in a worktre
 
 **Signal:** Hide then Show leaves a diff (`- display: flex;`): the toggle overwrote a declaration the user authored, and the inverse can only delete it. **Move:** a toggle writes its own override (inline style for Hide) that the inverse removes, never the property of the rule; test it as hide then show leaving the file byte-identical.
 
+## Problem badges stay on screen after the page reloads
+
+**Signal:** the orange badges stay where they were while the preview scrolls. A reload (Vite, or the page itself) builds a new document and a new follower; the editor still thinks it is following, so it never asks again, and scroll updates have nowhere to land. The selection outline still moves, because a wheel scroll re-inspects it. **Move:** on a ready that arrives while already bridged, forget the old follows and ask the new page to follow the same elements (`problemTracking.drop`).
+
 ## The selection box floats after a Library insert
 
 **Signal:** after inserting a section, the old selection outline stays fixed on screen while the preview scrolls. The insert adds an import above the markup, the selected element's `data-feega-src` line shifts, the tracker finds nothing and sends a null rect, and the page bridge dropped null rects. **Move:** a null rect is a message, not noise: forward it and hide the outline (`page-bridge.test.ts`).
