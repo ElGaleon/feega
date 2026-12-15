@@ -10,22 +10,19 @@
   import type { ChatState } from './ai-state.svelte';
   import CloudSteps from './CloudSteps.svelte';
   import type { CloudAgent } from './cloud-agent';
+  import { DEFAULT_CHAT_PX, chatWidth } from './chat-columns';
   import RailTip from './RailTip.svelte';
   import { Tooltip } from 'bits-ui';
 
-  const PANEL_PX = 400;
-  const NARROWEST_PX = 320;
-  const WIDEST_PX = 720;
-
   type Props = Pick<ComponentProps<typeof AiPanel>, 'context' | 'tohost' | 'capture' | 'onconnect'> & { cloud?: CloudAgent | null; onundo?: (id: string) => void; def: AgentDef | null; pinned: boolean; settings: boolean; onsave: (def: AgentDef) => void; onremove: (def: AgentDef) => void; onpin: () => void; onclose: () => void; width?: number; onwidth?: (px: number) => void; store?: ChatState; focused?: boolean };
 
-  let { store, focused = false, width = PANEL_PX, onwidth = () => undefined, cloud = null, onundo = () => undefined, def, pinned, settings = $bindable(false), onsave, onremove, onpin, onclose, context, tohost, capture, onconnect }: Props = $props();
+  let { store, focused = false, width = DEFAULT_CHAT_PX, onwidth = () => undefined, cloud = null, onundo = () => undefined, def, pinned, settings = $bindable(false), onsave, onremove, onpin, onclose, context, tohost, capture, onconnect }: Props = $props();
 
   let sizing = $state<{ x: number; width: number } | null>(null);
   let dragged = $state<number | null>(null);
   const shownWidth = $derived(dragged ?? width);
 
-  const clamp = (px: number) => Math.min(WIDEST_PX, Math.max(NARROWEST_PX, px));
+  const clamp = (px: number) => chatWidth(px, window.innerWidth);
 
   function drag(event: PointerEvent) {
     if (sizing) {
@@ -107,7 +104,9 @@
     top: 0;
     left: 48px;
     bottom: 0;
-    width: var(--overlay-w, 400px);
+    width: min(var(--overlay-w, 640px), calc(100vw - 56px));
+    max-width: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     border-right: 1px solid var(--ui-divider);

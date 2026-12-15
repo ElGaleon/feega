@@ -105,7 +105,7 @@
   import PersonasScreen from './PersonasScreen.svelte';
   import ChatDock from './ChatDock.svelte';
   import { chatDock } from './chat-dock.svelte';
-  import { columnsFit } from './chat-columns';
+  import { DEFAULT_CHAT_PX, columnsFit } from './chat-columns';
   import { viewContext } from './view-context';
   import { viewFacts } from './view-facts.svelte';
   import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, TopBar, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
@@ -879,10 +879,9 @@
     [RightPanel.Preview]: () => previewPx,
     [RightPanel.None]: () => 0
   };
-  const PANEL_PX = 400;
   const RAIL_PX = 48;
-  let agentWidth = $state(PANEL_PX);
-  let overlayWidth = $state(PANEL_PX);
+  let agentWidth = $state(DEFAULT_CHAT_PX);
+  let overlayWidth = $state(DEFAULT_CHAT_PX);
   const RESULTS_PX = 380;
   const resultsOn = $derived(swarmDock.panel && shown === ViewKind.PagesCanvas);
   const rightPx = $derived(resultsOn ? RESULTS_PX : RIGHT_COLUMN[row.right]());
@@ -894,8 +893,8 @@
   const askDefs = $derived([...roster.defs].sort((a, b) => Number(b.slug === QUICK_ASK_SLUG) - Number(a.slug === QUICK_ASK_SLUG)));
   let agentSettings = $state(false);
   let windowW = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
-  const dockSpace = $derived(columnsFit({ viewport: windowW, rail: RAIL_PX, panels: LEFT_COLUMN[row.left]() + rightPx, width: agentWidth }));
   const dock = chatDock({ tohost: (message) => toHost(message), chats: () => ai.chats, cap: () => dockSpace.count, changed: () => savePrefs() });
+  const dockSpace = $derived(columnsFit({ viewport: windowW, rail: RAIL_PX, panels: LEFT_COLUMN[row.left]() + rightPx, width: agentWidth, open: Math.max(1, dock.slugs.length) }));
   $effect(() => {
     dockSpace.count;
     untrack(() => dock.trim());
@@ -2170,8 +2169,8 @@
     custom = prefs.custom;
     barClosed = prefs.barClosed;
     agentFocus.pinned = prefs.agentPinned ?? false;
-    agentWidth = prefs.agentWidth ?? PANEL_PX;
-    overlayWidth = prefs.overlayWidth ?? PANEL_PX;
+    agentWidth = prefs.agentWidth ?? DEFAULT_CHAT_PX;
+    overlayWidth = prefs.overlayWidth ?? DEFAULT_CHAT_PX;
     pendingDock = prefs.agentDock ?? [];
     flowsHintDismissed = prefs.flowsHintDismissed ?? false;
     starDone = prefs.starPromptDone ?? false;

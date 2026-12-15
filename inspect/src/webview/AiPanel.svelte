@@ -748,6 +748,7 @@
 
   .ai {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -1139,14 +1140,18 @@
     flex-direction: column;
     gap: 4px;
     max-width: 90%;
+    min-width: 0;
     background: var(--ui-input);
     border-radius: var(--ui-radius-md);
-    padding: 6px 8px;
+    padding: 8px 12px;
+    font-size: 16px;
+    line-height: 1.6;
   }
 
   .user p,
   .error {
     margin: 0;
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
 
@@ -1160,7 +1165,8 @@
 
   .agent {
     min-width: 0;
-    line-height: 1.5;
+    font-size: 16px;
+    line-height: 1.6;
     overflow-wrap: anywhere;
   }
 
@@ -1174,6 +1180,10 @@
   .agent :global(h6),
   .agent :global(.table-wrap),
   .agent :global(.code) {
+    margin: 0 0 12px;
+  }
+
+  .agent :global(li) {
     margin: 0 0 8px;
   }
 
@@ -1185,13 +1195,14 @@
   .agent :global(h4),
   .agent :global(h5),
   .agent :global(h6) {
-    font-size: var(--ui-text-md);
+    font-size: 18px;
     font-weight: 600;
+    line-height: 1.35;
   }
 
   .agent :global(ul),
   .agent :global(ol) {
-    padding-left: 18px;
+    padding-left: 1.25em;
   }
 
   .agent :global(a) {
@@ -1216,7 +1227,7 @@
 
   .agent :global(table) {
     border-collapse: collapse;
-    font-size: var(--ui-text-xs);
+    font-size: 14px;
   }
 
   .agent :global(th),
@@ -1268,7 +1279,8 @@
 
   .agent :global(code) {
     font-family: var(--ui-mono, ui-monospace, monospace);
-    font-size: var(--ui-text-xs);
+    font-size: 15px;
+    overflow-wrap: anywhere;
   }
 
   .agent :global(p code),
@@ -1715,6 +1727,7 @@
     background: none;
     color: var(--ui-text);
     font: inherit;
+    font-size: 15px;
     line-height: 1.5;
     min-height: 1.5em;
     resize: none;
