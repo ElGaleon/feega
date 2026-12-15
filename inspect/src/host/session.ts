@@ -40,6 +40,7 @@ import { starPromptAllowed } from './star-prompt';
 import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
+import type { AppFilter } from './apps-view';
 import { addPlugin } from './add-plugin';
 import { currentIcon } from './icon-current';
 import { mcpIcon, searchIcons } from './icon-search';
@@ -1062,6 +1063,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   let accountEpoch = 0;
   let accountShown = '';
+  let listedApps: AppFilter | null = null;
+  let refreshListedApps = async () => {};
 
   const postAccount = (state: AccountState, email?: string) => {
     const mark = email ? `${state}:${email}` : state;
@@ -1092,6 +1095,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await github.show();
     await profile.show();
     await sharing.show();
+    await refreshListedApps();
   }
 
   const stopAccountWatch = platform.account.subscribe?.(() => void externalAccount());
@@ -1116,6 +1120,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await github.show();
     await profile.show();
     await sharing.show();
+    await refreshListedApps();
     await platform.notify(`Signed in as ${outcome.account.user.email}`);
     return true;
   }
@@ -1203,6 +1208,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await teams.show();
     await github.show();
     await profile.show();
+    await refreshListedApps();
   }
 
   async function wiringShown(at: string, instance?: number) {
@@ -1344,6 +1350,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     openExternal: platform.openExternal,
     log: (line) => platform.log(line)
   });
+  refreshListedApps = async () => {
+    if (!listedApps) {
+      return;
+    }
+    await apps.list(listedApps);
+  };
 
   const figma = figmaHost({
     api: platform.teams?.figma,
@@ -1781,7 +1793,10 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.FigmaConnect]: figma.connect,
     [ToHost.FigmaDiff]: (m) => figma.diff(m.file),
     [ToHost.FigmaApply]: (m) => figma.apply(m.keys),
-    [ToHost.AppsList]: (m) => apps.list(m.filter),
+    [ToHost.AppsList]: (m) => {
+      listedApps = m.filter;
+      return apps.list(m.filter);
+    },
     [ToHost.AppsConnect]: (m) => apps.connect(m.toolkit),
     [ToHost.AppsDisconnect]: (m) => apps.disconnect(m.toolkit, m.filter),
     [ToHost.ReportSummary]: (m) => nudgeReport(m.summary),

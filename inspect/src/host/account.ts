@@ -27,7 +27,36 @@ export type Renew = (refreshToken: string) => Promise<Account | null>;
 
 type Lock = <T>(run: () => Promise<T>) => Promise<T>;
 
+type Stamp = { read: () => string; bump: () => string };
+
 const passthrough: Lock = (run) => run();
+
+const idleStamp: Stamp = { read: () => '', bump: () => '' };
+
+const GENERATION_SUFFIX = '.generation';
+
+const generationStamp = (sessionPath: string): Stamp => {
+  const file = `${sessionPath}${GENERATION_SUFFIX}`;
+
+  const read = (): string => {
+    try {
+      return readFileSync(file, 'utf8');
+    } catch {
+      return '';
+    }
+  };
+
+  return {
+    read,
+    bump: () => {
+      const next = String((Number(read()) || 0) + 1);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, next);
+
+      return next;
+    }
+  };
+};
 
 const secondsNow = () => Math.floor(Date.now() / MS_PER_SECOND);
 
@@ -149,7 +178,7 @@ export async function accountToken(store: AccountStore, nowSeconds: number = Mat
   return account && account.expires_at > nowSeconds ? account.access_token : null;
 }
 
-export function renewing(store: AccountStore, renew: Renew, now: () => number = secondsNow, lock: Lock = passthrough): AccountStore {
+export function renewing(store: AccountStore, renew: Renew, now: () => number = secondsNow, lock: Lock = passthrough, stamp: Stamp = idleStamp): AccountStore {
   let pending: Promise<Account | null> | null = null;
 
   const refresh = (): Promise<Account | null> =>
@@ -159,7 +188,16 @@ export function renewing(store: AccountStore, renew: Renew, now: () => number = 
         return current;
       }
 
+      const seen = stamp.read();
       const renewed = await renew(current.refresh_token).catch(() => current);
+      if (stamp.read() !== seen) {
+        return store.read();
+      }
+
+      const latest = await store.read();
+      if (!latest || latest.refresh_token !== current.refresh_token) {
+        return latest;
+      }
       if (!renewed) {
         await store.clear();
         return null;
@@ -188,7 +226,28 @@ export function renewing(store: AccountStore, renew: Renew, now: () => number = 
 }
 
 export function liveAccount(env: NodeJS.ProcessEnv = process.env, path: string = cliSessionPath()): AccountStore {
-  return renewing(fileAccountStore(path), renewAt(env[WEB_URL_VAR] ?? CLOUD_BASE), secondsNow, fileLock(`${path}.lock`));
+  const store = fileAccountStore(path);
+  const lock = fileLock(`${path}.lock`);
+  const stamp = generationStamp(path);
+  const account = renewing(store, renewAt(env[WEB_URL_VAR] ?? CLOUD_BASE), secondsNow, lock, stamp);
+
+  return {
+    ...account,
+    write: async (next) => {
+      stamp.bump();
+      await store.write(next);
+    },
+    clear: async () => {
+      const mine = stamp.bump();
+      await store.clear();
+      await lock(async () => {
+        if (stamp.read() !== mine) {
+          return;
+        }
+        await store.clear();
+      }).catch(() => undefined);
+    }
+  };
 }
 
 export const EXTENSION_ACCOUNT_KEY = 'feegaInspect.account';
