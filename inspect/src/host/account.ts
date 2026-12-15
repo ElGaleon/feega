@@ -191,6 +191,45 @@ export function liveAccount(env: NodeJS.ProcessEnv = process.env, path: string =
   return renewing(fileAccountStore(path), renewAt(env[WEB_URL_VAR] ?? CLOUD_BASE), secondsNow, fileLock(`${path}.lock`));
 }
 
+export const EXTENSION_ACCOUNT_KEY = 'feegaInspect.account';
+
+export type SecretRead = {
+  get: (key: string) => PromiseLike<string | undefined>;
+  delete: (key: string) => PromiseLike<unknown>;
+};
+
+const accountFromSecret = (raw: string): Account | null => {
+  try {
+    const account = JSON.parse(raw) as Account;
+
+    return account?.refresh_token && account.user?.email ? account : null;
+  } catch {
+    return null;
+  }
+};
+
+const adoptSecret = async (secrets: SecretRead, path: string): Promise<void> => {
+  const raw = await secrets.get(EXTENSION_ACCOUNT_KEY);
+  if (typeof raw !== 'string') {
+    return;
+  }
+
+  adoptLegacyAccount(accountFromSecret(raw), path, () => undefined);
+  await secrets.delete(EXTENSION_ACCOUNT_KEY);
+};
+
+export function extensionAccount(secrets: SecretRead, env: NodeJS.ProcessEnv = process.env, path: string = cliSessionPath()): AccountStore {
+  const shared = liveAccount(env, path);
+  const migrated = adoptSecret(secrets, path);
+
+  return {
+    read: () => migrated.then(() => shared.read()),
+    write: (account) => migrated.then(() => shared.write(account)),
+    clear: () => migrated.then(() => shared.clear()),
+    subscribe: (onChange) => shared.subscribe?.(onChange) ?? (() => undefined)
+  };
+}
+
 export const renewAt =
   (base: string): Renew =>
   async (refreshToken) => {

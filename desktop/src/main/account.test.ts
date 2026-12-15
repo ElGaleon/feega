@@ -2,7 +2,8 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cliSessionPath, fileAccountStore, type Account } from '../../../inspect/src/host/account';
+import { EXTENSION_ACCOUNT_KEY, cliSessionPath, extensionAccount, fileAccountStore, type Account, type SecretRead } from '../../../inspect/src/host/account';
+import { accountMenuText } from '../renderer/account-label';
 import { accountStore } from './account';
 
 const openExternal = vi.hoisted(() => vi.fn());
@@ -108,5 +109,113 @@ describe('desktop account', () => {
     expect(await shell.token()).toBe(freshJwt);
     expect((await fileAccountStore(cliSessionPath(home)).read())?.refresh_token).toBe('r2');
     expect(shell.email()).toBe('ada@feega.app');
+  });
+});
+
+const secretBag = (raw?: string): SecretRead => {
+  const held = new Map<string, string>();
+  if (raw !== undefined) {
+    held.set(EXTENSION_ACCOUNT_KEY, raw);
+  }
+
+  return {
+    get: async (key) => held.get(key),
+    delete: async (key) => {
+      held.delete(key);
+    }
+  };
+};
+
+const menuOf = (shell: ReturnType<typeof accountStore>) => {
+  const shown: string[] = [];
+  shell.follow(() => shown.push(accountMenuText(shell.email())));
+
+  return shown;
+};
+
+describe('the extension and the desktop share one sign-in', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('signing in on the extension shows that account in the desktop menu', async () => {
+    const home = freshDir();
+    const shell = accountStore(freshDir(), home);
+    const menu = menuOf(shell);
+    const extension = extensionAccount(secretBag(), {}, cliSessionPath(home));
+
+    expect(accountMenuText(shell.email())).toBe('guest · not signed in');
+    await extension.write(signedIn());
+
+    await vi.waitFor(() => expect(menu.at(-1)).toBe('ada@feega.app'));
+    expect(shell.email()).toBe('ada@feega.app');
+  });
+
+  it('signing out on the desktop signs the extension out and clears the menu', async () => {
+    const home = freshDir();
+    const path = cliSessionPath(home);
+    const extension = extensionAccount(secretBag(), {}, path);
+    await extension.write(signedIn());
+    const shell = accountStore(freshDir(), home);
+    const menu = menuOf(shell);
+    let email: string | null = 'ada@feega.app';
+    const stop = extension.subscribe?.(() => {
+      void extension.read().then((account) => {
+        email = account?.user.email ?? null;
+      });
+    });
+
+    shell.clear();
+
+    await vi.waitFor(() => expect(email).toBeNull());
+    await vi.waitFor(() => expect(menu.at(-1)).toBe('guest · not signed in'));
+    expect(await extension.read()).toBeNull();
+    stop?.();
+  });
+
+  it('signing out on the extension clears the desktop menu', async () => {
+    const home = freshDir();
+    const extension = extensionAccount(secretBag(), {}, cliSessionPath(home));
+    await extension.write(signedIn());
+    const shell = accountStore(freshDir(), home);
+    const menu = menuOf(shell);
+
+    await extension.clear();
+
+    await vi.waitFor(() => expect(menu.at(-1)).toBe('guest · not signed in'));
+    expect(shell.email()).toBeNull();
+  });
+
+  it('copies a VS Code secret into the shared session once, then deletes it', async () => {
+    const home = freshDir();
+    const shell = accountStore(freshDir(), home);
+    const menu = menuOf(shell);
+    const secrets = secretBag(JSON.stringify(signedIn('secret')));
+    const extension = extensionAccount(secrets, {}, cliSessionPath(home));
+
+    expect((await extension.read())?.refresh_token).toBe('secret');
+    await vi.waitFor(() => expect(menu.at(-1)).toBe('ada@feega.app'));
+    expect(await secrets.get(EXTENSION_ACCOUNT_KEY)).toBeUndefined();
+    expect(shell.email()).toBe('ada@feega.app');
+  });
+
+  it('keeps the shared session and still deletes the VS Code secret', async () => {
+    const home = freshDir();
+    const path = cliSessionPath(home);
+    await fileAccountStore(path).write(signedIn('shared'));
+    const secrets = secretBag(JSON.stringify(signedIn('secret')));
+    const extension = extensionAccount(secrets, {}, path);
+
+    expect((await extension.read())?.refresh_token).toBe('shared');
+    expect(await secrets.get(EXTENSION_ACCOUNT_KEY)).toBeUndefined();
+    expect(accountStore(freshDir(), home).email()).toBe('ada@feega.app');
+  });
+
+  it('deletes a VS Code secret that is not an account', async () => {
+    const secrets = secretBag('{nope');
+    const extension = extensionAccount(secrets, {}, cliSessionPath(freshDir()));
+
+    expect(await extension.read()).toBeNull();
+    expect(await secrets.get(EXTENSION_ACCOUNT_KEY)).toBeUndefined();
   });
 });
