@@ -15,6 +15,21 @@ describe('siteChecksState', () => {
     expect(checks.problems([row('/')])).toEqual([{ route: '/', path: '/', issues: [], count: 0, worst: null, checked: false, changed: false }]);
   });
 
+  it('counts a page that never answered the phone look as checked, so the report does not wait forever', () => {
+    const checks = siteChecksState();
+    checks.unanswered('/feega-not-found');
+
+    expect(checks.problems([row('/feega-not-found')])[0].checked).toBe(true);
+  });
+
+  it('forgets that a page never answered once it is edited', () => {
+    const checks = siteChecksState();
+    checks.unanswered('/');
+    checks.touched(['/']);
+
+    expect(checks.problems([row('/')])[0].checked).toBe(false);
+  });
+
   it('leaves out a dynamic page nobody can open yet', () => {
     const checks = siteChecksState();
     const dynamic = { route: '/blog/[slug]', dynamic: true, current: false, examples: [] } as never;

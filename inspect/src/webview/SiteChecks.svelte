@@ -65,16 +65,20 @@
     }
   });
 
+  const nextRoute = $derived(moving || probing !== null ? null : (probeOrder(pages, checks.phoned(), checks.changedRoutes()).find((route) => !tried.has(route)) ?? null));
+  const nextUrl = $derived.by(() => {
+    const target = pages.find((page) => page.route === nextRoute)?.target;
+
+    return target == null ? null : pageUrlOf(target, base);
+  });
+
   $effect(() => {
-    if (moving || probing !== null) {
+    const route = nextRoute;
+    const url = nextUrl;
+    if (route === null || url === null) {
       return;
     }
-    const next = probeOrder(pages, checks.phoned(), checks.changedRoutes()).find((route) => !tried.has(route));
-    const target = pages.find((page) => page.route === next)?.target;
-    if (next === undefined || target == null) {
-      return;
-    }
-    const timer = setTimeout(() => ((probing = { route: next, url: pageUrlOf(target, base) }), tried.add(next)), PROBE.gapMs);
+    const timer = setTimeout(() => ((probing = { route, url }), tried.add(route)), PROBE.gapMs);
 
     return () => clearTimeout(timer);
   });
@@ -83,7 +87,8 @@
     if (probing === null) {
       return;
     }
-    const timer = setTimeout(() => ((probing = null), checks.forgetAsking()), PROBE.timeoutMs);
+    const route = probing.route;
+    const timer = setTimeout(() => (checks.unanswered(route), (probing = null), checks.forgetAsking()), PROBE.timeoutMs);
 
     return () => clearTimeout(timer);
   });

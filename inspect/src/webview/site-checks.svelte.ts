@@ -11,7 +11,7 @@ const canOpen = (row: PageRow) => !row.dynamic || row.examples.length > 0;
 const routeOfKey = (key: string) => key.slice(0, key.lastIndexOf('::'));
 
 export function siteChecksState() {
-  const state = $state({ heard: {} as Record<string, Heard>, statuses: {} as Record<string, number | null>, changed: [] as string[], asking: {} as Record<string, number>, order: PageOrder.Canvas });
+  const state = $state({ heard: {} as Record<string, Heard>, statuses: {} as Record<string, number | null>, changed: [] as string[], silent: [] as string[], asking: {} as Record<string, number>, order: PageOrder.Canvas });
 
   function heard(key: string, route: string, report: CheckReport) {
     state.heard = { ...state.heard, [key]: { route, report } };
@@ -34,7 +34,12 @@ export function siteChecksState() {
     state.asking = { ...state.asking, ...Object.fromEntries(paths.map((path) => [path, Date.now()])) };
   }
 
+  function unanswered(route: string) {
+    state.silent = [...new Set([...state.silent, route])];
+  }
+
   function touched(routes: string[]) {
+    state.silent = state.silent.filter((route) => !routes.includes(route));
     state.heard = Object.fromEntries(Object.entries(state.heard).filter(([key]) => !routes.includes(routeOfKey(key))));
     state.statuses = Object.fromEntries(Object.entries(state.statuses).filter(([, status]) => status !== null && status < FAILED_STATUS));
     state.changed = [...new Set([...state.changed, ...routes])];
@@ -53,7 +58,7 @@ export function siteChecksState() {
       const reports = Object.values(state.heard).filter((one) => one.route === row.route);
       const issues = mergeIssues(reports.map(({ report }) => issuesOfReport(report, { statuses: state.statuses })));
 
-      return pageProblems(row.route, reports.at(-1)?.report.path ?? row.route, issues, { checked: reports.some(({ report }) => report.viewport.w <= LIMITS.phoneWidth), changed: state.changed.includes(row.route) });
+      return pageProblems(row.route, reports.at(-1)?.report.path ?? row.route, issues, { checked: state.silent.includes(row.route) || reports.some(({ report }) => report.viewport.w <= LIMITS.phoneWidth), changed: state.changed.includes(row.route) });
     });
   }
 
@@ -70,6 +75,7 @@ export function siteChecksState() {
     asked,
     forgetAsking,
     touched,
+    unanswered,
     seen,
     phoned,
     changedRoutes,
