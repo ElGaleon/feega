@@ -36,7 +36,7 @@
     max-width: 90%;
     border: 1px solid var(--ui-border, rgba(127, 127, 127, 0.3));
     border-radius: var(--ui-radius-md);
-    padding: 6px 8px;
+    padding: 8px 10px;
   }
 
   .who {
@@ -64,6 +64,10 @@
 
   p {
     margin: 0;
+    font-size: var(--chat-message, 16px);
+    font-size: max(var(--chat-message, 16px), var(--vscode-editor-font-size, var(--chat-message, 16px)));
+    line-height: var(--chat-leading, 1.65);
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
 </style>

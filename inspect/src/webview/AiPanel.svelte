@@ -753,6 +753,8 @@
     flex-direction: column;
     gap: 12px;
     padding: 0 12px 8px;
+    --chat-message: 16px;
+    --chat-leading: 1.65;
     font-size: var(--ui-text-sm);
     color: var(--ui-text);
   }
@@ -1141,7 +1143,11 @@
     max-width: 90%;
     background: var(--ui-input);
     border-radius: var(--ui-radius-md);
-    padding: 6px 8px;
+    padding: 8px 12px;
+    font-size: var(--chat-message, 16px);
+    font-size: max(var(--chat-message, 16px), var(--vscode-editor-font-size, var(--chat-message, 16px)));
+    line-height: var(--chat-leading, 1.65);
+    overflow-wrap: anywhere;
   }
 
   .user p,
@@ -1160,7 +1166,9 @@
 
   .agent {
     min-width: 0;
-    line-height: 1.5;
+    font-size: var(--chat-message, 16px);
+    font-size: max(var(--chat-message, 16px), var(--vscode-editor-font-size, var(--chat-message, 16px)));
+    line-height: var(--chat-leading, 1.65);
     overflow-wrap: anywhere;
   }
 
@@ -1174,7 +1182,7 @@
   .agent :global(h6),
   .agent :global(.table-wrap),
   .agent :global(.code) {
-    margin: 0 0 8px;
+    margin: 0 0 0.8em;
   }
 
   .agent :global(:last-child) {
@@ -1185,13 +1193,27 @@
   .agent :global(h4),
   .agent :global(h5),
   .agent :global(h6) {
-    font-size: var(--ui-text-md);
     font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .agent :global(h3) {
+    font-size: 1.15em;
+  }
+
+  .agent :global(h4),
+  .agent :global(h5),
+  .agent :global(h6) {
+    font-size: 1em;
   }
 
   .agent :global(ul),
   .agent :global(ol) {
-    padding-left: 18px;
+    padding-left: 1.3em;
+  }
+
+  .agent :global(li + li) {
+    margin-top: 0.45em;
   }
 
   .agent :global(a) {
@@ -1211,12 +1233,13 @@
   }
 
   .agent :global(.table-wrap) {
+    max-width: 100%;
     overflow-x: auto;
   }
 
   .agent :global(table) {
     border-collapse: collapse;
-    font-size: var(--ui-text-xs);
+    font-size: 0.92em;
   }
 
   .agent :global(th),
@@ -1259,6 +1282,7 @@
   }
 
   .agent :global(pre) {
+    max-width: 100%;
     background: var(--ui-input);
     border-radius: var(--ui-radius-sm);
     padding: 8px;
@@ -1268,7 +1292,7 @@
 
   .agent :global(code) {
     font-family: var(--ui-mono, ui-monospace, monospace);
-    font-size: var(--ui-text-xs);
+    font-size: 0.92em;
   }
 
   .agent :global(p code),
