@@ -6,10 +6,14 @@ export { Category };
 const BASE = 'https://backend.composio.dev/api/v3.1';
 const CATALOG_LIMIT = 200;
 const HTTP_BAD_GATEWAY = 502;
+const ERROR_SNIP = 300;
+const EMPTY_KEY = 'COMPOSIO_API_KEY is empty';
 
 type Config = { apiKey: string; fetcher?: typeof fetch };
 
-type RawToolkit = { slug: string; name?: string; meta?: { description?: string; logo?: string; categories?: { slug?: string; name?: string }[] } };
+type RawCategory = { id?: string; slug?: string; name?: string };
+
+type RawToolkit = { slug: string; name?: string; meta?: { description?: string; logo?: string; categories?: RawCategory[] } };
 
 type Account = { id: string; toolkit?: { slug?: string } };
 
@@ -23,7 +27,7 @@ const BUCKET_KEYWORDS: [Category, RegExp][] = [
 ];
 
 function bucketOf(raw: RawToolkit): Category {
-  const names = (raw.meta?.categories ?? []).map((c) => `${c.slug ?? ''} ${c.name ?? ''}`).join(' ');
+  const names = (raw.meta?.categories ?? []).map((c) => `${c.id ?? ''} ${c.slug ?? ''} ${c.name ?? ''}`).join(' ');
 
   return BUCKET_KEYWORDS.find(([, pattern]) => pattern.test(names))?.[0] ?? Category.More;
 }
@@ -34,11 +38,50 @@ const rankOf = (slug: string) => {
   return at === -1 ? RECOMMENDED.length : at;
 };
 
+function messageOf(text: string): string {
+  try {
+    const body = JSON.parse(text) as { error?: { message?: string } | string; message?: string };
+    if (typeof body.error === 'string') {
+      return body.error;
+    }
+    if (body.error && typeof body.error.message === 'string') {
+      return body.error.message;
+    }
+    if (typeof body.message === 'string') {
+      return body.message;
+    }
+  } catch {
+    return '';
+  }
+
+  return '';
+}
+
+async function detailOf(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '');
+
+  return (messageOf(text) || text).slice(0, ERROR_SNIP);
+}
+
 export function composioToolkits({ apiKey, fetcher = fetch }: Config): ToolkitsPort {
+  const key = apiKey.trim();
+  if (!key) {
+    console.error(`composio: ${EMPTY_KEY}`);
+  }
+
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const res = await fetcher(`${BASE}${path}`, { method, headers: { 'x-api-key': apiKey, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!key) {
+      throw new ToolkitsError(EMPTY_KEY, HTTP_BAD_GATEWAY);
+    }
+    const headers: Record<string, string> = { 'x-api-key': key };
+    if (body !== undefined) {
+      headers['content-type'] = 'application/json';
+    }
+    const res = await fetcher(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!res.ok) {
-      throw new ToolkitsError(`Composio ${method} ${path} answered ${res.status}`, HTTP_BAD_GATEWAY);
+      const detail = await detailOf(res);
+      console.error(`composio ${method} ${path} ${res.status}: ${detail}`);
+      throw new ToolkitsError(`Composio ${method} ${path} answered ${res.status}: ${detail}`, HTTP_BAD_GATEWAY);
     }
 
     return (await res.json()) as T;
