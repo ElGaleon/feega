@@ -270,6 +270,18 @@ app.whenReady().then(() => {
     },
     openExternal: (url) => void shell.openExternal(url)
   });
+  let signedInAs = account.email();
+  account.follow(() => {
+    const email = account.email();
+    if (email === signedInAs) {
+      return;
+    }
+    signedInAs = email;
+    publish();
+    void refreshProjects();
+    void showTeams();
+    void githubLine.show();
+  });
   const projectById = (id: string) => accountProjects?.find((candidate) => candidate.id === id);
 
   ipcMain.handle(Channel.GetState, state);

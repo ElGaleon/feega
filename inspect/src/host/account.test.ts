@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { accountOfBody, accountToken, fileAccountStore, memoryAccountStore, renewing, type Account } from './account';
+import { describe, expect, it, vi } from 'vitest';
+import { accountOfBody, accountToken, adoptLegacyAccount, fileAccountStore, liveAccount, memoryAccountStore, readAccountFile, renewing, writeAccountFile, type Account } from './account';
 
 const jwt = (claims: object) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
 const body = { access_token: jwt({ sub: 'u1', email: 'a@b.co' }), refresh_token: 'r', expires_at: 99 };
@@ -131,5 +131,125 @@ describe('renewing', () => {
 
     expect(await accountToken(store, NOW_S)).toBeNull();
     expect((await inner.read())?.refresh_token).toBe('r1');
+  });
+});
+
+describe('one session for every surface', () => {
+  const account = accountOfBody(body)!;
+
+  it('a sign-in on one surface is the session the other reads', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'feega-acc-')), 'cfg', 'session.json');
+    const shell = fileAccountStore(path);
+    const editor = fileAccountStore(path);
+    const seen: Array<string | null> = [];
+    const stop = shell.subscribe?.(() => {
+      void shell.read().then((row) => seen.push(row?.user.email ?? null));
+    });
+
+    await editor.write(account);
+    await vi.waitFor(() => expect(seen).toContain('a@b.co'));
+    expect(await shell.read()).toEqual(account);
+
+    await editor.clear();
+    await vi.waitFor(() => expect(seen.at(-1)).toBeNull());
+    expect(await shell.read()).toBeNull();
+    stop?.();
+  });
+
+  it('refreshes once when two surfaces renew the same expired session', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'feega-acc-')), 'cfg', 'session.json');
+    const expired: Account = { access_token: 'old', refresh_token: 'r1', expires_at: 1, user: { id: 'u1', email: 'a@b.co' } };
+    const freshJwt = jwt({ sub: 'u1', email: 'a@b.co' });
+    await fileAccountStore(path).write(expired);
+
+    let current = 'r1';
+    let calls = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      calls += 1;
+      const sent = JSON.parse(String(init?.body)) as { refresh_token: string };
+      await gate;
+      if (sent.refresh_token !== current) {
+        return new Response(JSON.stringify({ error: 'refused' }), { status: 401 });
+      }
+      current = 'r2';
+      return Response.json({ access_token: freshJwt, refresh_token: 'r2', expires_at: Math.floor(Date.now() / 1000) + 3600 });
+    });
+
+    const shell = liveAccount({}, path);
+    const editor = liveAccount({}, path);
+    const pending = Promise.all([shell.read(), editor.read()]);
+    try {
+      await vi.waitFor(() => expect(calls).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(calls).toBe(1);
+      release();
+      const [left, right] = await pending;
+
+      expect(left?.refresh_token).toBe('r2');
+      expect(right?.refresh_token).toBe('r2');
+      expect(readAccountFile(path)).toMatchObject({ refresh_token: 'r2', user: { email: 'a@b.co' } });
+    } finally {
+      release();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refreshes when a dead process left the refresh lock behind', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'feega-acc-')), 'cfg', 'session.json');
+    const expired: Account = { access_token: 'old', refresh_token: 'r1', expires_at: 1, user: { id: 'u1', email: 'a@b.co' } };
+    const freshJwt = jwt({ sub: 'u1', email: 'a@b.co' });
+    await fileAccountStore(path).write(expired);
+    writeFileSync(`${path}.lock`, '0');
+    vi.stubGlobal('fetch', async () => Response.json({ access_token: freshJwt, refresh_token: 'r2', expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+
+    try {
+      expect((await liveAccount({}, path).read())?.refresh_token).toBe('r2');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('adoptLegacyAccount', () => {
+  const account = accountOfBody(body)!;
+  const sharedOf = () => join(mkdtempSync(join(tmpdir(), 'feega-acc-')), 'session.json');
+
+  it('copies a desktop account into an empty shared session, then deletes the desktop file', () => {
+    const shared = sharedOf();
+    let removed = false;
+    adoptLegacyAccount(account, shared, () => {
+      removed = true;
+    });
+
+    expect(readAccountFile(shared)).toEqual(account);
+    expect(removed).toBe(true);
+  });
+
+  it('keeps the shared session when both exist, and still deletes the desktop file', () => {
+    const shared = sharedOf();
+    const kept: Account = { ...account, refresh_token: 'shared' };
+    writeAccountFile(shared, kept);
+    let removed = false;
+    adoptLegacyAccount({ ...account, refresh_token: 'desktop' }, shared, () => {
+      removed = true;
+    });
+
+    expect(readAccountFile(shared)).toEqual(kept);
+    expect(removed).toBe(true);
+  });
+
+  it('does nothing when there is no desktop account', () => {
+    const shared = sharedOf();
+    let removed = false;
+    adoptLegacyAccount(null, shared, () => {
+      removed = true;
+    });
+
+    expect(removed).toBe(false);
+    expect(readAccountFile(shared)).toBeNull();
   });
 });

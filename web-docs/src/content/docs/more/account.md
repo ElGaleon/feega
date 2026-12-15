@@ -13,7 +13,7 @@ From a terminal, run `npx feega sign-in`. Your browser opens, you approve, and t
 
 If the browser does not reach your computer within 90 seconds, or you run `npx feega sign-in --device`, the terminal prints a short code and a link instead. Open the link on any device, sign in, and approve the code; the terminal signs in once you do.
 
-With `npx feega`, the session is stored on your machine in `~/.config/feega/session.json`, readable only by you.
+With `npx feega`, the session is stored on your machine in `~/.config/feega/session.json`, readable only by you. The desktop app uses that same file, so signing in or out in the app, in the editor, or with `npx feega` shows up in the others immediately.
 
 ## Right after your first sign-in
 

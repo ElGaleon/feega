@@ -1060,15 +1060,41 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const forgetOauth = onOauthReady(() => (usage?.track(UsageKind.PreviewSignedIn, { action: SignedVia.Page }), void post({ kind: ToView.Reload })));
   const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
 
+  let accountEpoch = 0;
+  let accountShown = '';
+
   const postAccount = (state: AccountState, email?: string) => {
+    const mark = email ? `${state}:${email}` : state;
+    if (mark === accountShown) {
+      return;
+    }
+    accountShown = mark;
     signedIn = state === AccountState.SignedIn;
     return post({ kind: ToView.Account, state, email });
   };
 
   async function showAccount() {
+    const epoch = ++accountEpoch;
     const account = await platform.account.read();
+    if (epoch !== accountEpoch) {
+      return;
+    }
     await postAccount(account ? AccountState.SignedIn : AccountState.SignedOut, account?.user.email);
   }
+
+  async function externalAccount() {
+    const was = signedIn;
+    await showAccount();
+    if (was === signedIn) {
+      return;
+    }
+    await teams.show();
+    await github.show();
+    await profile.show();
+    await sharing.show();
+  }
+
+  const stopAccountWatch = platform.account.subscribe?.(() => void externalAccount());
 
   async function startSignIn(provider?: SignInProvider): Promise<boolean> {
     if (signing) {
@@ -2075,6 +2101,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     attachUrl,
     addPlugin: installPlugin,
     stop: async () => {
+      stopAccountWatch?.();
       forgetOauth();
       close();
       ai.close();

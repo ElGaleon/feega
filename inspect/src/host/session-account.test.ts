@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AccountState, ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
-import { accountOfBody, memoryAccountStore } from './account';
+import { accountOfBody, memoryAccountStore, type Account, type AccountStore } from './account';
 import { memoryOnboardingStore } from './onboarding';
 import type { Platform } from './platform';
 import { inspectSession } from './session';
@@ -14,7 +14,33 @@ const jwt = `h.${Buffer.from(JSON.stringify({ sub: 'u1', email: 'a@b.co' })).toS
 const tokens = { access_token: jwt, refresh_token: 'r', expires_at: 99 };
 const accounts = (sent: ViewMessage[]) => sent.filter((m) => m.kind === ToView.Account).map((m) => (m as Extract<ViewMessage, { kind: ToView.Account }>).state);
 
-function setup(teams: Team[] = []) {
+function linkedAccount(): AccountStore {
+  let held: Account | null = null;
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  return {
+    read: async () => held,
+    write: async (account) => {
+      held = account;
+      notify();
+    },
+    clear: async () => {
+      held = null;
+      notify();
+    },
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    }
+  };
+}
+
+function setup(teams: Team[] = [], account: AccountStore = memoryAccountStore()) {
   const sent: ViewMessage[] = [];
   const toasts: string[] = [];
   const opened: string[] = [];
@@ -22,7 +48,6 @@ function setup(teams: Team[] = []) {
   const usageSent: UsageEvent[] = [];
   let handle: (m: HostMessage) => unknown = () => undefined;
   const stored = new Map<string, unknown>();
-  const account = memoryAccountStore();
   const platform = {
     version: '1',
     launcher: '',
@@ -108,6 +133,29 @@ describe('account nella sessione', () => {
     await t.until(() => accounts(t.sent).length > 1);
     expect(accounts(t.sent)).toEqual([AccountState.Waiting, AccountState.Cancelled]);
     expect(await t.account.read()).toBeNull();
+  });
+
+  it('un accesso su un altra superficie compare senza riavvio', async () => {
+    const account = linkedAccount();
+    const t = setup([], account);
+    t.send({ kind: ToHost.Ready });
+    await t.until(() => accounts(t.sent).includes(AccountState.SignedOut));
+    await account.write(accountOfBody(tokens)!);
+    await t.until(() => accounts(t.sent).includes(AccountState.SignedIn));
+
+    expect(t.sent.find((m) => m.kind === ToView.Account && m.state === AccountState.SignedIn)).toMatchObject({ email: 'a@b.co' });
+  });
+
+  it('una disconnessione su un altra superficie compare senza riavvio', async () => {
+    const account = linkedAccount();
+    const t = setup([], account);
+    await account.write(accountOfBody(tokens)!);
+    t.send({ kind: ToHost.Ready });
+    await t.until(() => accounts(t.sent).includes(AccountState.SignedIn));
+    await account.clear();
+    await t.until(() => accounts(t.sent).at(-1) === AccountState.SignedOut);
+
+    expect(await account.read()).toBeNull();
   });
 
   it('sign out cancella la sessione', async () => {
