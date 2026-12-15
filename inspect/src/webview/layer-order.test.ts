@@ -13,3 +13,15 @@ describe('menus open above the agent chat', () => {
     expect(zOf('./theme.css', '.dropdown-menu')).toBeGreaterThan(zOf('./AgentOverlay.svelte', '.scrim'));
   });
 });
+
+describe('modal dialogs open above the agent chat', () => {
+  it('keeps a dialog above the chat overlay and the menus that float over it', () => {
+    const dialog = zOf('./Dialog.svelte', '.scrim');
+
+    expect(dialog).toBeGreaterThan(zOf('./AgentOverlay.svelte', '.overlay'));
+    expect(dialog).toBeGreaterThan(zOf('./AgentOverlay.svelte', '.scrim'));
+    expect(dialog).toBeGreaterThan(zOf('./theme.css', '.dropdown-menu'));
+    expect(dialog).toBeLessThan(zOf('./WorktreeFrame.svelte', '.border'));
+    expect(dialog).toBeLessThan(zOf('./SessionEnded.svelte', '.ended'));
+  });
+});
