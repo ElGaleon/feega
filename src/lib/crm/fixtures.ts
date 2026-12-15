@@ -1,22 +1,32 @@
 import { Stage } from './stages';
-import { EventKind, type Contact, type CrmEvent } from './types';
+import { EventKind, PartyKind, type Contact, type CrmEvent } from './types';
 import { CostStatus, InfluencerStage, Platform, type Influencer } from './influencers';
 
 export const contact = (overrides: Partial<Contact> = {}): Contact => ({
   id: 'c1',
   name: 'Fake Person',
+  kind: PartyKind.Person,
   company: null,
   role: null,
   email: null,
   website: null,
   sourceUrl: null,
   profileUrl: null,
+  contactFormUrl: null,
   country: null,
+  channel: null,
+  stack: null,
+  hook: null,
+  hookSource: null,
+  hookAt: null,
+  fitReason: null,
   tags: [],
   stage: Stage.Lead,
   nextAction: null,
   nextActionAt: null,
   score: null,
+  dealValueEur: null,
+  lostReason: null,
   notes: '',
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
@@ -24,12 +34,13 @@ export const contact = (overrides: Partial<Contact> = {}): Contact => ({
   ...overrides
 });
 
-export const event = (overrides: Partial<CrmEvent> = {}): CrmEvent => ({ id: 'e1', contactId: 'c1', kind: EventKind.Note, body: '', at: '2026-12-02T10:00:00Z', ...overrides });
+export const event = (overrides: Partial<CrmEvent> = {}): CrmEvent => ({ id: 'e1', contactId: 'c1', kind: EventKind.Note, body: '', channel: null, templateId: null, at: '2026-12-02T10:00:00Z', ...overrides });
 
 export const influencer = (overrides: Partial<Influencer> = {}): Influencer => ({
   id: 'i1',
   name: 'Fake Creator',
   platform: Platform.Youtube,
+  handle: null,
   url: null,
   audience: null,
   topic: null,

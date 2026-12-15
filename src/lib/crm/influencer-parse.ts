@@ -79,6 +79,7 @@ const draftOf = (read: (name: string) => unknown): InfluencerDraft | null => {
   return {
     name,
     platform,
+    handle: clean(read('handle')),
     url: clean(read('url')),
     audience: clean(read('audience')),
     topic: clean(read('topic')),

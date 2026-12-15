@@ -37,6 +37,15 @@ un provider OAuth), e la pagina finisce sull'origine originale. Mossa: nel fixtu
 navigazione da un clic (pagina di consenso con link), non da un 302; il desktop usa
 `webRequest.onBeforeRequest`, che i redirect li vede.
 
+### OAuth inside the preview blanks the editor
+**Signal:** signing in with a provider from the preview turns the VS Code, Cursor or Windsurf panel
+white, and it stays that way. **Cause:** the iframe follows the redirect to the provider.
+`X-Frame-Options` / `frame-ancestors` and the panel `frame-src` then paint nothing. **Move:** a document redirect off the app stays on the preview. The browser is sent to the
+app’s own origin, so the provider still uses the redirect URL the app already allows. The PKCE
+cookie is set in that browser, not in the preview. When the browser’s cookies for that host change,
+they are copied into the preview and the editor is brought forward. Do not add a Feega port to the
+provider allow list. If the cookie store cannot be read, the preview stays on the sign-in page.
+
 ### Spostare nel DOM un nodo che contiene un iframe lo ricarica vuoto
 Segnale: la preview motion montata altrove (dentro un nodo della tela) resta nera, la timeline
 scorre, nessun errore in console. Mossa: non riparentare il player; ancorarlo sopra il bersaglio

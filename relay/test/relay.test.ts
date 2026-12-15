@@ -2,16 +2,17 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { CloseCode } from '../../packages/share-protocol/src/close';
-import { FrameType, bytesFrame, emptyFrame, jsonFrame, jsonOf, textFrame, textOf } from '../../packages/share-protocol/src/frame';
+import { FrameType, encodeFrame, bytesFrame, emptyFrame, jsonFrame, jsonOf, textFrame, textOf } from '../../packages/share-protocol/src/frame';
 import { decodeVisitor, GUEST_PREFIX, VISITOR_HEADER } from '../../packages/share-protocol/src/visitor';
 import { GUEST_ADMITS_PER_MINUTE, IDLE_MS, MAX_BODY_BYTES, MAX_GUESTS, MAX_MESSAGE_BYTES, MAX_OPEN_REQUESTS, MAX_VISITORS } from '../src/limits';
 import { Audience, signToken } from '../../packages/share-protocol/src/token';
 import { HOST_VISIT_COOKIE } from '../../packages/share-protocol/src/visitor';
-import { legacyAccepted } from '../../packages/share-protocol/src/transition';
 import { HOUR_S, ORIGIN, PREVIOUS_SECRET, SECRET, Via, claimsFor, connectHost, connectVisitor, cookieFor, freshSid, headOf, nowS, sessionStub, ticketFor, tokenFor, visit, visitorUrl, type Peer } from './harness';
 
 const CLOSE_NORMAL = 1000;
 const TEST_MESSAGE_BURST = 20;
+const TEST_REQUEST_BURST = 60;
+const TEST_MAX_RESPONSE_BYTES = 1024;
 const encode = (text: string) => new TextEncoder().encode(text);
 
 async function answer(host: Peer, body: string, status = 200) {
@@ -25,18 +26,31 @@ async function answer(host: Peer, body: string, status = 200) {
 describe('host endpoint', () => {
   it('refuses a missing, bad or non-host token', async () => {
     const sid = freshSid();
-    const get = (query: string) => exports.default.fetch(`http://127.0.0.1:8787/host${query}`, { headers: { Upgrade: 'websocket' } });
+    const get = (token?: string) => exports.default.fetch('http://127.0.0.1:8787/host', { headers: { Upgrade: 'websocket', ...(token && { authorization: `Bearer ${token}` }) } });
 
-    expect((await get('')).status).toBe(401);
-    expect((await get('?token=garbage')).status).toBe(401);
-    expect((await get(`?token=${await tokenFor(sid, { role: 'viewer' })}`)).status).toBe(403);
-    expect((await get(`?token=${await tokenFor(sid, { role: 'host', exp: nowS() - 5 })}`)).status).toBe(401);
+    expect((await get()).status).toBe(401);
+    expect((await get('garbage')).status).toBe(401);
+    expect((await get(await tokenFor(sid, { role: 'viewer' }))).status).toBe(403);
+    expect((await get(await tokenFor(sid, { role: 'host', exp: nowS() - 5 }))).status).toBe(401);
   });
 
   it('requires a websocket upgrade', async () => {
-    const response = await exports.default.fetch(`http://127.0.0.1:8787/host?token=${await tokenFor(freshSid(), { role: 'host' })}`);
+    const response = await exports.default.fetch('http://127.0.0.1:8787/host', { headers: { authorization: `Bearer ${await tokenFor(freshSid(), { role: 'host' })}` } });
 
     expect(response.status).toBe(426);
+  });
+
+  it('ignores what a replaced host socket still sends', async () => {
+    const sid = freshSid();
+    await connectHost(sid);
+    const ada = await connectVisitor(sid, '/feega-host', { sub: 'ada' });
+    const replaced = { deserializeAttachment: () => ({ host: true, replaced: true }) } as unknown as WebSocket;
+    const kick = encodeFrame(jsonFrame(0, FrameType.Kick, { userId: 'ada' }));
+
+    await runInDurableObject(sessionStub(sid), async (instance) => (instance as unknown as { webSocketMessage: (socket: WebSocket, message: ArrayBuffer) => Promise<void> }).webSocketMessage(replaced, kick.slice().buffer));
+
+    await expect(connectVisitor(sid, '/feega-host', { sub: 'ada' })).resolves.toBeDefined();
+    expect(ada.closes).toEqual([]);
   });
 
   it('takes the sid from the token and replaces an earlier host socket', async () => {
@@ -46,6 +60,34 @@ describe('host endpoint', () => {
 
     await expect.poll(() => first.closes.length).toBe(1);
     expect(first.closes[0].code).toBe(4001);
+  });
+});
+
+describe('what one visitor can pull from the host', () => {
+  it('answers 429 to a visitor sending requests faster than the bucket refills', async () => {
+    const sid = freshSid();
+    const statuses: number[] = [];
+
+    for (let i = 0; i <= TEST_REQUEST_BURST; i++) {
+      statuses.push((await visit(sid, `/r${i}`, { sub: 'greedy' })).status);
+    }
+
+    expect(statuses.at(-1)).toBe(429);
+    expect((await visit(sid, '/other', { sub: 'calm' })).status).not.toBe(429);
+  });
+
+  it('cuts a response that grows past the cap and tells the host to stop', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid);
+    const pending = visit(sid, '/big');
+    const head = await host.next((f) => f.type === FrameType.ReqHead);
+
+    host.sendJson(head.streamId, FrameType.ResHead, { status: 200, headers: { 'content-type': 'text/plain' } });
+    host.send(bytesFrame(head.streamId, FrameType.ResBody, new Uint8Array(TEST_MAX_RESPONSE_BYTES + 1)));
+
+    await expect((await pending).text()).rejects.toBeDefined();
+    const stop = await host.next((f) => f.type === FrameType.Error && f.streamId === head.streamId);
+    expect(jsonOf<{ message: string }>(stop)?.message).toContain('too large');
   });
 });
 
@@ -550,10 +592,21 @@ describe('asking the host', () => {
 
     const pending = asking(sid, 'write_file', {}, { path: './src//a.ts', content: 'x' });
     const ask = await host.next((f) => f.type === FrameType.Ask);
-    expect(jsonOf(ask)).toEqual({ kind: 'write_file', args: { path: 'src/a.ts', content: 'x' } });
+    expect(jsonOf(ask)).toEqual({ kind: 'write_file', args: { path: 'src/a.ts', content: 'x' }, by: 'host' });
     host.sendJson(ask.streamId, FrameType.Answer, { text: 'written', png: null });
 
     expect(await (await pending).json()).toEqual({ text: 'written', png: null });
+  });
+
+  it('tells the host when the agent asking is someone else than the host', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid, { sub: 'ada' });
+
+    const pending = asking(sid, 'write_file', { sub: 'bo' }, { path: 'src/a.ts', content: 'x' });
+    const ask = await host.next((f) => f.type === FrameType.Ask);
+    expect(jsonOf(ask)).toMatchObject({ by: 'other' });
+    host.sendJson(ask.streamId, FrameType.Answer, { text: 'written', png: null });
+    await pending;
   });
 
   it('hands the host the text of a message from the agent, and the step to undo', async () => {
@@ -562,13 +615,13 @@ describe('asking the host', () => {
 
     const say = asking(sid, 'say', { lvl: 'write' }, { text: 'Shortening the headline', say: 'note' });
     const said = await host.next((f) => f.type === FrameType.Ask);
-    expect(jsonOf(said)).toEqual({ kind: 'say', args: { path: '', text: 'Shortening the headline', say: 'note' } });
+    expect(jsonOf(said)).toEqual({ kind: 'say', args: { path: '', text: 'Shortening the headline', say: 'note' }, by: 'host' });
     host.sendJson(said.streamId, FrameType.Answer, { text: 'shown', png: null });
     await say;
 
     const undo = asking(sid, 'undo', { lvl: 'write' }, { id: 4 });
     const undone = await host.next((f) => f.type === FrameType.Ask && jsonOf(f).kind === 'undo');
-    expect(jsonOf(undone)).toEqual({ kind: 'undo', args: { path: '', id: 4 } });
+    expect(jsonOf(undone)).toEqual({ kind: 'undo', args: { path: '', id: 4 }, by: 'host' });
     host.sendJson(undone.streamId, FrameType.Answer, { text: 'undone', png: null });
     await undo;
   });
@@ -582,7 +635,7 @@ describe('asking the host', () => {
 
     const search = asking(sid, 'search_files', { lvl: 'read' }, { query: 'hero' });
     const asked = await host.next((f) => f.type === FrameType.Ask);
-    expect(jsonOf(asked)).toEqual({ kind: 'search_files', args: { path: '', query: 'hero' } });
+    expect(jsonOf(asked)).toEqual({ kind: 'search_files', args: { path: '', query: 'hero' }, by: 'host' });
     host.sendJson(asked.streamId, FrameType.Answer, { text: 'No matches.', png: null });
     expect((await search).status).toBe(200);
   });
@@ -613,7 +666,7 @@ describe('asking the host', () => {
 
     const pending = asking(sid, 'selection');
     const ask = await host.next((f) => f.type === FrameType.Ask);
-    expect(jsonOf(ask)).toEqual({ kind: 'selection' });
+    expect(jsonOf(ask)).toEqual({ kind: 'selection', by: 'host' });
     host.sendJson(ask.streamId, FrameType.Answer, { text: 'src/App.svelte:4:2', png: null });
     const response = await pending;
 
@@ -840,10 +893,10 @@ describe('flooding the relay', () => {
   it('answers 503 when too many requests wait on the host', async () => {
     const sid = freshSid();
     await connectHost(sid);
-    const waiting = Array.from({ length: MAX_OPEN_REQUESTS }, (_, i) => visit(sid, `/slow/${i}`, { role: 'viewer' }));
+    const waiting = Array.from({ length: MAX_OPEN_REQUESTS }, (_, i) => visit(sid, `/slow/${i}`, { role: 'viewer', sub: `waiter-${i}` }));
     await new Promise((resolve) => setTimeout(resolve, 200));
 
-    expect((await visit(sid, '/one-more', { role: 'viewer' })).status).toBe(503);
+    expect((await visit(sid, '/one-more', { role: 'viewer', sub: 'one-more' })).status).toBe(503);
     expect(waiting).toHaveLength(MAX_OPEN_REQUESTS);
   });
 
@@ -942,8 +995,8 @@ describe('host tickets', () => {
     expect((await upgrade({})).status).toBe(401);
   });
 
-  it('keeps taking the token in the URL for hosts that were released before', async () => {
-    await expect(connectHost(freshSid(), {}, Via.Query)).resolves.toBeDefined();
+  it('refuses a host token in the URL, so it never reaches a log', async () => {
+    await expect(connectHost(freshSid(), {}, Via.Query)).rejects.toThrow(/401/);
   });
 
   it('closes the session at the time the ticket names, not at the ticket own expiry', async () => {
@@ -1007,13 +1060,13 @@ describe('the short ticket in the sign in link', () => {
     expect((await authWith(sid, { aud: Audience.Visitor })).status).toBe(403);
   });
 
-  it.runIf(legacyAccepted(nowS()))('still takes the long token an older web app puts in the link, until the cutoff', async () => {
+  it('refuses a link token that names no audience', async () => {
     const sid = freshSid();
     const token = await tokenFor(sid, { role: 'editor', aud: undefined });
 
     const response = await exports.default.fetch(visitorUrl(sid, `/__feega/auth?token=${token}`), { redirect: 'manual' });
 
-    expect(response.headers.get('set-cookie')).toContain(token);
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
 });
 

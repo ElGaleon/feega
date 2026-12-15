@@ -14,7 +14,7 @@ describe('influencersFromJson', () => {
     const { drafts, skipped } = influencersFromJson(text);
 
     expect(skipped).toBe(0);
-    expect(drafts[0]).toMatchObject({ name: 'Fireship', platform: Platform.Youtube, audience: '3M subscribers', costEur: 4000, costStatus: CostStatus.Estimated, fitScore: 4, stage: InfluencerStage.Quoted, why: 'Devs' });
+    expect(drafts[0]).toMatchObject({ name: 'Fireship', platform: Platform.Youtube, handle: null, audience: '3M subscribers', costEur: 4000, costStatus: CostStatus.Estimated, fitScore: 4, stage: InfluencerStage.Quoted, why: 'Devs' });
     expect(drafts[1]).toMatchObject({ name: 'Bare', platform: Platform.Newsletter, costEur: null, costStatus: CostStatus.Unknown, fitScore: null, stage: undefined, notes: '' });
   });
 

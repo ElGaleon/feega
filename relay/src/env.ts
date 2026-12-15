@@ -13,6 +13,9 @@ export type Env = {
   AGENT_PRESENT_MS?: string;
   MESSAGE_BURST?: string;
   MESSAGES_PER_SECOND?: string;
+  REQUEST_BURST?: string;
+  REQUESTS_PER_SECOND?: string;
+  MAX_RESPONSE_BYTES?: string;
 };
 
 export const keysOf = (env: Env): SigningKey[] => [
@@ -27,6 +30,7 @@ export const EXP_HEADER = 'x-feega-exp';
 export const SID_HEADER = 'x-feega-sid';
 export const ASK_HEADER = 'x-feega-ask';
 export const AGENT_HEADER = 'x-feega-agent';
+export const HOST_SUB_HEADER = 'x-feega-host-sub';
 
 export enum Intent {
   Host = 'host',

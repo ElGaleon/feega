@@ -166,6 +166,7 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
     revealSource,
     showDiff,
     confirm: approveInModal,
+    remoteWrite: (path) => approveInModal(`A remote agent wants to change ${path} on this computer.`, 'Allow'),
     chooseApp: async (apps, workspace) => {
       const items = apps.map((app) => ({ label: app || basename(workspace), description: app || 'workspace root', app }));
       return (await vscode.window.showQuickPick(items, { placeHolder: 'Which app should Feega open?' }))?.app ?? null;

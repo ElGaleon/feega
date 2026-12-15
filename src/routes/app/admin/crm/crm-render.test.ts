@@ -52,7 +52,7 @@ describe('crm pages', () => {
   it('a contact shows the quick buttons, the editable fields and the timeline', () => {
     const body = html(Detail, { unavailable: false, today: TODAY, selected: { contact: rows[0], events } });
 
-    for (const text of ['Log email sent', 'Log reply', 'Book call', 'Move to stage', 'data-testid="crm-fields"', 'Wants a demo']) {
+    for (const text of ['Log email sent', 'Log follow-up', 'Log reply', 'Book demo', 'Move to stage', 'data-testid="crm-fields"', 'Hook', 'Deal value', 'Wants a demo', 'data-testid="crm-outreach"']) {
       expect(body).toContain(text);
     }
   });
@@ -60,7 +60,7 @@ describe('crm pages', () => {
   it('pipeline shows the funnel, the reply rate and the calls of the week', () => {
     const body = html(Pipeline, { unavailable: false, board });
 
-    for (const text of ['data-testid="crm-funnel"', 'Replies ÷ contacted', 'Calls this week']) {
+    for (const text of ['data-testid="crm-funnel"', 'Replies ÷ contacted', 'Demos this week', 'In pilot', 'Won value', 'Pilot', 'Won']) {
       expect(body).toContain(text);
     }
   });

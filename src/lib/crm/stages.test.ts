@@ -12,14 +12,19 @@ describe('stages', () => {
     expect(STAGES.filter((stage) => !stage.inFunnel).map((stage) => stage.id)).toEqual([Stage.Lost]);
   });
 
-  it('labels and recognises a stage', () => {
-    expect(stageLabel(Stage.CallBooked)).toBe('Call booked');
+  it('labels the stages in the words the outreach uses', () => {
+    expect(stageLabel(Stage.CallBooked)).toBe('Demo');
+    expect(stageLabel(Stage.CallDone)).toBe('Demo done');
+    expect(stageLabel(Stage.Trial)).toBe('Pilot');
+    expect(stageLabel(Stage.Paying)).toBe('Won');
     expect(isStage('trial')).toBe(true);
     expect(isStage('won')).toBe(false);
   });
 
-  it('moves a lead to contacted when an email goes out', () => {
+  it('moves a lead to contacted when an email or a follow-up goes out', () => {
     expect(stageAfter(EventKind.EmailSent, Stage.Lead)).toBe(Stage.Contacted);
+    expect(stageAfter(EventKind.FollowUp, Stage.Lead)).toBe(Stage.Contacted);
+    expect(stageAfter(EventKind.FollowUp, Stage.Contacted)).toBeNull();
   });
 
   it('moves a lead or contacted contact to replied on a reply', () => {

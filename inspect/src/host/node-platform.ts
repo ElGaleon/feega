@@ -29,6 +29,9 @@ import { deviceDimsOf, nodeMachine } from './device-dims';
 import { nodeDeviceId } from './device-id';
 import { Device, terminalEditor, fileFirstEdit, fileInstallStore, installOf, nodeUsageEnabled, type FirstEditFlag, type InstallStore } from './usage';
 import { hostOfEnv } from '../sources';
+import { installOauthCookies, OAUTH_READY_LINE } from './oauth-cookies';
+import { appOf, signInBrowser } from './chrome-session/sign-in-browser';
+import { isLoopback } from './external-origins';
 
 const FEEGA_DIR = '.feega';
 const ADAPTERS_DIR = 'adapters';
@@ -39,6 +42,11 @@ const SETTINGS_FILE = 'settings.json';
 const STATE_FILE = 'state.json';
 const CACHE_DIR = 'feega';
 const STATE_KEY_LENGTH = 16;
+const MAC = 'darwin';
+const MAC_OPEN = 'open';
+const MAC_APP_FLAG = '-a';
+const loopbackPage = (url: string): boolean => URL.canParse(url) && new URL(url).protocol === 'http:' && isLoopback(new URL(url).hostname);
+
 const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] };
 const LINUX_OPENER = ['xdg-open'];
 const SESSION_ONLY = new Set<string>([Stored.History]);
@@ -94,6 +102,7 @@ const nodeNotices = (launcher: string, env: NodeJS.ProcessEnv): NoticeHost => {
 };
 
 export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding = terminalOnboardingStore(env), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
+  installOauthCookies({ ready: () => print(OAUTH_READY_LINE) });
   const dir = join(root, FEEGA_DIR);
   const settingsPath = env[SETTINGS_FILE_ENV] || join(dir, SETTINGS_FILE);
   const stateDir = stateDirFor(root, env);
@@ -163,8 +172,9 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     await edit(path);
   }
 
-  const openExternal = (url: string) => {
-    const [command, args] = opener(url);
+  const openExternal = async (url: string) => {
+    const browser = process.platform === MAC && loopbackPage(url) ? await signInBrowser(homedir()) : null;
+    const [command, args] = browser ? ([MAC_OPEN, [MAC_APP_FLAG, appOf(browser), url]] as Step) : opener(url);
     return launch(command, args);
   };
 
@@ -195,6 +205,7 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     },
     showDiff,
     confirm: async () => true,
+    remoteWrite: async () => false,
     chooseApp: async (apps, workspace) => (print(`feega: ${workspace} holds several apps, run npx feega on one of:\n${apps.map((app) => `  ${join(workspace, app)}`).join('\n')}`), null),
     chooseScript: async (scripts, app) => (print(`feega: ${app} has no dev script. Scripts:\n${scripts.map((script) => `  ${script}`).join('\n')}\nSet feegaInspect.devCommand in .feega/settings.json to the one that starts the app.`), null),
     openExternal,

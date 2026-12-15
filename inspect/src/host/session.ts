@@ -62,9 +62,10 @@ import { commentsHost } from './comments';
 import { appendDesignRule } from './design-rule';
 import { agentLog } from './share/agent-log';
 import { hostAnswers } from './share/host-answers';
+import { onOauthReady } from './oauth-return';
 import { searchProject } from './share/project-search';
 import { Access, protectedPath } from '../../../packages/share-protocol/src/file-path';
-import { AskKind } from '../../../packages/share-protocol/src/ask';
+import { AskKind, Asker } from '../../../packages/share-protocol/src/ask';
 import { appStateOf } from './share/page-answers';
 import { SignedIn, shareSession } from './share/share-session';
 import { copyImage, previewImage } from './image-copy';
@@ -100,7 +101,7 @@ import { projectMetaOf } from './project-meta';
 import { nodeProjectPorts } from './project-ports';
 import { EditKind, UsageKind, usageSession, type EditDetails } from './usage';
 import { runContextOf } from './run-context';
-import type { AcpId } from './ai/acp-agents';
+import { acpAgents, type AcpId } from './ai/acp-agents';
 import { aiUsage } from './ai/ai-usage';
 import { viewBlock } from './ai/view-block';
 import { breakpointOf, editCategoryOf, fileExtOf, identifierOf, linesOf, propCategoryOf, stateOf, targetOf, webviewDimsOf } from './usage-dims';
@@ -126,7 +127,7 @@ import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
 import { dictation } from './dictation/dictation';
 import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
-import { loadAgents, removeAgent, saveAgent } from './agent-files';
+import { loadAgents, removeAgent, saveAgent, withFirstAgent } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
 import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
@@ -354,7 +355,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     settings: () => platform.settings(),
     opened: (chat) => (ai.open(chat), post({ kind: ToView.ShowChat, chat }))
   });
-  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await loadAgents(root) });
+  const firstProvider = (): string | null => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).find((agent) => agent.installed)?.id ?? null;
+  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withFirstAgent(root, firstProvider()) });
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
     const agents = await loadAgents(root);
     const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
@@ -993,7 +995,15 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const collectionsNow = collectionsHost({ root: () => root, appRoot: () => join(root, running?.plan.appDir ?? ''), today: () => new Date().toISOString().slice(0, DATE_CHARS), saveImage: copyImage, showImage: previewImage });
   const agencyNow = () => agencyContent({ root, edits: { structure: (ask) => edits.structure(ask), attribute: (at, name, value) => edits.attribute(at, name, value) } });
   const agentSteps = agentLog({ post, now: Date.now });
+  const NOT_APPROVED = 'The host has not approved this change.';
   const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
+  const approvedWrite = async (path: string, content: string, by: Asker) => {
+    if (by !== Asker.Host && (await platform.remoteWrite?.(path)) !== true) {
+      throw new Error(NOT_APPROVED);
+    }
+
+    return agentFiles.write(path, content);
+  };
   const listed = async (folder: string) => ((await realInside(root, folder)) ? (await filesIn(root, folder)).filter((path) => !protectedPath(path, Access.Read)) : []);
   const liveAnswers = hostAnswers({
     root: workspace,
@@ -1003,13 +1013,15 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     render: pageRenderer(realRender(() => running?.upstream ?? null)),
     view: async () => (await viewAsks.ask(AgentAsk.Context, false, VIEW_CONTEXT_MS))?.text ?? null,
     pages: routesNow,
-    ...agentFiles,
+    read: agentFiles.read,
+    write: approvedWrite,
     files: listed,
     search: (query, folder) => searchProject({ files: listed, read: agentFiles.read }, query, folder),
     undo: agentUndid,
     status: () => ({ project: basename(project), devServer: running ? 'up' : 'down', paused: agentSteps.paused(), changes: edits.history().length }),
     agent: agentSteps
   });
+  const forgetOauth = onOauthReady(() => void post({ kind: ToView.Reload }));
   const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
 
   const postAccount = (state: AccountState, email?: string) => {
@@ -1734,7 +1746,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.RevertThrough]: (m) => revertThrough(m.id),
     [ToHost.Diff]: (m) => showDiff(m.id),
     [ToHost.SourceControl]: () => platform.sourceControl(),
-    [ToHost.Move]: (m) => edits.move(m.from, m.to, m.place).then((out) => edited(out, null)),
+    [ToHost.Move]: (m) => edits.move(m.from, m.to, m.place, m).then((out) => edited(out, null)),
     [ToHost.StructureMany]: (m) => edits.structureMany(m).then((out) => edited(out, null)),
     [ToHost.Detach]: (m) => edits.detach(m).then((out) => edited(out, null)),
     [ToHost.AddImage]: (m) => imageAdded(m.at, m.place),
@@ -1917,7 +1929,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.ReviewUpdate]: (m) => personasNow.updateNote(m.id, m.patch),
     [ToHost.ReviewRemove]: (m) => personasNow.removeNote(m.id),
     [ToHost.AgentFile]: async (m) => {
-      const { text, error } = await liveAnswers(FILE_ASKS[m.ask], m.file);
+      const { text, error } = await liveAnswers(FILE_ASKS[m.ask], m.file, Asker.Host);
       await post({ kind: ToView.AgentFile, id: m.id, text, error: error ?? null });
     },
     [ToHost.AiCancel]: (m) => (aiStats?.cancelled(), ai.cancel(m.chat)),
@@ -2009,6 +2021,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     attachUrl,
     addPlugin: installPlugin,
     stop: async () => {
+      forgetOauth();
       close();
       ai.close();
       await runsNow?.closeAll();

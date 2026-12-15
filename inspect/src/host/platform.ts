@@ -67,6 +67,7 @@ export type Platform = Transport & {
   revealSource?: (root: string, at: Source) => Promise<unknown>;
   showDiff: (path: string, before: string) => Promise<unknown>;
   confirm: (question: string, yes: string) => Promise<boolean>;
+  remoteWrite?: (path: string) => Promise<boolean>;
   chooseApp: (apps: string[], workspace: string) => Promise<string | null>;
   chooseScript: (scripts: string[], app: string) => Promise<string | null>;
   openExternal: (url: string) => unknown;

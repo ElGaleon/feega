@@ -20,3 +20,4 @@ describe('inPreview', () => {
     expect(inPreview('http://localhost:3000/', { app: new URL('http://localhost:3000'), preview: 'http://localhost:3000' })).toBeNull();
   });
 });
+

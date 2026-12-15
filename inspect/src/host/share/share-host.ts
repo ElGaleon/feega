@@ -62,6 +62,7 @@ export function shareHost({ api, relayUrl, webUrl, send, heartbeatMs = HEARTBEAT
       ticket: async () => (await api.hostTicket(session.id)).ticket,
       editorUrl,
       appUrl,
+      projectRoot: dir,
       visitorOrigin: new URL(session.url).origin,
       answers,
       webUrl,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { TemplateAudience } from '$lib/crm/email-templates';
 import { Stage } from '$lib/crm/stages';
-import { EventKind } from '$lib/crm/types';
+import { Channel, EventKind } from '$lib/crm/types';
 import { contact, event } from '$lib/crm/fixtures';
 import { addContact, bookCall, editContact, importCsv, loadBoard, loadContact, logEvent, moveStage } from './use-cases';
 import { memoryRepo } from './memory-repo';
@@ -78,7 +79,7 @@ describe('moveStage', () => {
     await moveStage(repo, ORG, 'a', Stage.Trial, NOW);
 
     expect(repo.contacts[0].stage).toBe(Stage.Trial);
-    expect(repo.events).toEqual([expect.objectContaining({ contactId: 'a', kind: EventKind.StageChange, body: 'Lead → Trial', at: NOW.toISOString() })]);
+    expect(repo.events).toEqual([expect.objectContaining({ contactId: 'a', kind: EventKind.StageChange, body: 'Lead → Pilot', at: NOW.toISOString() })]);
   });
 
   it('writes nothing when the stage does not change', async () => {
@@ -96,8 +97,40 @@ describe('logEvent', () => {
 
     expect(await logEvent(repo, ORG, 'a', form({ kind: 'email_sent', body: 'intro' }), NOW)).toEqual({ ok: true });
 
-    expect(repo.contacts[0]).toMatchObject({ stage: Stage.Contacted, lastContactedAt: NOW.toISOString() });
+    expect(repo.contacts[0]).toMatchObject({ stage: Stage.Contacted, lastContactedAt: NOW.toISOString(), channel: Channel.Email, nextAction: 'Follow up', nextActionAt: '2026-12-15' });
     expect(repo.events.map((row) => row.kind)).toEqual([EventKind.EmailSent, EventKind.StageChange]);
+    expect(repo.events[0]).toMatchObject({ channel: Channel.Email, templateId: null, body: 'intro' });
+  });
+
+  it('leaves the follow-up day alone when another email is logged', async () => {
+    const repo = memoryRepo({ contacts: [contact({ id: 'a' })] });
+
+    await logEvent(repo, ORG, 'a', form({ kind: 'email_sent' }), NOW);
+    await logEvent(repo, ORG, 'a', form({ kind: 'email_sent', body: 'again' }), new Date('2026-12-12T12:00:00Z'));
+
+    expect(repo.contacts[0].nextActionAt).toBe('2026-12-15');
+  });
+
+  it('a follow-up waits for a reply', async () => {
+    const repo = memoryRepo({ contacts: [contact({ id: 'a', stage: Stage.Contacted, nextAction: 'Follow up', nextActionAt: '2026-12-15' })] });
+
+    expect(await logEvent(repo, ORG, 'a', form({ kind: 'follow_up', body: 'bump', channel: 'linkedin' }), NOW)).toEqual({ ok: true });
+
+    expect(repo.contacts[0]).toMatchObject({ stage: Stage.Contacted, nextAction: 'Wait for reply', nextActionAt: null, channel: Channel.Linkedin, lastContactedAt: NOW.toISOString() });
+    expect(repo.events[0]).toMatchObject({ kind: EventKind.FollowUp, body: 'bump', channel: Channel.Linkedin });
+  });
+
+  it('stores the template that was sent and refuses one that is missing', async () => {
+    const templateId = '3d0c99ab-fb98-44ea-88ec-2173ecef5c3b';
+    const repo = memoryRepo({
+      contacts: [contact({ id: 'a' })],
+      templates: [{ id: templateId, name: 'First note', audience: TemplateAudience.Lead, subject: 'Hi', body: 'Hello', createdAt: '', updatedAt: '' }]
+    });
+
+    await logEvent(repo, ORG, 'a', form({ kind: 'email_sent', template_id: templateId }), NOW);
+
+    expect(repo.events[0]).toMatchObject({ templateId, body: 'First note' });
+    expect(await logEvent(memoryRepo({ contacts: [contact({ id: 'a' })] }), ORG, 'a', form({ kind: 'email_sent', template_id: templateId }), NOW)).toEqual({ ok: false, error: 'Template not found.' });
   });
 
   it('logging a reply moves a contacted contact to replied but leaves the last contact alone', async () => {
@@ -105,7 +138,7 @@ describe('logEvent', () => {
 
     await logEvent(repo, ORG, 'a', form({ kind: 'reply' }), NOW);
 
-    expect(repo.contacts[0]).toMatchObject({ stage: Stage.Replied, lastContactedAt: '2026-12-01T00:00:00Z' });
+    expect(repo.contacts[0]).toMatchObject({ stage: Stage.Replied, lastContactedAt: '2026-12-01T00:00:00Z', nextAction: 'Book demo', nextActionAt: null });
   });
 
   it('logging a note changes no stage', async () => {
@@ -132,7 +165,7 @@ describe('bookCall', () => {
 
     expect(await bookCall(repo, ORG, 'a', form({ next_action_at: '2026-12-15' }), NOW)).toEqual({ ok: true });
 
-    expect(repo.contacts[0]).toMatchObject({ stage: Stage.CallBooked, nextAction: 'Call', nextActionAt: '2026-12-15' });
+    expect(repo.contacts[0]).toMatchObject({ stage: Stage.CallBooked, nextAction: 'Demo', nextActionAt: '2026-12-15' });
     expect(repo.events.map((row) => row.kind)).toEqual([EventKind.StageChange]);
   });
 

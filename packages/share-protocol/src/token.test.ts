@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_CUTOFF_S } from './transition';
 import { Audience, TokenFault, audienceOk, signToken, verifyToken, type Claims } from './token';
 
 const SECRET = 'test-secret';
@@ -140,16 +139,12 @@ describe('keys that can rotate', () => {
 });
 
 describe('what a token is for', () => {
-  const BEFORE = LEGACY_CUTOFF_S - 1;
-  const AFTER = LEGACY_CUTOFF_S + 1;
-
   it('accepts the audience it names and refuses another', () => {
-    expect(audienceOk(claims({ aud: Audience.Host }), Audience.Host, AFTER)).toBe(true);
-    expect(audienceOk(claims({ aud: Audience.Visitor }), Audience.Host, BEFORE)).toBe(false);
+    expect(audienceOk(claims({ aud: Audience.Host }), Audience.Host)).toBe(true);
+    expect(audienceOk(claims({ aud: Audience.Visitor }), Audience.Host)).toBe(false);
   });
 
-  it('accepts a token with no audience only until the cutoff', () => {
-    expect(audienceOk(claims(), Audience.Visitor, BEFORE)).toBe(true);
-    expect(audienceOk(claims(), Audience.Visitor, AFTER)).toBe(false);
+  it('refuses a token with no audience', () => {
+    expect(audienceOk(claims(), Audience.Visitor)).toBe(false);
   });
 });

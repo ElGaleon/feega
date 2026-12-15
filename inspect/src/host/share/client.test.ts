@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type AgentPresent, type Frame, type Present } from '../../../../packages/share-protocol/src/frame';
@@ -87,11 +90,11 @@ afterEach(() => {
   cleanup.splice(0).reverse().forEach((fn) => fn());
 });
 
-async function rig(options: { answers?: HostAnswers; visitorsCanEdit?: boolean; appUrl?: string | null; sleep?: (ms: number) => Promise<void>; hostName?: string; onPresence?: (v: Present[]) => void; onAgents?: (a: AgentPresent[]) => void; onEnded?: (why: string) => void } = {}) {
+async function rig(options: { answers?: HostAnswers; visitorsCanEdit?: boolean; appUrl?: string | null; projectRoot?: string; sleep?: (ms: number) => Promise<void>; hostName?: string; onPresence?: (v: Present[]) => void; onAgents?: (a: AgentPresent[]) => void; onEnded?: (why: string) => void } = {}) {
   const editor = await localServer((request, respond) => respond(200, { 'content-type': 'text/html' }, `<h1>editor ${request.url}</h1>`));
   const app = await localServer((request, respond) => respond(200, { 'content-type': 'text/plain', 'set-cookie': ['a=1', 'b=2'] }, `app ${request.method} ${request.url} ${request.body}`));
   const relay = await fakeRelay();
-  const client: ShareClient = shareClient({ relayUrl: relay.url, hostToken: 'host-token', editorUrl: editor.url, appUrl: options.appUrl === null ? undefined : (options.appUrl ?? app.url), visitorOrigin: VISITOR_ORIGIN, hostName: options.hostName, sleep: options.sleep, onPresence: options.onPresence, onAgents: options.onAgents, onEnded: options.onEnded, answers: options.answers });
+  const client: ShareClient = shareClient({ relayUrl: relay.url, hostToken: 'host-token', editorUrl: editor.url, appUrl: options.appUrl === null ? undefined : (options.appUrl ?? app.url), projectRoot: options.projectRoot, visitorOrigin: VISITOR_ORIGIN, hostName: options.hostName, sleep: options.sleep, onPresence: options.onPresence, onAgents: options.onAgents, onEnded: options.onEnded, answers: options.answers });
   cleanup.push(() => (client.close(), relay.close(), editor.close(), app.close()));
   await client.ready;
   return { editor, app, relay, client };
@@ -148,11 +151,11 @@ describe('shareClient', () => {
       expect(relay.tokens).toEqual([{ token: 'long-token', via: 'header' }]);
     });
 
-    it('falls back to the URL when an older relay refuses the header, and then keeps working', async () => {
+    it('never puts the token in the URL, even when the relay refuses the header', async () => {
       const relay = await fakeRelay({ olderRelay: true });
-      await connect(relay, async () => 'ticket-1');
 
-      expect(relay.tokens).toEqual([{ token: 'ticket-1', via: 'url' }]);
+      await expect(connect(relay, async () => 'ticket-1')).rejects.toThrow(/401/);
+      expect(relay.tokens).toEqual([]);
     });
   });
 
@@ -178,7 +181,65 @@ describe('shareClient', () => {
     expect(seen.referer).toBe(`${new URL(app.url).origin}/a`);
     expect(seen['x-feega-visitor']).toBeUndefined();
     expect(seen.cookie).toBe('k=v');
+    expect(seen['x-feega-share']).toBe('1');
     expect(editor.seen[0].headers['x-feega-visitor']).toBe(encodeVisitor(ada));
+    expect(editor.seen[0].headers['x-feega-share']).toBeUndefined();
+  });
+
+  it('does not open a secret or a file outside the project', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'feega-share-'));
+    const { relay, app } = await rig({ projectRoot: root });
+
+    await relay.send(reqHead(4, '/@fs/etc/passwd'));
+    await relay.send(emptyFrame(4, FrameType.ReqEnd));
+    await relay.send(reqHead(5, '/.env'));
+    await relay.send(emptyFrame(5, FrameType.ReqEnd));
+    await relay.send(reqHead(6, '/__open-in-editor?file=package.json'));
+    await relay.send(emptyFrame(6, FrameType.ReqEnd));
+
+    const errors = [
+      await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4),
+      await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 5),
+      await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 6)
+    ];
+    expect(errors.map((frame) => jsonOf<{ message: string }>(frame)?.message).every((message) => message?.includes('not part of the shared app'))).toBe(true);
+    expect(app.seen).toEqual([]);
+
+    await relay.send(reqHead(7, `/@fs${root}/src/App.svelte`));
+    await relay.send(emptyFrame(7, FrameType.ReqEnd));
+    await relay.next((frame) => frame.type === FrameType.ResHead && frame.streamId === 7);
+    expect(app.seen.map((seen) => seen.url)).toEqual([`/@fs${root}/src/App.svelte`]);
+  });
+
+  it('does not follow a link inside the project that points at a file outside it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'feega-share-'));
+    const outside = mkdtempSync(join(tmpdir(), 'feega-out-'));
+    writeFileSync(join(outside, 'id_rsa'), 'secret');
+    symlinkSync(join(outside, 'id_rsa'), join(root, 'notes.txt'));
+    const { relay, app } = await rig({ projectRoot: root });
+
+    await relay.send(reqHead(4, `/@fs${root}/notes.txt`));
+    await relay.send(emptyFrame(4, FrameType.ReqEnd));
+
+    const error = await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4);
+    expect(jsonOf<{ message: string }>(error)?.message).toContain('not part of the shared app');
+    expect(app.seen).toEqual([]);
+  });
+
+  it('does not serve a public file that links out of the project', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'feega-share-'));
+    const outside = mkdtempSync(join(tmpdir(), 'feega-out-'));
+    writeFileSync(join(outside, 'secret.txt'), 'secret');
+    mkdirSync(join(root, 'public'));
+    symlinkSync(join(outside, 'secret.txt'), join(root, 'public', 'notes.txt'));
+    const { relay, app } = await rig({ projectRoot: root });
+
+    await relay.send(reqHead(4, '/notes.txt'));
+    await relay.send(emptyFrame(4, FrameType.ReqEnd));
+
+    const error = await relay.next((frame) => frame.type === FrameType.Error && frame.streamId === 4);
+    expect(jsonOf<{ message: string }>(error)?.message).toContain('not part of the shared app');
+    expect(app.seen).toEqual([]);
   });
 
   it('forwards a request body', async () => {
@@ -455,6 +516,22 @@ describe('shareClient', () => {
     expect([...(await relay.next((f) => f.type === FrameType.WsBinary && f.streamId === 9)).payload]).toEqual([1, 2]);
   });
 
+  it('passes a visitor only the dev server messages that keep reloads alive, never a plugin event or binary', async () => {
+    const { relay, app } = await rig();
+
+    await relay.send(jsonFrame(9, FrameType.WsOpen, { path: '/', headers: { 'x-feega-visitor': encodeVisitor(vera), origin: VISITOR_ORIGIN }, protocols: ['vite-hmr'] }));
+    const local = await waitFor(() => app.sockets[0], 'local hmr socket');
+
+    await relay.send(textFrame(9, '{"type":"custom","event":"db:run","data":"drop table users"}'));
+    await relay.send(bytesFrame(9, FrameType.WsBinary, new Uint8Array([1, 2])));
+    await relay.send(textFrame(9, 'not json'));
+    await relay.send(textFrame(9, '{"type":"custom","event":"vite:invalidate","data":{"path":"/a.ts"}}'));
+    await relay.send(textFrame(9, '{"event":"ping","page":"/"}'));
+
+    await waitFor(() => local.messages.length === 2 && local.messages, 'the allowed messages');
+    expect(local.messages).toEqual(['{"type":"custom","event":"vite:invalidate","data":{"path":"/a.ts"}}', '{"event":"ping","page":"/"}']);
+  });
+
   it('closes the local socket when the relay closes the stream and tells the relay when the local one closes', async () => {
     const { relay, app } = await rig();
     await relay.send(jsonFrame(9, FrameType.WsOpen, { path: '/', headers: { 'x-feega-visitor': encodeVisitor(vera) }, protocols: [] }));
@@ -603,7 +680,7 @@ describe('shareClient', () => {
     await relay.send(jsonFrame(8, FrameType.Ask, { kind: AskKind.WriteFile, args: { path: 'src/a.ts', content: 'x' } }));
     const reply = await relay.next((f) => f.streamId === 8 && f.type === FrameType.Answer);
 
-    expect(answers).toHaveBeenCalledWith(AskKind.WriteFile, { path: 'src/a.ts', content: 'x' });
+    expect(answers).toHaveBeenCalledWith(AskKind.WriteFile, { path: 'src/a.ts', content: 'x' }, 'other');
     expect(jsonOf(reply)).toEqual({ text: 'written', png: null });
   });
 

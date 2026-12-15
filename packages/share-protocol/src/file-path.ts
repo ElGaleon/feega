@@ -15,12 +15,16 @@ const INVALID_SEGMENT = /[:\0]|[. ]$/;
 
 const BOTH = [Access.Read, Access.Write] as const;
 const WRITE_ONLY = [Access.Write] as const;
+const DECODE_PASSES = 2;
+const LAUNCHERS = ['/__open-in-editor', '/__nextjs_launch-editor', '/__open-stack-frame-in-editor'];
 
 const PROTECTED: readonly Protected[] = [
   { test: /(^|\/)\.env[^/]*$/, blocks: BOTH },
   { test: /(^|\/)\.git(\/|$)/, blocks: BOTH },
-  { test: /(^|\/)\.(aws|ssh)(\/|$)/, blocks: BOTH },
-  { test: /(^|\/)(id_rsa[^/]*|id_ed25519[^/]*|\.dev\.vars|\.envrc|\.npmrc|serviceaccount[^/]*\.json)$/, blocks: BOTH },
+  { test: /(^|\/)\.(aws|ssh|kube|docker)(\/|$)/, blocks: BOTH },
+  { test: /(^|\/)(id_(rsa|ed25519|ecdsa)[^/]*|\.dev\.vars|\.envrc|\.npmrc|\.netrc|\.pgpass|serviceaccount[^/]*\.json)$/, blocks: BOTH },
+  { test: /(^|\/)\.(bash|zsh|mysql|psql|python)_history$/, blocks: BOTH },
+  { test: /(^|\/)(?:[^/]+\.)?terraform\.tf(?:state|vars)[^/]*$/, blocks: BOTH },
   { test: /\.(pem|key|p12|pfx)$/, blocks: BOTH },
   { test: /(^|\/)\.github(\/|$)/, blocks: WRITE_ONLY },
   { test: /(^|\/)\.(vscode|husky|devcontainer|idea|circleci|gitlab)(\/|$)/, blocks: WRITE_ONLY },
@@ -41,6 +45,35 @@ export function protectedPath(path: string, access: Access): boolean {
   const comparable = path.normalize('NFC').toLowerCase().replace(/\\/g, SEPARATOR);
 
   return PROTECTED.some((rule) => rule.blocks.includes(access) && rule.test.test(comparable));
+}
+
+function unfolded(pathname: string): string | null {
+  let current = pathname;
+  for (let pass = 0; pass < DECODE_PASSES; pass++) {
+    try {
+      const next = decodeURIComponent(current);
+      if (next === current) {
+        break;
+      }
+      current = next;
+    } catch {
+      return null;
+    }
+  }
+
+  return current.normalize('NFC').toLowerCase();
+}
+
+export function blockedSharePath(pathname: string): boolean {
+  const path = unfolded(pathname);
+  if (path === null || path.includes('\0') || path.includes('\\') || path.split(SEPARATOR).includes('..')) {
+    return true;
+  }
+  if (LAUNCHERS.some((launcher) => path.startsWith(launcher))) {
+    return true;
+  }
+
+  return protectedPath(path.replace(/^\/(@fs\/)?/, ''), Access.Read);
 }
 
 export function guardedPath(value: unknown, access: Access): GuardedPath {

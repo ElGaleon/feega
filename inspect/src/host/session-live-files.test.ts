@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AskKind, SayKind } from '../../../packages/share-protocol/src/ask';
+import { AskKind, Asker, SayKind } from '../../../packages/share-protocol/src/ask';
 import { MessageKind, StepKind, StepStatus, type AgentStep } from '../agent-steps';
 import { AgentAsk, ToHost, ToView, type ChangeRow, type HostMessage, type ViewMessage } from '../messages';
 import type { Platform } from './platform';
 import { inspectSession } from './session';
 import type { HostAnswers } from './share/host-answers';
 
-async function setup() {
+async function setup(approved = false) {
   const dir = mkdtempSync(join(tmpdir(), 'feega-live-files-'));
   mkdirSync(join(dir, 'src'));
   writeFileSync(join(dir, 'package.json'), '{}');
@@ -30,7 +30,8 @@ async function setup() {
     share: {
       editorUrl: async () => null,
       control: (hooks: { answers?: HostAnswers }) => ((answers = hooks.answers), { plan: async () => ({ shareOrg: false }) })
-    }
+    },
+    remoteWrite: async () => approved
   } as unknown as Platform;
   const session = inspectSession(platform, dir);
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -40,8 +41,28 @@ async function setup() {
 }
 
 describe('files of the open session, written by the MCP', () => {
+  it('writes nothing when the host has not approved the remote change', async () => {
+    const { session, ask, read } = await setup();
+
+    const answer = await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Hello</h1>\n' });
+
+    expect(answer.error).toMatch(/approved/i);
+    expect(read('src/App.svelte')).toBe('<h1>Hi</h1>\n');
+    await session.stop();
+  });
+
+  it('lets the host own agent write without asking', async () => {
+    const { session, ask, read } = await setup();
+
+    const answer = await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Hello</h1>\n' }, Asker.Host);
+
+    expect(answer).toEqual({ text: 'written, step 1', png: null });
+    expect(read('src/App.svelte')).toBe('<h1>Hello</h1>\n');
+    await session.stop();
+  });
+
   it('writes the file in the working tree and shows it in the changes list', async () => {
-    const { session, ask, history, read } = await setup();
+    const { session, ask, history, read } = await setup(true);
 
     const answer = await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Hello</h1>\n' });
 
@@ -52,7 +73,7 @@ describe('files of the open session, written by the MCP', () => {
   });
 
   it('tells the editor a remote agent wrote, and lets the user undo it', async () => {
-    const { session, ask, send, sent, read } = await setup();
+    const { session, ask, send, sent, read } = await setup(true);
 
     await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Hello</h1>\n' });
 
@@ -63,7 +84,7 @@ describe('files of the open session, written by the MCP', () => {
   });
 
   it('does not announce a refused write', async () => {
-    const { session, ask, sent } = await setup();
+    const { session, ask, sent } = await setup(true);
 
     await ask(AskKind.WriteFile, { path: 'package.json', content: '{"scripts":{"postinstall":"x"}}' });
 
@@ -72,7 +93,7 @@ describe('files of the open session, written by the MCP', () => {
   });
 
   it('reads the working copy, including what was just written', async () => {
-    const { session, ask } = await setup();
+    const { session, ask } = await setup(true);
 
     await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: 'changed\n' });
 
@@ -81,14 +102,14 @@ describe('files of the open session, written by the MCP', () => {
   });
 
   it('says a file does not exist rather than inventing it', async () => {
-    const { session, ask } = await setup();
+    const { session, ask } = await setup(true);
 
     expect(await ask(AskKind.ReadFile, { path: 'src/Missing.svelte' })).toMatchObject({ text: null, error: expect.stringContaining('does not exist') });
     await session.stop();
   });
 
   it('refuses secrets and paths outside the project, and writes nothing', async () => {
-    const { session, ask, read } = await setup();
+    const { session, ask, read } = await setup(true);
 
     expect(await ask(AskKind.ReadFile, { path: '.env' })).toMatchObject({ text: null, error: expect.any(String) });
     expect(await ask(AskKind.WriteFile, { path: '.env', content: 'x' })).toMatchObject({ error: expect.any(String) });
@@ -98,7 +119,7 @@ describe('files of the open session, written by the MCP', () => {
   });
 
   it('answers the browser editor, which cannot reach the relay itself', async () => {
-    const { session, send, sent, read } = await setup();
+    const { session, send, sent, read } = await setup(true);
 
     await send({ kind: ToHost.AgentFile, id: 5, ask: AgentAsk.Write, file: { path: 'src/App.svelte', content: 'from the phone\n' } });
     await send({ kind: ToHost.AgentFile, id: 6, ask: AgentAsk.Read, file: { path: 'src/App.svelte' } });
@@ -121,7 +142,7 @@ const lastStep = (sent: ViewMessage[], id: string): AgentStep => stepsOf(sent).f
 
 describe('what the remote agent does, as the editor sees it', () => {
   it('shows each file the agent reads and edits as a step, and the edit can be undone by the agent through the journal', async () => {
-    const { session, ask, sent, read, history } = await setup();
+    const { session, ask, sent, read, history } = await setup(true);
 
     await ask(AskKind.ReadFile, { path: 'src/App.svelte' });
     const written = await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Short</h1>\n', summary: 'Shorten the headline' });
@@ -136,7 +157,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('undoes through the journal when the user presses Undo on the step', async () => {
-    const { session, ask, send, sent, read } = await setup();
+    const { session, ask, send, sent, read } = await setup(true);
     await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Short</h1>\n' });
 
     await send({ kind: ToHost.AgentUndo, id: 'a1' });
@@ -147,7 +168,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('marks the step changed and keeps the user text when the file moved on', async () => {
-    const { session, ask, send, sent, read, dir } = await setup();
+    const { session, ask, send, sent, read, dir } = await setup(true);
     await ask(AskKind.WriteFile, { path: 'src/App.svelte', content: '<h1>Short</h1>\n' });
     writeFileSync(join(dir, 'src/App.svelte'), '<h1>The user typed this</h1>\n');
 
@@ -159,7 +180,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('refuses to overwrite what the user typed after the agent read the file', async () => {
-    const { session, ask, read, dir } = await setup();
+    const { session, ask, read, dir } = await setup(true);
     await ask(AskKind.ReadFile, { path: 'src/App.svelte' });
     writeFileSync(join(dir, 'src/App.svelte'), '<h1>The user typed this</h1>\n');
 
@@ -171,7 +192,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('lists and searches the files, never the secrets', async () => {
-    const { session, ask } = await setup();
+    const { session, ask } = await setup(true);
 
     const files = await ask(AskKind.ListFiles, { path: '' });
     const found = await ask(AskKind.SearchFiles, { path: '', query: 'hi' });
@@ -182,7 +203,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('shows what the agent says, in order with the steps', async () => {
-    const { session, ask, sent } = await setup();
+    const { session, ask, sent } = await setup(true);
 
     await ask(AskKind.Say, { path: '', text: 'Shortening the **headline**', say: SayKind.Note });
 
@@ -191,7 +212,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('answers every question with a refusal while the user has the agent paused', async () => {
-    const { session, ask, send, sent } = await setup();
+    const { session, ask, send, sent } = await setup(true);
 
     await send({ kind: ToHost.AgentPause, on: true });
     const answer = await ask(AskKind.ReadFile, { path: 'src/App.svelte' });
@@ -207,7 +228,7 @@ describe('what the remote agent does, as the editor sees it', () => {
   });
 
   it('reports the status of the project', async () => {
-    const { session, ask } = await setup();
+    const { session, ask } = await setup(true);
 
     expect(JSON.parse((await ask(AskKind.Status)).text!)).toMatchObject({ devServer: expect.stringMatching(/up|down/), paused: false });
     await session.stop();

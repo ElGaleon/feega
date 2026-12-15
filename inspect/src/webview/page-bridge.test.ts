@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BRIDGE_READY, CAPTURED, FOCUSED, KEY, LINKS, TEXT_CANCEL, TRACKED, TREE_RESULT } from '../messages';
+import { BRIDGE_READY, CAPTURED, FOCUSED, KEY, LINKS, OPEN_EXTERNAL, TEXT_CANCEL, TRACKED, TREE_RESULT } from '../messages';
 import { CAPTURE_TIMEOUT_MS, pageBridge } from './page-bridge';
 
 const ORIGIN = 'http://localhost:5173';
@@ -13,9 +13,9 @@ function pageWindow() {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('messages from other frames', () => {
-  const dispatchFrom = (source: unknown, data: unknown) => (window as unknown as EventTarget).dispatchEvent(Object.assign(new Event('message'), { data, origin: ORIGIN, source }));
+const dispatchFrom = (source: unknown, data: unknown) => (window as unknown as EventTarget).dispatchEvent(Object.assign(new Event('message'), { data, origin: ORIGIN, source }));
 
+describe('messages from other frames', () => {
   it('are ignored: a canvas frame cannot move the editor', () => {
     pageWindow();
     const mine = { postMessage: () => undefined };
@@ -26,6 +26,21 @@ describe('messages from other frames', () => {
     dispatchFrom(mine, { type: 'feega:location', path: '/mine' });
 
     expect(moved).toEqual(['/mine']);
+  });
+});
+
+describe('a provider the preview must not navigate to', () => {
+  it('asks the host to open it, and ignores any other frame', () => {
+    pageWindow();
+    const mine = { postMessage: () => undefined };
+    const opened: string[] = [];
+    pageBridge(() => ({ src: `${ORIGIN}/`, contentWindow: mine }) as unknown as HTMLIFrameElement, { openExternal: (url: string) => opened.push(url) } as never);
+
+    dispatchFrom({}, { type: OPEN_EXTERNAL, url: 'https://provider.example/authorize' });
+    dispatchFrom(mine, { type: OPEN_EXTERNAL, url: 'https://provider.example/authorize' });
+    dispatchFrom(mine, { type: OPEN_EXTERNAL, url: 'javascript:alert(1)' });
+
+    expect(opened).toEqual(['https://provider.example/authorize']);
   });
 });
 

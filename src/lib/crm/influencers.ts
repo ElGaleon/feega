@@ -96,6 +96,7 @@ export type Influencer = {
   id: string;
   name: string;
   platform: Platform;
+  handle: string | null;
   url: string | null;
   audience: string | null;
   topic: string | null;

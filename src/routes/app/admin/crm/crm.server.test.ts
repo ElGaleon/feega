@@ -129,10 +129,10 @@ describe('contact page', () => {
     expect(repo.current.events[0].kind).toBe(EventKind.StageChange);
   });
 
-  it('book sets the call date', async () => {
+  it('book sets the demo date', async () => {
     await run(detail.actions.book, post({ next_action_at: '2026-12-20' }));
 
-    expect(repo.current.contacts[0]).toMatchObject({ stage: Stage.CallBooked, nextActionAt: '2026-12-20' });
+    expect(repo.current.contacts[0]).toMatchObject({ stage: Stage.CallBooked, nextAction: 'Demo', nextActionAt: '2026-12-20' });
   });
 
   it('every action answers 404 to a non-admin before touching the repository', async () => {
