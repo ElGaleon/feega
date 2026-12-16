@@ -53,7 +53,7 @@ import { listComponents } from '../src/host/component-list.ts';
 import { usageIndex } from '../src/host/usages.ts';
 import { buildCatalog } from '../../packages/library/src/catalog.ts';
 import type { AddPlace } from '@feega/live-edit/add-node';
-import type { AcpId } from '../src/host/ai/acp-agents.ts';
+import { AcpId } from '../src/host/ai/acp-agents.ts';
 import { randomUUID } from 'node:crypto';
 import { agentRuns } from '../src/host/agent-runs/runs.ts';
 import { gitWorktrees } from '../src/host/agent-runs/git-worktrees.ts';
@@ -79,7 +79,7 @@ import { viewForVisitor } from '../src/host/share/view-filter.ts';
 import { nodeGit } from '../src/host/node-git.ts';
 import { gitRepo } from '../src/host/git-session/git-cli.ts';
 import { sessions } from '../src/host/git-session/sessions.ts';
-import { aiChat, type ChatRecord } from '../src/host/ai/ai-chat.ts';
+import { aiChat, ReplyTo, type ChatRecord } from '../src/host/ai/ai-chat.ts';
 import { imageStore } from '../src/host/ai/image-store.ts';
 import { PageBridge } from '../src/host/dev-proxy.ts';
 import { pageVariants } from '../src/host/page-variants.ts';
@@ -233,8 +233,8 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     ? aiChat({
         ...aiOverride,
         runs,
-        agents: aiOverride.agents ?? (async () => []),
         root: () => appRoot,
+        agents: aiOverride.agents ?? (async () => []),
         mcp: () => [],
         images: imageStore({ dir: process.env.CHAT_IMAGES_DIR ?? join(tmpdir(), 'feega-harness-images'), maxBytes: IMAGE_CAP_BYTES }),
         alerts: { raise: async () => undefined, clear: () => undefined },
@@ -710,7 +710,9 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     audience = Audience.Client;
   };
 
-  return { notes, book, runs, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge };
+  const peer = async (from: string, to: string, text: string) => ai?.message({ from: aiStored.find((r) => r.slug === from)?.id ?? '', to, text, reply: ReplyTo.Thread });
+  const startAs = async (slug: string) => ai?.start(AcpId.OpenCode, { slug, prompt: `You are ${slug}.`, team: '' });
+  return { notes, book, runs, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge, peer, startAs };
 }
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
