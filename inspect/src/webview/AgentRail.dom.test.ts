@@ -33,23 +33,25 @@ describe('the agents in the rail', () => {
     rail();
 
     expect(document.querySelectorAll('[data-testid="rail-agent"]')).toHaveLength(DEFAULT_AGENTS.length);
-    expect(agent('ux-reviewer').querySelector('[data-testid="provider-badge"]')).toBeNull();
+    expect(agent('developer').querySelector('[data-testid="provider-badge"]')).toBeNull();
     expect(document.querySelector('[data-testid="rail-agent-new"]')).not.toBeNull();
   });
 
   it('marks working, done and needs-reply, and nothing for an idle agent', () => {
-    rail({ chats: [chat('1', 'copy-editor', true)], unread: { 'ux-reviewer': true }, needsReply: 'flow-tester' });
+    rail({ chats: [chat('1', 'seo-geo', true)], unread: { developer: 1 }, needsReply: 'growth' });
 
-    expect(agent('copy-editor').dataset.status).toBe('working');
-    expect(agent('ux-reviewer').dataset.status).toBe('done');
-    expect(agent('flow-tester').dataset.status).toBe('needs-reply');
-    expect(agent('ui-polisher').querySelector('[data-testid="agent-dot"]')).toBeNull();
+    expect(agent('seo-geo').dataset.status).toBe('working');
+    expect(agent('seo-geo').querySelector('[data-testid="working-dot"]')).not.toBeNull();
+    expect(agent('developer').querySelector('[data-testid="working-dot"]')).toBeNull();
+    expect(agent('developer').dataset.status).toBe('done');
+    expect(agent('growth').dataset.status).toBe('needs-reply');
+    expect(agent('designer').querySelector('[data-testid="agent-dot"]')).toBeNull();
   });
 
   it('picks an agent', () => {
     const { onpick } = rail();
 
-    agent('copy-editor').click();
+    agent('seo-geo').click();
 
     expect(onpick).toHaveBeenCalledWith(DEFAULT_AGENTS[2]);
   });
@@ -61,4 +63,13 @@ describe('the agents in the rail', () => {
 
     expect(marked).toEqual([DEFAULT_AGENTS[0].slug]);
   });
+
+  it('counts unread on the avatar and caps it at 9+', () => {
+    rail({ unread: { developer: 3, growth: 12 } });
+
+    expect(agent('developer').querySelector('[data-testid="agent-unread"]')?.textContent).toBe('3');
+    expect(agent('growth').querySelector('[data-testid="agent-unread"]')?.textContent).toBe('9+');
+    expect(agent('designer').querySelector('[data-testid="agent-unread"]')).toBeNull();
+  });
 });
+

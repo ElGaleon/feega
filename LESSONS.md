@@ -1424,6 +1424,10 @@ Signal: a test of code under `packages/` hangs or ignores your edit in a worktre
 
 **Signal:** Hide then Show leaves a diff (`- display: flex;`): the toggle overwrote a declaration the user authored, and the inverse can only delete it. **Move:** a toggle writes its own override (inline style for Hide) that the inverse removes, never the property of the rule; test it as hide then show leaving the file byte-identical.
 
+## Problem badges stay on screen after the page reloads
+
+**Signal:** the orange badges stay where they were while the preview scrolls. A reload (Vite, or the page itself) builds a new document and a new follower; the editor still thinks it is following, so it never asks again, and scroll updates have nowhere to land. The selection outline still moves, because a wheel scroll re-inspects it. **Move:** on a ready that arrives while already bridged, forget the old follows and ask the new page to follow the same elements (`problemTracking.drop`).
+
 ## The selection box floats after a Library insert
 
 **Signal:** after inserting a section, the old selection outline stays fixed on screen while the preview scrolls. The insert adds an import above the markup, the selected element's `data-feega-src` line shifts, the tracker finds nothing and sends a null rect, and the page bridge dropped null rects. **Move:** a null rect is a message, not noise: forward it and hide the outline (`page-bridge.test.ts`).
@@ -1936,3 +1940,15 @@ bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.
 ## Un controllo della barra in basso sparisce senza errori
 
 **Segnale:** un'azione nuova nella `SessionBar` non compare negli screenshot a 1440 px: la barra `strip` taglia a destra, senza scroll. **Mossa:** la barra in basso è solo dell'editor e si taglia: sessione e destinazione vivono nel menu in alto a sinistra (`EditDestinationMenu`), visibile da ogni vista; verificare con una shot a 1440 px. Nei test dom i `select` di Svelte 5 reagiscono solo a `change` con `bubbles: true` (eventi delegati).
+
+## dev non compila ma i test sono verdi
+
+**Segnale:** `node npx/build.mjs` fallisce con `Identifier 'x' has already been declared` in `App.svelte`, mentre vitest passa: nessun test monta `App.svelte`, e `svelte-check` filtrato per file non lo mostra. **Mossa:** dopo ogni modifica a `App.svelte` lanciare `node npx/build.mjs` prima del commit, e non fare merge su dev prima che CI `test` sia verde.
+
+## L'editor si blocca all'apertura e l'e2e va in timeout sul primo clic
+
+**Segnale:** `editor.e2e.mjs` va in timeout su `frame.locator('h1').click()` (o lo screenshot non finisce mai) mentre vitest è verde. **Mossa:** un `$effect` che legge e riscrive lo stesso `$state` gira in loop. Dentro un effetto, lo stato che si legge solo per calcolare il nuovo valore va in `untrack` (`track` in `agent-focus.svelte.ts`). Si trova in fretta bisecando i merge `--first-parent` con `node npx/build.mjs` e l'e2e a ogni passo.
+
+## L'e2e passa su macOS e cade su Linux: un drag si ferma dopo il primo movimento
+
+**Segnale:** i test di trascinamento in `editing.e2e.mjs` falliscono solo su ubuntu e windows, la pagina non cambia e non arriva nessun `pointerup`. **Mossa:** riprodurlo in un container Linux (`node:22-bookworm`, `npm ci`, `npx playwright install --with-deps chromium`) e stampare gli eventi su `window` in cattura: un `dragstart` seguito da `pointercancel` è un drag nativo del browser che prende il posto dei pointer event. L'overlay della pagina lo annulla con `ondragstart`.

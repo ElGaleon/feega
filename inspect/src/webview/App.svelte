@@ -23,7 +23,7 @@
   import { typingGuard } from './typing-guard';
   import { Click, NONE, Surface, clickOf, contains, extend, keyOf, only, primary, refOf, siblingsOf, toggle, visibleRows, type Selection } from './selection';
   import type { SupportItem } from '../support';
-  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
+  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingMode, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
   import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, onWrite, toHost } from './host';
   import SessionEnded from './SessionEnded.svelte';
   import { imageSaved } from './image-file.svelte';
@@ -82,7 +82,8 @@
   import { Part, SavedNote, looksOf, roleOfVisitor, Role } from './content-chrome';
   import { dataEntry, humanChange, inOrder, type Entry } from './content-changes';
   import { CollectionKind, PREVIEW_MIN_PX, canTogglePreview, previewFits, previewOf as cmsPreviewOf, selectionAfterViews, togglePreview, touchesEntries, type CmsSelection, type PreviewChoice } from './cms';
-  import { FormKind, Patch, fieldItems, formItems, sectionsOf, type FormItem, type Sibling } from './page-form';
+  import { FormKind, Patch, Viewer, fieldItems, formItems, sectionsOf, type FormItem, type Sibling } from './page-form';
+  import { Hold } from '../messages';
   import type { FormMessage } from '@feega/site-text/form-messages';
   import { formMessageEdits, formMessageItems } from './form-message-items';
   import PageStateSwitch from './PageStateSwitch.svelte';
@@ -104,7 +105,7 @@
   import PersonasScreen from './PersonasScreen.svelte';
   import ChatDock from './ChatDock.svelte';
   import { chatDock } from './chat-dock.svelte';
-  import { columnsFit } from './chat-columns';
+  import { DEFAULT_CHAT_PX, columnsFit } from './chat-columns';
   import { viewContext } from './view-context';
   import { viewFacts } from './view-facts.svelte';
   import { Centre, DEFAULT_EDITOR_MODE, EDITOR_OF, EditorMode, LeftPanel, MODES, RightPanel, SwitchMode, TopBar, ViewRole, WhereField, editorModeOf, modeAfterView, switchOf, tabsOfSwitch } from './editor-mode';
@@ -137,6 +138,9 @@
   import type { GithubMenu } from '../host/github-account';
   import type { FigmaView } from '../host/figma-view';
   import FigmaImport from './FigmaImport.svelte';
+  import ConnectorsDialog from './ConnectorsDialog.svelte';
+  import ConnectorsButton from './ConnectorsButton.svelte';
+  import { closeConnectors, connectors } from './connectors.svelte';
   import type { InviteResult, ProfileView } from '../host/onboarding-profile';
   import type { Team } from '../host/teams';
   import PluginBrowser from './PluginBrowser.svelte';
@@ -145,6 +149,8 @@
   import type { AppOffer } from '../host/app-offers';
   import { cardsOf } from './plugin-browser';
   import OnboardingDialog from './Onboarding.svelte';
+  import OnboardingFlow from './OnboardingFlow.svelte';
+  import { holdsFixes } from './onboarding-mode';
   import StarPrompt from './StarPrompt.svelte';
   import { STAR_URL, starVisible } from '../star-prompt';
   import ServerPopover from './ServerPopover.svelte';
@@ -155,6 +161,8 @@
   import { copyToClipboard, externalOf, openTab, surfaceOf } from './external';
   import { type AccountView, AccountVia, CommentsAccess, accountRouteOf, commentsAccessOf, commentsOn, canShare, isViewOnly } from './visitor-account';
   import SharePopover, { type SharePopoverProps } from './SharePopover.svelte';
+  import PublishButton from './PublishButton.svelte';
+  import { NO_PUBLISH, type Publish } from './publish-button';
   import LayersTree from './LayersTree.svelte';
   import ScrollTabs from './ScrollTabs.svelte';
   import FocusControls from './FocusControls.svelte';
@@ -181,6 +189,7 @@
   import AgentOverlay from './AgentOverlay.svelte';
   import SwarmTests from './SwarmTests.svelte';
   import AgentRail from './AgentRail.svelte';
+  import { savedUnread } from './agent-status';
   import { focus as agentFocus, seen as agentSeen, track } from './agent-focus.svelte';
   import { detailOf } from '../chat-detail';
   import { chatDetail, saveDetailWith } from './chat-detail.svelte';
@@ -214,6 +223,8 @@
   import { lastSessionOf, type LastSession } from './last-session';
   import PagesList from './PagesList.svelte';
   import PagesCanvas from './PagesCanvas.svelte';
+  import SiteChecks from './SiteChecks.svelte';
+  import { probePagesOf } from './canvas-layout';
   import { parseScenario } from './swarm-scenario';
   import { agentLink } from './swarm-agent';
   import { PATH_SETTLE_MS, type PathStep } from './branch-path';
@@ -277,6 +288,16 @@
   import FlowsSidebar from './FlowsSidebar.svelte';
   import { aiDraft } from './ai-state.svelte';
   import { siteChecks } from './site-checks.svelte';
+  import ProjectReportCard from './ProjectReportCard.svelte';
+  import { REPORT_SETTLE_MS, settled } from './onboarding-settle.svelte';
+  import { frameworkName } from '@feega/dev-run/run-plan';
+  import { projectReport, reportSummary } from './project-report';
+  import { agentFor, fixBatch, ledgerAfter, nextFixes, providerOf, type Ledger } from './proactive';
+  import { checkoutOf } from '../host/agent-runs/checkout';
+  import type { Entered } from '../host/agent-runs/entry';
+  import { RunStatus } from '../host/agent-runs/run-view';
+  import WorktreeFrame from './WorktreeFrame.svelte';
+  import type { AcpId } from '../host/ai/acp-agents';
   import { fixPrompt, openOfIssue } from './site-fix';
   import PageHub from './PageHub.svelte';
   import ElementIssues from './ElementIssues.svelte';
@@ -584,6 +605,48 @@
   let designState = $state(AuditState.Ready);
   let designRunning = $state(false);
   let checksOpen = $state(false);
+  let reportClosed = $state(false);
+  const fullReport = $derived(projectReport(siteChecks.problems(pages)));
+  const settledReport = settled(() => fullReport, REPORT_SETTLE_MS);
+  const report = $derived(reportClosed ? null : fullReport);
+  let prefsHeard = $state(false);
+  let ledger: Ledger = { day: '', started: 0, keys: [] };
+  let fixesHeld = $state(false);
+  const FIX_ASK = 'Keep the change small. End with one sentence on why it helps a visitor.';
+  const ACTIVE_RUNS = new Set<string>([RunStatus.Working, RunStatus.Review]);
+  const fixing = $derived(ai.runs.filter((run) => ACTIVE_RUNS.has(run.status)).length);
+  const working = $derived(ai.chats.filter((chat) => chat.running).length);
+  const localDay = () => new Date().toLocaleDateString('sv');
+
+  function startFixes() {
+    const provider = providerOf(ai.agent, ai.agents);
+    if (!fullReport || !prefsHeard || settings === null || role === Role.Client || provider === null || fixesHeld) {
+      return;
+    }
+    const today = localDay();
+    const fixes = fixBatch(nextFixes(fullReport, ledger, today), checkout, working);
+    if (fixes.length === 0) {
+      return;
+    }
+    ledger = ledgerAfter(ledger, fixes, today);
+    savePrefs();
+    for (const item of fixes) {
+      const { page, issue } = item;
+      toHost({ kind: ToHost.AiSend, text: `${fixPrompt(page, fileOfRoute(page.route), issue)}\n${FIX_ASK}`, context: null, images: [], run: provider as AcpId, slug: agentFor(item) });
+    }
+  }
+
+  $effect(() => {
+    startFixes();
+  });
+
+  $effect(() => {
+    if (fullReport) {
+      const summary = reportSummary(fullReport);
+      toHost({ kind: ToHost.ReportSummary, summary });
+      desktopShell?.report?.(summary);
+    }
+  });
   const DRIFT_CHECKS = new Set([Check.StyleDrift, Check.TextDrift, Check.DetachedButtons]);
   const DESIGN_SCAN_DEBOUNCE_MS = 1500;
   const personaFolk = $derived(folkOf(personasShared.personas));
@@ -645,6 +708,7 @@
   let editorMode = $state<EditorMode>(DEFAULT_EDITOR_MODE);
   let sessionView = $state<SessionView | null>(null);
   let editView = $state<EditView | null>(null);
+  let worktreeEntered = $state<Entered | null>(null);
   let editAsk = $state<{ id: number; confirm: EditConfirm } | null>(null);
   let dataViews = $state<DataSummary[]>([]);
   let dataResults = $state<Record<string, DataResult>>({});
@@ -797,6 +861,7 @@
   const rowShown = $derived(rowShownOf(viewsAt, tabRow, viewTabs, inCloud ? Embedding.Cloud : Embedding.Standalone));
   const rowPx = $derived(rowShown ? rowH : 0);
   let settings = $state<Settings | null>(null);
+  const checkout = $derived(checkoutOf(settings?.[SettingKey.AgentCheckout]));
   saveDetailWith((level) => toHost({ kind: ToHost.Setting, key: SettingKey.ChatDetail, value: level }));
   let facts = $state<ReportFacts | null>(null);
   let account = $state<AccountView>({ state: AccountState.SignedOut });
@@ -821,9 +886,9 @@
     [RightPanel.Preview]: () => previewPx,
     [RightPanel.None]: () => 0
   };
-  const PANEL_PX = 400;
   const RAIL_PX = 48;
-  let agentWidth = $state(PANEL_PX);
+  let agentWidth = $state(DEFAULT_CHAT_PX);
+  let overlayWidth = $state(DEFAULT_CHAT_PX);
   const RESULTS_PX = 380;
   const resultsOn = $derived(swarmDock.panel && shown === ViewKind.PagesCanvas);
   const rightPx = $derived(resultsOn ? RESULTS_PX : RIGHT_COLUMN[row.right]());
@@ -835,8 +900,8 @@
   const askDefs = $derived([...roster.defs].sort((a, b) => Number(b.slug === QUICK_ASK_SLUG) - Number(a.slug === QUICK_ASK_SLUG)));
   let agentSettings = $state(false);
   let windowW = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
-  const dockSpace = $derived(columnsFit({ viewport: windowW, rail: RAIL_PX, panels: LEFT_COLUMN[row.left]() + rightPx, width: agentWidth }));
   const dock = chatDock({ tohost: (message) => toHost(message), chats: () => ai.chats, cap: () => dockSpace.count, changed: () => savePrefs() });
+  const dockSpace = $derived(columnsFit({ viewport: windowW, rail: RAIL_PX, panels: LEFT_COLUMN[row.left]() + rightPx, width: agentWidth, open: Math.max(1, dock.slugs.length) }));
   $effect(() => {
     dockSpace.count;
     untrack(() => dock.trim());
@@ -873,6 +938,11 @@
   }
 
   $effect(() => track(ai.chats));
+
+  $effect(() => {
+    JSON.stringify(agentFocus.unread);
+    untrack(savePrefs);
+  });
 
   $effect(() => {
     if (agentFocus.slug && agentFocus.overlay) {
@@ -957,6 +1027,25 @@
     aiSaid(prompt, null);
     toHost({ kind: ToHost.AiSend, text: prompt, context: null, images: [] });
   }
+  let publishing = $state.raw<Publish>(NO_PUBLISH);
+  let fieldHolds = $state.raw<Set<string>>(new Set());
+  const access = $derived({ viewer: role === Role.Client ? Viewer.Client : Viewer.Developer, held: fieldHolds });
+
+  function holdField(item: FormItem, hold: Hold) {
+    const next = new Set(fieldHolds);
+    hold === Hold.Held ? next.add(item.at) : next.delete(item.at);
+    fieldHolds = next;
+    toHost({ kind: ToHost.FieldHold, at: item.at, hold });
+  }
+
+  function copyPrompt(text: string) {
+    if (inVscode) {
+      toHost({ kind: ToHost.Copy, text });
+    } else {
+      void navigator.clipboard?.writeText(text);
+    }
+    showToast('Copied for your agent');
+  }
   const handoffMenu = $derived(menuOf({ account: account.state, visitor: role, facts: handoffFacts }));
   let previewWidth = $state(0);
   let previewSizing = $state<{ x: number; width: number } | null>(null);
@@ -972,7 +1061,7 @@
     sectionsOf(
       role === Role.Client
         ? fieldItems(contentState?.fields ?? [], (file) => cmsAt.kind === CollectionKind.Pages && pageOfFile(file)?.route === cmsAt.route)
-        : [...overlayDrafts(formItems(outline, probed), contentState?.drafts ?? []), ...formMessageItems(formMessages)]
+        : [...overlayDrafts(formItems(outline, probed, access), contentState?.drafts ?? []), ...formMessageItems(formMessages)]
     )
   );
   const finished = $derived(role === Role.Client && contentState !== null && sendState(contentState) === SendState.Sent);
@@ -1069,6 +1158,7 @@
   let profileView = $state<ProfileView | null>(null);
   let teamInvited = $state<InviteResult[] | null>(null);
   let onboarding = $state(Onboarding.Seen);
+  let onboardingMode = $state(OnboardingMode.Dialog);
   function accountAction(kind: ToHost.SignIn | ToHost.CancelSignIn | ToHost.SignOut) {
     const route = accountRouteOf(account);
     if (route.via === AccountVia.Web) {
@@ -1112,12 +1202,41 @@
   let reopened = $state(false);
 
   function finishOnboarding(outcome: OnboardingOutcome) {
-    if (reopened) {
-      reopened = false;
-      return;
-    }
     onboarding = Onboarding.Seen;
     toHost({ kind: ToHost.OnboardingDone, outcome });
+  }
+
+  const onboardingFacts = $derived({ framework: frameworkName(serverInfo?.framework), pages: pages.length, fonts: palette.fonts, colours: palette.tokens.length });
+  const designerAvatar = () => document.querySelector<HTMLElement>(`[data-testid="rail-agent"][data-slug="${QUICK_ASK_SLUG}"]`);
+  const hasProvider = $derived(providerOf(ai.agent, ai.agents) !== null);
+  const DESIGN_PASS_ASK = 'Review the design of this project: spacing, hierarchy, copy and accessibility. Keep the changes small and say what you changed.';
+
+  function openDesigner() {
+    const designer = roster.defs.find((def) => def.slug === QUICK_ASK_SLUG);
+    if (designer) {
+      pickRailAgent(designer);
+    }
+  }
+
+  function approveFixes() {
+    fixesHeld = false;
+    startFixes();
+    openDesigner();
+  }
+
+  function startDesignPass() {
+    const provider = providerOf(ai.agent, ai.agents);
+    if (provider !== null) {
+      toHost({ kind: ToHost.AiSend, text: DESIGN_PASS_ASK, context: null, images: [], run: provider as AcpId, slug: QUICK_ASK_SLUG });
+    }
+    fixesHeld = false;
+    openDesigner();
+  }
+
+  function heardOnboarding(state: Onboarding, mode: OnboardingMode) {
+    onboarding = state;
+    onboardingMode = mode;
+    fixesHeld = holdsFixes(state, mode);
   }
 
   let stalled = $state(false);
@@ -1221,7 +1340,11 @@
         showToast('Page reloaded · scroll and selection kept');
       }
       quietReload = false;
+      const reloaded = bridged;
       bridged = true;
+      if (reloaded) {
+        rebindPage();
+      }
       everBridged = true;
       phase = null;
       if (injected) {
@@ -1397,6 +1520,19 @@
       }
     }
     tracking = wanted;
+  }
+
+  function rebindPage() {
+    problemTrack.drop();
+    reviewTrack.drop();
+    pinned = new Set();
+    tracking = new Map();
+    problemTrack.sync(problemList);
+    reviewTrack.sync(reviewPins);
+    trackPins();
+    trackPeers();
+    bridge.track(Slot.Selected, picked?.source ?? null, picked?.instanceIndex);
+    bridge.track(Slot.Hovered, hover?.source ?? null, hover?.instanceIndex);
   }
 
   $effect(() => {
@@ -2078,20 +2214,24 @@
   }
 
   function savePrefs() {
-    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, agentPinned: agentFocus.pinned, agentDock: dock.slugs, agentWidth, starPromptDone: starDone, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, problemSources: sourcesShown, problemsHidden: badgeVisibility === BadgeVisibility.Hidden, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
+    toHost({ kind: ToHost.Prefs, prefs: { proactive: ledger, size, custom, barClosed, agentPinned: agentFocus.pinned, agentDock: dock.slugs, agentUnread: $state.snapshot(agentFocus.unread), agentWidth, overlayWidth, starPromptDone: starDone, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, problemSources: sourcesShown, problemsHidden: badgeVisibility === BadgeVisibility.Hidden, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
   }
 
   function restore(prefs: Prefs | null) {
+    prefsHeard = true;
     if (!prefs) {
       return;
     }
+    ledger = prefs.proactive ?? ledger;
     savedPrefs = true;
     size = savedSize(prefs.size);
     custom = prefs.custom;
     barClosed = prefs.barClosed;
     agentFocus.pinned = prefs.agentPinned ?? false;
-    agentWidth = prefs.agentWidth ?? PANEL_PX;
+    agentWidth = prefs.agentWidth ?? DEFAULT_CHAT_PX;
+    overlayWidth = prefs.overlayWidth ?? DEFAULT_CHAT_PX;
     pendingDock = prefs.agentDock ?? [];
+    agentFocus.unread = savedUnread(prefs.agentUnread);
     flowsHintDismissed = prefs.flowsHintDismissed ?? false;
     starDone = prefs.starPromptDone ?? false;
     flowsView = parseFlowsView(prefs.flowsView);
@@ -2174,6 +2314,7 @@
     [ToView.TextDrift]: (m) => (textDrift = { styles: m.styles, excepted: m.excepted, repeated: m.repeated }),
     [ToView.Buttons]: (m) => (buttons = m.report),
     [ToView.Figma]: (m) => (figma = m.view),
+    [ToView.ConnectedApps]: (m) => (connectors.view = m.view),
     [ToView.Edited]: (m) => {
       const unsavedText = textPending;
       textPending = null;
@@ -2253,7 +2394,7 @@
     [ToView.ExternalOffers]: (m) => (externalOffers = m.offers),
     [ToView.FlowsCache]: (m) => adoptCache(sessionSnaps, m.entries) > 0 && flowsCacheStamp++,
     [ToView.Comments]: (m) => (cloud = { enabled: m.enabled, comments: m.comments, review: m.review ?? cloud.review, error: m.error ?? '' }),
-    [ToView.Onboarding]: (m) => (onboarding = m.state),
+    [ToView.Onboarding]: (m) => heardOnboarding(m.state, m.mode),
     [ToView.StarPrompt]: (m) => (starAllowed = m.allowed),
     [ToView.Support]: (m) => (support = m.done),
     [ToView.Agents]: (m) => (agents = m.found),
@@ -2280,6 +2421,7 @@
     [ToView.AiImagePicked]: aiHeard,
     [ToView.AiImageData]: aiHeard,
     [ToView.AgentRuns]: aiHeard,
+    [ToView.AgentEntered]: (m) => (worktreeEntered = m.entered),
     [ToView.SwarmAct]: (m) => swarmLink.pilot.deliver(m.persona, m.action),
     [ToView.Personas]: (m) => personasShared.listed(m.personas, m.unreadable),
     [ToView.Reviews]: (m) => personasShared.noted(m.notes),
@@ -2305,6 +2447,8 @@
     [ToView.InviteStep]: () => undefined,
     [ToView.InviteDone]: () => undefined,
     [ToView.HandoffFacts]: (m) => (handoffFacts = m.facts),
+    [ToView.FieldHolds]: (m) => (fieldHolds = new Set(m.held)),
+    [ToView.Publish]: (m) => (publishing = { targets: m.targets, running: m.running, failed: m.failed }),
     [ToView.ContentSaved]: (m) => (m.ok ? m.note && showToast(m.note) : (showToast(m.reason ?? ''), restorePreview(m.id))),
     [ToView.Locales]: (m) => (localeInfo = m.info),
     [ToView.Translations]: (m) => (translationsTable = m.table),
@@ -3649,6 +3793,7 @@
   {#snippet top()}
   <RailTip label="Feega menu: settings and account"><FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : sandboxCloudOf({ cloudProject: share?.cloudProject, visitorRole: account.visitor?.role })} oncloud={(action) => (!inCloud && action === CloudAction.EnvVars && share?.cloudProject ? window.open(envPageUrlOf(share.cloudProject), '_blank', 'noopener') : toHost({ kind: ToHost.CloudAction, action }))} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} /></RailTip>
   {/snippet}
+  <ConnectorsButton />
 </ModeRail>
 {#if dockShown}
   <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
@@ -3696,7 +3841,8 @@
     <PeerAvatars {peers} me={selfAvatar(account.email)} onjump={jumpToPeer} />
     <ShareMenu bind:anchor={shareAnchor} items={shareItems} onpick={(item) => SHARE_ACTION[item]()} />
     {#if canShare(account)}<SharePopover bind:this={shareMenu} {...sharePopover} anchor={shareAnchor} />{/if}
-    {#if !account.visitor}<HandoffMenu bind:this={handoffPopover} anchor={shareAnchor} menu={handoffMenu} onshow={() => toHost({ kind: ToHost.HandoffFacts })} onsignin={() => toHost({ kind: ToHost.SignIn })} oninvite={(handoff) => { inviteRequest = { site: handoff.site, emails: parseEmails(handoff.emails).valid, uploadKeys: handoff.uploadKeys }; inviteOpen = true; }} onstudio={() => handoffFacts?.studio && external.link(handoffFacts.studio)} onagent={askAgentToHandoff} ondocs={(url) => external.link(url)} />{/if}
+    {#if !account.visitor}<HandoffMenu bind:this={handoffPopover} anchor={shareAnchor} menu={handoffMenu} onshow={() => toHost({ kind: ToHost.HandoffFacts })} onsignin={() => toHost({ kind: ToHost.SignIn })} oninvite={(handoff) => { inviteRequest = { site: handoff.site, emails: parseEmails(handoff.emails).valid, uploadKeys: handoff.uploadKeys }; inviteOpen = true; }} onstudio={() => handoffFacts?.studio && external.link(handoffFacts.studio)} onagent={askAgentToHandoff} oncopy={copyPrompt} ondocs={(url) => external.link(url)} />{/if}
+    {#if !account.visitor}<PublishButton publish={publishing} oninfo={() => toHost({ kind: ToHost.PublishInfo })} ondeploy={(target) => toHost({ kind: ToHost.Publish, target })} onagent={askAgentToHandoff} oncopy={copyPrompt} onopen={(url) => external.link(url)} />{/if}
     {#if row.right !== RightPanel.None}<SideToggle side={Side.Right} on={cms ? showPreview : !barClosed} disabled={cms && !canTogglePreview(cmsAt)} title={cms ? 'Preview' : 'Sidebar (⌘\\)'} testid="bar-toggle" onclick={() => (cms ? ((previewChoice = togglePreview(cmsAt, previewChoice)), savePrefs()) : toggleBar())} />{/if}
     </div>
   </header>
@@ -3746,6 +3892,8 @@
     {/if}
     {#if translationsOpen && translationsTable}<TranslationsPanel table={translationsTable} selected={translation ? { file: translation.file, key: translation.key } : null} onwrite={writeCell} onclose={() => (translationsOpen = false)} />{/if}
     {#if shown === ViewKind.PagesCanvas && url}<PagesCanvas {swarmLink} swarm={swarmScenario} pageVariants={pageVariantView} onvariant={(id) => toHost({ kind: ToHost.PageVariantUse, id })} restored={flowsView} onstate={saveFlowsView} cacheStamp={flowsCacheStamp} onsnaps={(entries) => toHost({ kind: ToHost.FlowsCacheSave, entries })} landOn={landing} threads={threadsOf(cloud.comments, false)} {activePin} commentsOn={cloud.enabled} onsnapcomment={sendSnapComment} onpin={openSnapPin} flows={flows.state.flows} notes={flows.state.notes} results={flows.state.results} marks={flowMarks} replaying={flows.state.replaying} onask={askAiAbout} hintDismissed={flowsHintDismissed} ondismisshint={() => ((flowsHintDismissed = true), savePrefs())} onrecord={recordFlow} onreplay={(slug) => void flows.replay(slug)} onsignin={() => (signInAsked = true)} signinIcon={sign ? sign.icons[sign.defaultBrowser ?? sign.installed[0]] : undefined} onreplayall={() => void flows.replayAll()} onnotes={flows.setNotes} layout={flows.state.layout} layoutResets={layoutResets} onlayout={flows.setLayout} rows={flowsPages} base={url} onexample={chooseExample} onlinks={(paths) => (linked = linkedRoutes(linked, paths))} onopen={openFromCanvas} onadd={typedExample} oncomment={commentOnPage} onclose={() => showView(ViewKind.Editor)} changed={filesChanged} />{/if}
+    {#if shown !== ViewKind.PagesCanvas && url}<SiteChecks pages={probePagesOf(flowsPages)} base={url} changed={filesChanged} moving={false} />{/if}
+    {#if shown === ViewKind.PagesCanvas && report}<ProjectReportCard {report} {fixing} onreview={() => ((reportClosed = true), openAgents())} fileOf={(route) => pages.find((row) => row.route === route)?.file ?? null} onissue={(page, issue) => ((reportClosed = true), openIssue(page, issue))} onfix={(prompt) => ((reportClosed = true), askAiAbout(prompt))} onall={() => ((reportClosed = true), (leftClosed = false))} onclose={() => (reportClosed = true)} />{/if}
     {#if shown === ViewKind.ComponentsCanvas && url}<ComponentsCanvas rows={projectComponents} props={componentProps} base={url} onopen={openFromComponentsCanvas} onclose={() => showView(ViewKind.Editor)} changed={filesChanged} />{/if}
 
     {#if flows.state.phase !== RecordPhase.Idle && shown !== ViewKind.PagesCanvas}<RecordingBar phase={flows.state.phase} steps={flows.state.rec?.actions.length ?? 0} onstop={() => flows.stop()} onsave={saveFlowAs} ondiscard={() => flows.discard()} />{/if}
@@ -3760,7 +3908,7 @@
         {#if cms && bridged}
           <ContentEditor scale={fit.scale} base={url ?? ''} {editing} writing={contentWriting} focusing={contentFocus} slash={contentSlash} at={bridge.at} again={(source) => bridge.again(source)} {probe} onedit={editContent} oninsert={insertBlock} onmedia={(at, attribute, value) => toHost({ kind: ToHost.ContentMedia, at, attribute, value })} onupload={uploadImage} ondone={() => ((contentFocus = null), (contentSlash = null))} seen={cms && seeing && picked && !lostSlots[Slot.Selected] ? picked.rect : null} onscroll={(dx, dy) => bridge.scroll(dx, dy)} followed={cmsHover} ontrack={(source) => ((cmsHover = null), bridge.track(CMS_HOVER_SLOT, source))} />
         {:else if mode === Mode.Design && bridged && !editing}
-          <div class="overlay" role="presentation" onpointerdown={pressOverlay} onpointermove={(e) => (pointed(e), dragOverlay(e))} onpointerleave={() => ((hover = null), toHost({ kind: ToHost.Cursor, at: null }))} onclick={onPick} oncontextmenu={onMenu} ondragover={overAdd} ondragleave={() => (addSpot = null)} ondrop={dropAdd} ondblclick={onDouble} onwheel={wheelOnFocus}>
+          <div class="overlay" role="presentation" onpointerdown={pressOverlay} onpointermove={(e) => (pointed(e), dragOverlay(e))} onpointerleave={() => ((hover = null), toHost({ kind: ToHost.Cursor, at: null }))} onclick={onPick} oncontextmenu={onMenu} ondragstart={(e) => e.preventDefault()} ondragover={overAdd} ondragleave={() => (addSpot = null)} ondrop={dropAdd} ondblclick={onDouble} onwheel={wheelOnFocus}>
             {#if hover && !lostSlots[Slot.Hovered]}<div class="outline hover" style={box(hover)}>{#if hoverTranslation}<div class="tags"><TranslationBadge name={hoverTranslation.key} /></div>{/if}</div>{/if}
             {#if addSpot}
               <div class="drop-line box" data-testid="add-outline" style={`left:${addSpot.outline.x * fit.scale - 1}px;top:${addSpot.outline.y * fit.scale - 1}px;width:${Math.max(2, addSpot.outline.w * fit.scale)}px;height:${Math.max(2, addSpot.outline.h * fit.scale)}px`}></div>
@@ -3908,6 +4056,7 @@
   </section>
   <InviteClient open={inviteOpen} request={inviteRequest} onclose={() => { inviteOpen = false; inviteRequest = null; }} />
   {#if appChoices}<AppPicker apps={appChoices.apps} current={appChoices.current} onpick={(app) => toHost({ kind: ToHost.PickApp, app })} onclose={() => (appChoices = null)} />{/if}
+  {#if connectors.open}<ConnectorsDialog view={connectors.view} onsignin={() => toHost({ kind: ToHost.SignIn })} onlist={(filter) => toHost({ kind: ToHost.AppsList, filter })} onconnect={(toolkit) => toHost({ kind: ToHost.AppsConnect, toolkit })} ondisconnect={(toolkit, filter) => toHost({ kind: ToHost.AppsDisconnect, toolkit, filter })} onclose={closeConnectors} />{/if}
   {#if figmaOpen}<FigmaImport view={figma} onsignin={() => toHost({ kind: ToHost.SignIn })} onconnect={() => toHost({ kind: ToHost.FigmaConnect })} ondiff={(file) => toHost({ kind: ToHost.FigmaDiff, file })} onapply={(keys) => toHost({ kind: ToHost.FigmaApply, keys })} onrecheck={() => toHost({ kind: ToHost.FigmaStatus })} onclose={() => (figmaOpen = false)} />{/if}
   {#if sign && signInOpen}<SignInDialog {sign} kind={signInShown} onsync={(browser) => ((signInAsked = false), toHost({ kind: ToHost.SignInSync, browser }))} onskip={skipSignIn} onaccess={() => toHost({ kind: ToHost.SignInOpenAccess })} />{/if}
   {#if revertNeeds}<RevertDialog needs={revertNeeds} onconfirm={(id) => (toHost({ kind: ToHost.RevertThrough, id }), (revertNeeds = null))} oncancel={() => (revertNeeds = null)} />{/if}
@@ -4027,7 +4176,7 @@
             <p class="data-hint" data-testid="collection-missing">This collection is no longer in the project.</p>
           {/if}
         {:else}
-          <div class="cms-scroll"><PageForm title={pageTitle(cmsAt.route, localeCodes)} onsibling={setSibling} sections={formSections} base={url ?? ''} ready={bridged || role === Role.Client} uploads={role !== Role.Client} onset={setText} onsrc={setSrc} onalt={(item, value) => toHost({ kind: ToHost.ContentMedia, at: item.at, attribute: MediaAttribute.Alt, value })} onupload={(item, file) => uploadImage(item.at, file)} trailOf={trailFor} peers={peers} agents={cloudAgent.feed.present} ontyping={(item, value) => bridge.previewText(sourceFrom(item.at), value)} onpicture={(item, src) => bridge.previewSrc(sourceFrom(item.at), src)} onsee={(item) => seeInPreview(item.at)} />{#if seoRoute !== null}<section class="seo-form" data-testid="seo-form"><h3>SEO</h3><SeoPanel seo={seoShown} route={seoRoute} origin={url} base={url} developer={role !== Role.Client} uploads={role !== Role.Client} onsave={saveSeo} onupload={uploadSeoImage} onopen={(at) => toHost({ kind: ToHost.Open, at })} /></section>{/if}</div>
+          <div class="cms-scroll"><PageForm title={pageTitle(cmsAt.route, localeCodes)} onsibling={setSibling} sections={formSections} base={url ?? ''} ready={bridged || role === Role.Client} uploads={role !== Role.Client} onset={setText} onsrc={setSrc} onalt={(item, value) => toHost({ kind: ToHost.ContentMedia, at: item.at, attribute: MediaAttribute.Alt, value })} onupload={(item, file) => uploadImage(item.at, file)} trailOf={trailFor} peers={peers} agents={cloudAgent.feed.present} ontyping={(item, value) => bridge.previewText(sourceFrom(item.at), value)} onpicture={(item, src) => bridge.previewSrc(sourceFrom(item.at), src)} onsee={(item) => seeInPreview(item.at)} viewer={access.viewer} onhold={holdField} onagent={askAgentToHandoff} oncopy={copyPrompt} />{#if seoRoute !== null}<section class="seo-form" data-testid="seo-form"><h3>SEO</h3><SeoPanel seo={seoShown} route={seoRoute} origin={url} base={url} developer={role !== Role.Client} uploads={role !== Role.Client} onsave={saveSeo} onupload={uploadSeoImage} onopen={(at) => toHost({ kind: ToHost.Open, at })} /></section>{/if}</div>
         {/if}
       </div>
       {#if changesOpen}
@@ -4043,10 +4192,11 @@
     <div class="agents-main" data-testid="personas-main"><PersonasScreen onask={askAiAbout} onstart={() => (pickSwitch(SwitchMode.Flows), swarmDock.open())} /></div>
   {/if}
 </main>
+<WorktreeFrame entered={worktreeEntered} onback={() => toHost({ kind: ToHost.AgentRunLeave })} />
 </div>
 
 {#snippet chat()}
-  <AgentOverlay cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentWidth} onwidth={(px) => ((agentWidth = px), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
+  <AgentOverlay cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentFocus.pinned ? agentWidth : overlayWidth} onwidth={(px) => ((agentFocus.pinned ? (agentWidth = px) : (overlayWidth = px)), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} context={aiContext === null ? null : withImpact(aiContext, impact)} tohost={toHost} capture={() => shoot(false)} />
 {/snippet}
 
 {#if agentFocus.overlay && !agentFocus.pinned}
@@ -4069,8 +4219,11 @@
   </nav>
 {/if}
 
-{#if onboarding === Onboarding.Pending || reopened}
-  <OnboardingDialog start={reopened ? OnboardingStep.Agents : OnboardingStep.Welcome} {account} profile={profileView} invited={teamInvited} onprofile={(answer) => toHost({ kind: ToHost.ProfileAnswer, ...answer })} onskipprofile={() => toHost({ kind: ToHost.ProfileSkip })} oninvite={(invite) => toHost({ kind: ToHost.TeamInvite, ...invite })} {support} {agents} local={ai.agents} {adapters} oncopy={copyText} onlink={(url) => external.link(url)} onaccount={(kind, provider) => toHost(kind === ToHost.SignIn ? { kind, provider } : { kind })} onsupport={external.support} onstep={heardStep} ondone={finishOnboarding} />
+{#if onboarding === Onboarding.Pending && onboardingMode === OnboardingMode.Chat}
+  <OnboardingFlow {account} facts={onboardingFacts} report={settledReport.value} provider={hasProvider} suspended={reopened} target={designerAvatar} onsignin={() => toHost({ kind: ToHost.SignIn })} oncancel={() => toHost({ kind: ToHost.CancelSignIn })} onsuggest={approveFixes} ondesign={startDesignPass} oninstall={() => (reopened = true)} onstep={heardStep} ondone={finishOnboarding} />
+{/if}
+{#if (onboarding === Onboarding.Pending && onboardingMode === OnboardingMode.Dialog) || reopened}
+  <OnboardingDialog start={reopened ? OnboardingStep.Agents : OnboardingStep.Welcome} {account} profile={profileView} invited={teamInvited} onprofile={(answer) => toHost({ kind: ToHost.ProfileAnswer, ...answer })} onskipprofile={() => toHost({ kind: ToHost.ProfileSkip })} oninvite={(invite) => toHost({ kind: ToHost.TeamInvite, ...invite })} {support} {agents} local={ai.agents} {adapters} oncopy={copyText} onlink={(url) => external.link(url)} onaccount={(kind, provider) => toHost(kind === ToHost.SignIn ? { kind, provider } : { kind })} onsupport={external.support} onstep={heardStep} ondone={reopened ? () => (reopened = false) : finishOnboarding} />
 {/if}
 
 <style>

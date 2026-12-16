@@ -7,11 +7,14 @@ import type { ActReply, NextReply } from '../../swarm/mailbox';
 import type { AgentLoop } from '../agent-loop/loop-host';
 import { loopRoutes } from '../agent-loop/loop-routes';
 import { gitRoutes } from '../branches/git-routes';
+import { deployRoutes } from '../deploy/deploy-routes';
 import type { AgentEdit } from '../edit-destination/agent-edit';
 import { editRoutes } from '../edit-destination/edit-routes';
 import { driftRoutes, type DriftBridge } from '../drift-routes';
 import type { BranchHost } from '../branches/branch-host';
 import { teamRoutes, type TeamState } from './team-routes';
+import { appsRoutes } from './apps-routes';
+import type { AppToolsApi } from '../apps-host';
 
 const HOST = '127.0.0.1';
 const HTTP_OK = 200;
@@ -25,7 +28,7 @@ const NO_SWARM = 'Feega is not running a swarm test. Click Test with agents in t
 
 export type SwarmState = { next: () => Promise<NextReply>; act: (persona: string, action: NonNullable<ReturnType<typeof parseAction>>) => ActReply; command: (cmd: Cmd) => Promise<CmdReply> };
 
-export type BridgeState = { root?: () => string; selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState; team?: TeamState; git?: BranchHost; edit?: AgentEdit; drift?: DriftBridge };
+export type BridgeState = { root?: () => string; selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState; team?: TeamState; apps?: AppToolsApi; git?: BranchHost; edit?: AgentEdit; drift?: DriftBridge };
 
 export type Bridge = { host: string; port: number; token: string; close: () => Promise<void> };
 
@@ -71,7 +74,9 @@ export async function startBridge(state: BridgeState): Promise<Bridge> {
     '/swarm/report': async () => (state.swarm ? state.swarm.command({ kind: CmdKind.Report }) : { ok: false, error: NO_SWARM }),
     ...(state.loop ? loopRoutes(state.loop) : {}),
     ...teamRoutes(state.team),
+    ...(state.apps ? appsRoutes(state.apps) : {}),
     ...(state.git ? gitRoutes(state.git) : {}),
+    ...(state.root ? deployRoutes(state.root) : {}),
     ...(state.edit ? editRoutes(state.edit) : {}),
     ...(state.drift ? driftRoutes(state.drift) : {})
   };

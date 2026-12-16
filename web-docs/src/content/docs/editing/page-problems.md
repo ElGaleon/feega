@@ -25,6 +25,34 @@ Click a badge to select the element and open its **Issues** tab. The tab sits ne
 
 **Fix text** rewrites the text in the source through the normal edit path, so it shows in Changes and can be undone. **Link** replaces the raw value with its token.
 
+## Project report
+
+When you open the pages canvas, Feega checks every page on its own. Once all are checked, a card in the corner sums up what it found and shows the three most important problems, each with the reason. Click one to open it, **Fix** to ask your agent, or **See all** for the full list.
+
+In VS Code, the status bar shows **Feega: 3** with the number of problems. Click it to open Feega. Once a day at most, and only when the report has something new, a message names the page and the top reason, with an **Open** button. Turn it off with the `feegaInspect.notifyReport` setting, or under Notifications in Feega settings. It also needs `feegaInspect.notifications` on.
+
+In the desktop app, the dock or taskbar badge counts the problems of your open projects plus agents waiting for permission. The same daily message appears as a system notification, and clicking it brings the project forward. The same two settings turn it off.
+
+## Fixes on the way
+
+Once the report is ready, your agent starts fixing the worst problems by itself: up to 3 a day per project, errors and warnings only, never the same problem twice. Each fix runs in its own copy of the project and changes nothing until you apply it. The report card shows how many are on the way, and **Review them** opens the agents panel to apply or reject each one. It uses the agent of your open chat, or the first one installed, on your own subscription. Visitors never start one.
+
+## Design checks
+
+Feega reviews each page like a designer and says why something hurts, not only that it does:
+
+| Check | When it shows |
+|---|---|
+| Main title too long | the `h1` has more than 10 words |
+| Several main buttons side by side | more than one button in the main colour in one section |
+| Too many fonts | more than 2 font families |
+| Too many text sizes | more than 8 sizes |
+| Filler words | copy like "innovative", "seamless", "cutting-edge" |
+| Image without a description | an `img` with no `alt` |
+| Tap target smaller than a finger | on a phone, a link or button under 44px |
+
+Design checks are warnings or notes, never errors. They run on the page itself, without an AI model. Pick one and choose **Ask your agent** to have it fixed, with the reason included.
+
 ## Ignore a problem
 
 Every card has an **Ignore** action, in the badge card and in the Issues tab. An ignored problem leaves the badges, the layer dots and the Issues list, and stays hidden after a reload.

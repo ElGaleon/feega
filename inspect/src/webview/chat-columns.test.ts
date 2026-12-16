@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_COLUMNS, MIN_COLUMN_PX, MIN_CONTENT_PX, closeColumn, columnsFit, openColumn } from './chat-columns';
+import { DEFAULT_CHAT_PX, MAX_COLUMNS, MIN_COLUMN_PX, MIN_CONTENT_PX, chatWidth, closeColumn, columnsFit, openColumn } from './chat-columns';
 
 describe('chat columns', () => {
   it('opens a column for an agent', () => {
@@ -46,6 +46,44 @@ describe('chat columns', () => {
 
     it('never shows fewer than one column or narrower than the minimum', () => {
       expect(columnsFit({ ...space, viewport: 600 })).toEqual({ count: 1, width: MIN_COLUMN_PX });
+    });
+
+    it('keeps a saved width instead of the default', () => {
+      expect(columnsFit({ viewport: 1800, rail: 48, panels: 0, width: 400 }).width).toBe(400);
+    });
+
+    it('gives one open chat the default width and still leaves the canvas its minimum', () => {
+      const viewport = 1440;
+      const rail = 48;
+      const fit = columnsFit({ viewport, rail, panels: 0, width: DEFAULT_CHAT_PX, open: 1 });
+
+      expect(fit.width).toBe(DEFAULT_CHAT_PX);
+      expect(viewport - rail - fit.width).toBeGreaterThanOrEqual(MIN_CONTENT_PX);
+    });
+
+    it('splits the room once a second chat is open', () => {
+      const viewport = 1440;
+      const rail = 48;
+      const fit = columnsFit({ viewport, rail, panels: 0, width: DEFAULT_CHAT_PX, open: 2 });
+
+      expect(fit.count).toBeGreaterThanOrEqual(2);
+      expect(fit.width).toBeLessThan(DEFAULT_CHAT_PX);
+      expect(viewport - rail - 2 * fit.width).toBeGreaterThanOrEqual(MIN_CONTENT_PX);
+    });
+
+    it('shrinks the default on a small window, not past the minimum', () => {
+      const fit = columnsFit({ viewport: 800, rail: 48, panels: 0, width: DEFAULT_CHAT_PX, open: 1 });
+
+      expect(fit.width).toBe(MIN_COLUMN_PX);
+      expect(fit.width).toBeLessThan(DEFAULT_CHAT_PX);
+    });
+
+    it('caps a panel so a narrow window does not overflow', () => {
+      expect(chatWidth(DEFAULT_CHAT_PX, 1440)).toBe(DEFAULT_CHAT_PX);
+      expect(chatWidth(900, 1600)).toBe(720);
+      expect(chatWidth(200, 1600)).toBe(MIN_COLUMN_PX);
+      expect(chatWidth(DEFAULT_CHAT_PX, 420)).toBeLessThanOrEqual(420 - 48);
+      expect(chatWidth(DEFAULT_CHAT_PX, 280)).toBeLessThanOrEqual(280 - 48);
     });
   });
 

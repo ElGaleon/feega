@@ -2,8 +2,8 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_AGENTS } from '../agents/agent-def';
-import { loadAgents, removeAgent, saveAgent, withFirstAgent } from './agent-files';
+import { DEFAULT_AGENTS, LEGACY_SEED, LEGACY_SEEDS, newAgent } from '../agents/agent-def';
+import { loadAgents, removeAgent, saveAgent, withTeam } from './agent-files';
 
 let root = '';
 
@@ -14,22 +14,86 @@ afterEach(async () => {
 const fresh = async () => (root = await mkdtemp(join(tmpdir(), 'feega-agents-')));
 
 describe('agent files', () => {
-  it('seeds one agent file the first time, on the given provider', async () => {
+  it('seeds the whole team the first time, on the given provider', async () => {
     await fresh();
 
-    const agents = await withFirstAgent(root, 'claude');
+    const agents = await withTeam(root, 'codex');
 
-    expect(agents.map((agent) => agent.provider)).toEqual(['claude']);
-    expect(await readdir(join(root, '.feega', 'agents'))).toEqual([`${agents[0].slug}.md`]);
+    expect(agents.map((agent) => agent.name).sort()).toEqual(['Designer', 'Developer', 'Growth', 'SEO & GEO']);
+    expect(agents.every((agent) => agent.provider === 'codex')).toBe(true);
+    expect((await readdir(join(root, '.feega', 'agents'))).filter((name) => name.endsWith('.md')).sort()).toEqual(DEFAULT_AGENTS.map((agent) => `${agent.slug}.md`).sort());
+  });
+
+  it('replaces the old seeded agent with the team', async () => {
+    await fresh();
+    await saveAgent(root, LEGACY_SEED);
+
+    const agents = await withTeam(root, 'claude');
+
+    expect(agents.map((agent) => agent.slug)).not.toContain(LEGACY_SEED.slug);
+    expect(agents).toHaveLength(DEFAULT_AGENTS.length);
+  });
+
+  it('replaces the old four-agent seed and an untouched blank agent with the team', async () => {
+    await fresh();
+    await Promise.all([...LEGACY_SEEDS, newAgent([])].map((agent) => saveAgent(root, agent)));
+
+    const agents = await withTeam(root, 'claude');
+
+    expect(agents.map((agent) => agent.slug).sort()).toEqual(DEFAULT_AGENTS.map((agent) => agent.slug).sort());
+  });
+
+  it('adds the team next to an edited old agent, and drops the untouched ones', async () => {
+    await fresh();
+    await Promise.all(LEGACY_SEEDS.map((agent, i) => saveAgent(root, i === 0 ? { ...agent, instructions: 'mine' } : agent)));
+
+    const agents = await withTeam(root, 'claude');
+
+    expect(agents.map((agent) => agent.slug).sort()).toEqual([...DEFAULT_AGENTS.map((agent) => agent.slug), LEGACY_SEEDS[0].slug].sort());
+  });
+
+  it('adds the team only once, so a team agent the user deletes stays deleted', async () => {
+    await fresh();
+    await withTeam(root, 'claude');
+    await removeAgent(root, DEFAULT_AGENTS[1].slug);
+
+    const agents = await withTeam(root, 'claude');
+
+    expect(agents).toHaveLength(DEFAULT_AGENTS.length - 1);
+  });
+
+  it('keeps an old seeded agent the user edited, next to the team', async () => {
+    await fresh();
+    await saveAgent(root, { ...LEGACY_SEED, instructions: 'Mine.' });
+
+    const agents = await withTeam(root, 'claude');
+
+    expect(agents.map((agent) => agent.slug)).toContain(LEGACY_SEED.slug);
+    expect(agents).toHaveLength(DEFAULT_AGENTS.length + 1);
+  });
+
+  it("keeps the user's own agents and adds the team next to them", async () => {
+    await fresh();
+    await saveAgent(root, { slug: 'mine', name: 'Mine', role: 'r', provider: 'claude', instructions: 'i' });
+
+    const agents = await withTeam(root, 'claude');
+
+    expect(agents.map((agent) => agent.slug).sort()).toEqual([...DEFAULT_AGENTS.map((agent) => agent.slug), 'mine'].sort());
+  });
+
+  it('does not seed without a provider', async () => {
+    await fresh();
+
+    expect(await withTeam(root, null)).toEqual([]);
   });
 
   it('does not bring back an agent the user deleted', async () => {
     await fresh();
-    const [seeded] = await withFirstAgent(root, 'claude');
+    const [seeded] = await withTeam(root, 'claude');
+    await Promise.all(DEFAULT_AGENTS.map((agent) => removeAgent(root, agent.slug)));
+    expect(seeded).toBeDefined();
 
-    await removeAgent(root, seeded.slug);
-
-    expect(await withFirstAgent(root, 'claude')).toEqual([]);
+    expect(await withTeam(root, 'claude')).toEqual([]);
   });
 
   it('saves an edit to the markdown file so git and other agents see it', async () => {
@@ -38,8 +102,8 @@ describe('agent files', () => {
 
     await saveAgent(root, { ...DEFAULT_AGENTS[0], instructions: 'Be blunt.' });
 
-    expect(await readFile(join(root, '.feega', 'agents', 'ux-reviewer.md'), 'utf8')).toContain('Be blunt.');
-    expect((await loadAgents(root)).find((agent) => agent.slug === 'ux-reviewer')?.instructions).toBe('Be blunt.');
+    expect(await readFile(join(root, '.feega', 'agents', 'designer.md'), 'utf8')).toContain('Be blunt.');
+    expect((await loadAgents(root)).find((agent) => agent.slug === 'designer')?.instructions).toBe('Be blunt.');
   });
 
   it('skips files that are not agents', async () => {

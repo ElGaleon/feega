@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { followBottom } from './follow-bottom';
   import { untrack, type Snippet } from 'svelte';
   import { Popover, Tooltip } from 'bits-ui';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -15,6 +16,8 @@
   import History from '@lucide/svelte/icons/history';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
+  import Blocks from '@lucide/svelte/icons/blocks';
+  import { openConnectors } from './connectors.svelte';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Heading1 from '@lucide/svelte/icons/heading-1';
   import ImageIcon from '@lucide/svelte/icons/image';
@@ -44,8 +47,11 @@
   import { chatDetail } from './chat-detail.svelte';
   import { activityOf, changesAt } from './chat-activity';
   import AgentReview from './AgentReview.svelte';
+  import WorkingDot from './WorkingDot.svelte';
   import type { AcpId } from '../host/ai/acp-agents';
   import { lineDiff } from './ai-diff';
+  import ChatFooter from './ChatFooter.svelte';
+  import { branch } from './branch-state.svelte';
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
 
@@ -136,8 +142,18 @@
   const rows = $derived(menuRows({ modes: store.modes, mode: store.mode, policy: ai.policy, agent: current?.label ?? null }));
   const selectionOff = $derived(context !== null && chip === null);
   const imageRow = $derived(imageRowView(store.images));
+  const WORKTREE_ID_CHARS = 4;
   const isolated = $derived(store === ai && ai.run && store.agent !== null);
   const runsHere = $derived(store.chat === null ? [] : ai.runs.filter((run) => run.chat === store.chat));
+  $effect(() => {
+    if (branch.view === null) {
+      tohost({ kind: ToHost.GitBranches });
+    }
+  });
+  const MAIN_PLACE = 'main checkout';
+  const run = $derived(runsHere.at(0) ?? null);
+  const place = $derived(run ? `worktree ${run.id.slice(0, WORKTREE_ID_CHARS)}` : MAIN_PLACE);
+  const placeBranch = $derived(run ? run.branch : (branch.view?.branch ?? null));
   const RUN_NOTE = 'The agent edits a copy of your project. Nothing lands until you approve.';
 
   $effect(() => {
@@ -396,7 +412,7 @@
             <button type="button" class="chat-open" onclick={() => openChat(chat.id)}>
               {@render glyph(chat.agent, agent?.label ?? chat.agent, 14)}
               <span class="chat-title">{chat.title || 'New chat'}</span>
-              {#if chat.running}<span class="dot green pulse" title="Working" data-testid="ai-chat-running"></span>{/if}
+              {#if chat.running}<span data-testid="ai-chat-running"><WorkingDot /></span>{/if}
               <span class="chat-ago">{agoOf(now, chat.updatedAt)}</span>
             </button>
             <button type="button" class="chat-action" aria-label="Rename chat" data-testid="ai-chat-rename-action" onclick={() => beginRename(chat.id, chat.title)}><Pencil size={12} /></button>
@@ -417,7 +433,7 @@
     {#snippet picked(chevron: boolean)}
       <span class="provider-logo">
         {#if current}{@render glyph(current.id, current.label, HEADER_LOGO_PX)}{:else}<Bot size={HEADER_LOGO_PX} />{/if}
-        <span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>
+        {#if store.state === AiState.Busy}<WorkingDot />{:else}<span class="dot {status.dot}" title={status.label} data-testid="ai-state" aria-label={status.label}></span>{/if}
       </span>
       {#if chevron}<ChevronDown size={HEADER_CHEVRON_PX} />{/if}
     {/snippet}
@@ -467,7 +483,7 @@
     <SideCard title={`History${title ? ` · ${title}` : ''}`} testid="history-card" onclose={() => (chatsOpen = false)}>{@render historyView()}</SideCard>
   {/if}
   {@render extra?.()}
-  <div class="thread" data-testid="ai-thread">
+  <div class="thread" data-testid="ai-thread" use:followBottom>
     {#if store.state === AiState.Starting && !store.items.length}
       <div class="empty" data-testid="ai-connecting">
         {#if current}<span class="empty-mark">{@render glyph(current.id, current.label, 20)}</span>{/if}
@@ -557,7 +573,7 @@
       {/if}
     {/each}
     {#each runsHere as run (run.id)}
-      <AgentReview {run} onapprove={() => host({ kind: ToHost.AgentRunApprove, id: run.id })} onreject={() => host({ kind: ToHost.AgentRunReject, id: run.id })} onagain={(again) => tohost({ kind: ToHost.AiSend, text: again, context: null, images: [] })} />
+      <AgentReview {run} onapprove={() => host({ kind: ToHost.AgentRunApprove, id: run.id })} onreject={() => host({ kind: ToHost.AgentRunReject, id: run.id })} onenter={() => host({ kind: ToHost.AgentRunEnter, id: run.id })} onagain={(again) => tohost({ kind: ToHost.AiSend, text: again, context: null, images: [] })} />
     {/each}
     {#if activity}<p class="activity" data-testid="ai-activity" aria-live="polite">{activity}</p>{/if}
     {#if thinking}<div class="thinking" data-testid="ai-thinking" aria-label="Thinking"><span></span><span></span><span></span></div>{/if}
@@ -605,6 +621,7 @@
                     {#if camera}
                       <button type="button" class="row" data-testid="ai-camera" disabled={shooting} onclick={() => ((plus = false), void shoot())}><Camera size={14} /><span class="grow">Screenshot of the page</span></button>
                     {/if}
+                    <button type="button" class="row" data-testid="ai-connectors" onclick={() => ((plus = false), openConnectors())}><Blocks size={14} /><span class="grow">Connectors</span><ChevronRight size={12} /></button>
                     {#if selectionOff}
                       <button type="button" class="row" data-testid="ai-add-selection" onclick={() => ((dropped = null), (plus = false))}><MousePointerClick size={14} /><span class="grow">Add selection</span></button>
                     {/if}
@@ -702,6 +719,7 @@
       </div>
     </div>
   </div>
+  <ChatFooter {place} branch={placeBranch} enterable={run !== null} model={model ? valueName(model) : null} usage={store.usage} onenter={() => run && host({ kind: ToHost.AgentRunEnter, id: run.id })} />
 </div>
 
 {#if zoomed}
@@ -730,6 +748,8 @@
 
   .ai {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -910,10 +930,6 @@
     background: var(--ui-input);
     color: var(--ui-text);
     font: inherit;
-  }
-
-  .pulse {
-    animation: pulse 1.2s ease-in-out infinite;
   }
 
   :global(.agent-trigger) {
@@ -1111,6 +1127,8 @@
 
   .thread {
     flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -1122,14 +1140,18 @@
     flex-direction: column;
     gap: 4px;
     max-width: 90%;
+    min-width: 0;
     background: var(--ui-input);
     border-radius: var(--ui-radius-md);
-    padding: 6px 8px;
+    padding: 8px 12px;
+    font-size: 16px;
+    line-height: 1.6;
   }
 
   .user p,
   .error {
     margin: 0;
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
 
@@ -1143,7 +1165,8 @@
 
   .agent {
     min-width: 0;
-    line-height: 1.5;
+    font-size: 16px;
+    line-height: 1.6;
     overflow-wrap: anywhere;
   }
 
@@ -1157,6 +1180,10 @@
   .agent :global(h6),
   .agent :global(.table-wrap),
   .agent :global(.code) {
+    margin: 0 0 12px;
+  }
+
+  .agent :global(li) {
     margin: 0 0 8px;
   }
 
@@ -1168,13 +1195,14 @@
   .agent :global(h4),
   .agent :global(h5),
   .agent :global(h6) {
-    font-size: var(--ui-text-md);
+    font-size: 18px;
     font-weight: 600;
+    line-height: 1.35;
   }
 
   .agent :global(ul),
   .agent :global(ol) {
-    padding-left: 18px;
+    padding-left: 1.25em;
   }
 
   .agent :global(a) {
@@ -1199,7 +1227,7 @@
 
   .agent :global(table) {
     border-collapse: collapse;
-    font-size: var(--ui-text-xs);
+    font-size: 14px;
   }
 
   .agent :global(th),
@@ -1251,7 +1279,8 @@
 
   .agent :global(code) {
     font-family: var(--ui-mono, ui-monospace, monospace);
-    font-size: var(--ui-text-xs);
+    font-size: 15px;
+    overflow-wrap: anywhere;
   }
 
   .agent :global(p code),
@@ -1698,6 +1727,7 @@
     background: none;
     color: var(--ui-text);
     font: inherit;
+    font-size: 15px;
     line-height: 1.5;
     min-height: 1.5em;
     resize: none;

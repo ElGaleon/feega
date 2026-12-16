@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appChoicesIn, appOf, Framework, Manager, NodeLine, planFile, PlanRefusal, PortPolicy, runPlan, textsWanted, type RepoFacts } from './run-plan';
+import { appChoicesIn, appOf, Framework, frameworkName, Manager, NodeLine, planFile, PlanRefusal, PortPolicy, runPlan, textsWanted, type RepoFacts } from './run-plan';
 
 const SANDBOX = { host: '0.0.0.0', port: 4174 };
 const LOOPBACK = { host: '127.0.0.1', port: 51234 };
@@ -271,6 +271,26 @@ describe('a port the project sets in its dev script', () => {
   });
 });
 
+describe('a dev script with another name', () => {
+  it.each([
+    ['start:dev', 'vite --open'],
+    ['develop', 'gatsby develop'],
+    ['local', 'astro dev'],
+    ['watch', 'eleventy --serve'],
+    ['site', 'npx http-server ./public']
+  ])('runs %s because it starts %s', (name, command) => {
+    const facts = repo({ 'package.json': { scripts: { build: 'vite build', [name]: command } } }, ['package-lock.json']);
+
+    expect(runPlan(facts, null, SANDBOX)).toMatchObject({ ok: true, dev: expect.arrayContaining(['run', name]) });
+  });
+
+  it('never runs a build, test or deploy script that happens to name a dev tool', () => {
+    const facts = repo({ 'package.json': { scripts: { build: 'vite build', 'test:e2e': 'vite preview && playwright test', deploy: 'next build && vercel' } } }, ['package-lock.json']);
+
+    expect(runPlan(facts, null, SANDBOX)).toMatchObject({ ok: false, refusal: PlanRefusal.NoScript });
+  });
+});
+
 describe('a package.json with no dev script', () => {
   const facts = repo({ 'package.json': { name: 'site', scripts: { build: 'x', 'serve:local': 'y' } } }, ['pnpm-lock.yaml']);
 
@@ -419,3 +439,16 @@ describe('which package manager a project uses, and why', () => {
   });
 });
 
+
+describe('frameworkName', () => {
+  it('turns the id of a framework into the name people use', () => {
+    expect(frameworkName('next')).toBe('Next.js');
+    expect(frameworkName('sveltekit')).toBe('SvelteKit');
+  });
+
+  it('has no name for a generic or unknown app', () => {
+    expect(frameworkName('generic')).toBeNull();
+    expect(frameworkName('whatever')).toBeNull();
+    expect(frameworkName(undefined)).toBeNull();
+  });
+});

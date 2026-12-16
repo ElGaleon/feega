@@ -53,6 +53,22 @@ const dot = () => document.querySelector<HTMLElement>('[data-testid=problem-badg
 const card = () => document.querySelector<HTMLElement>('[data-testid=problem-card]');
 const fire = (el: Element, type: string) => (el.dispatchEvent(new MouseEvent(type, { bubbles: type !== 'pointerenter' && type !== 'pointerleave' })), flushSync());
 
+describe('the badge on the element', () => {
+  it('moves with the element when its rect changes', () => {
+    const overlay = document.body.appendChild(document.createElement('div'));
+    const props = liveProps({ pins: [pin], area: null, rects: { a: { x: 10, y: 40, width: 80, height: 20 } } as Record<string, { x: number; y: number; width: number; height: number } | null>, scale: 1, onact: vi.fn(), onselect: vi.fn(), onopen: vi.fn() });
+    mounted = mount(ProblemBadges, { target: overlay, props });
+    flushSync();
+    const before = dot().style.top;
+
+    props.rects.a = { x: 10, y: 240, width: 80, height: 20 };
+    flushSync();
+
+    expect(dot().style.top).toBe('251px');
+    expect(dot().style.top).not.toBe(before);
+  });
+});
+
 describe('the problem card', () => {
   it('opens on the badge and lives outside the overlay so the page cannot clip it', () => {
     const { overlay } = show();

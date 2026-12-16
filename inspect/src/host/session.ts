@@ -1,3 +1,5 @@
+import { publish, publishInfo } from './deploy/publish';
+import { heldOf, holdField } from './content/field-locks';
 import { flowsHost } from './flows-host';
 import { Place as OpPlace } from '@feega/plugin-api/protocol';
 import { redactorOf } from './redact';
@@ -34,10 +36,12 @@ import { readVariants } from '@feega/live-edit/read-variants';
 import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
+import { onboardingModeOf } from './onboarding-mode';
 import { starPromptAllowed } from './star-prompt';
 import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
+import type { AppFilter } from './apps-view';
 import { addPlugin } from './add-plugin';
 import { currentIcon } from './icon-current';
 import { mcpIcon, searchIcons } from './icon-search';
@@ -73,6 +77,9 @@ import { viewOf } from './design-view';
 import { driftHost } from './drift-host';
 import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
+import { AgentCheckout, checkoutOf } from './agent-runs/checkout';
+import { agentEntry } from './agent-runs/entry';
+import { RunStatus } from './agent-runs/run-view';
 import { agentEdit } from './edit-destination/agent-edit';
 import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
 import { userAsk } from './edit-destination/user-ask';
@@ -127,11 +134,12 @@ import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
 import { dictation } from './dictation/dictation';
 import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
-import { loadAgents, removeAgent, saveAgent, withFirstAgent } from './agent-files';
+import { loadAgents, removeAgent, saveAgent, withTeam } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
 import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
 import { alerts } from './ai/agent-alert';
+import { reportNudge, type NudgeRecord } from './report-nudge';
 import { policyOf } from './ai/permission-policy';
 import { openAcpAgent } from './ai/acp-session';
 import { editorMcp } from './ai/editor-mcp';
@@ -151,6 +159,7 @@ import { execGit } from './review-link';
 import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './projects-sync';
 import { githubHost } from './github-account';
 import { figmaHost } from './figma-import';
+import { appsHost } from './apps-host';
 import { profileHost } from './onboarding-profile';
 import { teamsHost } from './teams-host';
 import { CLOUD_BASE } from './cloud-api';
@@ -277,6 +286,11 @@ enum Recovered {
   No = 'no'
 }
 
+enum SignedVia {
+  Page = 'sign_in_page',
+  Browser = 'browser_sync'
+}
+
 const START_FAILURES: Record<StartCause, UsageKind> = {
   [StartCause.NoPackage]: UsageKind.NoProject,
   [StartCause.NoScript]: UsageKind.FrameworkUnsupported,
@@ -355,8 +369,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     settings: () => platform.settings(),
     opened: (chat) => (ai.open(chat), post({ kind: ToView.ShowChat, chat }))
   });
+  const nudgeReport = platform.report
+    ? reportNudge({
+        store: { load: () => platform.stored<NudgeRecord>(Stored.ReportNudge), save: (record) => platform.store(Stored.ReportNudge, record) },
+        port: platform.report,
+        enabled: () => platform.settings()[SettingKey.Notifications] === true && platform.settings()[SettingKey.NotifyReport] === true,
+        now: () => new Date(),
+        root: project
+      })
+    : () => undefined;
   const firstProvider = (): string | null => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).find((agent) => agent.installed)?.id ?? null;
-  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withFirstAgent(root, firstProvider()) });
+  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withTeam(root, firstProvider()) });
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
     const agents = await loadAgents(root);
     const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
@@ -375,11 +398,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
         base: async () => (await book?.tip()) ?? null,
         working: (path) => readFile(join(root, path)).catch(() => null),
         apply: (changes, by) => agentApplied(changes, by),
-        post: (runs) => void post({ kind: ToView.AgentRuns, runs }),
+        post: (runs) => void (post({ kind: ToView.AgentRuns, runs }), entry.listed(runs.map((run) => ({ id: run.id, working: run.status === RunStatus.Working })))),
         newId: () => randomUUID().slice(0, EDIT_ID_CHARS)
       })
     : undefined;
   void runsNow?.sweep();
+  const entry = agentEntry({
+    find: (id) => runsNow?.enterable(id) ?? null,
+    where: () => workspace,
+    useRoot: useTree,
+    post: (entered) => void post({ kind: ToView.AgentEntered, entered })
+  });
   const destination = platform.editWorktrees && platform.editTrees
     ? editDestination({
         trees: platform.editTrees(project),
@@ -586,15 +615,24 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function rejectedRun(id: string) {
+    await entry.leave();
     const chat = runsNow?.list().find((run) => run.id === id)?.chat;
     await (chat ? ai.cancel(chat) : undefined);
     await runsNow?.reject(id);
   }
 
+  const checkoutNow = () => checkoutOf(platform.settings()[SettingKey.AgentCheckout]);
+
   async function sentFromPanel(m: Extract<HostMessage, { kind: ToHost.AiSend }>) {
-    const started = m.run && !m.chat ? await ai.sendRun(m.run, m.text, m.context, m.images) : false;
-    if (m.run && !m.chat && !started) {
+    const asked = m.run && !m.chat ? m.run : null;
+    const isolate = asked !== null && checkoutNow() === AgentCheckout.Worktree;
+    const role = asked ? await roleOf(m.slug) : null;
+    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images, role) : false;
+    if (isolate && !started) {
       void platform.notify(NOT_ISOLATED);
+    }
+    if (asked && !isolate) {
+      await ai.start(asked, role);
     }
     if (!started) {
       await ai.send(m.text, m.context, m.images, m.chat);
@@ -1021,18 +1059,47 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     status: () => ({ project: basename(project), devServer: running ? 'up' : 'down', paused: agentSteps.paused(), changes: edits.history().length }),
     agent: agentSteps
   });
-  const forgetOauth = onOauthReady(() => void post({ kind: ToView.Reload }));
+  const forgetOauth = onOauthReady(() => (usage?.track(UsageKind.PreviewSignedIn, { action: SignedVia.Page }), void post({ kind: ToView.Reload })));
   const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
 
+  let accountEpoch = 0;
+  let accountShown = '';
+  let listedApps: AppFilter | null = null;
+  let refreshListedApps = async () => {};
+
   const postAccount = (state: AccountState, email?: string) => {
+    const mark = email ? `${state}:${email}` : state;
+    if (mark === accountShown) {
+      return;
+    }
+    accountShown = mark;
     signedIn = state === AccountState.SignedIn;
     return post({ kind: ToView.Account, state, email });
   };
 
   async function showAccount() {
+    const epoch = ++accountEpoch;
     const account = await platform.account.read();
+    if (epoch !== accountEpoch) {
+      return;
+    }
     await postAccount(account ? AccountState.SignedIn : AccountState.SignedOut, account?.user.email);
   }
+
+  async function externalAccount() {
+    const was = signedIn;
+    await showAccount();
+    if (was === signedIn) {
+      return;
+    }
+    await teams.show();
+    await github.show();
+    await profile.show();
+    await sharing.show();
+    await refreshListedApps();
+  }
+
+  const stopAccountWatch = platform.account.subscribe?.(() => void externalAccount());
 
   async function startSignIn(provider?: SignInProvider): Promise<boolean> {
     if (signing) {
@@ -1054,6 +1121,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await github.show();
     await profile.show();
     await sharing.show();
+    await refreshListedApps();
     await platform.notify(`Signed in as ${outcome.account.user.email}`);
     return true;
   }
@@ -1083,7 +1151,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     if (state === Onboarding.Pending) {
       usage?.track(UsageKind.OnboardingStarted);
     }
-    await post({ kind: ToView.Onboarding, state });
+    await post({ kind: ToView.Onboarding, state, mode: onboardingModeOf(process.env, platform.settings()) });
   }
 
   async function showStarPrompt() {
@@ -1141,6 +1209,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await teams.show();
     await github.show();
     await profile.show();
+    await refreshListedApps();
   }
 
   async function wiringShown(at: string, instance?: number) {
@@ -1179,6 +1248,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       context: async () => (await viewAsks.ask(AgentAsk.Context, false))?.text ?? null,
       swarm: { next: swarmBox.next, act: swarmBox.act, command: swarmCmds.ask },
       team: { list: ai.team, message: ai.message, reply: ai.reply },
+      apps: platform.teams?.apps,
       loop: designLoop.loop,
       git: branchesNow,
       drift: { apply: (ask) => drift.apply(ask) }
@@ -1273,6 +1343,20 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     return edits.edit(ask).then((out) => edited(out, ask));
   }
   const showMotion = () => edits.motionScan().then((model) => post({ kind: ToView.Motion, model }));
+
+  const apps = appsHost({
+    api: platform.teams?.apps,
+    signedIn: async () => Boolean(await platform.account.read()),
+    shown: (view) => post({ kind: ToView.ConnectedApps, view }),
+    openExternal: platform.openExternal,
+    log: (line) => platform.log(line)
+  });
+  refreshListedApps = async () => {
+    if (!listedApps) {
+      return;
+    }
+    await apps.list(listedApps);
+  };
 
   const figma = figmaHost({
     api: platform.teams?.figma,
@@ -1678,6 +1762,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     icons: (browsers) => browserIcons(browsers, { appDirs: platform.browserSignIn?.appDirs ?? appDirsOf(platform.browserSignIn?.home ?? homedir()), cacheDir: platform.iconsDir ?? join(tmpdir(), 'feega-browser-icons'), run: runTool }),
     keys: platform.secrets ? secretKeys(platform.secrets) : undefined,
     choice: { get: () => platform.stored<Choice>(Stored.SignInChoice) ?? null, set: (value) => platform.store(Stored.SignInChoice, value) },
+    onsigned: (browser) => usage?.track(UsageKind.PreviewSignedIn, { action: SignedVia.Browser, choice: browser }),
     post: (sign) => post({ kind: ToView.BrowserSignIn, sign })
   });
 
@@ -1699,7 +1784,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
+    [ToHost.Ready]: () => (entry.show(), showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -1709,6 +1794,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.FigmaConnect]: figma.connect,
     [ToHost.FigmaDiff]: (m) => figma.diff(m.file),
     [ToHost.FigmaApply]: (m) => figma.apply(m.keys),
+    [ToHost.AppsList]: (m) => {
+      listedApps = m.filter;
+      return apps.list(m.filter);
+    },
+    [ToHost.AppsConnect]: (m) => apps.connect(m.toolkit),
+    [ToHost.AppsDisconnect]: (m) => apps.disconnect(m.toolkit, m.filter),
+    [ToHost.ReportSummary]: (m) => nudgeReport(m.summary),
     [ToHost.IgnoreProblems]: (m) => edits.problemsIgnored(m.op, m.entries).then((out) => edited(out, null)),
     [ToHost.DriftLink]: (m) => drift.link(m.scope, m.token, m.at),
     [ToHost.DriftExcept]: (m) => drift.except(m.scope, m.token, m.at),
@@ -1826,6 +1918,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.ShareKick]: (m) => sharing.kick(m.userId),
     [ToHost.ShareRole]: (m) => sharing.setRole(m.userId, m.role),
     [ToHost.InvitePrepare]: invite.prepare,
+    [ToHost.Publish]: (m) => publish(root, m.target, post),
+    [ToHost.FieldHold]: (m) => post({ kind: ToView.FieldHolds, held: holdField(root, m.at, m.hold) }),
+    [ToHost.PublishInfo]: () => publishInfo(root, post),
     [ToHost.HandoffFacts]: async () => post({ kind: ToView.HandoffFacts, facts: await handoffNow() }),
     [ToHost.InviteAccount]: invite.account,
     [ToHost.InviteRun]: (m) => invite.run({ emails: m.emails, site: m.site, uploadKeys: m.uploadKeys }),
@@ -1907,7 +2002,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentDefSave]: async (m) => (await saveAgent(root, m.agent), sendAgentDefs()),
     [ToHost.AgentDefRemove]: async (m) => (await removeAgent(root, m.slug), sendAgentDefs()),
     [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),
-    [ToHost.AgentRunApprove]: (m) => runsNow?.approve(m.id),
+    [ToHost.AgentRunApprove]: async (m) => (await entry.leave(), runsNow?.approve(m.id)),
+    [ToHost.AgentRunEnter]: (m) => entry.enter(m.id),
+    [ToHost.AgentRunLeave]: () => entry.leave(),
     [ToHost.AgentRunReject]: (m) => rejectedRun(m.id),
     [ToHost.AiPickImage]: aiImagePicked,
     [ToHost.AiImageGet]: (m) => void ai.image(m.image),
@@ -2021,6 +2118,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     attachUrl,
     addPlugin: installPlugin,
     stop: async () => {
+      stopAccountWatch?.();
       forgetOauth();
       close();
       ai.close();

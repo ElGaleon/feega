@@ -177,6 +177,11 @@
           "default": true,
           "description": "Notify when an AI agent needs permission. Needs Notifications on."
         },
+        "feegaInspect.notifyReport": {
+          "type": "boolean",
+          "default": true,
+          "description": "Once a day at most, notify when Feega finds something new to improve in a project. Needs Notifications on."
+        },
         "feegaInspect.routeGenerators": {
           "type": "boolean",
           "default": true,
@@ -192,6 +197,15 @@
           ],
           "description": "How much of the agent's work the chat shows: Conversation (messages and one activity line), Steps (adds one row per tool call) or Full (everything, with output)."
         },
+        "feegaInspect.agentCheckout": {
+          "type": "string",
+          "default": "worktree",
+          "enum": [
+            "worktree",
+            "main"
+          ],
+          "description": "Where AI agents work. A separate worktree: an agent edits a copy of your project and nothing lands until you approve. The main checkout: it edits your files directly, like a normal chat, and the changes show up in Changes with undo."
+        },
         "feegaInspect.editDestination": {
           "type": "string",
           "default": "current-branch",
@@ -205,6 +219,11 @@
           "type": "boolean",
           "default": false,
           "description": "Experimental. Show a motion timeline for the animations and transitions of the page, and write changes back to CSS or Tailwind classes."
+        },
+        "feegaInspect.chatOnboarding": {
+          "type": "boolean",
+          "default": false,
+          "description": "Experimental. First run opens a chat with Designer instead of the step dialog."
         },
         "feegaInspect.syncSelection": {
           "type": "boolean",

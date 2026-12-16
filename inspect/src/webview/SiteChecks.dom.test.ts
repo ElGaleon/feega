@@ -150,6 +150,18 @@ describe('SiteChecks: the phone probe', () => {
     expect(probe()?.style.width).toBe(`${PROBE.width}px`);
   });
 
+  it('still loads the page while the canvas keeps handing over a fresh list of the same pages', () => {
+    const { props } = showLive({ moving: false });
+    for (let step = 0; step < 10; step++) {
+      props.pages = PRICING.map((page) => ({ ...page }));
+      flushSync();
+      vi.advanceTimersByTime(PROBE.gapMs / 2);
+    }
+    flushSync();
+
+    expect(probe()?.getAttribute('src')).toBe(`${ORIGIN}/pricing`);
+  });
+
   it('waits while the canvas moves', () => {
     showLive({ moving: true });
     vi.advanceTimersByTime(PROBE.gapMs * 3);

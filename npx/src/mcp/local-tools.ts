@@ -6,8 +6,10 @@ import { swarmTools } from './swarm-tools';
 import { loopTools } from './loop-tools';
 import { personaTools } from './persona-tools';
 import { teamTools } from './team-tools';
+import { appTools } from './app-tools';
 import { editTools } from './edit-tools';
 import { gitTools } from './git-tools';
+import { deployTools } from './deploy-tools';
 import { variantTools } from './variant-tools';
 import { promptOf, type ChangeLike } from '../../../inspect/src/host/session-prompt';
 
@@ -107,8 +109,20 @@ export function localTools({ registry, send, cwd, git, cloud, chat }: LocalDeps)
     ...personaTools((path, ask) => answer(path, wantOf(ask)), cwd),
     ...loopTools((path, ask, body) => answer(path, wantOf(ask), body), cwd, (ask) => editorFor(registry.list(), wantOf(ask)) !== null),
     ...gitTools((path, project, body) => answer(path, wantOf({ project }), body)),
+    ...deployTools((path, project, body) => answer(path, wantOf({ project }), body)),
     ...editTools((path, project, body) => answer(path, wantOf({ project }), body)),
     ...teamTools((path, project, body) => answer(path, wantOf({ project }), body), chat),
+    ...appTools({
+      findTools: async (query) => (await answer(`/apps/tools?${new URLSearchParams({ query })}`, { cwd })).tools as unknown[],
+      runTool: async (tool, args) => {
+        const reply = await answer('/apps/run', { cwd }, { tool, arguments: args });
+        if (typeof reply.error === 'string') {
+          throw new Error(reply.error);
+        }
+
+        return reply.data;
+      }
+    }),
     feega_editors: {
       description: 'The Feega editors running on this machine, with the project of each and when it was last used.',
       input: {},

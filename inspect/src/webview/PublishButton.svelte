@@ -1,0 +1,191 @@
+<script lang="ts">
+  import Globe from '@lucide/svelte/icons/globe';
+  import Clock from '@lucide/svelte/icons/clock';
+  import GitCommit from '@lucide/svelte/icons/git-commit-horizontal';
+  import { DeployTarget } from '../messages';
+  import { agoOf } from './page-trail';
+  import { TAB_LABEL, changesLabel, fixPrompt, hostOf, type Publish } from './publish-button';
+
+  type Props = { publish: Publish; now?: () => number; oninfo: () => void; ondeploy: (target: DeployTarget) => void; onagent: (prompt: string) => void; oncopy: (prompt: string) => void; onopen: (url: string) => void };
+
+  let { publish, now = Date.now, oninfo, ondeploy, onagent, oncopy, onopen }: Props = $props();
+
+  let open = $state(false);
+  let tab = $state(DeployTarget.Production);
+
+  const facts = $derived(publish.targets.find((one) => one.target === tab) ?? null);
+  const failure = $derived(publish.failed?.target === tab ? publish.failed : null);
+  const running = $derived(publish.running === tab);
+
+  function toggle() {
+    open = !open;
+    if (open) {
+      oninfo();
+    }
+  }
+</script>
+
+<div class="publish">
+  <button type="button" class="publish-trigger" data-testid="publish-button" aria-expanded={open} title="Deploy the site" onclick={toggle}>{publish.running ? 'Publishing…' : 'Publish'}</button>
+
+  {#if open}
+    <div class="panel" data-testid="publish-panel">
+      <div class="tabs" role="tablist">
+        {#each Object.values(DeployTarget) as target (target)}
+          <button type="button" role="tab" class="tab" class:on={tab === target} aria-selected={tab === target} data-testid={`publish-tab-${target}`} onclick={() => (tab = target)}>{TAB_LABEL[target]}</button>
+        {/each}
+      </div>
+
+      {#if facts?.ready}
+        <div class="rows">
+          {#if facts.url}<button type="button" class="row link" data-testid="publish-url" onclick={() => onopen(facts.url!)}><Globe size={16} />{hostOf(facts.url)}</button>{/if}
+          <div class="row" data-testid="publish-last"><Clock size={16} />{facts.at ? `${agoOf(facts.at, now())}${facts.by ? ` · by ${facts.by}` : ''}` : 'Never deployed'}</div>
+          {#if facts.changes !== null}<div class="row" data-testid="publish-changes"><GitCommit size={16} />{changesLabel(facts.changes)}</div>{/if}
+        </div>
+        {#if failure}
+          <pre class="log" data-testid="publish-log">{failure.log.join('\n')}</pre>
+          <button type="button" class="fix" data-testid="publish-fix" onclick={() => onagent(fixPrompt(facts, failure))}>Ask your agent to fix it</button>
+        {/if}
+        <button type="button" class="primary" data-testid="publish-deploy" disabled={running} onclick={() => ondeploy(tab)}>{running ? 'Deploying…' : 'Deploy'}</button>
+      {:else if facts}
+        <p class="lead">An agent writes the {TAB_LABEL[tab].toLowerCase()} deploy script for this site once. Then Deploy is one click.</p>
+        <button type="button" class="primary" data-testid="publish-agent" onclick={() => onagent(facts.prompt)}>Ask your agent</button>
+        <button type="button" class="copy" data-testid="publish-copy" onclick={() => oncopy(facts.prompt)}>Copy for your external agent</button>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .publish {
+    position: relative;
+    flex: none;
+  }
+
+  .publish-trigger {
+    height: var(--topbar-control-h);
+    padding: 0 12px;
+    border: 1px solid var(--ui-border, rgba(255, 255, 255, 0.14));
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 50;
+    width: 300px;
+    padding: 12px;
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px var(--ui-divider), 0 12px 32px rgb(0 0 0 / 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ui-divider);
+  }
+
+  .tab {
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    opacity: 0.6;
+    cursor: pointer;
+  }
+
+  .tab.on {
+    background: var(--ui-hover, rgb(255 255 255 / 0.06));
+    opacity: 1;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 2px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    opacity: 0.75;
+    text-align: left;
+  }
+
+  .row.link {
+    cursor: pointer;
+  }
+
+  .row.link:hover {
+    opacity: 1;
+  }
+
+  .lead {
+    margin: 0;
+    opacity: 0.7;
+    line-height: 1.45;
+  }
+
+  .primary {
+    height: 32px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .primary:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .copy,
+  .fix {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    opacity: 0.65;
+    text-decoration: underline;
+    cursor: pointer;
+    align-self: center;
+  }
+
+  .log {
+    margin: 0;
+    max-height: 140px;
+    overflow: auto;
+    padding: 8px;
+    border-radius: var(--ui-radius-sm);
+    background: rgb(0 0 0 / 0.3);
+    font-size: 11px;
+    white-space: pre-wrap;
+  }
+</style>

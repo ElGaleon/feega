@@ -1,4 +1,5 @@
 import { childEnvOf } from '../child-env';
+import { tellingLine } from './telling-line';
 import { spawn } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import { Readable, Writable } from 'node:stream';
@@ -75,10 +76,8 @@ export const openAcpAgent = async (launch: Launch, deps: AgentDeps): Promise<Age
     output = `${output}${text}\n`.slice(-OUTPUT_TAIL_CHARS);
   };
 
-  const firstLine = (): string => output.split(/\r?\n/).find((line) => line.trim() !== '')?.trim() ?? '';
-
   const exitReason = (code: number | null): string => {
-    const detail = firstLine();
+    const detail = tellingLine(output);
     return detail ? `the agent exited (${code}): ${detail}` : `the agent exited (${code})`;
   };
 
@@ -145,6 +144,8 @@ export const openAcpAgent = async (launch: Launch, deps: AgentDeps): Promise<Age
       modeChanged(update.currentModeId);
     } else if (update.sessionUpdate === 'config_option_update') {
       configChanged(update.configOptions);
+    } else if (update.sessionUpdate === 'usage_update') {
+      deps.emit({ kind: AgentEventKind.Usage, used: update.used, size: update.size });
     } else if (update.sessionUpdate === 'plan') {
       deps.emit({ kind: AgentEventKind.Plan, entries: update.entries.map((e) => ({ content: e.content, status: e.status })) });
     }

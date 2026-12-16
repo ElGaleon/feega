@@ -1,5 +1,6 @@
 import { POLICY_ROWS, Policy } from './host/ai/permission-policy';
 import { DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditDestination } from './host/edit-destination/destination';
+import { AGENT_CHECKOUTS, AgentCheckout, DEFAULT_CHECKOUT } from './host/agent-runs/checkout';
 import { ChatDetail, DETAIL_DEFAULT, DETAIL_RULES } from './chat-detail';
 
 export enum SettingKey {
@@ -15,10 +16,13 @@ export enum SettingKey {
   Notifications = 'feegaInspect.notifications',
   NotifyFinished = 'feegaInspect.notifyFinished',
   NotifyPermission = 'feegaInspect.notifyPermission',
+  NotifyReport = 'feegaInspect.notifyReport',
   RouteGenerators = 'feegaInspect.routeGenerators',
   Motion = 'feegaInspect.motion',
   ChatDetail = 'feegaInspect.chatDetail',
-  EditDestination = 'feegaInspect.editDestination'
+  EditDestination = 'feegaInspect.editDestination',
+  AgentCheckout = 'feegaInspect.agentCheckout',
+  ChatOnboarding = 'feegaInspect.chatOnboarding'
 }
 
 export enum StylingChoice {
@@ -114,6 +118,7 @@ export const SETTINGS: SettingRow[] = [
   { key: SettingKey.Notifications, group: SettingGroup.Notifications, label: 'Notifications', hint: 'Tell me when an AI agent needs me while I am in another window or tab. Messages name the agent and the project, never code or prompts.', fallback: true },
   { key: SettingKey.NotifyFinished, group: SettingGroup.Notifications, label: 'Notify when an agent finishes', hint: 'Needs Notifications on.', fallback: true },
   { key: SettingKey.NotifyPermission, group: SettingGroup.Notifications, label: 'Notify when an agent needs permission', hint: 'Needs Notifications on.', fallback: true },
+  { key: SettingKey.NotifyReport, group: SettingGroup.Notifications, label: 'Daily project report', hint: 'Once a day at most, when Feega finds something new to improve in a project. Needs Notifications on.', fallback: true },
   {
     key: SettingKey.RouteGenerators, group: SettingGroup.DevServer,
     label: 'Run route generators to find examples',
@@ -128,6 +133,13 @@ export const SETTINGS: SettingRow[] = [
     choices: Object.values(ChatDetail).map((level) => ({ value: level, label: DETAIL_RULES[level].label }))
   },
   {
+    key: SettingKey.AgentCheckout, group: SettingGroup.Agents,
+    label: 'Agents work in',
+    hint: 'A separate worktree: an agent edits a copy of your project and nothing lands until you approve. The main checkout: it edits your files directly, like a normal chat; the changes show up in Changes, where you can undo them. Fixes Feega starts on its own then run one at a time.',
+    fallback: DEFAULT_CHECKOUT,
+    choices: Object.values(AgentCheckout).map((value) => ({ value, label: AGENT_CHECKOUTS[value].label }))
+  },
+  {
     key: SettingKey.EditDestination, group: SettingGroup.General,
     label: 'Where my edits go',
     hint: 'Default for new projects. Current branch: edits change the files of your checked-out branch. Separate worktree: edits go to a Feega worktree on a new feega/edit branch, so your branch and uncommitted work are never touched; merge it, open a pull request or discard it from the top bar. Each project remembers its own choice.',
@@ -138,6 +150,12 @@ export const SETTINGS: SettingRow[] = [
     key: SettingKey.Motion, group: SettingGroup.General,
     label: 'Motion timeline (experimental)',
     hint: 'A timeline for the animations and transitions of the page: scrub them, change keyframes, duration, delay and easing, and write them back to CSS or Tailwind classes.',
+    fallback: false
+  },
+  {
+    key: SettingKey.ChatOnboarding, group: SettingGroup.General,
+    label: 'Chat onboarding (experimental)',
+    hint: 'First run opens a chat with Designer instead of the step dialog. The FEEGA_CHAT_ONBOARDING=1 environment variable turns it on too.',
     fallback: false
   }
 ];

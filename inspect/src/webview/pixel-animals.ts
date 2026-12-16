@@ -101,10 +101,10 @@ export const SPRITES: Bot[] = [
   bot('shield', Shape.Shield, '#2a62ff', Nub.Twin),
   bot('dome', Shape.Dome, '#ffa05c', Nub.None),
   bot('octagon', Shape.Octagon, '#c2410c', Nub.Antenna),
-  bot('scout', Shape.Sphere, '#0a3fc4', Nub.Twin, 'ux-reviewer'),
+  bot('scout', Shape.Sphere, '#0a3fc4', Nub.Twin, 'developer'),
   bot('polish', Shape.Square, '#ff8a3d', Nub.Antenna, QUICK_ASK_SLUG),
-  bot('scribe', Shape.Capsule, '#8a8780', Nub.Side, 'copy-editor'),
-  bot('runner', Shape.Hexagon, '#ff5100', Nub.None, 'flow-tester')
+  bot('scribe', Shape.Capsule, '#8a8780', Nub.Side, 'seo-geo'),
+  bot('runner', Shape.Hexagon, '#ff5100', Nub.None, 'growth')
 ];
 
 export const ANIMAL_COUNT = SPRITES.filter((one) => !one.agent).length;

@@ -1,6 +1,7 @@
 import type { AgentDef } from './agents/agent-def';
 import type { SessionView } from './host/git-session/view';
 import type { EditConfirm, EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
+import type { Entered } from './host/agent-runs/entry';
 import type { RunView } from './host/agent-runs/run-view';
 import type { BuyerPersona, UnreadablePersona } from './personas/persona';
 import type { ReviewNote } from './personas/reviews';
@@ -36,6 +37,7 @@ import type { PublishPolicy } from './host/content/publish-policy';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { FigmaView } from './host/figma-view';
+import type { AppFilter, AppsView } from './host/apps-view';
 import type { InviteResult, ProfileView } from './host/onboarding-profile';
 import type { Team } from './host/teams';
 import type { Collection } from '../../packages/library/src/collections';
@@ -78,6 +80,7 @@ import type { Theme } from '@feega/live-edit/themes';
 import type { Scales } from '@feega/live-edit/theme-scales';
 import type { CloudComment, CloudRevisions, CommentDraft } from './host/cloud-api';
 import type { DiffFile } from './host/diff-preview';
+import type { ReportSummary } from './host/report-nudge';
 import type { Catalog } from '@feega/plugin-api/external';
 import type { Proposal } from '@feega/plugin-api/protocol';
 import type { AgentPresent, Point, Present, VisitorRole } from '../../packages/share-protocol/src/frame';
@@ -327,11 +330,30 @@ export enum OpensIn {
 
 export type ViewContext = Record<string, string>;
 
+export enum Hold {
+  Open = 'open',
+  Held = 'held'
+}
+
+export enum DeployTarget {
+  Staging = 'staging',
+  Production = 'production'
+}
+
+export type TargetFacts = { target: DeployTarget; ready: boolean; prompt: string; url: string | null; at: number | null; by: string | null; changes: number | null };
+
+export type DeployFailure = { target: DeployTarget; log: string[] };
+
 export enum ToHost {
+  Publish = 'publish',
+  PublishInfo = 'publish-info',
+  FieldHold = 'field-hold',
   AgentPause = 'agent-pause',
   AgentUndo = 'agent-undo',
   AgentRunApprove = 'agent-run-approve',
   AgentRunReject = 'agent-run-reject',
+  AgentRunEnter = 'agent-run-enter',
+  AgentRunLeave = 'agent-run-leave',
   LogsClear = 'logs-clear',
   MotionScan = 'motion-scan',
   MotionEdit = 'motion-edit',
@@ -349,11 +371,15 @@ export enum ToHost {
   DriftExcept = 'drift-except',
   DriftRestore = 'drift-restore',
   IgnoreProblems = 'ignore-problems',
+  ReportSummary = 'report-summary',
   ButtonExcept = 'button-except',
   FigmaStatus = 'figma-status',
   FigmaConnect = 'figma-connect',
   FigmaDiff = 'figma-diff',
   FigmaApply = 'figma-apply',
+  AppsList = 'apps-list',
+  AppsConnect = 'apps-connect',
+  AppsDisconnect = 'apps-disconnect',
   Impact = 'impact',
   Undo = 'undo',
   Open = 'open',
@@ -659,7 +685,7 @@ export type TextChange = { was: string; now: string };
 
 export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow; was?: string; selector?: string; page?: string; viewport?: number };
 
-export type Prefs = { size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type Prefs = { proactive?: { day: string; started: number; keys: string[] }; size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentUnread?: Record<string, number>; agentWidth?: number; overlayWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
@@ -716,6 +742,8 @@ export enum TabRow {
 }
 
 export enum ToView {
+  FieldHolds = 'field-holds',
+  Publish = 'publish',
   Motion = 'motion',
   ClientPreview = 'client-preview-answer',
   App = 'app',
@@ -745,6 +773,7 @@ export enum ToView {
   Teams = 'teams',
   Github = 'github',
   Figma = 'figma',
+  ConnectedApps = 'connected-apps',
   Profile = 'profile',
   TeamInvited = 'team-invited',
   Onboarding = 'onboarding',
@@ -789,6 +818,7 @@ export enum ToView {
   AiImageData = 'ai-image-data',
   Visual = 'visual',
   AgentRuns = 'agent-runs',
+  AgentEntered = 'agent-entered',
   Alert = 'alert',
   AlertClear = 'alert-clear',
   ShowChat = 'show-chat',
@@ -856,7 +886,8 @@ export enum OnboardingStep {
   Team = 'team',
   LiveShare = 'live_share',
   Relay = 'relay',
-  Support = 'support'
+  Support = 'support',
+  Chat = 'chat'
 }
 
 export enum AgentId {
@@ -876,6 +907,11 @@ export enum OnboardingOutcome {
 export enum Onboarding {
   Pending = 'pending',
   Seen = 'seen'
+}
+
+export enum OnboardingMode {
+  Dialog = 'dialog',
+  Chat = 'chat'
 }
 
 export enum VisitorKind {
@@ -900,17 +936,23 @@ export type HostMessage =
   | { kind: ToHost.DriftExcept; scope: DriftScope; token: string; at: DriftPlace }
   | { kind: ToHost.DriftRestore; scope: DriftScope; token: string; at: DriftPlace }
   | { kind: ToHost.IgnoreProblems; op: IgnoreOp; entries: Ignored[] }
+  | { kind: ToHost.ReportSummary; summary: ReportSummary }
   | { kind: ToHost.ButtonExcept; at: DriftPlace }
   | { kind: ToHost.FigmaStatus }
   | { kind: ToHost.FigmaConnect }
   | { kind: ToHost.FigmaDiff; file: string }
   | { kind: ToHost.FigmaApply; keys: string[] }
+  | { kind: ToHost.AppsList; filter: AppFilter }
+  | { kind: ToHost.AppsConnect; toolkit: string }
+  | { kind: ToHost.AppsDisconnect; toolkit: string; filter: AppFilter }
   | { kind: ToHost.Impact; id: number; ask: ImpactAsk }
   | { kind: ToHost.Undo }
   | { kind: ToHost.AgentPause; on: boolean }
   | { kind: ToHost.AgentUndo; id: string }
   | { kind: ToHost.AgentRunApprove; id: string }
   | { kind: ToHost.AgentRunReject; id: string }
+  | { kind: ToHost.AgentRunEnter; id: string }
+  | { kind: ToHost.AgentRunLeave }
   | { kind: ToHost.Open; at: Source }
   | { kind: ToHost.Picked; id: number; pick: Pick | null }
   | { kind: ToHost.Restart }
@@ -1047,6 +1089,9 @@ export type HostMessage =
   | { kind: ToHost.PageVariantToPage; id: string; route: string; shared: SharedChoice; dynamic?: DynamicChoice }
   | { kind: ToHost.PageVariantDiscard; id: string }
   | { kind: ToHost.PageVariantShare; id: string; shared: boolean }
+  | { kind: ToHost.Publish; target: DeployTarget }
+  | { kind: ToHost.PublishInfo }
+  | { kind: ToHost.FieldHold; at: string; hold: Hold }
   | { kind: ToHost.Plugin; id: number; ask: PluginAsk }
   | { kind: ToHost.PluginEnable; id: string; enabled: boolean }
   | { kind: ToHost.PluginRemove; id: string }
@@ -1065,7 +1110,7 @@ export type HostMessage =
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
-  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string; run?: AcpId }
+  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string; run?: AcpId; slug?: string }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
   | { kind: ToHost.AiCancel; chat?: string }
@@ -1147,9 +1192,10 @@ export type ViewMessage =
   | { kind: ToView.Teams; teams: Team[]; manageUrl: string | null }
   | { kind: ToView.Github; menu: GithubMenu }
   | { kind: ToView.Figma; view: FigmaView }
+  | { kind: ToView.ConnectedApps; view: AppsView }
   | { kind: ToView.Profile; profile: ProfileView | null }
   | { kind: ToView.TeamInvited; results: InviteResult[] }
-  | { kind: ToView.Onboarding; state: Onboarding }
+  | { kind: ToView.Onboarding; state: Onboarding; mode: OnboardingMode }
   | { kind: ToView.StarPrompt; allowed: boolean }
   | { kind: ToView.Support; done: SupportItem[] }
   | { kind: ToView.Agents; found: AgentId[] }
@@ -1163,6 +1209,8 @@ export type ViewMessage =
   | ({ kind: ToView.Externals } & ExternalSync)
   | { kind: ToView.ExternalOffers; offers: ExternalOffer[] }
   | { kind: ToView.Comments; enabled: boolean; comments: CloudComment[]; review?: CloudRevisions; error?: string }
+  | { kind: ToView.FieldHolds; held: string[] }
+  | { kind: ToView.Publish; targets: TargetFacts[]; running: DeployTarget | null; failed: DeployFailure | null }
   | { kind: ToView.Share; state: ShareState; available: boolean; name: string; visibility: ShareVisibility; orgSharing: boolean; linkSharing: boolean; teamUrl: string; upgradeUrl: string; url?: string; expiresAt?: string; visitors: Present[]; notice: boolean; error?: string; cloudProject?: string }
   | { kind: ToView.Library; items: LibraryEntry[] }
   | { kind: ToView.ContentState; state: ContentState }
@@ -1217,6 +1265,7 @@ export type ViewMessage =
   | { kind: ToView.AiImagePicked; name: string; data: string }
   | ({ kind: ToView.AiImageData; data: string } & ImageRef)
   | { kind: ToView.AgentRuns; runs: RunView[] }
+  | { kind: ToView.AgentEntered; entered: Entered | null }
   | { kind: ToView.AiChats; chats: ChatRow[]; active: string | null }
   | { kind: ToView.Alert; alert: Alert }
   | { kind: ToView.AlertClear; chat: string }

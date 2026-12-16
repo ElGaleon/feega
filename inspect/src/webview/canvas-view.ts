@@ -117,3 +117,8 @@ export function canvasKeyOf(e: Press): CanvasKey | null {
 const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA']);
 
 export const isTyping = (target: { tagName?: string; isContentEditable?: boolean } | null): boolean => target !== null && (TYPING_TAGS.has(target.tagName ?? '') || target.isContentEditable === true);
+
+export type ViewState = { view: CanvasView; viewport: Viewport };
+
+export const viewChanged = (before: ViewState, after: ViewState): boolean =>
+  before.view.x !== after.view.x || before.view.y !== after.view.y || before.view.scale !== after.view.scale || before.viewport.w !== after.viewport.w || before.viewport.h !== after.viewport.h;

@@ -584,6 +584,18 @@ describe('the AI chats', () => {
     t.chat.close();
   });
 
+  it('moves to another model and asks again when the account cannot use the chosen one', async () => {
+    const t = setup({ flags: ['reject=sonnet'] });
+    await t.chat.start(AcpId.OpenCode);
+
+    await t.chat.send('hello', null);
+    await eventually(() => t.events().some((e) => e.kind === AgentEventKind.Text && e.text === 'lo'));
+
+    expect(currents(t)?.[0]).toBe('haiku');
+    expect(t.saved()[0].chosen).toEqual({ model: 'haiku' });
+    t.chat.close();
+  });
+
   it('keeps the choice in the chat and reports only its category and value', async () => {
     const t = setup();
     await t.chat.start(AcpId.OpenCode);
@@ -772,6 +784,17 @@ describe('a run chat in its own worktree', () => {
     await eventually(() => t.endings.length === 2);
 
     expect(t.log.filter((l) => l.startsWith('began'))).toHaveLength(2);
+  });
+
+  it('moves a run to another model when the account cannot use the chosen one, and ends it once', async () => {
+    const t = runSetup(['reject=sonnet']);
+
+    await t.chat.sendRun(AcpId.OpenCode, 'hello', null);
+    await eventually(() => t.endings.length >= 1);
+    await new Promise((wake) => setTimeout(wake, 200));
+
+    expect(t.endings).toHaveLength(1);
+    expect(t.endings[0].summary).toBe('Hello');
   });
 
   it('carries the plan of the agent to the review', async () => {

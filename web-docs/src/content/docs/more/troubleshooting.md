@@ -15,7 +15,7 @@ A notice at the bottom of the left bar says why: the exit code or signal, and th
 
 ## Attached to a dev server Feega didn't start
 
-When your own dev server is already running, Feega attaches to it. Selecting works, but a server without Feega's plugin gives positions Feega cannot trust, so the layers have no component names and edits are refused. The editor shows a notice once: `Attached to a dev server Feega didn't start: selecting works, editing needs Feega's plugin or Let Feega start it.` Click **Add the Feega plugin** (Vite: add `feega-source-map` to `vite.config`, then restart your server) or **Let Feega start the server**. Once the page carries Feega's tags, edits work in attached mode too.
+Feega always starts its own dev server, with its plugin, even when yours is already running: the two run side by side on different ports. To use a server you started yourself, run **Feega: Open from URL**. Selecting works there, but a server without Feega's plugin gives positions Feega cannot trust, so the layers have no component names and edits are refused until you add `feega-source-map` to `vite.config` and restart that server.
 
 ## This element is set in a component or an untracked server
 
@@ -46,6 +46,8 @@ In a monorepo started from its root, Feega works in the app that owns the dev se
 ## No dev script in package.json
 
 When the project uses a known framework, Feega runs its own dev command without a script: `vite`, `vite dev` (SvelteKit), `next dev`, `astro dev`, `nuxt dev`, `react-router dev`, `gatsby develop`, `ng serve` or `react-scripts start`.
+
+When no script is called `dev`, `start` or `serve`, Feega runs one whose command starts a known dev server, such as `"start:dev": "vite"` or `"develop": "gatsby develop"`. It never picks a build, test, lint or deploy script.
 
 Otherwise, in a terminal, Feega lists the scripts of `package.json` and asks which one starts your app, or asks for the command when there are none. Without a terminal it prints `No dev script in package.json (scripts: build, test). Add "dev": "<command>", or start it yourself and run: npx feega --url <address>`, and the editor shows the same. Your answer is saved as [`feegaInspect.devCommand`](/more/settings/), so it asks once.
 

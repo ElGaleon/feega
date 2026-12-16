@@ -11,6 +11,25 @@ export enum Framework {
   Generic = 'generic'
 }
 
+export const FRAMEWORK_LABELS: Record<Framework, string> = {
+  [Framework.SvelteKit]: 'SvelteKit',
+  [Framework.Nuxt]: 'Nuxt',
+  [Framework.Astro]: 'Astro',
+  [Framework.ReactRouter]: 'React Router',
+  [Framework.Next]: 'Next.js',
+  [Framework.Gatsby]: 'Gatsby',
+  [Framework.Angular]: 'Angular',
+  [Framework.Cra]: 'Create React App',
+  [Framework.Vite]: 'Vite',
+  [Framework.Generic]: 'Web app'
+};
+
+export function frameworkName(raw: string | null | undefined): string | null {
+  const known = Object.values(Framework).find((framework) => framework === raw);
+
+  return known && known !== Framework.Generic ? FRAMEWORK_LABELS[known] : null;
+}
+
 export enum Manager {
   Npm = 'npm',
   Pnpm = 'pnpm',
@@ -163,7 +182,16 @@ const ownPort = (command: string): number | null => {
   return found ? Number(found) : null;
 };
 
-const scriptOf = (manifest: Manifest, framework: Framework, picked: string | null = null) => (picked && manifest.scripts?.[picked] ? picked : (FRAMEWORKS[framework].scripts.find((s) => manifest.scripts?.[s]) ?? null));
+const DEV_SERVERS = /\b(vite(?!\s+(build|preview))|next dev|nuxi? dev|astro dev|remix(-serve| vite:dev| dev)|svelte-kit dev|gatsby develop|react-scripts start|webpack(-dev-server| serve)|parcel(?!\s+build)|eleventy --serve|http-server|live-server|serve\b|browser-sync)/;
+const NOT_DEV_NAMES = /build|test|lint|deploy|preview|release|publish|format|check|e2e/i;
+
+const servesDev = ([name, command]: [string, string]) => !NOT_DEV_NAMES.test(name) && DEV_SERVERS.test(command);
+
+const namedScript = (manifest: Manifest, framework: Framework) => FRAMEWORKS[framework].scripts.find((s) => manifest.scripts?.[s]) ?? null;
+
+const guessedScript = (manifest: Manifest) => Object.entries(manifest.scripts ?? {}).find(servesDev)?.[0] ?? null;
+
+const scriptOf = (manifest: Manifest, framework: Framework, picked: string | null = null) => (picked && manifest.scripts?.[picked] ? picked : (namedScript(manifest, framework) ?? guessedScript(manifest)));
 
 function inferredBin(manifest: Manifest, framework: Framework): string[] | null {
   const row = FRAMEWORKS[framework];

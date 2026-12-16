@@ -5,10 +5,14 @@
   import type { ChatRow } from '../messages';
   import { Badge } from './agent-badge';
   import AgentAvatar from './AgentAvatar.svelte';
+  import WorkingDot from './WorkingDot.svelte';
   import RailTip from './RailTip.svelte';
+  import { tabCount } from './tab-badge';
   import { AgentStatus, lastTitle, statusOf, type Unread } from './agent-status';
 
   type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; open?: string[]; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onall: () => void };
+
+  const UNREAD_CAP = 9;
 
   let { defs, chats, unread, needsReply, current, open = [], onpick, onedit, onchat, onpin, onnew, onall }: Props = $props();
 </script>
@@ -17,6 +21,7 @@
 <div class="agents" data-testid="rail-agents">
   {#each defs as def (def.slug)}
     {@const status = statusOf(def.slug, chats, unread, needsReply)}
+    {@const count = tabCount(unread[def.slug] ?? 0, UNREAD_CAP)}
     <ContextMenu.Root>
       <ContextMenu.Trigger>
         {#snippet child({ props })}
@@ -24,7 +29,8 @@
             <RailTip label={def.name} detail={lastTitle(def.slug, chats)}>
               <button type="button" class="agent" class:on={current === def.slug || open.includes(def.slug)} data-open={open.includes(def.slug) ? '' : undefined} aria-label={def.name} data-testid="rail-agent" data-slug={def.slug} data-status={status} onclick={() => onpick(def)}>
                 <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={26} badge={Badge.Hidden} />
-                {#if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
+                {#if status === AgentStatus.Working}<span class="dot working" data-testid="agent-dot"><WorkingDot /></span>{:else if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
+                {#if count}<span class="count" data-testid="agent-unread">{count.text}</span>{/if}
               </button>
             </RailTip>
           </span>
@@ -117,7 +123,7 @@
 
   .dot {
     position: absolute;
-    top: 1px;
+    bottom: 1px;
     right: 1px;
     width: 9px;
     height: 9px;
@@ -126,9 +132,27 @@
     border: 1.5px solid var(--ui-panel);
   }
 
-  .dot.working {
+  .count {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    box-sizing: border-box;
+    border-radius: 7px;
     background: var(--ui-accent);
-    animation: pulse 1.2s ease-in-out infinite;
+    color: var(--ui-accent-text, #fff);
+    font-size: 9px;
+    line-height: 14px;
+    text-align: center;
+  }
+
+  .dot.working {
+    display: grid;
+    place-items: center;
+    border: 0;
+    --working-dot-size: 9px;
   }
 
   .dot.done {
@@ -156,11 +180,5 @@
   .add:hover {
     color: var(--ui-text);
     background: var(--ui-hover);
-  }
-
-  @keyframes pulse {
-    50% {
-      opacity: 0.35;
-    }
   }
 </style>

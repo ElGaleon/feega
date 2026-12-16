@@ -74,7 +74,7 @@ export function agentRuns(deps: RunsDeps) {
 
     const id = deps.newId();
     const checkout = await deps.worktrees.add(id, base);
-    table.set(id, { checkout, view: { id, chat: null, agent, prompt, status: RunStatus.Working, summary: '', plan: [], files: [], conflicts: [], note: null } });
+    table.set(id, { checkout, view: { id, chat: null, agent, branch: checkout.branch, prompt, status: RunStatus.Working, summary: '', plan: [], files: [], conflicts: [], note: null } });
     publish();
 
     return checkout;
@@ -170,6 +170,12 @@ export function agentRuns(deps: RunsDeps) {
     }
   }
 
+  function enterable(id: string) {
+    const row = table.get(id);
+
+    return row ? { dir: row.checkout.dir, agent: row.view.agent, working: row.view.status === RunStatus.Working } : null;
+  }
+
   async function closeAll() {
     await Promise.all([...table.values()].map(drop));
     await sweep();
@@ -181,7 +187,7 @@ export function agentRuns(deps: RunsDeps) {
     await Promise.all(stale.map((left) => deps.worktrees.remove(left).catch(() => undefined)));
   }
 
-  return { begin, attach, began, ended, approve, reject, closeAll, sweep, show: publish, dirOf: (chat: string) => rowOfChat(chat)?.checkout.dir ?? null, list: () => [...table.values()].map((row) => row.view) };
+  return { begin, attach, began, ended, approve, reject, closeAll, sweep, show: publish, dirOf: (chat: string) => rowOfChat(chat)?.checkout.dir ?? null, enterable, list: () => [...table.values()].map((row) => row.view) };
 }
 
 export type AgentRuns = ReturnType<typeof agentRuns>;

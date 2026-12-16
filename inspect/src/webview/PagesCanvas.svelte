@@ -37,7 +37,7 @@
   import { emptyFlowsView, prunedView, type FlowsViewState } from './flows-view-state';
   import { SNAP_CONCURRENCY, StateWay, snapFor, snapQueue, type BranchSnap, type SnapAnchor, type SnapJob } from './canvas-snaps';
   import { pageKeysOf } from './canvas-stale';
-  import { groupBounds, isTyping, type CanvasView, type Point, type Viewport } from './canvas-view';
+  import { groupBounds, isTyping, viewChanged, type CanvasView, type Point, type Viewport } from './canvas-view';
   import ExampleField from './ExampleField.svelte';
   import { FocusKind, landingOf, type FlowsFocus } from './flows-focus';
   import RecordedFlows from './RecordedFlows.svelte';
@@ -215,6 +215,9 @@
   });
 
   function watch(next: CanvasView, size: Viewport, moved: boolean) {
+    if (!viewChanged({ view, viewport }, { view: next, viewport: size })) {
+      return;
+    }
     view = next;
     touched = moved;
     viewport = size;

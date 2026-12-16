@@ -63,7 +63,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: 70;
     display: grid;
     place-items: center;
     padding: 32px 24px;

@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import type { HostMessage, Source } from '../messages';
 import { SettingKey, settingsWith } from '../settings';
 import { Column, openTarget, revealColumn } from './open-source';
-import { accountToken, renewAt, renewing, type Account, type AccountStore } from './account';
+import { accountToken, extensionAccount } from './account';
 import { CLOUD_BASE, cloudApi } from './cloud-api';
 import { IMAGE_EXTENSIONS } from './image-copy';
 import { nodeGit } from './node-git';
@@ -20,6 +20,8 @@ import { deviceOnboardingStore, globalStateOnboardingStore } from './onboarding'
 import { globalStateSupportStore } from './support';
 import { WATCHED, relativeOf, type Watch } from './file-watch';
 import { AlertKind, type AlertPort } from './ai/agent-alert';
+import { Command } from './commands';
+import type { NudgePort } from './report-nudge';
 import type { Platform } from './platform';
 import { HintSurface, nodeHintFs } from './skill-hint';
 import { changelogFile, globalStateNoticeStore, subscribeAt } from './whats-new';
@@ -33,8 +35,24 @@ const BEFORE_SCHEME = 'feega-before';
 const COLUMNS: Record<Column, vscode.ViewColumn> = { [Column.First]: vscode.ViewColumn.One, [Column.Beside]: vscode.ViewColumn.Beside };
 
 const WEB_URL_VAR = 'FEEGA_WEB_URL';
-const SECRET_KEY = 'feegaInspect.account';
 const OPEN_ACTION = 'Open';
+
+let reportItem: vscode.StatusBarItem | undefined;
+
+function reportBadge(context: vscode.ExtensionContext, count: number) {
+  if (!reportItem) {
+    reportItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right);
+    reportItem.command = Command.Open;
+    reportItem.tooltip = 'Things to improve in this project. Open Feega.';
+    context.subscriptions.push(reportItem);
+  }
+  reportItem.text = `Feega: ${count}`;
+  if (count > 0) {
+    reportItem.show();
+    return;
+  }
+  reportItem.hide();
+}
 const SKILL_HINT_NEVER = 'feegaInspect.skillHintNever';
 
 export const DEV_PLUGINS_SETTING = 'feegaInspect.plugins.dev';
@@ -46,19 +64,6 @@ const config = () => vscode.workspace.getConfiguration();
 export type VsCodeHost = { context: vscode.ExtensionContext; output: vscode.OutputChannel; launcher: string; openFolder?: (dir: string) => Promise<unknown> };
 
 export type PanelLike = Pick<vscode.WebviewPanel, 'viewColumn' | 'visible' | 'reveal'> & { webview: Pick<vscode.Webview, 'postMessage' | 'onDidReceiveMessage'> };
-
-export const secretAccountStore = (secrets: Pick<vscode.SecretStorage, 'get' | 'store' | 'delete'>): AccountStore => ({
-  read: async () => {
-    const raw = await secrets.get(SECRET_KEY);
-    try {
-      return raw ? (JSON.parse(raw) as Account) : null;
-    } catch {
-      return null;
-    }
-  },
-  write: (account) => Promise.resolve(secrets.store(SECRET_KEY, JSON.stringify(account))),
-  clear: () => Promise.resolve(secrets.delete(SECRET_KEY))
-});
 
 export const vsCodeUsage = (context: vscode.ExtensionContext): UsageHost => ({
   identity: () => ({
@@ -130,7 +135,13 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
     return uri ? { name: basename(uri.fsPath), bytes: await vscode.workspace.fs.readFile(uri) } : null;
   }
 
-  const account = renewing(secretAccountStore(context.secrets), renewAt(process.env[WEB_URL_VAR] ?? CLOUD_BASE));
+  const account = extensionAccount(
+    {
+      get: (key) => context.secrets.get(key),
+      delete: (key) => context.secrets.delete(key)
+    },
+    process.env
+  );
   const accountApi = cloudApi({ base: process.env[WEB_URL_VAR], token: () => accountToken(account) });
 
   const alertWindows: Record<AlertKind, (text: string, action: string) => Thenable<string | undefined>> = {
@@ -148,6 +159,15 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
       return clicked;
     },
     clear: () => undefined
+  };
+
+  const report: NudgePort = {
+    badge: (count) => reportBadge(context, count),
+    nudge: async (text) => {
+      if ((await vscode.window.showInformationMessage(text, OPEN_ACTION)) === OPEN_ACTION) {
+        panel.reveal(undefined, false);
+      }
+    }
   };
 
   return {
@@ -184,6 +204,7 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
     notify: (text) => vscode.window.showInformationMessage(`Feega: ${text}`),
     warn: async (text, action) => (await vscode.window.showWarningMessage(`Feega: ${text}`, ...(action ? [action] : []))) === action,
     alerts,
+    report,
     pickImage,
     library: catalogFile(join(dirname(host.launcher), 'library.json')),
     watchFiles: vsCodeWatch,

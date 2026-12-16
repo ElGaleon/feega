@@ -9,6 +9,21 @@ Each agent in the rail is one markdown file in `.feega/agents/<slug>.md`, with a
 
 It runs on the coding agent and login you already use. Feega adds no model and no billing.
 
+## The default team
+
+Every project starts with four agents, on the coding agent you have installed:
+
+| Agent | Works on |
+| --- | --- |
+| Designer | UI, UX, copy, accessibility and translated texts. Leads the team. |
+| Developer | Design system, performance, errors, responsive and QA. |
+| SEO & GEO | Meta, schema, citable content, languages and what AI agents read. |
+| Growth | Real analytics data. |
+
+New projects get them, and so do projects with no agents or only the single agent Feega added before. Agents you create or edit are never touched. If you remove them all, they do not come back.
+
+When the project opens, the Designer starts on the worst problems Feega finds, within the daily limit of automatic fixes. Each problem goes to the agent for its kind: design problems to the Designer, errors and phone layout to the Developer, links to SEO & GEO.
+
 ## What an agent knows
 
 When a chat with an agent starts, its role prompt ends with a short **Your team** list: every other agent's name, slug, role and provider, read from `.feega/agents`. Add, rename or remove an agent and the others are told on their next message.
@@ -22,16 +37,16 @@ Two tools of the [local Feega MCP](/more/connect-your-agent-via-mcp/) are availa
 | `feega_team` | Lists the agents of the project. |
 | `feega_message_agent` | Sends a message to one of them, by slug. |
 
-The message goes to the latest chat of that agent in this project, or starts one in the background. It is prefixed with who sent it, for example `From UI Polisher: …`, and the agent works on it as a normal turn.
+The message goes to the latest chat of that agent in this project, or starts one in the background. It is prefixed with who sent it, for example `From Designer: …`, and the agent works on it as a normal turn.
 
 - With `wait`, the tool returns the agent's reply.
-- Without it, the tool returns at once and the reply arrives later in the sender's chat as `Reply from Copy Editor: …`, which starts a new turn there.
+- Without it, the tool returns at once and the reply arrives later in the sender's chat as `Reply from Developer: …`, which starts a new turn there.
 
 The agent you message can answer, or message others the same way.
 
 ## What you see
 
-In each chat, a message from another agent is drawn apart from yours, with the sender's avatar and **From UI Polisher**, or **Reply from UI Polisher**.
+In each chat, a message from another agent is drawn apart from yours, with the sender's avatar and **From Designer**, or **Reply from Designer**.
 
 An agent that is working on a message shows the same busy dot in the rail as any working agent. If you are not looking at that chat, nothing else happens: no notification for a finished turn. A request for permission still notifies you.
 

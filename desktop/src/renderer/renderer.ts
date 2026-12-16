@@ -26,6 +26,7 @@ import { teamPage, type TeamHomeBridge } from './team-home';
 import { NavItem, shellView } from './app-shell';
 import { teamMenuOf } from '../../../inspect/src/webview/team-view';
 import { MENU_HASH, MenuState } from '../main/menu-layer';
+import { accountMenuText } from './account-label';
 import { NoticeAction, noticeFor, noticeKey } from './update-notice';
 
 type Bridge = {
@@ -225,7 +226,7 @@ const invitePill = (state: ShellState) =>
     : [];
 
 const accountMenu = (state: ShellState) => {
-  const label = state.email ?? 'guest · not signed in';
+  const label = accountMenuText(state.email);
   const who = el('div', { class: 'who' }, el('span', { class: `avatar${state.email ? '' : ' guest'}`, text: (state.email ?? 'guest')[0] }), el('span', { class: 'label', text: label }));
   const account = state.email ? menuRow('account settings', run(() => bridge.openLink(Link.Account)), '↗') : el('button', { class: 'pill primary small signin', text: 'sign in', on: run(() => bridge.signIn()) });
   const githubRow = state.email ? githubRowOf(state.github) : null;
