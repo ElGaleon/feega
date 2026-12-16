@@ -36,6 +36,7 @@ import { readVariants } from '@feega/live-edit/read-variants';
 import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
+import { onboardingModeOf } from './onboarding-mode';
 import { starPromptAllowed } from './star-prompt';
 import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
@@ -1145,17 +1146,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   }
 
-  async function replayOnboarding() {
-    await platform.onboarding.reset();
-    await showOnboarding();
-  }
-
   async function showOnboarding() {
     const state = await platform.onboarding.read();
     if (state === Onboarding.Pending) {
       usage?.track(UsageKind.OnboardingStarted);
     }
-    await post({ kind: ToView.Onboarding, state });
+    await post({ kind: ToView.Onboarding, state, mode: onboardingModeOf(process.env, platform.settings()) });
   }
 
   async function showStarPrompt() {
@@ -1864,7 +1860,6 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.ProfileAnswer]: (m) => profile.answer({ role: m.role, audience: m.audience, other: m.other }),
     [ToHost.ProfileSkip]: profile.skip,
     [ToHost.TeamInvite]: (m) => profile.invite({ emails: m.emails, role: m.role }),
-    [ToHost.ReplayOnboarding]: () => replayOnboarding(),
     [ToHost.OnboardingStep]: (m) => ((onboardingStep = m.step), usage?.track(UsageKind.OnboardingStep, { step: m.step, outcome: 'viewed' }), m.step === OnboardingStep.Agents && void ai.prepare()),
     [ToHost.OnboardingDone]: (m) => (onboardingStep && usage?.track(UsageKind.OnboardingStep, { step: onboardingStep, outcome: ONBOARDING_OUTCOME[m.outcome] }), usage?.track(ONBOARDING_END[m.outcome]), platform.onboarding.markSeen()),
     [ToHost.Support]: (m) => supportAct(m.item, m.by),

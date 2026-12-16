@@ -431,7 +431,6 @@ export enum ToHost {
   TeamInvite = 'team-invite',
   OnboardingDone = 'onboarding-done',
   OnboardingStep = 'onboarding-step',
-  ReplayOnboarding = 'replay-onboarding',
   Support = 'support',
   SkillHintDismiss = 'skill-hint-dismiss',
   SkillHintNever = 'skill-hint-never',
@@ -910,6 +909,11 @@ export enum Onboarding {
   Seen = 'seen'
 }
 
+export enum OnboardingMode {
+  Dialog = 'dialog',
+  Chat = 'chat'
+}
+
 export enum VisitorKind {
   Member = 'member',
   Guest = 'guest'
@@ -1002,7 +1006,6 @@ export type HostMessage =
   | { kind: ToHost.TeamInvite; emails: string; role: string }
   | { kind: ToHost.OnboardingDone; outcome: OnboardingOutcome }
   | { kind: ToHost.OnboardingStep; step: OnboardingStep }
-  | { kind: ToHost.ReplayOnboarding }
   | { kind: ToHost.Support; item: SupportItem; by?: OpensIn }
   | { kind: ToHost.SkillHintDismiss }
   | { kind: ToHost.SkillHintNever }
@@ -1192,7 +1195,7 @@ export type ViewMessage =
   | { kind: ToView.ConnectedApps; view: AppsView }
   | { kind: ToView.Profile; profile: ProfileView | null }
   | { kind: ToView.TeamInvited; results: InviteResult[] }
-  | { kind: ToView.Onboarding; state: Onboarding }
+  | { kind: ToView.Onboarding; state: Onboarding; mode: OnboardingMode }
   | { kind: ToView.StarPrompt; allowed: boolean }
   | { kind: ToView.Support; done: SupportItem[] }
   | { kind: ToView.Agents; found: AgentId[] }
