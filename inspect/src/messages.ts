@@ -49,9 +49,9 @@ import type { ComponentExample } from './host/component-examples';
 import type { SavedComponents } from './webview/component-props';
 import type { LastSession } from './webview/last-session';
 import type { AcpAgent, AcpId } from './host/ai/acp-agents';
-import type { AgentEvent, ConfigView, ImageRef, ModeView, Picture } from './host/ai/agent-session';
+import type { AgentEvent, ChatUsage, ConfigView, ImageRef, ModeView, Picture } from './host/ai/agent-session';
 import type { Alert } from './host/ai/agent-alert';
-import type { Item } from './host/ai/transcript';
+import type { ConnectAction, Item } from './host/ai/transcript';
 import type { AgentEntry } from './agent-steps';
 import type { Policy } from './host/ai/permission-policy';
 import type { LiveEditAsk } from '@feega/live-edit/live-ask';
@@ -102,6 +102,17 @@ export type IconHit = { name: string; label?: string; source: IconSource; svg?: 
 export type Rect = { x: number; y: number; width: number; height: number };
 
 export type Source = { file: string; line: number; col: number };
+
+export enum MessageOrigin {
+  User = 'user',
+  Feega = 'feega'
+}
+
+export type TaskRow = { label: string; where: string; at: Source | null };
+
+export type TaskCard = { title: string; rows: TaskRow[]; queued: number };
+
+export type Sender = { origin: MessageOrigin; task?: TaskCard; connect?: ConnectAction[] };
 
 export type Author = { userId: string; name: string; role?: string };
 
@@ -532,6 +543,8 @@ export enum ToHost {
   AiStart = 'ai-start',
   AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
+  AgentTasks = 'agent-tasks',
+  ConnectApp = 'connect-app',
   Where = 'where',
   AiPickImage = 'ai-pick-image',
   AiImageGet = 'ai-image-get',
@@ -685,7 +698,7 @@ export type TextChange = { was: string; now: string };
 
 export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow; was?: string; selector?: string; page?: string; viewport?: number };
 
-export type Prefs = { proactive?: { day: string; started: number; keys: string[] }; size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentUnread?: Record<string, number>; agentWidth?: number; overlayWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type Prefs = { proactive?: { day: string; runs?: Record<string, number>; keys: string[] }; size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentUnread?: Record<string, number>; agentWidth?: number; overlayWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
@@ -909,11 +922,6 @@ export enum Onboarding {
   Seen = 'seen'
 }
 
-export enum OnboardingMode {
-  Dialog = 'dialog',
-  Chat = 'chat'
-}
-
 export enum VisitorKind {
   Member = 'member',
   Guest = 'guest'
@@ -1110,7 +1118,9 @@ export type HostMessage =
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
-  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string; run?: AcpId; slug?: string }
+  | { kind: ToHost.AgentTasks; tasks: { slug: string; text: string; connect?: ConnectAction[] }[] }
+  | { kind: ToHost.ConnectApp; toolkit: string }
+  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string; run?: AcpId; slug?: string; origin?: MessageOrigin; task?: TaskCard }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
   | { kind: ToHost.AiCancel; chat?: string }
@@ -1195,7 +1205,7 @@ export type ViewMessage =
   | { kind: ToView.ConnectedApps; view: AppsView }
   | { kind: ToView.Profile; profile: ProfileView | null }
   | { kind: ToView.TeamInvited; results: InviteResult[] }
-  | { kind: ToView.Onboarding; state: Onboarding; mode: OnboardingMode }
+  | { kind: ToView.Onboarding; state: Onboarding }
   | { kind: ToView.StarPrompt; allowed: boolean }
   | { kind: ToView.Support; done: SupportItem[] }
   | { kind: ToView.Agents; found: AgentId[] }
@@ -1282,7 +1292,7 @@ export type ViewMessage =
   | { kind: ToView.GitResult; action: GitAction; ok: boolean; text: string; fix: GitFix }
   | { kind: ToView.GitBranches; view: BranchView }
   | { kind: ToView.GitBranchResult; outcome: BranchOutcome; text: string }
-  | { kind: ToView.AiChat; chat: string | null; agent?: AcpId; state: AiState; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; images?: boolean };
+  | { kind: ToView.AiChat; chat: string | null; agent?: AcpId; state: AiState; items: Item[]; modes: ModeView[]; mode: string | null; configs: ConfigView[]; images?: boolean; usage?: ChatUsage | null };
 
 export const INSPECT = 'feega:inspect';
 export const INSPECT_RESULT = 'feega:inspect:result';

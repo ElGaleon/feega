@@ -6,7 +6,8 @@ import { desktopReport, fileNudgeRecords } from './desktop-report';
 import type { ReportSummary } from '../../../inspect/src/host/report-nudge';
 import { SettingKey } from '../../../inspect/src/settings';
 import { existsSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, join, parse, resolve } from 'node:path';
 import { accountStore } from './account';
 import { CLOUD_BASE, cloudApi } from '../../../inspect/src/host/cloud-api';
 import { githubHost, type GithubMenu } from '../../../inspect/src/host/github-account';
@@ -29,12 +30,15 @@ import { inviteWanted, settingsStore } from './store';
 import type { SettingValue } from '../../../inspect/src/settings';
 import { tabHost } from './tabs';
 import { reopenPlan } from './last-session';
+import { firstLaunchWanted } from './chat-onboarding';
+import { Launch, launchCandidates, launchPlan } from './first-launch';
+import { diskTree } from './app-tree';
 import { MENU_HASH, MenuState, menuLayer } from './menu-layer';
 import { CheckMode, updateController } from './updates/controller';
 import pkg from '../../package.json';
 import { platformRow } from './platform';
 import type { TeamDetail } from './team-api';
-import { Channel, NodeStatus, type Link, type NodeState, type Preferences, type ProjectState, type ShellState, type ViewInfo } from './types';
+import { Channel, MIGRATE_DONE_STEP, MIGRATE_FAILED_STEP, MIGRATE_STEP, NodeStatus, type Link, type NodeState, type Preferences, type ProjectState, type ShellState, type ViewInfo } from './types';
 import { readLoginPath, runShell } from './login-path';
 import { checkNode, runTool } from './node-check';
 import { bundledDir } from './cli-process';
@@ -44,11 +48,15 @@ import { homeRows, type AccountProject } from './home-projects';
 import { repoOfDir } from './local-repo';
 import { execFile } from 'node:child_process';
 import { projectCreator, type NewProjectAsk } from './project-creator';
+import { folderNameOf } from '../../../cli/lib/figma-sites/project';
+import { Verdict } from '../../../cli/lib/figma-sites/report';
+import { homeMigration } from '../../../cli/lib/figma-sites/run-import';
 import { catalogAt, nodePorts } from '../../../cli/lib/scaffold/node-ports';
 
 const DEFAULT_SIZE = { width: 1440, height: 900 };
 const MIN_SIZE = { minWidth: 900, minHeight: 600 };
 const APP_NAME = 'Feega';
+const FAILURE_LINES = 3;
 const TRANSPARENT = '#00000000';
 const WEBSITE = 'https://feega.app';
 const ICON_PATH = join(__dirname, '..', 'build', 'icons', 'icon.png');
@@ -135,7 +143,7 @@ app.whenReady().then(() => {
     project,
     invite: inviteWanted(settings.get(), account.email()),
     documents: app.getPath('documents'),
-    onboarded: settings.get().onboarded,
+    onboarded: true,
     editor: editor.get()
   });
 
@@ -399,6 +407,32 @@ app.whenReady().then(() => {
     settings.created();
     openDir(out.dir);
   });
+  ipcMain.handle(Channel.MigrateSite, async (_event, ask: { url: string; parent: string }) => {
+    const name = folderNameOf(ask.url);
+    const said: string[] = [];
+    const tell = (line: string) => {
+      if (line) {
+        said.push(line);
+      }
+      project = { name, step: MIGRATE_STEP, line, error: '', lines: [...said] };
+      publish();
+    };
+    tell('');
+    try {
+      const dir = join(ask.parent, name);
+      const outcome = await homeMigration(app.getPath('documents'))({ url: ask.url, dir }, tell);
+      if (outcome.verdict === Verdict.Failed) {
+        project = { name, step: MIGRATE_FAILED_STEP, line: '', error: outcome.lines.slice(-FAILURE_LINES).join('\n'), lines: [...said] };
+        publish();
+        return;
+      }
+      project = { name, step: MIGRATE_DONE_STEP, line: dir, error: '', lines: [...said, ...outcome.lines] };
+      publish();
+    } catch (error) {
+      project = { name, step: MIGRATE_FAILED_STEP, line: '', error: (error as Error).message, lines: [...said] };
+      publish();
+    }
+  });
   ipcMain.handle(Channel.ClearProject, () => {
     project = null;
     publish();
@@ -462,7 +496,7 @@ app.whenReady().then(() => {
   const reopenLast = () => {
     const wanted = settings.get().preferences.reopenOnLaunch && (account.email() !== null || settings.get().skipped);
     if (!wanted) {
-      return;
+      return 0;
     }
 
     const plan = reopenPlan(settings.get(), existsSync);
@@ -470,13 +504,28 @@ app.whenReady().then(() => {
       void tabs.open(dir);
     }
     tabs.activate(plan.active && tabs.idOf(plan.active));
+
+    return plan.dirs.length;
+  };
+
+  const openFirstProject = async (reopened: number) => {
+    const wanted = firstLaunchWanted({ seen: await fileOnboardingStore().read(), reopened });
+    if (!wanted) {
+      return;
+    }
+
+    const candidates = launchCandidates({ argv: process.argv, cwd: process.cwd(), packaged: app.isPackaged, nowhere: [parse(process.cwd()).root, homedir()] });
+    const plan = await launchPlan(candidates, diskTree);
+    if (plan.step === Launch.Project) {
+      openDir(plan.dir);
+    }
   };
   window.webContents.once('did-finish-load', () => {
     void refreshProjects();
     void showTeams();
     void githubLine.show();
     void checkRuntime()
-      .then((ready) => ready && reopenLast());
+      .then((ready) => (ready ? openFirstProject(reopenLast()) : undefined));
   });
 
   let closing = false;

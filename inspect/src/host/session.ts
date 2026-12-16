@@ -36,9 +36,8 @@ import { readVariants } from '@feega/live-edit/read-variants';
 import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
-import { onboardingModeOf } from './onboarding-mode';
 import { starPromptAllowed } from './star-prompt';
-import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, type Author, type Authored, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
+import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, MessageOrigin, type Author, type Authored, type Sender, type TaskCard, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
 import type { AppFilter } from './apps-view';
@@ -261,6 +260,8 @@ const ONBOARDING_END: Record<OnboardingOutcome, UsageKind> = {
   [OnboardingOutcome.Skipped]: UsageKind.OnboardingSkipped
 };
 
+const IDLE_AGENT_MS = 10 * 60 * 1000;
+
 export type Session = ReturnType<typeof inspectSession>;
 
 const guessedRefusal = (server: Running | null): string | null => {
@@ -434,6 +435,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     : undefined;
 
   const ai = aiChat({
+    idleMs: IDLE_AGENT_MS,
     alerts: agentAlerts,
     root: () => root,
     env: platform.ai?.env ?? (() => machineEnv()),
@@ -504,6 +506,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const github = githubHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (menu) => post({ kind: ToView.Github, menu }), openExternal: platform.openExternal });
   let lastImpact: string | undefined;
   let onboardingStep: string | undefined;
+  let onboardingPosted = false;
   usage?.begin();
 
   async function postSettings() {
@@ -623,11 +626,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   const checkoutNow = () => checkoutOf(platform.settings()[SettingKey.AgentCheckout]);
 
+  const authored = ({ origin, task }: { origin?: MessageOrigin; task?: TaskCard }): Sender | undefined => (origin === MessageOrigin.Feega ? { origin, task } : undefined);
+
   async function sentFromPanel(m: Extract<HostMessage, { kind: ToHost.AiSend }>) {
     const asked = m.run && !m.chat ? m.run : null;
     const isolate = asked !== null && checkoutNow() === AgentCheckout.Worktree;
     const role = asked ? await roleOf(m.slug) : null;
-    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images, role) : false;
+    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images, role, authored(m)) : false;
     if (isolate && !started) {
       void platform.notify(NOT_ISOLATED);
     }
@@ -635,7 +640,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await ai.start(asked, role);
     }
     if (!started) {
-      await ai.send(m.text, m.context, m.images, m.chat);
+      await ai.send(m.text, m.context, m.images, m.chat, authored(m));
     }
   }
 
@@ -1147,11 +1152,20 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function showOnboarding() {
+    if (running === null || onboardingPosted) {
+      return;
+    }
+    onboardingPosted = true;
     const state = await platform.onboarding.read();
     if (state === Onboarding.Pending) {
       usage?.track(UsageKind.OnboardingStarted);
     }
-    await post({ kind: ToView.Onboarding, state, mode: onboardingModeOf(process.env, platform.settings()) });
+    await post({ kind: ToView.Onboarding, state });
+  }
+
+  function showOnboardingAgain() {
+    onboardingPosted = false;
+    return showOnboarding();
   }
 
   async function showStarPrompt() {
@@ -1358,6 +1372,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await apps.list(listedApps);
   };
 
+  async function connectApp(m: { toolkit: string }) {
+    if (!(await platform.account.read()) && !(await startSignIn())) {
+      return;
+    }
+    await apps.connect(m.toolkit);
+  }
+
   const figma = figmaHost({
     api: platform.teams?.figma,
     signedIn: async () => Boolean(await platform.account.read()),
@@ -1459,6 +1480,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await browserSession.attach();
     await postSettings();
     void routesNow().then(runtime.run).catch(() => undefined);
+    void showOnboarding();
   }
 
   function rebind(history: History) {
@@ -1784,7 +1806,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (entry.show(), showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
+    [ToHost.Ready]: () => (entry.show(), showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboardingAgain(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -2001,6 +2023,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentDefsList]: () => void sendAgentDefs(),
     [ToHost.AgentDefSave]: async (m) => (await saveAgent(root, m.agent), sendAgentDefs()),
     [ToHost.AgentDefRemove]: async (m) => (await removeAgent(root, m.slug), sendAgentDefs()),
+    [ToHost.AgentTasks]: (m) => void Promise.all(m.tasks.map((each) => ai.task(each.slug, each.text, each.connect))),
+    [ToHost.ConnectApp]: connectApp,
     [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),
     [ToHost.AgentRunApprove]: async (m) => (await entry.leave(), runsNow?.approve(m.id)),
     [ToHost.AgentRunEnter]: (m) => entry.enter(m.id),

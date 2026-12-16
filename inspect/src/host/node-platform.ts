@@ -11,7 +11,7 @@ import { SETTINGS_FILE_ENV, settingsWith, type SettingValue } from '../settings'
 import { pluginsRoot } from '@feega/plugin-store/registry';
 import { fileAccountStore, type AccountStore } from './account';
 import { machineAgents } from './agents';
-import { terminalOnboardingStore, type OnboardingStore } from './onboarding';
+import { fileOnboardingStore, type OnboardingStore } from './onboarding';
 import { fileSupportStore, type SupportStore } from './support';
 import { nodeGit } from './node-git';
 import { gitRepo } from './git-session/git-cli';
@@ -101,7 +101,7 @@ const nodeNotices = (launcher: string, env: NodeJS.ProcessEnv): NoticeHost => {
   return { ...base, fetchLatest: npmLatest(), updateHow: NPX_UPDATE_HOW };
 };
 
-export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding = terminalOnboardingStore(env), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
+export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding, support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
   installOauthCookies({ ready: () => print(OAUTH_READY_LINE) });
   const dir = join(root, FEEGA_DIR);
   const settingsPath = env[SETTINGS_FILE_ENV] || join(dir, SETTINGS_FILE);
@@ -119,6 +119,7 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
   };
   const state = readJson(statePath);
   const session = new Map<string, unknown>();
+  const onboardingStore = onboarding ?? fileOnboardingStore();
 
   let saving: Promise<unknown> = Promise.resolve();
 
@@ -229,7 +230,7 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     projects,
     teams,
     plugins,
-    onboarding,
+    onboarding: onboardingStore,
     notices: nodeNotices(launcher, env),
     support,
     skillHint: nodeSkillHint(HintSurface.Terminal),
