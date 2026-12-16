@@ -38,7 +38,7 @@ The summary is printed in the terminal, or shown in the **Feega import** output 
 
 Open the folder with `npx feega`. Click a text and change it: the edit is written to the page in `src/pages/`.
 
-Figma's script draws the page again on load from the site's own data, which would put the old text back. The project ships `public/_feega/keep-text.js`: when a text in the page differs from the one copied, it applies yours after the script has drawn. Texts you did not edit are left to the script, so its animations keep working.
+Figma's script draws the page again on load, and again when the width crosses a breakpoint, from the site's own data. That would put the old text back and drop the link to the source line. The project ships `public/_feega/keep-text.js`: each time the script draws a breakpoint, it puts back the text and the source link of that copy of the page. Edit at phone width and the phone copy changes, at desktop width the desktop copy. Text the script changes after it has drawn is left alone, so its animations keep working.
 
 ## Limits
 

@@ -49,7 +49,7 @@ describe('mirror', () => {
     ['https://cdn.example.com/lib/x.js', text('console.log("hi")', 'text/javascript')],
     [`${ORIGIN}/app.css`, text('a{background:url(https://site.figma.site/_assets/a.png)}', 'text/css')]
   ]);
-  const doc = { url: `${ORIGIN}/about`, route: '/about', html: '<body><p data-feega-i="0" data-feega-h="x">a {b}</p><img src="https://site.figma.site/_assets/a.png" integrity="sha384-z"><script src="https://cdn.example.com/lib/x.js"></script></body>' };
+  const doc = { url: `${ORIGIN}/about`, route: '/about', html: '<body><div id="container" data-breakpoint-id="x"><p>a {b}</p></div><img src="https://site.figma.site/_assets/a.png" integrity="sha384-z"><script src="https://cdn.example.com/lib/x.js"></script></body>' };
 
   const files = mirror({ origin: ORIGIN, docs: [doc], found: [], unreachable: [] }, assets);
 
