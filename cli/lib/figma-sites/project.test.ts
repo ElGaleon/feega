@@ -21,7 +21,7 @@ describe('projectFiles', () => {
   });
 
   it('ships the script that keeps edited text', () => {
-    expect(files['public/_feega/keep-text.js']).toContain('data-feega-i');
+    expect(files['public/_feega/keep-text.js']).toContain('data-breakpoint-id');
   });
 });
 
