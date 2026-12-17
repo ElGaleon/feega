@@ -44,7 +44,7 @@
   import ExamplePicker from './ExamplePicker.svelte';
   import { hintShown } from './flows-ask';
   import { cardBridge } from './card-bridge';
-  import { PickMode, askViewOf, pointInCard, slotOf, withinView, worldRect } from './flow-picks';
+  import { PickMode, askViewOf, pointInCard, slotOf, worldRect } from './flow-picks';
   import { flowPicks } from './flow-picks.svelte';
   import StickyNotes from './StickyNotes.svelte';
   import { layoutRecorded, recordedArrows } from './recorded-layout';
@@ -904,19 +904,6 @@
   });
 
   $effect(() => onselect(askContext));
-
-  $effect(() => {
-    const card = pickedCard;
-    void viewport.w;
-    void viewport.h;
-    void picks.list.length;
-    untrack(() => {
-      const box = card && { x: card.x, y: card.y, width: card.width, height: card.height };
-      if (box && viewport.w > 0 && !withinView(box, view, viewport)) {
-        shell?.focusOn(box);
-      }
-    });
-  });
 
   const pickIn = (frame: CanvasFrame, e: MouseEvent, mode: PickMode): Promise<boolean> =>
     picks.choose(frame.key, pointInCard({ x: e.clientX, y: e.clientY }, (e.currentTarget as HTMLElement).getBoundingClientRect(), frame.width), mode);

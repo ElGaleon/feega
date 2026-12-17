@@ -3587,22 +3587,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
 
   function pickedInFlows(text: string | null) {
     flowsContext = text;
-    if (text === null) {
-      return;
-    }
-    chatFocus++;
-    const def = roster.defs.find((each) => each.slug === (agentFocus.slug ?? dock.focus)) ?? roster.defs[0];
-    if (!def) {
-      openAgents();
-      return;
-    }
-    agentFocus.slug = def.slug;
-    agentFocus.overlay = true;
-    if (!agentFocus.pinned) {
-      pinOverlay();
-      return;
-    }
-    dock.show(def);
   }
 
   $effect(() => {

@@ -56,20 +56,23 @@ const aboutAfter = (await aboutFrame.boundingBox())!;
 assert.ok(Math.abs(aboutAfter.y - aboutBefore.y - 60) < 4, 'dragging the title moves the card');
 await page.keyboard.press('Escape');
 
-const first = await elementCentre('article', 0);
+const camera = async () => (await page.locator(PRICING).boundingBox())!;
+const first = await elementCentre('h2', 0);
+const cameraBefore = await camera();
+await shot('2a-before-click');
 await page.mouse.click(first.x, first.y);
-await page.waitForTimeout(0);
-await chip.waitFor({ timeout: 15_000 }).catch(async (e) => (await shot('fail-chip'), console.log(await page.locator('body').innerText().then((t) => t.slice(0, 600))), Promise.reject(e)));
-assert.equal(await outlines.count(), 1, 'one click on an element selects it');
-assert.ok(await page.locator('[data-testid=ai-input]').evaluate((el) => el === document.activeElement), 'the chat input has focus');
+await outlines.first().waitFor({ timeout: 15_000 });
 await page.waitForTimeout(1200);
-await shot('2-element-side-chat');
-const dock = (await page.locator('[data-testid=chat-dock]').boundingBox())!;
-const canvasBox = (await page.locator('[data-testid=pages-canvas]').boundingBox())!;
-assert.ok(canvasBox.x >= dock.x + dock.width - 1, 'the docked chat shrinks the canvas, it does not cover it');
-await shot('2-element-side-chat');
+assert.equal(await outlines.count(), 1, 'one click on an element selects it');
+assert.equal(await page.locator('[data-testid=chat-dock]').count(), 0, 'a click does not open the chat');
+assert.deepEqual(await camera(), cameraBefore, 'a click does not move the canvas');
+await shot('2b-after-click');
 
-const second = await elementCentre('article', 1);
+await page.locator('[data-testid=rail-agent]').first().click();
+await chip.waitFor({ timeout: 15_000 });
+await shot('2c-chat-opened');
+
+const second = await elementCentre('h2', 1);
 await page.keyboard.down('Shift');
 await page.mouse.click(second.x, second.y);
 await page.keyboard.up('Shift');
