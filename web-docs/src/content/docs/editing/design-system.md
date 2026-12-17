@@ -55,7 +55,11 @@ The Typography section previews every text style: rules for headings, body and c
 
 ## Components
 
-When the project has a shared button, the Components section counts the buttons that skip it: raw `button` elements, links styled as buttons and `role="button"` elements. The shared button is the component (such as `Button`) or class (such as `btn`) used most. Each row shows `file:line` and how it differs from the nearest variant in padding, radius, colour and font. **Use <Button variant="…">** sends your agent the exact place, variant and import, because turning an element into a component is not a mechanical edit.
+The Components section lists every component of the project as a card with a preview, its name and how many places use it, grouped by folder. The preview is the real component rendered alone, captured one at a time as the card scrolls into view and cached in `.feega/cache` until the file changes. A component with select or toggle props has the same variants as the Variants grid in Focus (at most 24), and its card becomes a carousel: chevrons on hover, the left and right arrow keys while the card has focus, and dots under the preview (a count such as 3/12 when there are many) switch between the default and each variant. A variant is rendered the first time you reach it. A component that cannot render alone shows its initial. The app root and config files are not listed. Click a card to open it in [Focus](/editing/focus/), the same as from the Components tab.
+
+## Detached buttons
+
+When the project has a shared button, the Detached buttons section counts the buttons that skip it: raw `button` elements, links styled as buttons and `role="button"` elements. The shared button is the component (such as `Button`) or class (such as `btn`) used most. Each row shows `file:line` and how it differs from the nearest variant in padding, radius, colour and font. **Use <Button variant="…">** sends your agent the exact place, variant and import, because turning an element into a component is not a mechanical edit.
 
 Every write from this page goes through the editor's own edit path: Link, Link all, Exception and Restore each appear in [Changes](/editing/undo-and-changes/) and in undo. **Create text style** and **Use <Button>** are requests to your agent, so its edits are tracked as agent changes.
 
