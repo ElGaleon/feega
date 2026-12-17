@@ -260,6 +260,7 @@ await page.evaluate(() => {
 });
 
 if (process.env.PAN) {
+  await page.waitForTimeout(Number(process.env.PAN_DELAY_MS ?? 0));
   const box = (await page.locator('[data-testid=pages-canvas]').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const extentOf = () =>
@@ -309,7 +310,7 @@ if (process.env.PAN) {
       await page.waitForTimeout(pause);
     }
   };
-  const rows = Math.ceil(extent.h / box.height);
+  const rows = Math.min(Number(process.env.PAN_ROWS ?? Infinity), Math.ceil(extent.h / box.height));
   for (let row = 0; row < rows; row++) {
     await sweep(row % 2 ? -1 : 1, 0, extent.w, 16);
     await sweep(0, 1, box.height * 0.8, 16);
