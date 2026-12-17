@@ -299,10 +299,8 @@ import { FocusMode, type MountStatus } from './page-bridge';
   import { handoffLines } from './session-handoff';
   import CommentsList from './CommentsList.svelte';
   import AiPanel from './AiPanel.svelte';
-  import FlowsSidebar from './FlowsSidebar.svelte';
   import { aiDraft } from './ai-state.svelte';
   import { siteChecks } from './site-checks.svelte';
-  import ProjectReportCard from './ProjectReportCard.svelte';
   import { REPORT_SETTLE_MS, settled } from './onboarding-settle.svelte';
   import { frameworkName } from '@feega/dev-run/run-plan';
   import { partialReport, projectReport, reportSummary, type ProjectReport } from './project-report';
@@ -310,7 +308,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
   import { runPrompt, taskOf } from './fix-run';
   import { checkoutOf } from '../host/agent-runs/checkout';
   import type { Entered } from '../host/agent-runs/entry';
-  import { RunStatus } from '../host/agent-runs/run-view';
   import WorktreeFrame from './WorktreeFrame.svelte';
   import type { AcpId } from '../host/ai/acp-agents';
   import { fixPrompt, openOfIssue } from './site-fix';
@@ -647,16 +644,12 @@ import { FocusMode, type MountStatus } from './page-bridge';
   let designNotice = $state<string | null>(null);
   let designBy = $state<string | null>(null);
   let checksOpen = $state(false);
-  let reportClosed = $state(false);
   const fullReport = $derived(projectReport(siteChecks.problems(pages)));
   const liveReport = $derived(partialReport(siteChecks.problems(pages)));
   const settledReport = settled(() => liveReport, REPORT_SETTLE_MS);
-  const report = $derived(reportClosed ? null : fullReport);
   let prefsHeard = $state(false);
   let ledger: Ledger = { day: '', runs: {}, keys: [] };
   let fixesHeld = $state(false);
-  const ACTIVE_RUNS = new Set<string>([RunStatus.Working, RunStatus.Review]);
-  const fixing = $derived(ai.runs.filter((run) => ACTIVE_RUNS.has(run.status)).length);
   const working = $derived(ai.chats.filter((chat) => chat.running).length);
   const localDay = () => new Date().toLocaleDateString('sv');
 
@@ -843,7 +836,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
   let componentFolders = $state<string[]>([]);
   let pageFolders = $state<string[]>([]);
   let addingWeb = $state(false);
-  let flowsCreating = $state(false);
   let layersOpen = $state<Record<string, boolean>>({ '(html):0:0': true, '(page):0:0': true });
   const layerDrag = $state<{ source: Source | null; name: string; component: boolean; parentFile: string | null; hint: { id: string; place: AddPlace } | null }>({ source: null, name: '', component: false, parentFile: null, hint: null });
 
@@ -920,7 +912,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
   const LEFT_COLUMN: Record<LeftPanel, () => number> = {
     [LeftPanel.Collections]: () => (cmsLeftClosed ? 0 : CMS_LEFT_PX),
     [LeftPanel.Editor]: () => (bare && !beside ? 0 : leftPx),
-    [LeftPanel.Flows]: () => (bare && !beside ? 0 : leftPx),
     [LeftPanel.Changes]: () => (bare && !beside ? 0 : leftPx),
     [LeftPanel.None]: () => 0
   };
@@ -3062,13 +3053,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
     }
   }
 
-  function toggleFlowsNew() {
-    flowsCreating = !flowsCreating;
-    if (flowsCreating) {
-      toHost({ kind: ToHost.LibraryList });
-    }
-  }
-
   function toggleBar() {
     barClosed = !barClosed;
     savePrefs();
@@ -4065,11 +4049,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
   <aside class="left" class:closed={cms ? cmsLeftClosed : leftClosed}>
     {#if row.left === LeftPanel.Collections}
       <CollectionsBar pages={contentPages} views={dataViews} dots={pageDotsNow} selection={cmsAt} sets={collectionSets} onset={(id) => (cmsAt = { kind: CollectionKind.Entries, id })} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
-    {:else if row.left === LeftPanel.Flows}
-      <FlowsSidebar flows={flows.state.flows} rows={pages} marks={flowMarks} onfocus={(focus) => (landing = focus)} problems={flowsDetails ? siteChecks.problems(pages) : []} order={siteChecks.order} fileOf={(route) => pages.find((row) => row.route === route)?.file ?? null} onissue={openIssue} onfix={askAiAbout} onorder={(order) => (siteChecks.order = order)} onreset={resetFlowsLayout} />
-      <div class="new-page-row"><NewPageCta onblank={toggleFlowsNew} onweb={() => (addingWeb = true)} /></div>
-      {#if flowsCreating}<NewPage items={libraryItems} oncreate={(route, item) => toHost({ kind: ToHost.NewPage, route, item })} ondone={() => (flowsCreating = false)} />{/if}
-      <AddWebPage bind:editing={addingWeb} added={flowsView.externals} offers={externalOffers} oncheck={() => toHost({ kind: ToHost.ExternalOffersList })} onadd={addExternal} onremove={removeExternal} onopen={landOnExternal} />
     {:else if row.left === LeftPanel.Editor}
     <Tabs.Root class="left-root" bind:value={leftTab} onValueChange={(value) => (savePrefs(), listTab(value))}>
     <div class="left-head">
@@ -4082,7 +4061,7 @@ import { FocusMode, type MountStatus } from './page-bridge';
     <Tabs.Content value={LeftTab.Layers} class="pages-layers-tab">
     <PagesAndLayers share={pagesShare} onshare={(next) => (pagesShare = next)}>
       {#snippet pages()}
-      <PagesList rows={listedPages} items={libraryItems} open={pageFolders} onfolders={(open) => ((pageFolders = open), savePrefs())} onopen={openPage} onlibrary={() => toHost({ kind: ToHost.LibraryList })} onweb={() => (addingWeb = true)} oncreate={(route, item) => toHost({ kind: ToHost.NewPage, route, item })} />
+      <PagesList rows={listedPages} items={libraryItems} open={pageFolders} onfolders={(open) => ((pageFolders = open), savePrefs())} onopen={openPage} onlibrary={() => toHost({ kind: ToHost.LibraryList })} onweb={() => (addingWeb = true)} oncreate={(route, item) => toHost({ kind: ToHost.NewPage, route, item })} problems={siteChecks.problems(listedPages)} onissue={(page) => openIssue(page, page.issues[0])} />
       <AddWebPage bind:editing={addingWeb} added={flowsView.externals} offers={externalOffers} oncheck={() => toHost({ kind: ToHost.ExternalOffersList })} onadd={addExternal} onremove={removeExternal} onopen={openExternal} />
       {/snippet}
       {#snippet layersTree()}
@@ -4116,7 +4095,6 @@ import { FocusMode, type MountStatus } from './page-bridge';
     {#if shown === ViewKind.PagesCanvas && url}<PagesCanvas focus={pageFocus} {proposals} synced={sign?.synced != null} account={flows.state.account} details={flowsDetails} onselect={pickedInFlows} onmenu={menuInFlows} onpick={pickedInCanvas} {swarmLink} swarm={swarmScenario} pageVariants={pageVariantView} onvariant={(id) => toHost({ kind: ToHost.PageVariantUse, id })} onnewvariant={(name, route) => toHost({ kind: ToHost.PageVariantNew, name, route })} restored={flowsView} onstate={saveFlowsView} cacheStamp={flowsCacheStamp} onsnaps={(entries) => toHost({ kind: ToHost.FlowsCacheSave, entries })} landOn={landing} threads={threadsOf(cloud.comments, false)} {activePin} commentsOn={cloud.enabled} onsnapcomment={sendSnapComment} onpin={openSnapPin} flows={flows.state.flows} notes={flows.state.notes} results={flows.state.results} marks={flowMarks} replaying={flows.state.replaying} onask={askAiAbout} hintDismissed={flowsHintDismissed} ondismisshint={() => ((flowsHintDismissed = true), savePrefs())} onrecord={recordFlow} onreplay={(slug) => void flows.replay(slug)} onsignin={() => (signInAsked = true)} signinIcon={sign ? sign.icons[sign.defaultBrowser ?? sign.installed[0]] : undefined} onnotes={flows.setNotes} layout={flows.state.layout} layoutResets={layoutResets} onlayout={flows.setLayout} rows={flowsPages} base={url} onexample={chooseExample} onlinks={(paths) => (linked = linkedRoutes(linked, paths))} onopen={openFromCanvas} onadd={typedExample} oncomment={commentOnPage} onclose={closePages} changed={filesChanged} />{/if}
     {#if shown === ViewKind.PagesCanvas}{@render structureMenu()}{/if}
     {#if shown !== ViewKind.PagesCanvas && url}<SiteChecks pages={probePagesOf(flowsPages)} base={url} changed={filesChanged} moving={false} current={route} />{/if}
-    {#if shown === ViewKind.PagesCanvas && report && flowsDetails}<ProjectReportCard {report} {fixing} onreview={() => ((reportClosed = true), openAgents())} fileOf={(route) => pages.find((row) => row.route === route)?.file ?? null} onissue={(page, issue) => ((reportClosed = true), openIssue(page, issue))} onfix={(prompt) => ((reportClosed = true), askAiAbout(prompt))} onall={() => ((reportClosed = true), (leftClosed = false))} onclose={() => (reportClosed = true)} />{/if}
     {#if shown === ViewKind.ComponentsCanvas && url}<ComponentsCanvas rows={projectComponents} props={componentProps} base={url} onopen={openFromComponentsCanvas} onclose={() => showView(ViewKind.Editor)} changed={filesChanged} />{/if}
 
     {#if flows.state.phase !== RecordPhase.Idle && shown !== ViewKind.PagesCanvas}<RecordingBar phase={flows.state.phase} steps={flows.state.rec?.actions.length ?? 0} onstop={() => flows.stop()} onsave={saveFlowAs} ondiscard={() => flows.discard()} />{/if}
@@ -4522,6 +4500,11 @@ import { FocusMode, type MountStatus } from './page-bridge';
     width: 100%;
     flex: 1 1 0;
     min-height: 0;
+  }
+
+  main[data-left='none'] > .view {
+    grid-column: 2;
+    grid-row: 2;
   }
 
   main[data-view='preview'].preview > .view {

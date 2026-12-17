@@ -12,6 +12,7 @@
   const hidden = $derived(active ? active.links.length - listed.length : 0);
   const sources = $derived(active ? sourcesOf(active) : []);
   const CROWDED_ARROWS = 12;
+  const SAY_MAX = 24;
   const CROWDED_ALPHA = 0.28;
   const CALM_ALPHA = 0.55;
   const alpha = $derived(arrows.length > CROWDED_ARROWS ? CROWDED_ALPHA : CALM_ALPHA);
@@ -39,6 +40,13 @@
   {#each navLabels as label (`${label.x},${label.y}`)}
     <text class="count" data-testid="flow-nav" x={label.x} y={label.y}>{label.text}</text>
   {/each}
+  {#if arrows.length <= CROWDED_ARROWS}
+    {#each arrows as arrow (arrow.key)}
+      {#if arrow.links.length === 1 && arrow.links[0].label && arrow.key !== active?.key}
+        <text class="say" data-testid="flow-say" x={(arrow.from.x + arrow.to.x) / 2} y={arrow.from.y}>{arrow.links[0].label.length > SAY_MAX ? `${arrow.links[0].label.slice(0, SAY_MAX - 1)}…` : arrow.links[0].label}</text>
+      {/if}
+    {/each}
+  {/if}
   {#each countLabels as label (label.key)}
     <text class="count hot" data-testid="flow-count" x={label.x} y={label.y} role="presentation" onmouseenter={() => onhover(byKey(label.key))} onmouseleave={() => onhover(null)}>{label.text}</text>
   {/each}
@@ -63,8 +71,8 @@
 
   .line {
     fill: none;
-    stroke: var(--ui-accent);
-    stroke-width: 1.5px;
+    stroke: var(--ui-text-3, var(--ui-text-2));
+    stroke-width: 1px;
     stroke-linecap: round;
     stroke-opacity: var(--line-alpha);
     vector-effect: non-scaling-stroke;
@@ -112,7 +120,7 @@
   }
 
   .head {
-    fill: var(--ui-accent);
+    fill: var(--ui-text-3, var(--ui-text-2));
     fill-opacity: 0.75;
   }
 
@@ -122,7 +130,7 @@
 
   .dot {
     r: calc(3px / var(--zoom));
-    fill: var(--ui-accent);
+    fill: var(--ui-text-3, var(--ui-text-2));
     stroke: var(--ui-panel);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
@@ -140,11 +148,23 @@
 
   .count {
     transform: translate(0, calc(-16px / var(--zoom)));
-    fill: var(--ui-accent-text, var(--ui-accent));
+    fill: var(--ui-text-2);
     font-size: calc(11px / var(--zoom));
     paint-order: stroke;
     stroke: var(--ui-backdrop);
     stroke-width: calc(2px / var(--zoom));
+    stroke-linejoin: round;
+    vector-effect: none;
+  }
+
+  .say {
+    text-anchor: middle;
+    transform: translate(0, calc(-8px / var(--zoom)));
+    fill: var(--ui-text-3, var(--ui-text-2));
+    font-size: calc(10px / var(--zoom));
+    paint-order: stroke;
+    stroke: var(--ui-backdrop);
+    stroke-width: calc(3px / var(--zoom));
     stroke-linejoin: round;
     vector-effect: none;
   }
