@@ -11,7 +11,7 @@
   import { BranchLabel, commitLine, dirtyLabel, filterBranches, newBranchName, triggerOf, worktreeLabel } from './branch-view';
   import { toHost } from './host';
 
-  let { edits, oncommit, open = $bindable(false), label = BranchLabel.Name, children }: { edits: number; oncommit: () => void; open?: boolean; label?: BranchLabel; children: Snippet } = $props();
+  let { edits, oncommit, open = $bindable(false), label = BranchLabel.Name, children }: { edits: number; oncommit: () => void; open?: boolean; label?: BranchLabel; children?: Snippet } = $props();
 
   let query = $state('');
 
@@ -80,7 +80,7 @@
         {#if problem}<p class="problem" role="alert" data-testid="branch-problem">{problem}</p>{/if}
 
         <h4>Changes</h4>
-        <div class="changes" data-testid="changes-panel">{@render children()}</div>
+        <div class="changes" data-testid="changes-panel">{@render children?.()}</div>
 
         <h4>Branches</h4>
         <input class="search" type="text" placeholder="Search or name a new branch" aria-label="Search branches" data-testid="branch-search" bind:value={query} />
