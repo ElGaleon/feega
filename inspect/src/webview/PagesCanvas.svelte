@@ -1284,7 +1284,7 @@
     display: flex;
     align-items: center;
     height: 18px;
-    transform: scale(calc(1 / var(--zoom)));
+    transform: scale(var(--tag-scale));
     transform-origin: 0 0;
   }
 
