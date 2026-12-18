@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findWhisper, partialOf, transcriberOf, transcriptOf, type WhisperPort } from './whisper';
+import { findCli, findModel, findWhisper, partialOf, transcriberOf, transcriptOf, type WhisperPort } from './whisper';
 
 const json = (rows: { from: number; to: number; text: string }[]) => JSON.stringify({ transcription: rows.map((r) => ({ offsets: { from: r.from, to: r.to }, text: r.text })) });
 
@@ -84,5 +84,31 @@ describe('reading the tail of a growing recording', () => {
     await partialOf(t.port)('/p/audio.caf', 0);
 
     expect(t.calls.find(([command]) => command.endsWith('whisper-cli'))).not.toContain('-ot');
+  });
+});
+
+describe('finding the program on the PATH', () => {
+  const pathRig = (files: string[], PATH: string) => ({ ...rig(files).port, env: { PATH } });
+
+  it('finds whisper-cli in any folder of the PATH', async () => {
+    expect(await findCli(pathRig(['/usr/bin/whisper-cli'], '/bin:/usr/bin'))).toBe('/usr/bin/whisper-cli');
+  });
+
+  it('finds the Windows executable', async () => {
+    expect(await findCli(pathRig(['/tools/whisper-cli.exe'], '/tools'))).toBe('/tools/whisper-cli.exe');
+  });
+
+  it('is null when it is nowhere', async () => {
+    expect(await findCli(pathRig([], '/bin'))).toBeNull();
+  });
+});
+
+describe('choosing among several models', () => {
+  const dir = '/home/u/.feega/whisper';
+  const among = (...names: string[]) => findModel(rig(names.map((name) => `${dir}/${name}`)).port);
+
+  it('prefers the more capable one, so languages are detected well', async () => {
+    expect(await among('ggml-base.bin', 'ggml-small.bin', 'ggml-tiny.bin')).toBe(`${dir}/ggml-small.bin`);
+    expect(await among('ggml-small.bin', 'ggml-medium.bin')).toBe(`${dir}/ggml-medium.bin`);
   });
 });

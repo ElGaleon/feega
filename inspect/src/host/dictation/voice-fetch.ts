@@ -9,10 +9,10 @@ import type { Fetched, VoiceModel } from './voice-setup';
 const WHISPER_CPP_REVISION = '5359861c739e955e79d9a303bcbc70fb988958b1';
 
 export const VOICE_MODEL: VoiceModel = {
-  url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_CPP_REVISION}/ggml-base.bin`,
-  file: 'ggml-base.bin',
-  bytes: 147951465,
-  sha256: '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe'
+  url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_CPP_REVISION}/ggml-small.bin`,
+  file: 'ggml-small.bin',
+  bytes: 487601967,
+  sha256: '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b'
 };
 
 export async function fetchTo(url: string, to: string, onBytes: (received: number) => void): Promise<Fetched> {

@@ -10,7 +10,7 @@ export type SetupPort = {
   platform: NodeJS.Platform;
   whisper: WhisperPort;
   model: VoiceModel;
-  helperReady: () => Promise<boolean>;
+  binding: { ready: () => Promise<boolean>; install: () => Promise<boolean> };
   brewPath: () => Promise<string | null>;
   exec: (command: string, args: string[]) => Promise<unknown>;
   download: (url: string, to: string, onBytes: (received: number) => void) => Promise<Fetched>;
@@ -31,12 +31,13 @@ const BREW_COMMAND = `brew install ${FORMULA}`;
 const PERCENT = 100;
 
 const NOTICES = {
-  tools: 'Voice needs Apple command line tools. Run in Terminal: xcode-select --install',
+  engineFailed: 'The voice engine did not install. Check your connection, then click Talk to try again.',
   noBrew: `Voice needs Whisper. Install Homebrew (brew.sh), then run: ${BREW_COMMAND}`,
   brewFailed: `Whisper did not install. Run in Terminal: ${BREW_COMMAND}`,
   downloadFailed: 'The voice model download failed. Click Talk to try again.',
   elsewhere: 'Voice is being set up in another window. Click Talk again when it is done.',
   installing: 'Installing Whisper with Homebrew',
+  installingEngine: 'Installing the voice engine',
   downloading: 'Downloading the voice model'
 };
 
@@ -51,12 +52,31 @@ export function voiceSetup(port: SetupPort) {
   const stuck = (notice: string) => say(DictationState.NeedsSetup, { notice });
 
   async function stateNow(): Promise<DictationState> {
-    if (port.platform !== 'darwin') {
-      return DictationState.Unavailable;
-    }
-    const [helper, cli, model] = await Promise.all([port.helperReady(), findCli(port.whisper), findModel(port.whisper)]);
+    const [engine, model] = await Promise.all([engineReady(), findModel(port.whisper)]);
 
-    return helper && cli && model ? DictationState.Ready : DictationState.NeedsSetup;
+    return engine && model ? DictationState.Ready : DictationState.NeedsSetup;
+  }
+
+  async function engineReady(): Promise<boolean> {
+    return (await port.binding.ready()) || (await findCli(port.whisper)) !== null;
+  }
+
+  async function installBinding(): Promise<boolean> {
+    say(DictationState.SettingUp, { notice: NOTICES.installingEngine });
+
+    return port.binding.install().catch(() => false);
+  }
+
+  async function installEngine(): Promise<boolean> {
+    if (await installBinding()) {
+      return true;
+    }
+    if (port.platform === 'darwin') {
+      return installCli();
+    }
+    stuck(NOTICES.engineFailed);
+
+    return false;
   }
 
   async function installCli(): Promise<boolean> {
@@ -101,11 +121,7 @@ export function voiceSetup(port: SetupPort) {
   }
 
   async function run() {
-    if (!(await port.helperReady())) {
-      stuck(NOTICES.tools);
-      return;
-    }
-    if (!(await findCli(port.whisper)) && !(await installCli())) {
+    if (!(await engineReady()) && !(await installEngine())) {
       return;
     }
     if (!(await findModel(port.whisper)) && !(await fetchModel())) {

@@ -113,5 +113,5 @@ const config = {
 module.exports = {
   ...config,
   afterPack: signed ? undefined : config.afterPack,
-  mac: { ...config.mac, identity: signed ? undefined : null, hardenedRuntime: signed, notarize: notarized }
+  mac: { ...config.mac, identity: signed ? undefined : null, hardenedRuntime: signed, notarize: notarized, entitlements: 'build/entitlements.mac.plist', entitlementsInherit: 'build/entitlements.mac.plist' }
 };

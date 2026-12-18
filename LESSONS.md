@@ -2001,3 +2001,8 @@ bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.
 - Signal: a message to an agent chat gets no reply and a new chat appears in the list. Move: a send to an existing chat answers in that chat; only a send with no chat may start a worktree run. The harness skips `sentFromPanel`, so cover it in `session-agent-runs.test.ts`.
 - Signal: isolating agents by sending each message to a new chat in a new worktree makes replies vanish. Move: a chat keeps its id when it gets a worktree: bind the worktree to the existing chat (`isolate` in `ai-chat.ts`), reopen the agent session in it, never create a second chat.
 - Signal: an agent error says "exited with code null". Move: null means a signal killed it; the message now names the signal. A kill with no signal named is an external one, not an in-app close.
+
+## Native addons
+
+- Signal: a prebuilt `.node` fails with "code signature invalid" inside a hardened Electron binary. Move: run it in a host with `disable-library-validation` (the VS Code `Code Helper (Plugin)` has it, the main `Code` binary does not); the Feega desktop signed build needs `build/entitlements.mac.plist`. Test with `ELECTRON_RUN_AS_NODE=1` on the helper.
+- Signal: `@fugood/whisper.node` loads but `initWhisper` says "fallback to local build". Move: the platform package failed to dlopen and the error was swallowed; require `@fugood/node-whisper-<platform>-<arch>` directly to see why.
