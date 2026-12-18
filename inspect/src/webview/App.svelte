@@ -33,7 +33,7 @@
   import SessionEnded from './SessionEnded.svelte';
   import { imageSaved } from './image-file.svelte';
   import { iconDrawn, iconsFound } from './icon-search.svelte';
-  import { pageBridge, sourceText } from './page-bridge';
+  import { Hearing, pageBridge, sourceText } from './page-bridge';
   import Properties from './Properties.svelte';
   import { isContentTag } from '../host/content/editability';
   import LocaleSwitch from '../../../packages/cms-ui/src/LocaleSwitch.svelte';
@@ -402,7 +402,8 @@ import { canvasSurface } from './canvas-surface';
   const BAR_MAX_SHARE = 0.5;
 
   let url = $state('');
-  let start = $state('');
+  let pendingGo: string | null = null;
+  let liveWaiters: (() => void)[] = [];
   let route = $state('/');
   let address = $state('/');
   let localeInfo = $state<LocaleInfo | null>(null);
@@ -419,6 +420,7 @@ import { canvasSurface } from './canvas-surface';
 
     return card?.querySelector('iframe') ?? null;
   };
+  const canvasFrames = () => (shown === ViewKind.PagesCanvas ? [...document.querySelectorAll<HTMLIFrameElement>('[data-testid=pages-canvas] [data-key] iframe')] : []);
   const pagedRoute = () => (flowsPages.some((page) => page.route === shownRoute) ? shownRoute : null);
   const closePages = () => (pageFocus = null);
   let seenRoute = shownRoute;
@@ -469,7 +471,7 @@ import { canvasSurface } from './canvas-surface';
   let loaderShown = false;
 
   function noteLoader(event: MessageEvent) {
-    if (event.source === frame?.contentWindow && !loadedPage(event.data)) {
+    if (event.source === liveFrame?.contentWindow && !loadedPage(event.data)) {
       loaderShown = true;
     }
   }
@@ -542,7 +544,7 @@ import { canvasSurface } from './canvas-surface';
     toHost({ kind: ToHost.Undo });
     remoteWrite = null;
   };
-  let frame = $state<HTMLIFrameElement | null>(null);
+  let liveFrame = $state<HTMLIFrameElement | null>(null);
   let saved = $state<Source | null>(null);
   let problem = $state<{ text: string; at?: Source } | null>(null);
   let warning = $state('');
@@ -1406,7 +1408,7 @@ import { canvasSurface } from './canvas-surface';
       return null;
     }
     const selector = targetSelector(spot);
-    const rect = frame && selector ? (await replayOnFrame(frame, LOCATE_IN_VIEW(selector))).rect : undefined;
+    const rect = liveFrame && selector ? (await replayOnFrame(liveFrame, LOCATE_IN_VIEW(selector))).rect : undefined;
 
     return rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : { x: pageBox.width - AGENT_CORNER_PX, y: AGENT_CORNER_PX };
   }
@@ -1445,14 +1447,14 @@ import { canvasSurface } from './canvas-surface';
   });
 
   const flows = flowsState({
-    shot: () => (frame ? shotOf(frame) : Promise.resolve(null)),
+    shot: () => (liveFrame ? shotOf(liveFrame) : Promise.resolve(null)),
     convert: webpOf,
     record: (on) => bridge.record(on),
     save: (flow, images) => toHost({ kind: ToHost.FlowSave, flow, images }),
     saveNotes: (notes) => toHost({ kind: ToHost.NotesSave, notes }),
     saveLayout: (layout) => toHost({ kind: ToHost.LayoutSave, layout }),
     driver: (viewport) => hiddenDriver(url, viewport),
-    pageDriver: () => frameDriver(frame as HTMLIFrameElement, url),
+    pageDriver: () => frameDriver(liveFrame as HTMLIFrameElement, url),
     signIn: async (account) => {
       const login = loginRouteOf(projectRoutes.map((r) => r.route));
 
@@ -1473,7 +1475,7 @@ import { canvasSurface } from './canvas-surface';
   };
   let lastPath = '/';
 
-  const bridge = pageBridge(() => pageFrame() ?? frame, {
+  const bridge = pageBridge(() => pageFrame() ?? liveFrame, {
     step: (step) => flows.step(step),
     stepQuiet: (at, size) => void flows.quiet(at, size),
     ready: (path, restored) => {
@@ -1494,6 +1496,7 @@ import { canvasSurface } from './canvas-surface';
       quietReload = false;
       const reloaded = bridged;
       bridged = true;
+      liveWaiters.splice(0).forEach((resolve) => resolve());
       if (reloaded) {
         rebindPage();
       }
@@ -1607,7 +1610,7 @@ import { canvasSurface } from './canvas-surface';
       afterSave = kind ? () => insertBlock(source, kind, Placement.After) : null;
       toHost({ kind: ToHost.Edit, ask: { ...handoff(), at: source, prop: LiveProp.Text, value: text, was, instance: picked?.instanceIndex, locale: localeAsk() } });
     }
-  });
+  }, Hearing.ActiveFrameOnly, canvasFrames);
 
   const plugins = createPlugins({
     pick: () => picked,
@@ -1844,11 +1847,11 @@ import { canvasSurface } from './canvas-surface';
   }
 
   function reloadAfterRestart() {
-    if (!url || !frame) {
+    if (!url || !liveFrame) {
       return;
     }
     pageLoaded = false;
-    frame.src = pageUrlOf(route, url);
+    liveFrame.src = pageUrlOf(route, url);
   }
 
   let injected: { source: Source; css: Record<string, string>; inner?: string; state?: ElementState } | null = null;
@@ -1942,10 +1945,11 @@ import { canvasSurface } from './canvas-surface';
   }
 
   function openPicked(path: string) {
-    goTyped(path);
     if (shown === ViewKind.PagesCanvas && pageBar) {
       chooseExample(pageBar.row.route, path);
+      return;
     }
+    goTyped(path);
   }
 
   function typedExample(pattern: string, path: string) {
@@ -1953,9 +1957,10 @@ import { canvasSurface } from './canvas-surface';
     savePrefs();
   }
 
-  function recordFlow() {
+  async function recordFlow() {
     showView(ViewKind.Editor);
     setMode(Mode.Navigate);
+    await liveReady();
     flows.start(routeOf(lastPath, url), { w: pageBox.width, h: pageBox.height });
   }
 
@@ -1968,7 +1973,7 @@ import { canvasSurface } from './canvas-surface';
     }
     showView(ViewKind.Editor);
     setMode(Mode.Navigate);
-    await tick();
+    await liveReady();
     const failed = await flows.branch(slug, step);
     if (failed) {
       showToast(failed);
@@ -2275,15 +2280,45 @@ import { canvasSurface } from './canvas-surface';
     go(path);
   }
 
+  function mountLive(node: HTMLIFrameElement) {
+    untrack(() => {
+      bridged = false;
+      pageLoaded = false;
+      node.src = pageUrlOf(pendingGo ?? route, url);
+      pendingGo = null;
+    });
+  }
+
+  const liveReady = () => (liveFrame && bridged ? Promise.resolve() : new Promise<void>((resolve) => liveWaiters.push(resolve)));
+
+  function goOnCanvas(path: string) {
+    const unlocalised = withoutLocale(path, localeCodes);
+    const dynamic = pageBarOf(listedPages, unlocalised);
+    const target = dynamic?.row.route ?? flowsPages.find((page) => page.route === unlocalised)?.route ?? null;
+    if (target === null) {
+      return;
+    }
+    dynamic && chooseExample(target, unlocalised);
+    pageFocus = target;
+    pickedCard = null;
+  }
+
   function go(path: string | null) {
     if (path === null || !url) {
+      return;
+    }
+    if (canvasShown !== null) {
+      goOnCanvas(path);
       return;
     }
     bridge.leave();
     bridged = false;
     pageLoaded = false;
     server = ServerState.Reloading;
-    frame!.src = pageUrlOf(path, url);
+    pendingGo = path;
+    if (liveFrame) {
+      liveFrame.src = pageUrlOf(path, url);
+    }
   }
 
   $effect(() => {
@@ -2545,7 +2580,7 @@ import { canvasSurface } from './canvas-surface';
 
   const fileAsks = fileAsker(toHost);
   const handlers: { [K in ToView]: (m: Extract<ViewMessage, { kind: K }>) => void } = {
-    [ToView.App]: (m) => (m.startNote && showToast(m.startNote), restore(m.prefs), askFlowsCache(), (route = m.route ?? route), (start = pageUrlOf(route, m.url)), (url = m.url), (project = m.project), (styling = m.styling), (breakpoints = m.breakpoints), (scales = m.scales), (tabRow = m.tabRow ?? TabRow.Shown), (themes = m.themes), (themeName = stillThere(m.themes.map((t) => t.name), themeName)), showTheme(), toHost({ kind: ToHost.PageVariantsList }), toHost({ kind: ToHost.ProposalsList })),
+    [ToView.App]: (m) => (m.startNote && showToast(m.startNote), restore(m.prefs), askFlowsCache(), (route = m.route ?? route), (url = m.url), (project = m.project), (styling = m.styling), (breakpoints = m.breakpoints), (scales = m.scales), (tabRow = m.tabRow ?? TabRow.Shown), (themes = m.themes), (themeName = stillThere(m.themes.map((t) => t.name), themeName)), showTheme(), toHost({ kind: ToHost.PageVariantsList }), toHost({ kind: ToHost.ProposalsList })),
     [ToView.RevertNeeds]: (m) => (revertNeeds = m),
     [ToView.Apps]: (m) => (appChoices = m.apps.length ? { apps: m.apps, current: m.current } : null),
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
@@ -3040,7 +3075,7 @@ import { canvasSurface } from './canvas-surface';
     editing = true;
     seeing = false;
     bridge.track(WRITING_SLOT, source);
-    frame?.focus();
+    liveFrame?.focus();
     'source' in target ? bridge.editBlock(target.source) : bridge.editText(target.x, target.y, true);
   }
 
@@ -3147,7 +3182,7 @@ import { canvasSurface } from './canvas-surface';
   function onDouble(e: MouseEvent) {
     const { x, y } = pagePoint(e);
     editing = true;
-    frame?.focus();
+    liveFrame?.focus();
     bridge.editText(x, y);
   }
 
@@ -3566,13 +3601,6 @@ import { canvasSurface } from './canvas-surface';
     [LeftTab.Comments]: null
   };
 
-  function reloadLiveFrame() {
-    const key = pickedCard ?? (pageFocus === null ? null : frameKey(pageFocus, Size.Desktop));
-    if (key !== null) {
-      reloads = { ...reloads, [key]: (reloads[key] ?? 0) + 1 };
-    }
-  }
-
   function returnToPage() {
     const target = pageFocus ?? pagedRoute();
     if (target === null || !PAGE_MODES.has(editorMode) || shown === ViewKind.PagesCanvas) {
@@ -3665,7 +3693,7 @@ import { canvasSurface } from './canvas-surface';
     savePrefs();
     if (wasFocused) {
       returnToPage();
-      void tick().then(() => (bridge.focus(null), reloadLiveFrame()));
+      void tick().then(() => bridge.focus(null));
       syncView();
     }
   }
@@ -3839,6 +3867,25 @@ import { canvasSurface } from './canvas-surface';
     pageFrame()?.focus();
     bridge.editText(at.x, at.y);
   }
+
+  const ADOPT_POLL_MS = 200;
+  const activeCard = $derived(shown === ViewKind.PagesCanvas && pageFocus !== null ? (pickedCard ?? frameKey(pageFocus, Size.Desktop)) : null);
+
+  $effect(() => {
+    if (activeCard === null) {
+      return;
+    }
+    const timer = setInterval(() => {
+      const card = pageFrame();
+      if (card?.getAttribute('data-ready') !== 'true') {
+        return;
+      }
+      clearInterval(timer);
+      bridge.adopt(card);
+    }, ADOPT_POLL_MS);
+
+    return () => clearInterval(timer);
+  });
 
   function replayPreview(key: string) {
     if (injected && key === (pickedCard ?? frameKey(pageFocus!, Size.Desktop))) {
@@ -4292,7 +4339,7 @@ import { canvasSurface } from './canvas-surface';
     {#snippet structureMenu()}
       {#if menu}<StructureMenu x={menu.x} y={menu.y} items={[...askItem(askDefs), ...contextMenuItems(menuFor(selection.refs.length, detachState(picked)), plugins.contextMenu, menu.where)]} onpick={pickMenu} onclose={() => (menu = null)} />{/if}
     {/snippet}
-    {#if shown === ViewKind.PagesCanvas && url}<PagesCanvas focus={pageFocus} {proposals} synced={sign?.synced != null} account={flows.state.account} details={flowsDetails} onselect={pickedInFlows} onmenu={menuInFlows} onpick={pickedInCanvas} current={picked} layerHover={hover} onedit={editInCanvas} ondrop={(pick, done) => toHost(DROP_MESSAGES[done.kind](pick, done))} onframe={replayPreview} {swarmLink} swarm={swarmScenario} pageVariants={pageVariantView} onvariant={(id) => toHost({ kind: ToHost.PageVariantUse, id })} onnewvariant={(name, route) => toHost({ kind: ToHost.PageVariantNew, name, route })} restored={flowsView} onstate={saveFlowsView} cacheStamp={flowsCacheStamp} onsnaps={(entries) => toHost({ kind: ToHost.FlowsCacheSave, entries })} landOn={landing} threads={threadsOf(cloud.comments, false)} {activePin} commentsOn={cloud.enabled} onsnapcomment={sendSnapComment} onpin={openSnapPin} flows={flows.state.flows} notes={flows.state.notes} results={flows.state.results} marks={flowMarks} replaying={flows.state.replaying} onask={askAiAbout} hintDismissed={flowsHintDismissed} ondismisshint={() => ((flowsHintDismissed = true), savePrefs())} onrecord={recordFlow} onreplay={(slug) => void flows.replay(slug)} onbranch={(slug, step) => void branchFrom(slug, step)} onsignin={() => (signInAsked = true)} signinIcon={sign ? sign.icons[sign.defaultBrowser ?? sign.installed[0]] : undefined} onnotes={flows.setNotes} layout={flows.state.layout} layoutResets={layoutResets} onlayout={flows.setLayout} rows={flowsPages} base={url} onexample={chooseExample} onlinks={(paths) => (linked = linkedRoutes(linked, paths))} onopen={openFromCanvas} onadd={typedExample} oncomment={commentOnPage} onclose={closePages} changed={filesChanged} askAgent={hides(Part.Agent) || editing ? null : askAgentAboutSelection} voice={toHost} />{/if}
+    {#if shown === ViewKind.PagesCanvas && url}<PagesCanvas focus={pageFocus} {proposals} synced={sign?.synced != null} account={flows.state.account} details={flowsDetails} onselect={pickedInFlows} onmenu={menuInFlows} onpick={pickedInCanvas} current={picked} layerHover={hover} onedit={editInCanvas} ondrop={(pick, done) => toHost(DROP_MESSAGES[done.kind](pick, done))} onframe={replayPreview} {swarmLink} swarm={swarmScenario} pageVariants={pageVariantView} onvariant={(id) => toHost({ kind: ToHost.PageVariantUse, id })} onnewvariant={(name, route) => toHost({ kind: ToHost.PageVariantNew, name, route })} restored={flowsView} onstate={saveFlowsView} cacheStamp={flowsCacheStamp} onsnaps={(entries) => toHost({ kind: ToHost.FlowsCacheSave, entries })} landOn={landing} threads={threadsOf(cloud.comments, false)} {activePin} commentsOn={cloud.enabled} onsnapcomment={sendSnapComment} onpin={openSnapPin} flows={flows.state.flows} notes={flows.state.notes} results={flows.state.results} marks={flowMarks} replaying={flows.state.replaying} onask={askAiAbout} hintDismissed={flowsHintDismissed} ondismisshint={() => ((flowsHintDismissed = true), savePrefs())} onrecord={recordFlow} onreplay={(slug) => void flows.replay(slug)} onbranch={(slug, step) => void branchFrom(slug, step)} onsignin={() => (signInAsked = true)} signinIcon={sign ? sign.icons[sign.defaultBrowser ?? sign.installed[0]] : undefined} onnotes={flows.setNotes} layout={flows.state.layout} layoutResets={layoutResets} onlayout={flows.setLayout} rows={flowsPages} base={url} onexample={chooseExample} onlinks={(paths) => (linked = linkedRoutes(linked, paths))} onopen={openFromCanvas} onadd={typedExample} oncomment={commentOnPage} onclose={closePages} changed={filesChanged} askAgent={hides(Part.Agent) || editing ? null : askAgentAboutSelection} appearance={bridge.appearance} appearanceKey={`${userScheme}|${themeName}`} voice={toHost} />{/if}
     {#snippet addMenuView()}
       {#if addMenu}<StructureMenu x={addMenu.x} y={addMenu.y} items={insertMenu({ canAdd: picked !== null, base: picked && picked.instances > 1 ? [ADD_LOOP_ITEM] : [], contributed: plugins.addMenu })} label="add" draggable={true} onpick={pickAdd} onclose={() => (addMenu = null)} />{/if}
     {/snippet}
@@ -4313,7 +4360,7 @@ import { canvasSurface } from './canvas-surface';
       <div class="frame" class:framed={size !== Size.Full} class:device={deviceFrame} style={`width:${fit.width * fit.scale}px;height:${fit.height * fit.scale}px${deviceFrame ? `;--bezel:${deviceFrame.bezel * fit.scale}px;--screen-radius:${deviceFrame.radius * fit.scale}px` : ''}`}>
         <div class="screen">
         <div class="page" style={`left:${pageBox.left * fit.scale}px;top:${pageBox.top * fit.scale}px;width:${pageBox.width * fit.scale}px;height:${pageBox.height * fit.scale}px`}>
-        {#if url}<iframe bind:this={frame} src={start} title="App" data-testid="app-frame" onload={() => ((pageLoaded = !loaderShown), (loaderShown = false), loadTick++)} style={`width:${pageBox.width}px;height:${pageBox.height}px;transform:scale(${fit.scale})`}></iframe>{/if}
+        {#if url && !bare}<iframe bind:this={liveFrame} use:mountLive title="App" data-testid="app-frame" onload={() => ((pageLoaded = !loaderShown), (loaderShown = false), loadTick++)} style={`width:${pageBox.width}px;height:${pageBox.height}px;transform:scale(${fit.scale})`}></iframe>{/if}
         {#if mode === Mode.Design && bridged && shown !== ViewKind.PagesCanvas}<AgentCursors cursors={agentCursorsScaled} clock={spots.clock} />{/if}
         {#if agentFlash}{#key agentFlash.id}<div class="outline agent-flash" data-testid="agent-flash" style={`left:${agentFlash.rect.x * fit.scale}px;top:${agentFlash.rect.y * fit.scale}px;width:${agentFlash.rect.width * fit.scale}px;height:${agentFlash.rect.height * fit.scale}px`}></div>{/key}{/if}
         {#if url && !everBridged && previewState === Preview.Loading}<div class="loading" data-testid="preview-loading" role="status"><span class="spinner"></span><span class="loading-text">{phase ?? 'Loading the page…'}</span></div>{/if}
