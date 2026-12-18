@@ -120,5 +120,5 @@ export type Platform = Transport & {
   flowsCacheDir?: string;
   alerts?: AlertPort;
   report?: NudgePort;
-  ai?: { env: () => AgentEnv; open: OpenAgent; adapters?: Adapters };
+  ai?: { env: () => AgentEnv; open: OpenAgent; adapters?: Adapters; home?: string };
 };
