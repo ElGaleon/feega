@@ -3631,6 +3631,7 @@ import { canvasSurface } from './canvas-surface';
     snapshotNotice = null;
     usageAsked = false;
     transparentCanvas = false;
+    setSingle(null);
     bridge.useFocus(true);
     bridge.focus(next.source, true, next.index, next.alone);
     bridge.zoom({ mode: 'set', value: REAL_SIZE });
