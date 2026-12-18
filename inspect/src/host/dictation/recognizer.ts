@@ -38,10 +38,14 @@ export function recognizerOf(port: RecognizerPort) {
       return quick ?? (await port.cli.transcribe(audio)) ?? withEngine(audio, 0);
     },
 
-    async partial(audio: string, offsetMs: number): Promise<string | null> {
+    async partial(audio: string, offsetMs: number): Promise<Transcript | null> {
       const heard = (await engineLoaded()) ? await withEngine(audio, offsetMs) : null;
+      if (heard) {
+        return heard;
+      }
+      const text = await port.cli.partial(audio, offsetMs);
 
-      return heard ? heard.text : port.cli.partial(audio, offsetMs);
+      return text === null ? null : { text, segments: [] };
     }
   };
 }
