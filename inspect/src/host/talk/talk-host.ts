@@ -62,7 +62,11 @@ export function talkHost(port: TalkPort) {
     }
     const seconds = Math.round((port.clock().getTime() - done.startedAt) / MS);
     const heard = await port.transcribe(join(done.dir, port.audioFile)).catch(() => null);
-    const record = { id: done.id, seconds, events: done.events, transcript: heard?.text ?? '', segments: heard?.segments ?? [] };
+    if (heard === null) {
+      say(TalkState.Unheard);
+      return;
+    }
+    const record = { id: done.id, seconds, events: done.events, transcript: heard.text, segments: heard.segments };
     await port.files.write(join(done.dir, TIMELINE_FILE), JSON.stringify(record, null, 2));
     port.post({ kind: ToView.TalkDone, id: done.id, text: talkMessage(record) });
     say(TalkState.Idle);

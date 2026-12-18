@@ -4,12 +4,18 @@ import { recognizerOf, type RecognizerPort } from './recognizer';
 const SAMPLES_PER_MS = 16;
 const heard = { text: 'ciao a tutti', segments: [{ text: 'ciao a tutti', t: 0, d: 900 }] };
 
-function rig(options: { binding?: boolean } = {}) {
-  const { binding = true } = options;
+function rig(options: { binding?: boolean; loaded?: boolean; cli?: boolean } = {}) {
+  const { binding = true, loaded = true, cli = true } = options;
+  let warmed = 0;
+  const isLoaded = loaded;
   const seen = { pcm: [] as Int16Array[], cli: [] as string[] };
   const port: RecognizerPort = {
     binding: {
       ready: async () => binding,
+      loaded: () => isLoaded,
+      warm: async () => {
+        warmed += 1;
+      },
       transcribe: async (pcm) => {
         seen.pcm.push(pcm);
         return heard;
@@ -19,16 +25,16 @@ function rig(options: { binding?: boolean } = {}) {
     cli: {
       transcribe: async (audio) => {
         seen.cli.push(audio);
-        return { text: 'from cli', segments: [] };
+        return cli ? { text: 'from cli', segments: [] } : null;
       },
       partial: async (audio) => {
         seen.cli.push(audio);
-        return 'partial from cli';
+        return cli ? 'partial from cli' : null;
       }
     }
   };
 
-  return { recognizer: recognizerOf(port), seen };
+  return { recognizer: recognizerOf(port), seen, warmed: () => warmed };
 }
 
 describe('the recognizer', () => {
@@ -60,11 +66,33 @@ describe('the recognizer', () => {
     const t = rig();
     t.seen.pcm.length = 0;
     const broken = recognizerOf({
-      binding: { ready: async () => true, transcribe: async () => null },
+      binding: { ready: async () => true, loaded: () => true, warm: async () => undefined, transcribe: async () => null },
       readPcm: async () => new Int16Array(1),
       cli: { transcribe: async () => ({ text: 'from cli', segments: [] }), partial: async () => 'p' }
     });
 
     expect(await broken.transcribe('/p/a.caf')).toEqual({ text: 'from cli', segments: [] });
+  });
+
+  it('uses the whisper program while the engine is still loading its model, and starts the load', async () => {
+    const t = rig({ loaded: false });
+
+    expect(await t.recognizer.transcribe('/p/a.caf')).toEqual({ text: 'from cli', segments: [] });
+    expect(await t.recognizer.partial('/p/a.caf', 0)).toBe('partial from cli');
+    expect(t.warmed()).toBeGreaterThan(0);
+    expect(t.seen.pcm).toEqual([]);
+  });
+
+  it('gives no live words at once, rather than waiting, while the model loads and there is no program', async () => {
+    const t = rig({ loaded: false, cli: false });
+
+    expect(await t.recognizer.partial('/p/a.caf', 0)).toBeNull();
+    expect(t.seen.pcm).toEqual([]);
+  });
+
+  it('waits for the engine for the final text when there is no program', async () => {
+    const t = rig({ loaded: false, cli: false });
+
+    expect(await t.recognizer.transcribe('/p/a.caf')).toEqual(heard);
   });
 });

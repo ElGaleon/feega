@@ -22,13 +22,24 @@ export function recognizerOf(port: RecognizerPort) {
     return port.binding.transcribe(pcm.subarray(Math.min(pcm.length, offsetMs * SAMPLES_PER_MS)));
   };
 
+  const engineLoaded = async () => {
+    if (port.binding.loaded()) {
+      return true;
+    }
+    void port.binding.warm();
+
+    return false;
+  };
+
   return {
     async transcribe(audio: string): Promise<Transcript | null> {
-      return (await withEngine(audio, 0)) ?? port.cli.transcribe(audio);
+      const quick = (await engineLoaded()) ? await withEngine(audio, 0) : null;
+
+      return quick ?? (await port.cli.transcribe(audio)) ?? withEngine(audio, 0);
     },
 
     async partial(audio: string, offsetMs: number): Promise<string | null> {
-      const heard = await withEngine(audio, offsetMs);
+      const heard = (await engineLoaded()) ? await withEngine(audio, offsetMs) : null;
 
       return heard ? heard.text : port.cli.partial(audio, offsetMs);
     }

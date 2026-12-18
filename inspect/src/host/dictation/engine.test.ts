@@ -114,6 +114,33 @@ describe('the npm engine', () => {
     expect(seen.models).toEqual(['/m/ggml-small.bin']);
   });
 
+  it('is loaded only once the model is in memory, and warm loads it without transcribing', async () => {
+    const { seen, native } = fake();
+    const engine = bindingOf(async () => native, async () => '/m/ggml-small.bin');
+
+    expect(engine.loaded()).toBe(false);
+    await engine.warm();
+    expect(engine.loaded()).toBe(true);
+    expect(seen.audio).toEqual([]);
+  });
+
+  it('does not try again to load a model that failed, so a broken engine cannot stall every pass', async () => {
+    let tries = 0;
+    const native: Native = { loadWhisperModule: async () => ({}), initWhisper: async () => (tries++, Promise.reject(new Error('no metal'))) };
+    const engine = bindingOf(async () => native, async () => '/m/ggml-small.bin');
+
+    expect(await engine.transcribe(new Int16Array(1))).toBeNull();
+    expect(await engine.transcribe(new Int16Array(1))).toBeNull();
+    expect(tries).toBe(1);
+    expect(engine.loaded()).toBe(false);
+  });
+
+  it('reads samples out of a small wav file whose bytes sit at an odd offset', () => {
+    const odd = Buffer.concat([Buffer.alloc(1), wavOf([7, 8, 9])]).subarray(1);
+
+    expect([...pcmOfWav(odd)]).toEqual([7, 8, 9]);
+  });
+
   it('is not ready when the package is not installed', async () => {
     const engine = bindingOf(async () => null, async () => '/m/ggml-small.bin');
 
