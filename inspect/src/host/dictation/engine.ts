@@ -27,6 +27,8 @@ export type Native = { loadWhisperModule: () => Promise<unknown>; initWhisper: (
 
 export type Binding = {
   ready: () => Promise<boolean>;
+  loaded: () => boolean;
+  warm: () => Promise<void>;
   transcribe: (pcm: Int16Array) => Promise<Transcript | null>;
 };
 
@@ -65,9 +67,9 @@ export function pcmOfWav(wav: Buffer): Int16Array {
     const start = at + WAV_CHUNK_HEADER_BYTES;
     if (name === DATA_CHUNK) {
       const bytes = Math.min(size, wav.length - start);
-      const copy = Buffer.from(wav.subarray(start, start + bytes - (bytes % SAMPLE_BYTES)));
+      const copy = new Uint8Array(wav.subarray(start, start + bytes - (bytes % SAMPLE_BYTES)));
 
-      return new Int16Array(copy.buffer, copy.byteOffset, copy.length / SAMPLE_BYTES);
+      return new Int16Array(copy.buffer);
     }
     at = start + size + (size % 2);
   }
@@ -77,12 +79,20 @@ export function pcmOfWav(wav: Buffer): Int16Array {
 
 export function bindingOf(load: () => Promise<Native | null>, modelPath: () => Promise<string | null>): Binding {
   let context: Promise<Context | null> | null = null;
+  let open: Context | null = null;
 
   const opened = async (): Promise<Context | null> => {
     const [native, model] = await Promise.all([load(), modelPath()]);
+    if (!native || !model) {
+      context = null;
+      return null;
+    }
+    open = await native.initWhisper({ filePath: model });
 
-    return native && model ? native.initWhisper({ filePath: model }) : null;
+    return open;
   };
+
+  const loadedContext = () => (context ??= opened().catch(() => null));
 
   return {
     ready: async () => {
@@ -91,11 +101,15 @@ export function bindingOf(load: () => Promise<Native | null>, modelPath: () => P
       return native !== null && (await native.loadWhisperModule().then(() => true, () => false));
     },
 
+    loaded: () => open !== null,
+
+    async warm() {
+      await loadedContext();
+    },
+
     async transcribe(pcm) {
-      context ??= opened().catch(() => null);
-      const ready = await context;
+      const ready = await loadedContext();
       if (!ready) {
-        context = null;
         return null;
       }
       const copy = pcm.slice();

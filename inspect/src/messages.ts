@@ -739,7 +739,8 @@ export enum TalkState {
   Preparing = 'preparing',
   Recording = 'recording',
   Denied = 'denied',
-  Failed = 'failed'
+  Failed = 'failed',
+  Unheard = 'unheard'
 }
 
 export enum DictationState {

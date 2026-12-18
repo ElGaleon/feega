@@ -4,7 +4,7 @@ import { TalkKind } from '../../talk/timeline';
 import { HelperEventKind, type HelperEvent } from '../dictation/dictation-events';
 import { talkHost } from './talk-host';
 
-function rig() {
+function rig(heardAs: 'speech' | 'engine-down' | 'throws' = 'speech') {
   const posted: ViewMessage[] = [];
   const files = new Map<string, string>();
   const removed: string[] = [];
@@ -19,7 +19,7 @@ function rig() {
     root: () => '/project',
     audioFile: 'audio.caf',
     clock: () => new Date('2026-12-18T10:15:00Z'),
-    transcribe: async (audio) => (transcribed.push(audio), { text: 'make this one bigger', segments: [{ text: 'make this one bigger', t: 2000, d: 1500 }] }),
+    transcribe: async (audio) => (transcribed.push(audio), heardAs === 'throws' ? Promise.reject(new Error('boom')) : heardAs === 'engine-down' ? null : { text: 'make this one bigger', segments: [{ text: 'make this one bigger', t: 2000, d: 1500 }] }),
     stream: (audio, on) => (streamed.push(audio), (partial = on), () => void streamStops++),
     spawn: async (on, recordTo) => {
       spawned.push({ recordTo });
@@ -68,6 +68,18 @@ describe('a talk on the host', () => {
     const done = t.posted.find((m) => m.kind === ToView.TalkDone);
     expect(done).toMatchObject({ kind: ToView.TalkDone, id: '2026-12-18-101500' });
     expect(done && done.kind === ToView.TalkDone && done.text).toContain('selection then: h1 Plan your launch (src/Hero.svelte:12)');
+  });
+
+  it.each(['engine-down', 'throws'] as const)('tells the user, and sends nothing, when the words cannot be read (%s)', async (heardAs) => {
+    const t = rig(heardAs);
+    await t.host.start();
+    t.emit({ kind: HelperEventKind.Ready });
+    t.host.stop([]);
+    t.emit({ kind: HelperEventKind.Exit });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(t.posted.some((m) => m.kind === ToView.TalkDone)).toBe(false);
+    expect(t.states().at(-1)).toBe(TalkState.Unheard);
   });
 
   it('cancel throws the recording away and sends nothing', async () => {

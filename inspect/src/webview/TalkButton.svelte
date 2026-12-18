@@ -14,7 +14,8 @@
 
   const NOTICES: Partial<Record<TalkState, string>> = {
     [TalkState.Denied]: 'Allow "Feega Dictation" microphone and speech access in System Settings',
-    [TalkState.Failed]: 'Talk could not start'
+    [TalkState.Failed]: 'Talk could not start',
+    [TalkState.Unheard]: 'Could not read your words. Your recording is kept in .feega/talks. Try again'
   };
 
   let seconds = $state(0);
@@ -40,7 +41,7 @@
   });
 
   $effect(() => {
-    if (talk.state === TalkState.Idle) {
+    if (talk.state === TalkState.Idle || NOTICES[talk.state]) {
       sending = false;
     }
   });
