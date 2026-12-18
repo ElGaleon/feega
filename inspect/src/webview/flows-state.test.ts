@@ -87,6 +87,17 @@ describe('flowsState', () => {
     expect(flows.state.replaying).toBeNull();
   });
 
+  it('gives a path to the pictures of a flow committed without any', async () => {
+    const { flows, saved } = setup();
+    const bare = flowOf('f');
+    flows.show([{ flow: { ...bare, steps: bare.steps.map((step) => ({ ...step, image: '' })) }, images: {} }], []);
+
+    await flows.replay('f');
+
+    expect(saved.at(-1)?.images.map((i) => i.path)).toEqual(['f/01.webp', 'f/02.webp']);
+    expect(saved.at(-1)?.flow.steps.map((s) => s.image)).toEqual(['f/01.webp', 'f/02.webp']);
+  });
+
   it('signs in with the test account when the replay lands on the login page, then replays again', async () => {
     const { flows, saved } = setup();
     acts.landing = '/login';
