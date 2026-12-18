@@ -18,6 +18,10 @@ export type Replayed = { images: Record<number, string>; failure: Failure | null
 
 const QUERY_OR_HASH = /[?#].*$/;
 
+const QUOTED_NAME = /'(.+)'/;
+
+const nameOf = (step: Flow['steps'][number]) => step.name ?? QUOTED_NAME.exec(step.label)?.[1];
+
 const pathOf = (url: string) => url.replace(QUERY_OR_HASH, '');
 
 export async function replayFlow(flow: Flow, driver: ReplayDriver): Promise<Replayed> {
@@ -37,7 +41,7 @@ export async function replayFlow(flow: Flow, driver: ReplayDriver): Promise<Repl
     if (step.kind === StepKind.Navigate) {
       continue;
     }
-    const done = await driver.act({ kind: step.kind, src: step.src, value: step.value, nth: step.nth, name: step.name, until: flow.steps[i + 1]?.url });
+    const done = await driver.act({ kind: step.kind, src: step.src, value: step.value, nth: step.nth, name: nameOf(step), until: flow.steps[i + 1]?.url });
     if (!done.ok) {
       return { images, failure: { index: i, fault: done.error ? Fault.Error : Fault.NotFound } };
     }

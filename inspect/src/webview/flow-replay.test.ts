@@ -29,6 +29,17 @@ describe('replayFlow', () => {
     expect(seen[0]).toMatchObject({ nth: 3 });
   });
 
+  it('names the element after its label when the step has no name', async () => {
+    const seen: unknown[] = [];
+    const d: ReplayDriver = { open: async () => undefined, act: async (a) => (seen.push(a), { ok: true }), shot: async () => 'x' };
+    const f = flow();
+    f.steps[0] = { ...f.steps[0], label: "Click 'see pricing \u2192'", src: 'a.svelte' };
+
+    await replayFlow(f, d);
+
+    expect(seen[0]).toMatchObject({ name: 'see pricing \u2192' });
+  });
+
   it('reports a start page that sends the visitor to the login page', async () => {
     const d: ReplayDriver = { open: async () => '/login', act: async () => ({ ok: true }), shot: async () => 'x' };
 
