@@ -2790,6 +2790,7 @@ import { canvasSurface } from './canvas-surface';
       dock.fresh(def);
       return;
     }
+    ai.agent = def.provider;
     toHost({ kind: ToHost.AiStart, agent: def.provider as never, slug: def.slug });
   }
 
