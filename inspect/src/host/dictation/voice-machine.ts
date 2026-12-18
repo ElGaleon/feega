@@ -1,11 +1,15 @@
 import { execFile } from 'node:child_process';
-import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ViewMessage } from '../../messages';
 import { DictationState, ToView } from '../../messages';
 import { macSupported, type MacPort } from './dictation-macos';
-import { bindingOf, installArgsOf, nativeLoader, pcmOfWav, prefixOf } from './engine';
+import { MIC_PACKAGE } from './engine';
+import { captureSpawn, type LiveTakes } from './capture';
+import { bindingOf, installArgsOf, isWav, nativeLoader, pcmOfWav, platformPackageOf, prefixOf } from './engine';
+import { macSpawn } from './dictation-macos';
+import { micLoader, nodeMic } from './mic-source';
 import { childEnvOf } from '../child-env';
 import { fetchTo, place, VOICE_MODEL } from './voice-fetch';
 import { voiceSetup } from './voice-setup';
@@ -64,7 +68,15 @@ async function brewOf(whisper: WhisperPort): Promise<string | null> {
 
 const SAMPLE_RATE = '16000';
 
-export async function pcmOfRecording(mac: MacPort, audio: string): Promise<Int16Array> {
+export async function pcmOfRecording(mac: MacPort, live: LiveTakes, audio: string): Promise<Int16Array> {
+  const take = live.get(audio);
+  if (take) {
+    return take();
+  }
+  const file = await readFile(audio);
+  if (isWav(file)) {
+    return pcmOfWav(file);
+  }
   const wav = `${audio.replace(/\.[^.]+$/, '')}.wav`;
   try {
     await mac.exec('afconvert', ['-f', 'WAVE', '-d', `LEI16@${SAMPLE_RATE}`, '-c', '1', audio, wav]);
@@ -75,14 +87,27 @@ export async function pcmOfRecording(mac: MacPort, audio: string): Promise<Int16
   }
 }
 
+export const recordingExtOf = (platform: NodeJS.Platform) => (platform === 'darwin' ? 'caf' : 'wav');
+
+export function machineSpawn(mac: MacPort, whisper: WhisperPort, live: LiveTakes) {
+  if (mac.platform === 'darwin') {
+    return macSpawn(mac);
+  }
+
+  return captureSpawn({ source: nodeMic(micLoader(prefixOf(modelDirOf(whisper)))), write: (path, data) => writeFile(path, data), live });
+}
+
 const TOOLS_NOTICE = 'Voice needs Apple command line tools. Run in Terminal: xcode-select --install';
 
 export function machineBinding(whisper: WhisperPort) {
   const prefix = prefixOf(modelDirOf(whisper));
   const binding = bindingOf(nativeLoader(prefix), () => findModel(whisper));
+  const micNeeded = installArgsOf(prefix, process.platform, process.arch)?.some((arg) => arg.startsWith(MIC_PACKAGE)) ?? false;
+  const micThere = () => !micNeeded || micLoader(prefix)() !== null;
 
   return {
     ...binding,
+    ready: async () => (await binding.ready()) && micThere(),
     install: async () => {
       const args = installArgsOf(prefix, process.platform, process.arch);
       if (!args) {
@@ -90,7 +115,7 @@ export function machineBinding(whisper: WhisperPort) {
       }
       await run('npm', args, { env: childEnvOf(process.env), shell: process.platform === 'win32', maxBuffer: BREW_OUTPUT_MAX_BYTES });
 
-      return binding.ready();
+      return (await binding.ready()) && micThere();
     }
   };
 }
@@ -110,13 +135,14 @@ export const machineSetup = (whisper: WhisperPort, mac: MacPort, post: (message:
     lock: lockOf(whisper)
   });
 
-  const captureReady = async () => mac.platform === 'darwin' && (await macSupported(mac));
+  const supported = platformPackageOf(mac.platform, process.arch) !== null;
+  const captureReady = async () => mac.platform !== 'darwin' || (await macSupported(mac));
 
   return {
-    auto: async () => ((await captureReady()) ? setup.auto() : undefined),
+    auto: async () => (supported && (await captureReady()) ? setup.auto() : undefined),
 
     readiness: async () => {
-      if (mac.platform !== 'darwin') {
+      if (!supported) {
         return DictationState.Unavailable;
       }
 
@@ -124,7 +150,7 @@ export const machineSetup = (whisper: WhisperPort, mac: MacPort, post: (message:
     },
 
     ready: async () => {
-      if (mac.platform !== 'darwin') {
+      if (!supported) {
         return false;
       }
       if (await captureReady()) {

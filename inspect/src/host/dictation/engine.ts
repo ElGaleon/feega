@@ -4,6 +4,9 @@ import type { Transcript } from './whisper';
 
 const ENGINE_PACKAGE = '@fugood/whisper.node';
 const ENGINE_VERSION = '1.1.3';
+export const MIC_PACKAGE = 'node-web-audio-api';
+const MIC_VERSION = '2.3.0';
+const CAPTURING_HOSTS = ['linux', 'win32'];
 const PREBUILT_PREFIX = '@fugood/node-whisper-';
 const PREBUILT: Partial<Record<string, readonly string[]>> = {
   darwin: ['arm64', 'x64'],
@@ -35,7 +38,9 @@ export function installArgsOf(prefix: string, platform: string, arch: string): s
     return null;
   }
 
-  return ['install', '--prefix', prefix, '--omit=optional', '--no-audit', '--no-fund', '--no-package-lock', `${ENGINE_PACKAGE}@${ENGINE_VERSION}`, `${prebuilt}@${ENGINE_VERSION}`];
+  const mic = CAPTURING_HOSTS.includes(platform) ? [`${MIC_PACKAGE}@${MIC_VERSION}`] : [];
+
+  return ['install', '--prefix', prefix, '--omit=optional', '--no-audit', '--no-fund', '--no-package-lock', `${ENGINE_PACKAGE}@${ENGINE_VERSION}`, `${prebuilt}@${ENGINE_VERSION}`, ...mic];
 }
 
 export const prefixOf = (whisperDir: string) => join(whisperDir, PREFIX_DIR);
@@ -49,6 +54,8 @@ export function nativeLoader(prefix: string): () => Promise<Native | null> {
     }
   };
 }
+
+export const isWav = (file: Buffer) => file.toString('ascii', 0, 4) === 'RIFF';
 
 export function pcmOfWav(wav: Buffer): Int16Array {
   let at = WAV_HEADER_BYTES;

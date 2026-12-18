@@ -15,6 +15,7 @@ export type TalkFiles = {
 
 export type TalkPort = {
   root: () => string;
+  audioFile: string;
   clock: () => Date;
   spawn: (on: (event: HelperEvent) => void, recordTo: string) => Promise<Helper>;
   transcribe: (audio: string) => Promise<Transcript | null>;
@@ -23,7 +24,6 @@ export type TalkPort = {
   post: (message: ViewMessage) => void;
 };
 
-const AUDIO_FILE = 'audio.caf';
 const TIMELINE_FILE = 'timeline.json';
 const KEEP_NOTHING = '*\n';
 const MS = 1000;
@@ -61,7 +61,7 @@ export function talkHost(port: TalkPort) {
       return;
     }
     const seconds = Math.round((port.clock().getTime() - done.startedAt) / MS);
-    const heard = await port.transcribe(join(done.dir, AUDIO_FILE)).catch(() => null);
+    const heard = await port.transcribe(join(done.dir, port.audioFile)).catch(() => null);
     const record = { id: done.id, seconds, events: done.events, transcript: heard?.text ?? '', segments: heard?.segments ?? [] };
     await port.files.write(join(done.dir, TIMELINE_FILE), JSON.stringify(record, null, 2));
     port.post({ kind: ToView.TalkDone, id: done.id, text: talkMessage(record) });
@@ -72,7 +72,7 @@ export function talkHost(port: TalkPort) {
     if (event.kind === HelperEventKind.Ready) {
       current.startedAt = port.clock().getTime();
       say(TalkState.Recording);
-      current.unstream = port.stream(join(current.dir, AUDIO_FILE), (text) => port.post({ kind: ToView.Partial, text }));
+      current.unstream = port.stream(join(current.dir, port.audioFile), (text) => port.post({ kind: ToView.Partial, text }));
     } else if (event.kind === HelperEventKind.Error) {
       current.outcome = OUTCOME[event.code] ?? TalkState.Failed;
     } else if (event.kind === HelperEventKind.Exit) {
@@ -94,7 +94,7 @@ export function talkHost(port: TalkPort) {
       try {
         await port.files.ensure(dir);
         await port.files.write(join(port.root(), TALKS_DIR, '.gitignore'), KEEP_NOTHING);
-        current.helper = await port.spawn((event) => heard(current, event), join(dir, AUDIO_FILE));
+        current.helper = await port.spawn((event) => heard(current, event), join(dir, port.audioFile));
       } catch {
         take = null;
         say(TalkState.Failed);

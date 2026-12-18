@@ -175,6 +175,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const talkSent: string[] = [];
   const talk = talkHost({
     root: () => appRoot,
+    audioFile: 'audio.caf',
     clock: () => new Date(),
     spawn: fakeMic,
     transcribe: heardAloud,
