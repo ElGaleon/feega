@@ -16,12 +16,14 @@ export type WhisperPort = {
 
 export type Whisper = { cli: string; model: string };
 
+const PROGRAM_NAMES = ['whisper-cli', 'whisper-cli.exe'];
 const PROGRAM_PATHS = ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'];
 const MODEL_DIR_ENV = 'FEEGA_WHISPER_HOME';
 const PROGRAMS_ENV = 'FEEGA_WHISPER_PROGRAMS';
 const MODELS_DIR = ['.feega', 'whisper'];
 const MODEL_ENV = 'FEEGA_WHISPER_MODEL';
 const MODEL_FILE = /^ggml-.*\.bin$/;
+const MODEL_RANK = ['large', 'medium', 'small', 'base', 'tiny'];
 const ENGLISH_ONLY = /\.en\.bin$/;
 const NON_SPEECH = /^[\[(].*[\])]$/;
 const AUTO = 'auto';
@@ -39,18 +41,27 @@ export function transcriptOf(output: string): Transcript {
 }
 
 export async function findCli(port: WhisperPort): Promise<string | null> {
-  const paths = port.env[PROGRAMS_ENV]?.split(delimiter) ?? PROGRAM_PATHS;
+  const onPath = (port.env.PATH?.split(delimiter) ?? []).flatMap((dir) => PROGRAM_NAMES.map((name) => join(dir, name)));
+  const paths = port.env[PROGRAMS_ENV]?.split(delimiter) ?? [...PROGRAM_PATHS, ...onPath];
   const programs = await Promise.all(paths.map(async (path) => ((await port.exists(path)) ? path : null)));
 
   return programs.find((path) => path !== null) ?? null;
 }
+
+const rankOf = (name: string) => {
+  const found = MODEL_RANK.findIndex((size) => name.includes(`-${size}`));
+
+  return found === -1 ? MODEL_RANK.length : found;
+};
+
+const byCapability = (a: string, b: string) => rankOf(a) - rankOf(b) || a.localeCompare(b);
 
 export const modelDirOf = (port: WhisperPort) => join(port.env[MODEL_DIR_ENV] ?? port.home, ...MODELS_DIR);
 
 export async function findModel(port: WhisperPort): Promise<string | null> {
   const dir = modelDirOf(port);
   const named = port.env[MODEL_ENV];
-  const models = named ? [named] : (await port.list(dir)).filter((name) => MODEL_FILE.test(name) && !ENGLISH_ONLY.test(name)).sort().map((name) => join(dir, name));
+  const models = named ? [named] : (await port.list(dir)).filter((name) => MODEL_FILE.test(name) && !ENGLISH_ONLY.test(name)).sort(byCapability).map((name) => join(dir, name));
 
   return models[0] ?? null;
 }

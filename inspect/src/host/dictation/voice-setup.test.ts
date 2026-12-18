@@ -9,11 +9,12 @@ const CLI = '/opt/homebrew/bin/whisper-cli';
 const BREW = '/opt/homebrew/bin/brew';
 const MODEL_PATH = `${MODEL_DIR}/ggml-base.bin`;
 
-type Options = { platform?: NodeJS.Platform; files?: string[]; helper?: boolean; brew?: boolean; download?: { bytes: number; sha256: string }; installs?: boolean; auto?: boolean; locked?: boolean; hold?: Promise<void> };
+type Options = { platform?: NodeJS.Platform; files?: string[]; binding?: 'present' | 'installs' | 'fails'; brew?: boolean; download?: { bytes: number; sha256: string }; installs?: boolean; auto?: boolean; locked?: boolean; hold?: Promise<void> };
 
 function rig(options: Options = {}) {
-  const { platform = 'darwin', files = [], helper = true, brew = true, download = { bytes: MODEL.bytes, sha256: MODEL.sha256 }, installs = true, auto = true, locked = false, hold } = options;
+  const { platform = 'darwin', files = [], binding = 'fails', brew = true, download = { bytes: MODEL.bytes, sha256: MODEL.sha256 }, installs = true, auto = true, locked = false, hold } = options;
   const lock = { held: locked, taken: 0, released: 0 };
+  const engine = { loadable: binding === 'present', installs: 0 };
   const present = new Set(files);
   const posted: ViewMessage[] = [];
   const calls: string[][] = [];
@@ -45,7 +46,15 @@ function rig(options: Options = {}) {
       }
     },
     model: MODEL,
-    helperReady: async () => helper,
+    binding: {
+      ready: async () => engine.loadable,
+      install: async () => {
+        engine.installs += 1;
+        engine.loadable = binding === 'installs';
+
+        return engine.loadable;
+      }
+    },
     brewPath: async () => (brew ? BREW : null),
     exec: async (command, args) => {
       calls.push([command, ...args]);
@@ -70,13 +79,13 @@ function rig(options: Options = {}) {
   const last = () => posted.at(-1) as Extract<ViewMessage, { kind: ToView.Dictation }>;
   const keptModel = () => [...present].some((path) => path.includes('ggml-base'));
 
-  return { setup: voiceSetup(port), posted, calls, downloads, lock, states, percents, last, keptModel };
+  return { setup: voiceSetup(port), posted, calls, engine, downloads, lock, states, percents, last, keptModel };
 }
 
 const READY_FILES = [CLI, MODEL_PATH];
 
 describe('what the voice button shows', () => {
-  it('is ready when the program, the model and the helper are there', async () => {
+  it('is ready when the program and the model are there', async () => {
     expect(await rig({ files: READY_FILES }).setup.readiness()).toBe(DictationState.Ready);
   });
 
@@ -88,13 +97,6 @@ describe('what the voice button shows', () => {
     expect(await rig({ files: [MODEL_PATH] }).setup.readiness()).toBe(DictationState.NeedsSetup);
   });
 
-  it('needs setup when the helper cannot be built yet', async () => {
-    expect(await rig({ files: READY_FILES, helper: false }).setup.readiness()).toBe(DictationState.NeedsSetup);
-  });
-
-  it('is unavailable off macOS', async () => {
-    expect(await rig({ platform: 'linux' }).setup.readiness()).toBe(DictationState.Unavailable);
-  });
 });
 
 describe('the one-time setup', () => {
@@ -141,15 +143,6 @@ describe('the one-time setup', () => {
     expect(t.last().notice).toContain('brew install whisper-cpp');
   });
 
-  it('tells to run xcode-select when the helper cannot build, before downloading', async () => {
-    const t = rig({ files: [CLI], helper: false });
-    await t.setup.ready();
-
-    expect(t.downloads).toEqual([]);
-    expect(t.last().state).toBe(DictationState.NeedsSetup);
-    expect(t.last().notice).toContain('xcode-select --install');
-  });
-
   it('refuses a model of the wrong size and keeps nothing', async () => {
     const t = rig({ files: [CLI], download: { bytes: 10, sha256: MODEL.sha256 } });
     await t.setup.ready();
@@ -182,12 +175,6 @@ describe('the one-time setup', () => {
     expect(t.downloads).toEqual([MODEL.url]);
   });
 
-  it('stays unavailable off macOS', async () => {
-    const t = rig({ platform: 'linux' });
-
-    expect(await t.setup.ready()).toBe(false);
-    expect(t.posted).toEqual([]);
-  });
 });
 
 describe('the background setup at session start', () => {
@@ -226,14 +213,6 @@ describe('the background setup at session start', () => {
     expect(t.posted).toEqual([]);
   });
 
-  it('does nothing off macOS', async () => {
-    const t = rig({ platform: 'linux' });
-    await t.setup.auto();
-
-    expect(t.posted).toEqual([]);
-    expect(t.lock.taken).toBe(0);
-  });
-
   it('runs once when Talk is clicked while it runs', async () => {
     const t = rig({ files: [CLI] });
     await Promise.all([t.setup.auto(), t.setup.ready()]);
@@ -265,14 +244,6 @@ describe('the background setup at session start', () => {
 
     expect(notices(t)).toEqual([]);
     expect(t.last().state).toBe(DictationState.NeedsSetup);
-  });
-
-  it('stays quiet when the command line tools are missing', async () => {
-    const t = rig({ files: [CLI], helper: false });
-    await t.setup.auto();
-
-    expect(notices(t)).toEqual([]);
-    expect(t.downloads).toEqual([]);
   });
 
   it('stays quiet when the download fails', async () => {
