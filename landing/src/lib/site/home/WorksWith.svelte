@@ -63,6 +63,11 @@
     text-decoration: none;
   }
 
+  a {
+    min-height: 44px;
+    margin: -12px 0;
+  }
+
   a:hover {
     color: var(--site-accent);
   }
