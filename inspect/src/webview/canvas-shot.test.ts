@@ -5,6 +5,8 @@ import { setExternalOrigins } from './external-pages';
 
 const ORIGIN = 'http://localhost:5173';
 
+const HEAVY_PAGE_MS = 31000;
+
 function setup() {
   const target = new EventTarget();
   vi.stubGlobal('window', target);
@@ -41,6 +43,17 @@ describe('shotOf', () => {
     vi.advanceTimersByTime(SHOT_TIMEOUT_MS);
 
     expect(await shot).toBeNull();
+  });
+
+  it('waits for a heavy page that takes half a minute to draw', async () => {
+    vi.useFakeTimers();
+    const { frame, posted, reply } = setup();
+    const shot = shotOf(frame);
+
+    vi.advanceTimersByTime(HEAVY_PAGE_MS);
+    reply({ type: CAPTURED, id: posted[0].id, png: 'iVBORw0K' });
+
+    expect(await shot).toBe('data:image/png;base64,iVBORw0K');
   });
 
   it('gives up when the frame never answers', async () => {
