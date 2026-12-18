@@ -107,14 +107,14 @@ The agent runs in your project folder. It can only read and write files inside i
 
 ## Dictation
 
-On a Mac, a mic button sits next to send. Click it, speak, click again or press Esc to stop. The words appear in the input as you speak, and a final pass when you stop corrects them. Edit them before sending.
+On macOS, Windows and Linux, a mic button sits next to send. Click it, speak, click again or press Esc to stop. The words appear in the input as you speak, and a final pass when you stop corrects them. Edit them before sending.
 
 The language is detected from your voice, so you can speak Italian, English or a mix without choosing anything. There is no language setting.
 
 Setup runs once, in the background as soon as Feega opens, so Talk is usually ready before you click it (set `FEEGA_NO_AUTO_SETUP=1` to turn this off). Problems are only explained when you click Talk. The button shows "Setting up" with a percentage while Feega:
 
-1. checks for Xcode command line tools. If they are missing it asks you to run `xcode-select --install`.
-2. installs the speech engine, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) as a prebuilt npm package, into `~/.feega/whisper/npm`. It needs Node's `npm`, no Homebrew and no admin rights. If that fails, Feega uses a `whisper-cli` already on your PATH, or installs `whisper-cpp` with Homebrew. Without Homebrew it shows the command to run.
+1. on macOS, checks for Xcode command line tools. If they are missing it asks you to run `xcode-select --install`.
+2. installs the speech engine, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) as a prebuilt npm package, into `~/.feega/whisper/npm`. On Windows and Linux the same install adds the microphone package. It needs Node's `npm`, no Homebrew and no admin rights. If that fails, Feega uses a `whisper-cli` already on your PATH, or installs `whisper-cpp` with Homebrew. Without Homebrew it shows the command to run.
 3. downloads the multilingual `ggml-small.bin` model (about 470 MB) into `~/.feega/whisper/` and checks its size and hash. A larger model already in that folder, or the file named by `FEEGA_WHISPER_MODEL`, is used instead.
 
-When it finishes, click again to record. Recognition runs on your computer, no audio leaves it. The first time you record, macOS asks to allow "Feega Dictation" microphone access. The button is hidden on Windows, Linux and in Feega Cloud.
+When it finishes, click again to record. Recognition runs on your computer, no audio leaves it. The first time you record, your system asks to allow microphone access: on macOS for "Feega Dictation", on Windows and Linux for your editor or terminal. The button is hidden in Feega Cloud.

@@ -17,6 +17,7 @@ function rig() {
   let emit: (event: HelperEvent) => void = () => undefined;
   const host = talkHost({
     root: () => '/project',
+    audioFile: 'audio.caf',
     clock: () => new Date('2026-12-18T10:15:00Z'),
     transcribe: async (audio) => (transcribed.push(audio), { text: 'make this one bigger', segments: [{ text: 'make this one bigger', t: 2000, d: 1500 }] }),
     stream: (audio, on) => (streamed.push(audio), (partial = on), () => void streamStops++),

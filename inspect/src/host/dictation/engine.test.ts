@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bindingOf, installArgsOf, pcmOfWav, platformPackageOf, type Native } from './engine';
+import { bindingOf, installArgsOf, isWav, pcmOfWav, platformPackageOf, type Native } from './engine';
 
 const wavOf = (samples: number[]) => {
   const data = Buffer.alloc(samples.length * 2);
@@ -32,11 +32,19 @@ describe('the prebuilt package for each system', () => {
     expect(platformPackageOf('linux', 'ia32')).toBeNull();
   });
 
-  it('installs only the engine and that package, into the given folder', () => {
+  it('installs the engine and its package into the given folder', () => {
     const args = installArgsOf('/home/u/.feega/whisper/npm', 'linux', 'x64')!;
 
     expect(args).toEqual(expect.arrayContaining(['install', '--prefix', '/home/u/.feega/whisper/npm', '--omit=optional']));
     expect(args.filter((arg) => arg.startsWith('@fugood/'))).toEqual([expect.stringMatching(/^@fugood\/whisper\.node@\d/), expect.stringMatching(/^@fugood\/node-whisper-linux-x64@\d/)]);
+  });
+
+  it.each(['linux', 'win32'] as const)('adds the microphone package on %s, where the host captures the sound', (platform) => {
+    expect(installArgsOf('/x', platform, 'x64')).toContainEqual(expect.stringMatching(/^node-web-audio-api@\d/));
+  });
+
+  it('leaves the microphone package out on macOS, where the helper captures', () => {
+    expect(installArgsOf('/x', 'darwin', 'arm64')!.some((arg) => arg.startsWith('node-web-audio-api'))).toBe(false);
   });
 
   it('has nothing to install where there is no prebuilt binary', () => {
@@ -45,6 +53,11 @@ describe('the prebuilt package for each system', () => {
 });
 
 describe('reading the samples of a wav file', () => {
+  it('tells a wav file from another audio file', () => {
+    expect(isWav(wavOf([1]))).toBe(true);
+    expect(isWav(Buffer.from('caff\0\0\0\0'))).toBe(false);
+  });
+
   it('skips the header and gives the 16 bit samples', () => {
     expect([...pcmOfWav(wavOf([1, -2, 300]))]).toEqual([1, -2, 300]);
   });
