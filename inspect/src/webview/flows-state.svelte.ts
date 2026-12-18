@@ -1,5 +1,5 @@
 import { emptyFlowLayout, type FlowLayout } from '../host/flow-layout-file';
-import { MASK, type Flow, type FlowFork, type FlowImage, type LoadedFlow, type Note, type Viewport } from '../host/flow-record';
+import { MASK, imagePath, type Flow, type FlowFork, type FlowImage, type LoadedFlow, type Note, type Viewport } from '../host/flow-record';
 import { BranchKind, branchPlan, branchesOf, parentOf, replayBranch, replayFamily, unreachable, type Outcome } from './flow-branch';
 import { begin, finish, onImage, onQuiet, onStep, type Recording } from './flow-session';
 import type { StepEvent } from './page-bridge';
@@ -74,11 +74,12 @@ export function flowsState(deps: FlowsDeps) {
     const kept = Object.entries(state.results).filter(([key]) => !key.startsWith(slugKey));
     state.results = { ...Object.fromEntries(kept), ...resultsOf(flow, replayed.failure) };
     state.stale = state.stale.filter((one) => one !== flow.slug);
+    const pictured: Flow = { ...flow, steps: flow.steps.map((step, i) => ({ ...step, image: step.image || imagePath(flow.slug, i) })) };
     const images: FlowImage[] = [];
     for (const [index, png] of Object.entries(replayed.images)) {
-      images.push({ path: flow.steps[Number(index)].image, data: await deps.convert(png) });
+      images.push({ path: pictured.steps[Number(index)].image, data: await deps.convert(png) });
     }
-    deps.save(flow, images);
+    deps.save(pictured, images);
   }
 
   async function replay(slug: string) {
