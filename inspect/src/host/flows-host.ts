@@ -12,7 +12,9 @@ const FLOWS_PREFIX = '.feega/flows/';
 const SWARM_NAME = '.feega/swarm.json';
 const VIEW_OWNED = ['.feega/flows/notes.json', '.feega/flows/layout.json'];
 
-const fromOutside = (name: string) => name === SWARM_NAME || (name.startsWith(FLOWS_PREFIX) && !VIEW_OWNED.includes(name));
+const ATOMIC_TEMP = /\.tmp$/;
+
+const fromOutside = (name: string) => !ATOMIC_TEMP.test(name) && (name === SWARM_NAME || (name.startsWith(FLOWS_PREFIX) && !VIEW_OWNED.includes(name)));
 
 export type FlowsHostDeps = { root: () => string; post: (message: ViewMessage) => void | Promise<unknown>; replay: (slug: string) => Promise<ReplayReport>; cacheDir?: string; bridgeDir?: () => string };
 
