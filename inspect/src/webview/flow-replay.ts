@@ -16,6 +16,8 @@ export type ReplayDriver = {
 
 export type Replayed = { images: Record<number, string>; failure: Failure | null };
 
+const ARRIVALS = new Set([StepKind.Navigate, StepKind.Open]);
+
 const QUERY_OR_HASH = /[?#].*$/;
 
 const QUOTED_NAME = /'(.+)'/;
@@ -38,7 +40,7 @@ export async function replayFlow(flow: Flow, driver: ReplayDriver): Promise<Repl
     }
     images[i] = picture;
     const step = flow.steps[i];
-    if (step.kind === StepKind.Navigate) {
+    if (ARRIVALS.has(step.kind)) {
       continue;
     }
     const done = await driver.act({ kind: step.kind, src: step.src, value: step.value, nth: step.nth, name: nameOf(step), until: flow.steps[i + 1]?.url });

@@ -29,6 +29,17 @@ describe('replayFlow', () => {
     expect(seen[0]).toMatchObject({ nth: 3 });
   });
 
+  it('does not act on a step that only marks the page the visitor arrived on', async () => {
+    const d = driver();
+    const f = flow();
+    f.steps[1] = step(2, StepKind.Open, 'page.svelte');
+
+    const result = await replayFlow(f, d);
+
+    expect(d.log).not.toContain('act page.svelte');
+    expect(result.failure).toBeNull();
+  });
+
   it('names the element after its label when the step has no name', async () => {
     const seen: unknown[] = [];
     const d: ReplayDriver = { open: async () => undefined, act: async (a) => (seen.push(a), { ok: true }), shot: async () => 'x' };
