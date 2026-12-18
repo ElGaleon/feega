@@ -49,7 +49,7 @@ describe('the recognizer', () => {
   it('reads only the tail of a growing recording for a partial', async () => {
     const t = rig();
 
-    expect(await t.recognizer.partial('/p/a.caf', 12_000)).toBe('ciao a tutti');
+    expect(await t.recognizer.partial('/p/a.caf', 12_000)).toEqual(heard);
     expect(t.seen.pcm[0].length).toBe(8_000 * SAMPLES_PER_MS);
     expect(t.seen.pcm[0][0]).toBe((12_000 * SAMPLES_PER_MS) % 100);
   });
@@ -58,7 +58,7 @@ describe('the recognizer', () => {
     const t = rig({ binding: false });
 
     expect(await t.recognizer.transcribe('/p/a.caf')).toEqual({ text: 'from cli', segments: [] });
-    expect(await t.recognizer.partial('/p/a.caf', 0)).toBe('partial from cli');
+    expect(await t.recognizer.partial('/p/a.caf', 0)).toEqual({ text: 'partial from cli', segments: [] });
     expect(t.seen.pcm).toEqual([]);
   });
 
@@ -78,7 +78,7 @@ describe('the recognizer', () => {
     const t = rig({ loaded: false });
 
     expect(await t.recognizer.transcribe('/p/a.caf')).toEqual({ text: 'from cli', segments: [] });
-    expect(await t.recognizer.partial('/p/a.caf', 0)).toBe('partial from cli');
+    expect(await t.recognizer.partial('/p/a.caf', 0)).toEqual({ text: 'partial from cli', segments: [] });
     expect(t.warmed()).toBeGreaterThan(0);
     expect(t.seen.pcm).toEqual([]);
   });

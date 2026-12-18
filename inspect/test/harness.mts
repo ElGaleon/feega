@@ -120,7 +120,7 @@ export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foregrou
 
 export type AiOverride = { env: () => AgentEnv; open: OpenAgent; agents?: () => Promise<AgentDef[]> };
 
-export type PanelOptions = { opensOnFlows?: boolean; session?: boolean; runs?: boolean; destination?: { project: string; saved?: SavedDestination; fallback?: EditDestination }; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string; voiceSetup?: (post: (message: ViewMessage) => void) => ReturnType<typeof voiceSetup> };
+export type PanelOptions = { opensOnFlows?: boolean; session?: boolean; runs?: boolean; destination?: { project: string; saved?: SavedDestination; fallback?: EditDestination }; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string; voiceSetup?: (post: (message: ViewMessage) => void) => ReturnType<typeof voiceSetup>; voice?: { spawn: (on: (event: HelperEvent) => void, recordTo: string) => Promise<{ stop: () => void }>; transcribe: (audio: string) => Promise<{ text: string; segments: { text: string; t: number; d: number }[] } | null>; stream: Streamer; audioFile: string } };
 
 const CLIENT = { userId: 'client-1', name: 'Cleo Rossi', role: 'client' as const };
 const WEB = 'https://www.feega.app';
@@ -166,20 +166,20 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   };
   const spokenWords = 'make this one bigger'.split(' ');
   let wordsSoFar = 0;
-  const streamed = streamerOf({ partial: async () => spokenWords.slice(0, ++wordsSoFar).join(' '), every: (run) => { const timer = setInterval(run, 500); return () => clearInterval(timer); }, clock: () => Date.now() });
+  const streamed = streamerOf({ partial: async () => ({ text: spokenWords.slice(0, ++wordsSoFar).join(' '), segments: [] }), every: (run) => { const timer = setInterval(run, 500); return () => clearInterval(timer); }, clock: () => Date.now() });
   const stream: Streamer = (audio, on) => ((wordsSoFar = 0), streamed(audio, on));
   const setup = options.voiceSetup?.((m) => void deliver(m));
   void setup?.auto();
-  const voice = dictation({ readiness: setup?.readiness ?? (async () => DictationState.Ready), recordingPath: () => '/tmp/harness.caf', spawn: fakeMic, transcribe: heardAloud, stream, post: (m) => void deliver(m) });
+  const voice = dictation({ readiness: setup?.readiness ?? (async () => DictationState.Ready), recordingPath: () => (options.voice ? `${tmpdir()}/harness-${Date.now()}-${options.voice.audioFile}` : '/tmp/harness.caf'), spawn: options.voice?.spawn ?? fakeMic, transcribe: options.voice?.transcribe ?? heardAloud, stream: options.voice?.stream ?? stream, post: (m) => void deliver(m) });
   const talkFiles = new Map<string, string>();
   const talkSent: string[] = [];
   const talk = talkHost({
     root: () => appRoot,
-    audioFile: 'audio.caf',
+    audioFile: options.voice?.audioFile ?? 'audio.caf',
     clock: () => new Date(),
-    spawn: fakeMic,
-    transcribe: heardAloud,
-    stream,
+    spawn: options.voice?.spawn ?? fakeMic,
+    transcribe: options.voice?.transcribe ?? heardAloud,
+    stream: options.voice?.stream ?? stream,
     files: { ensure: async () => undefined, write: async (path, text) => void talkFiles.set(path, text), remove: async (path) => void talkFiles.delete(path) },
     post: (m) => (m.kind === ToView.TalkDone && talkSent.push(m.text), void deliver(m))
   });

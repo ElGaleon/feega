@@ -1300,9 +1300,12 @@ import { canvasSurface } from './canvas-surface';
     openDesigner();
   }
 
+  const TALK_NO_AGENT = 'Your words were heard, but no agent is available to send them to. Install or sign in to an agent';
+
   function sendTalk(text: string) {
     const provider = providerOf(ai.agent, ai.agents);
     if (provider === null) {
+      showToast(TALK_NO_AGENT);
       return;
     }
     toHost({ kind: ToHost.AiSend, text, context: null, images: [], run: provider as AcpId, slug: QUICK_ASK_SLUG });
