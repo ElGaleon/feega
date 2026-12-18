@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { access as accessAsync, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access as accessAsync, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openAcpAgent } from '../src/host/ai/acp-session.ts';
 import { captureSpawn, type AudioSource, type LiveTakes } from '../src/host/dictation/capture.ts';
@@ -53,7 +53,7 @@ step('warming the engine');
 await binding.transcribe(new Int16Array(16_000));
 step('engine warm');
 const stream = streamerOf({ partial: recognizer.partial, every: (run) => { const t = setInterval(run, STREAM_EVERY_MS); return () => clearInterval(t); }, clock: () => Date.now() });
-const voice = { spawn: captureSpawn({ source: async () => source, write: (path, data) => writeFile(path, data), live }), transcribe: recognizer.transcribe, stream, audioFile: 'audio.wav' };
+const voice = { spawn: captureSpawn({ source: async () => source, write: async (path, data) => (await mkdir(dirname(path), { recursive: true }), writeFile(path, data)), live }), transcribe: recognizer.transcribe, stream, audioFile: 'audio.wav' };
 
 const panel = await openPanel(APP, undefined, undefined, {
   env: () => ({ path: ['/bin'], home: '/none', exists: (p) => p === '/bin/opencode' || p === '/bin/gemini', appName: '', extensions: [] }),
@@ -62,6 +62,12 @@ const panel = await openPanel(APP, undefined, undefined, {
 step('panel open');
 const { page } = panel;
 const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
+await page.evaluate(() => {
+  const w = window as unknown as { toHost: (m: { kind: string; text?: string }) => unknown; __sent: { kind: string; text?: string }[] };
+  const original = w.toHost;
+  w.__sent = [];
+  w.toHost = (m) => (w.__sent.push({ kind: String(m.kind), text: m.text }), original(m));
+});
 const timeline: { ms: number; text: string }[] = [];
 
 async function follow(read: () => Promise<string>, began: number, shots: string) {
@@ -122,13 +128,32 @@ if (!TALK) {
   assert.ok(timeline.length > 2, 'the words appear in more than two steps');
   console.log(JSON.stringify({ firstWordMs: timeline[0]?.ms, steps: timeline.length, final }, null, 1));
 } else {
-  await openCanvas();
   const talkButton = page.locator('[data-testid=talk-button]');
   const began = Date.now();
   await talkButton.click();
   const liveText = page.locator('[data-testid=talk-live]');
   await follow(async () => ((await liveText.count()) ? liveText.innerText() : ''), began, 'talk-live');
   await shot('talk-end');
+  await talkButton.click();
+  const seen = new Set<string>();
+  for (let i = 0; i < 30; i++) {
+    for (const t of await page.locator('.toast, [data-testid=talk-notice]').allInnerTexts()) {
+      seen.add(t);
+    }
+    seen.add(`ai-input:${await page.locator('[data-testid=ai-input]').count()} rail:${await page.locator('[data-testid=rail-agent]').count()}`);
+    await page.waitForTimeout(100);
+  }
+  console.log('after stop:', [...seen]);
+  const sent = await page.evaluate(() => (window as unknown as { __sent: { kind: string; text?: string }[] }).__sent.filter((m) => m.text));
+  console.log('to host with text:', JSON.stringify(sent).slice(0, 400));
+  await page.getByText('Voice note from the user').first().waitFor({ timeout: 8000 }).catch(async () => {
+    await shot('talk-not-sent');
+    console.log('TalkDone posted:', panel.talkSent.length, JSON.stringify(panel.talkSent).slice(0, 300));
+    console.log('NOT SENT. toast/notice:', await page.locator('.toast, [data-testid=talk-notice]').allInnerTexts());
+    throw new Error('message not sent');
+  });
+  await page.waitForTimeout(1500);
+  await shot('talk-sent');
   writeFileSync(join(SHOTS, 'talk-timeline.json'), JSON.stringify({ timeline }, null, 1));
   console.log(JSON.stringify({ firstWordMs: timeline[0]?.ms, steps: timeline.length, last: timeline.at(-1)?.text }, null, 1));
 }
