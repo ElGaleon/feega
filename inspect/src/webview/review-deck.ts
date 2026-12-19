@@ -1,6 +1,7 @@
 import type { Proposal } from '../host/proposals/proposal';
 import type { ProposalShape } from '../host/proposals/overview';
 import type { RunPullRequest, RunView } from '../host/agent-runs/run-view';
+import { ToHost, type HostMessage } from '../messages';
 import { reviewableRuns, runTake } from './run-card';
 
 export enum Verdict {
@@ -97,4 +98,14 @@ export function proposalContextOf(take: DeckTake): string {
   }
 
   return lines.join('\n');
+}
+
+export type PendingProposalEdit = { id: string; isRun: boolean };
+
+export function withdrawMessage(edit: PendingProposalEdit): HostMessage {
+  if (edit.isRun) {
+    return { kind: ToHost.AgentRunReject, id: edit.id };
+  }
+
+  return { kind: ToHost.ProposalDiscard, id: edit.id };
 }

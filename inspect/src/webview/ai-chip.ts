@@ -1,3 +1,8 @@
+export enum ContextClearReason {
+  Sent = 'sent',
+  Dismissed = 'dismissed'
+}
+
 export enum ChipIcon {
   Heading = 'heading',
   Text = 'text',

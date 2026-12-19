@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FileKind, RunStatus, type RunView } from '../host/agent-runs/run-view';
-import { deckOf, deferCard, orderCards, proposalContextOf } from './review-deck';
+import { ToHost } from '../messages';
+import { deckOf, deferCard, orderCards, proposalContextOf, withdrawMessage } from './review-deck';
 
 const run = (id: string): RunView => ({
   id,
@@ -96,5 +97,15 @@ describe('proposalContextOf', () => {
     const first = proposalContextOf(card.takes[0]).split('\n')[0];
 
     expect(first).toBe('Proposal: Refactored the entire navigation header…');
+  });
+});
+
+describe('withdrawMessage', () => {
+  it('rejects the agent run when the edit targets a run', () => {
+    expect(withdrawMessage({ id: 'r1', isRun: true })).toEqual({ kind: ToHost.AgentRunReject, id: 'r1' });
+  });
+
+  it('discards the proposal when the edit targets a proposal', () => {
+    expect(withdrawMessage({ id: 'p1', isRun: false })).toEqual({ kind: ToHost.ProposalDiscard, id: 'p1' });
   });
 });
