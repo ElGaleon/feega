@@ -14,8 +14,8 @@ const flowOf = (slug: string, src = 'src/routes/+page.svelte:1:1'): Flow => ({
   start: '/',
   viewport: VIEWPORT,
   steps: [
-    { url: '/', kind: StepKind.Click, label: 'l', src, rect: null, image: `${slug}/01.webp` },
-    { url: '/n', kind: StepKind.Navigate, label: 'n', src: null, rect: null, image: `${slug}/02.webp` }
+    { url: '/', kind: StepKind.Click, label: 'l', src, box: null, image: `${slug}/01.webp` },
+    { url: '/n', kind: StepKind.Navigate, label: 'n', src: null, box: null, image: `${slug}/02.webp` }
   ]
 });
 
@@ -37,7 +37,10 @@ function setup(slugs = ['a'], first: string[] = []) {
     pageDriver: () => ({ open: async () => undefined, act: async () => ({ ok: true }), shot: async () => 'data:png' }),
     driver: () => ({
       open: async (url) => void world.opened.push(url),
-      act: async () => {
+      act: async (step) => {
+        if (step.kind === 'peek') {
+          return { ok: true };
+        }
         await new Promise((resolve) => setTimeout(resolve, STEP_MS));
 
         return { ok: world.found };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_CHROME, NOTE_MAX_H, NoteTone, StepKind, flowFile, imagePath, labelOf, maskedValue, growNote, newNote, notesFile, parseFlow, parseNotes, resizeNote, serializeFlow, serializeNotes, slugOf, uniqueSlug, withImagePaths, type Flow } from './flow-record';
+import { Reveal, boxOf, insertedFlow, NOTE_CHROME, NOTE_MAX_H, NoteTone, StepKind, flowFile, imagePath, labelOf, maskedValue, growNote, newNote, notesFile, parseFlow, parseNotes, resizeNote, serializeFlow, serializeNotes, slugOf, uniqueSlug, withImagePaths, type Flow } from './flow-record';
 
-const flow = (): Flow => ({ name: 'Onboarding', slug: 'onboarding', start: '/', viewport: { w: 1280, h: 800 }, steps: [{ url: '/', kind: StepKind.Click, label: "Click 'Sign up'", src: 'src/routes/+page.svelte:4:3', rect: { x: 10, y: 20, w: 80, h: 30 }, image: 'onboarding/01.webp' }] });
+const flow = (): Flow => ({ name: 'Onboarding', slug: 'onboarding', start: '/', viewport: { w: 1280, h: 800 }, steps: [{ url: '/', kind: StepKind.Click, label: "Click 'Sign up'", src: 'src/routes/+page.svelte:4:3', box: { x: 0.1, y: 0.2, w: 0.25, h: 0.5 }, image: 'onboarding/01.webp' }] });
 
 describe('slugOf', () => {
   it('lowercases and joins words with hyphens', () => {
@@ -84,7 +84,7 @@ describe('a flow file', () => {
     expect(parseFlow(serializeFlow(typed))).toEqual(typed);
   });
 
-  it.each(['', 'nope', '{}', '{"name":"x","slug":"x","start":"/","viewport":{"w":1,"h":1},"steps":[{"url":1}]}', '{"name":"x","slug":"x","start":"/","viewport":{"w":1,"h":1},"steps":[{"url":"/","kind":"fly","label":"l","src":null,"rect":null,"image":"i"}]}'])('refuses %s', (text) => {
+  it.each(['', 'nope', '{}', '{"name":"x","slug":"x","start":"/","viewport":{"w":1,"h":1},"steps":[{"url":1}]}', '{"name":"x","slug":"x","start":"/","viewport":{"w":1,"h":1},"steps":[{"url":"/","kind":"fly","label":"l","src":null,"box":null,"image":"i"}]}'])('refuses %s', (text) => {
     expect(parseFlow(text)).toBeNull();
   });
 });
@@ -150,5 +150,90 @@ describe('withImagePaths', () => {
     bare.steps = [{ ...bare.steps[0], image: '' }, { ...bare.steps[0], image: 'custom/x.webp' }, { ...bare.steps[0], image: '' }];
 
     expect(withImagePaths(bare).steps.map((step) => step.image)).toEqual(['onboarding/01.webp', 'custom/x.webp', 'onboarding/03.webp']);
+  });
+});
+
+describe('boxOf', () => {
+  const viewport = { w: 1000, h: 500 };
+
+  it('turns a pixel rect into a fraction of the viewport', () => {
+    expect(boxOf({ x: 100, y: 50, w: 200, h: 25 }, viewport)).toEqual({ x: 0.1, y: 0.1, w: 0.2, h: 0.05 });
+  });
+
+  it('keeps only the part of the element that is in view', () => {
+    expect(boxOf({ x: 900, y: -20, w: 300, h: 70 }, viewport)).toEqual({ x: 0.9, y: 0, w: 0.1, h: 0.1 });
+  });
+
+  it('gives no box to an element that is out of view, empty, or unknown', () => {
+    expect(boxOf({ x: 0, y: 900, w: 100, h: 20 }, viewport)).toBeNull();
+    expect(boxOf({ x: 10, y: 10, w: 0, h: 20 }, viewport)).toBeNull();
+    expect(boxOf(null, viewport)).toBeNull();
+    expect(boxOf(undefined, viewport)).toBeNull();
+    expect(boxOf({ x: 1, y: 1, w: 1, h: 1 }, { w: 0, h: 0 })).toBeNull();
+  });
+});
+
+describe('parseFlow and boxes', () => {
+  const raw = (step: object) => JSON.stringify({ name: 'F', slug: 'f', start: '/', viewport: { w: 1000, h: 500 }, steps: [{ url: '/', kind: 'click', label: 'Click', src: null, image: 'f/01.webp', ...step }] });
+
+  it('reads the box of a step as it was saved', () => {
+    expect(parseFlow(raw({ box: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } }))?.steps[0].box).toEqual({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 });
+  });
+
+  it('migrates a flow saved with a pixel rect to a box against its own viewport', () => {
+    const [migrated] = parseFlow(raw({ rect: { x: 100, y: 50, w: 200, h: 25 } }))!.steps;
+
+    expect(migrated.box).toEqual({ x: 0.1, y: 0.1, w: 0.2, h: 0.05 });
+    expect('rect' in migrated).toBe(false);
+  });
+
+  it('gives a step with neither a rect nor a box no box, so its arrow keeps the card edge', () => {
+    expect(parseFlow(raw({ rect: null }))?.steps[0].box).toBeNull();
+    expect(parseFlow(raw({}))?.steps[0].box).toBeNull();
+  });
+
+  it('refuses a box that is not a fraction of the viewport', () => {
+    expect(parseFlow(raw({ box: { x: 10, y: 0, w: 1, h: 1 } }))).toBeNull();
+    expect(parseFlow(raw({ box: { x: 'a' } }))).toBeNull();
+  });
+});
+
+describe('scroll steps', () => {
+  it('labels a scroll after the element it brings into view', () => {
+    expect(labelOf(StepKind.Scroll, 'Prova Pro')).toBe("Scroll to 'Prova Pro'");
+  });
+
+  it('keeps the scroll offset of a step', () => {
+    const text = JSON.stringify({ name: 'F', slug: 'f', start: '/', viewport: { w: 1000, h: 500 }, steps: [{ url: '/', kind: 'scroll', label: 'Scroll', src: null, box: null, scroll: 640, image: 'f/01.webp' }] });
+
+    expect(parseFlow(text)?.steps[0]).toMatchObject({ kind: StepKind.Scroll, scroll: 640 });
+  });
+
+  it('refuses a scroll offset that is not a number', () => {
+    const text = JSON.stringify({ name: 'F', slug: 'f', start: '/', viewport: { w: 1000, h: 500 }, steps: [{ url: '/', kind: 'scroll', label: 'Scroll', src: null, box: null, scroll: 'far', image: 'f/01.webp' }] });
+
+    expect(parseFlow(text)).toBeNull();
+  });
+});
+
+describe('insertedFlow', () => {
+  const step = (label: string, image: string) => ({ url: '/', kind: StepKind.Click, label, src: null, box: null, image });
+  const base = (): Flow => ({ name: 'F', slug: 'f', start: '/', viewport: { w: 1, h: 1 }, steps: [step('a', 'f/01.webp'), step('b', 'f/02.webp')] });
+
+  it('puts a step before the one it was found for, with a picture name no other step uses', () => {
+    const found = insertedFlow(base(), [{ index: 1, step: { ...step('menu', ''), kind: StepKind.Open } }]);
+
+    expect(found.steps.map((s) => s.label)).toEqual(['a', 'menu', 'b']);
+    expect(found.steps.map((s) => s.image)).toEqual(['f/01.webp', 'f/03.webp', 'f/02.webp']);
+  });
+
+  it('numbers inserts as the replay did, so a later one lands after an earlier one', () => {
+    const found = insertedFlow(base(), [{ index: 1, step: step('menu', '') }, { index: 3, step: step('tab', '') }]);
+
+    expect(found.steps.map((s) => s.label)).toEqual(['a', 'menu', 'b', 'tab']);
+  });
+
+  it('says what a replay is allowed to add', () => {
+    expect(Reveal.Step).not.toBe(Reveal.Hidden);
   });
 });
