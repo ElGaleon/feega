@@ -60,4 +60,21 @@ describe('the chat markdown', () => {
   it('gives every code block a copy button', () => {
     expect(markdown('```\nx\n```')).toContain('data-copy');
   });
+
+  it('renders markdown images for http, https and root-relative urls', () => {
+    expect(markdown('![Hero](https://feega.app/demo.png)')).toBe('<p><img src="https://feega.app/demo.png" alt="Hero" loading="lazy"></p>');
+    expect(markdown('![Shot](/assets/shot.png)')).toBe('<p><img src="/assets/shot.png" alt="Shot" loading="lazy"></p>');
+  });
+
+  it('renders markdown video tags for video extensions', () => {
+    expect(markdown('![Demo](https://feega.app/demo.mp4)')).toBe('<p><video src="https://feega.app/demo.mp4" controls playsinline preload="metadata" aria-label="Demo"></video></p>');
+    expect(markdown('![Clip](/clip.WEBM?v=1#t=2)')).toBe('<p><video src="/clip.WEBM?v=1#t=2" controls playsinline preload="metadata" aria-label="Clip"></video></p>');
+  });
+
+  it('does not render media for unsafe schemes', () => {
+    const html = markdown('![bad](javascript:alert(1))');
+
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<video');
+  });
 });

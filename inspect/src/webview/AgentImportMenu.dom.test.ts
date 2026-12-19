@@ -50,6 +50,18 @@ describe('the found agents in the rail', () => {
     expect(id('agent-import-badge')?.textContent).toBe('5');
   });
 
+  it('keeps showing the grid icon when detected agents share the same name', () => {
+    const duplicates: FoundView[] = [
+      { ref: '.claude/agents/reviewer.md', app: App.ClaudeCode, appLabel: 'Claude Code', scope: Scope.Repo, name: 'reviewer', description: 'repo reviewer' },
+      { ref: '~/.claude/agents/reviewer.md', app: App.ClaudeCode, appLabel: 'Claude Code', scope: Scope.User, name: 'reviewer', description: 'user reviewer' }
+    ];
+
+    menu(duplicates);
+
+    expect(all('agent-import-avatar')).toHaveLength(2);
+    expect(id('agent-import-badge')?.textContent).toBe('2');
+  });
+
   it('lists each agent with its source app, grouped by repo and machine', async () => {
     menu();
     await open();

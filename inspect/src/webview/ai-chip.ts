@@ -1,3 +1,8 @@
+export enum ContextClearReason {
+  Sent = 'sent',
+  Dismissed = 'dismissed'
+}
+
 export enum ChipIcon {
   Heading = 'heading',
   Text = 'text',
@@ -30,6 +35,7 @@ const TAG_LOOKS: Record<string, TagLook> = {
 };
 
 const FALLBACK_LOOK: TagLook = { name: 'Element', icon: ChipIcon.Box };
+const PROPOSAL = /^Proposal: (.+)$/m;
 const MANY = /^Feega selection: (\d+ elements)/;
 const SOURCE = /^source: (.+?):(\d+):\d+$/m;
 const SELECTOR = /^selector: (.+)$/m;
@@ -39,6 +45,10 @@ const ROUTE = /^page: (.+)$/m;
 const baseName = (file: string): string => file.split('/').at(-1) ?? file;
 
 const titleOf = (context: string): string => {
+  const proposal = context.match(PROPOSAL);
+  if (proposal) {
+    return proposal[1];
+  }
   const many = context.match(MANY);
   if (many) {
     return many[1];
@@ -61,6 +71,10 @@ export function chipView(context: string | null): ChipView | null {
   const title = chipOf(context);
   if (context === null || title === null) {
     return null;
+  }
+  const proposal = context.match(PROPOSAL);
+  if (proposal) {
+    return { icon: ChipIcon.Box, name: 'Proposal', place: proposal[1], title };
   }
   const many = context.match(MANY);
   if (many) {

@@ -59,11 +59,59 @@ describe('agentImportHost', () => {
     expect(state()).toEqual({ ignored: ['AGENTS.md'], asked: true });
   });
 
-  it('marks the question as answered on its own', async () => {
+  it('marks the question as answered on its own while keeping every found agent', async () => {
     const { host, lastFound } = await setup();
+
+    await host.show();
+    const before = lastFound().found;
 
     await host.answered();
 
     expect(lastFound().asked).toBe(true);
+    expect(lastFound().found).toEqual(before);
+  });
+
+  it('awaits async state persistence before posting the refreshed state', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'feega-import-host-'));
+    const root = join(dir, 'repo');
+    const home = join(dir, 'home');
+    await cp(join(FIXTURES, 'repo'), root, { recursive: true });
+    await cp(join(FIXTURES, 'home'), home, { recursive: true });
+    const posted: ViewMessage[] = [];
+    let state: ImportState = { ignored: [], asked: false };
+    const host = agentImportHost({
+      root: () => root,
+      home,
+      installed: () => ['claude'],
+      fallback: () => 'claude',
+      state: {
+        load: () => state,
+        save: async (next) => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          state = next;
+        }
+      },
+      post: (message) => void posted.push(message),
+      sendDefs: async () => undefined
+    });
+
+    await host.answered();
+
+    const last = posted.filter((message) => message.kind === ToView.AgentsFound).at(-1) as Extract<ViewMessage, { kind: ToView.AgentsFound }>;
+    expect(last.asked).toBe(true);
+    expect(last.found.length).toBeGreaterThan(5);
+  });
+
+  it('rescanning clears ignored agents and re-offers them', async () => {
+    const { host, lastFound, state } = await setup();
+
+    await host.ignore(['AGENTS.md']);
+    expect(lastFound().found.map((each) => each.ref)).not.toContain('AGENTS.md');
+
+    await host.rescan();
+
+    expect(state()).toEqual({ ignored: [], asked: false });
+    expect(lastFound().asked).toBe(false);
+    expect(lastFound().found.map((each) => each.ref)).toContain('AGENTS.md');
   });
 });
