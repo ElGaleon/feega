@@ -12,7 +12,7 @@ const bar = `<div id="bar">
   <button class="add"></button>
   <span class="grow"></span>
   <div class="invite"><span class="text">Create a free account to keep your recent projects and get new templates</span><button class="pill primary small">sign in</button><button class="pill outline small">later</button></div>
-  <button class="chip"><span class="avatar"></span><span>guest</span></button>
+  <button class="chip" title="guest" aria-label="guest"><span class="avatar"></span></button>
 </div><main></main>`;
 
 let browser: Browser;
