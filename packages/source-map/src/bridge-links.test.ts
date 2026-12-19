@@ -31,3 +31,31 @@ describe('a card that is one big link', () => {
     expect(clicked(win as unknown as Window, title)).toBe(false);
   });
 });
+
+describe('external links in navigate mode', () => {
+  it('prevents navigation and notifies the parent', () => {
+    const posted: unknown[] = [];
+    const win = new JSDOM('<body><a href="https://example.com/docs">Docs</a></body>', { url: 'http://localhost/' }).window;
+    installBridge(win as unknown as Window, { emit: (message: unknown) => posted.push(message) });
+    const parent = { postMessage: () => undefined };
+    win.dispatchEvent(new win.MessageEvent('message', { data: { type: 'feega:mode', mode: 'navigate' }, source: parent as unknown as Window }));
+
+    const prevented = clicked(win as unknown as Window, win.document.querySelector('a')!);
+
+    expect(prevented).toBe(true);
+    expect(posted).toContainEqual({ type: 'feega:external-link', url: 'https://example.com/docs' });
+  });
+
+  it('allows same-origin links without posting external-link', () => {
+    const posted: unknown[] = [];
+    const win = new JSDOM('<body><a href="http://localhost/pricing">Pricing</a></body>', { url: 'http://localhost/' }).window;
+    installBridge(win as unknown as Window, { emit: (message: unknown) => posted.push(message) });
+    const parent = { postMessage: () => undefined };
+    win.dispatchEvent(new win.MessageEvent('message', { data: { type: 'feega:mode', mode: 'navigate' }, source: parent as unknown as Window }));
+
+    const prevented = clicked(win as unknown as Window, win.document.querySelector('a')!);
+
+    expect(prevented).toBe(false);
+    expect(posted.some((m) => (m as { type?: string }).type === 'feega:external-link')).toBe(false);
+  });
+});

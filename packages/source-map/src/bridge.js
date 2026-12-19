@@ -23,6 +23,7 @@ import { LOGGED_IN, LOGIN, fillLogin } from './login-form.js';
 import { OPEN_PATH, PATH_OPENED, REPLAY, REPLAYED, openPath, replayStep } from './replay.js';
 import { FREEZE, THAW, freezePage, thawPage } from './freeze.js';
 import { REST, restable } from './rest.js';
+import { LinkKind, classifyLink } from './link-guard.js';
 import { NAVIGATE, NAVIGATED, navigateTo, steered } from './client-route.js';
 import { CAPTURE, CAPTURED, captureFull, captureTab, loadRenderer } from './capture.js';
 import { applyPageState } from './page-state.js';
@@ -74,6 +75,7 @@ export const THEME = 'feega:theme';
 export const TOKEN = 'feega:token';
 export const TOKEN_SETTLE = 'feega:token:settle';
 export const LINKS = 'feega:links';
+export const EXTERNAL_LINK = 'feega:external-link';
 export const KEY = 'feega:key';
 export { RECORD, STEP, STEP_QUIET, REPLAY, REPLAYED, OPEN_PATH, PATH_OPENED, CHECK, CHECKED, CHECK_LINKS, LINKS_CHECKED };
 
@@ -321,7 +323,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   new win.MutationObserver(() => (keepPreviews(doc), refreshTree(), refreshForced(), refreshTheme(), refreshLinks(), tab.changed())).observe(doc.documentElement, { childList: true, subtree: true });
   new win.MutationObserver(() => (refreshTree(), tab.changed())).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: TREE_ATTRIBUTES, characterData: true });
 
-  doc.addEventListener('click', (e) => keepOnPage(e, mode), true);
+  doc.addEventListener('click', (e) => keepOnPage(e, mode, win.location.href, toParent), true);
 
   if (!nested) {
     reportRoutes(win);
@@ -343,11 +345,20 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   }
 }
 
-function keepOnPage(e, mode) {
-  if (mode !== Mode.Design || !e.target?.closest?.('a[href]')) {
+function keepOnPage(e, mode, baseUrl, send) {
+  const link = e.target?.closest?.('a[href]');
+  if (!link) {
     return;
   }
-  e.preventDefault();
+  if (mode === Mode.Design) {
+    e.preventDefault();
+    return;
+  }
+  const verdict = classifyLink(link.getAttribute('href'), baseUrl);
+  if (verdict.kind === LinkKind.External) {
+    e.preventDefault();
+    send({ type: EXTERNAL_LINK, url: verdict.url });
+  }
 }
 
 const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);

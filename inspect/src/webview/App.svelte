@@ -1561,6 +1561,24 @@ import { canvasSurface } from './canvas-surface';
     showView(ViewKind.PagesCanvas);
   };
   let lastPath = '/';
+  let pendingExternal = $state<{ url: string; host: string } | null>(null);
+
+  function askExternal(next: string) {
+    try {
+      pendingExternal = { url: next, host: new URL(next).hostname };
+    } catch {
+      pendingExternal = null;
+    }
+  }
+
+  function openPendingExternal() {
+    if (!pendingExternal) {
+      return;
+    }
+    const target = pendingExternal.url;
+    pendingExternal = null;
+    external.link(target);
+  }
 
   const bridge = pageBridge(() => pageFrame() ?? liveFrame, {
     step: (step) => flows.step(step),
@@ -1571,6 +1589,7 @@ import { canvasSurface } from './canvas-surface';
     motion: motionLiveHeard,
     moved: (path) => ((lastPath = path), visited(routeOf(path, url)), askLocales(), bridge.tree(), bridge.head()),
     openExternal: (next) => external.link(next),
+    externalLink: askExternal,
     links: (paths) => (linked = linkedRoutes(linked, paths)),
     tree: (tree) => ((layers = tree), askPalette()),
     head: (head) => (liveHead = renderedOf(head)),
@@ -4614,6 +4633,13 @@ import { canvasSurface } from './canvas-surface';
         <CloseButton onclose={() => (flowBroken = null)} />
       </div>
     {/if}
+    {#if pendingExternal}
+      <div class="notice external-link-guard" role="dialog" aria-label="Open external link" data-testid="external-link-guard">
+        <span>Open {pendingExternal.host} in your browser?</span>
+        <button type="button" class="link" data-testid="external-link-open" onclick={openPendingExternal}>Open in browser</button>
+        <button type="button" class="link" data-testid="external-link-cancel" onclick={() => (pendingExternal = null)}>Cancel</button>
+      </div>
+    {/if}
     {#if flows.state.phase !== RecordPhase.Idle && shown !== ViewKind.PagesCanvas}<RecordingBar phase={flows.state.phase} steps={flows.state.rec?.actions.length ?? 0} onstop={() => flows.stop()} onsave={saveFlowAs} ondiscard={() => flows.discard()} />{/if}
     <ForcedStateFrame active={pageState} onreset={() => pickPageState(PageStateChoice.Default)} />
     <div class="backdrop" role="presentation" bind:this={stageEl} bind:clientWidth={stage.w} bind:clientHeight={stage.h} onpointermove={resizeFrame} onpointerup={endDrag}>
@@ -6050,7 +6076,8 @@ import { canvasSurface } from './canvas-surface';
     font-size: var(--ui-text-sm);
   }
 
-  .flow-broken {
+  .flow-broken,
+  .external-link-guard {
     position: absolute;
     right: var(--ui-space-3);
     bottom: 64px;
@@ -6058,7 +6085,7 @@ import { canvasSurface } from './canvas-surface';
     flex-direction: row;
     align-items: center;
     gap: var(--ui-space-2);
-    max-width: 360px;
+    max-width: 420px;
   }
 
   .notice.bad {

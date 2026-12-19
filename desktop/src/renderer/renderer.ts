@@ -167,7 +167,9 @@ const syncOverlay = () => {
 const accountChip = (state: ShellState) => {
   const label = state.email ?? 'guest';
   const avatar = el('span', { class: `avatar${state.email ? '' : ' guest'}`, text: label[0] });
-  return el('button', { class: 'chip', on: run(() => bridge.menu(MenuState.Open)) }, avatar, el('span', { text: label }));
+  const button = el('button', { class: 'chip', title: label, on: run(() => bridge.menu(MenuState.Open)) }, avatar);
+  button.setAttribute('aria-label', label);
+  return button;
 };
 
 const menuRow = (label: string, on: () => void, hint = '') => el('button', { class: 'row', on }, el('span', { text: label }), el('span', { class: 'hint', text: hint }));
