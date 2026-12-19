@@ -198,4 +198,24 @@ describe('scopedRule', () => {
 
     expect(out.ok && out.change.after).toContain('.hero-a :deep(svg) {');
   });
+
+  it('inserts a new base rule before existing media queries so overrides win', async () => {
+    const source = '<h1 class="hero-h1">Hi</h1>\n\n<style>\n  @media (max-width: 599px) {\n    .hero-h1 {\n      font-size: 48px;\n    }\n  }\n</style>\n';
+    const out = await scopedRule(readOf(source), { file: FILE, line: 1, col: 1 }, { 'font-size': '140px' }, undefined, Scope.Element, undefined, undefined, null);
+    const text = out.ok ? out.change.after : '';
+
+    expect(text.indexOf('font-size: 140px')).toBeGreaterThan(-1);
+    expect(text.indexOf('font-size: 140px')).toBeLessThan(text.indexOf('@media (max-width: 599px)'));
+  });
+
+  it('relocates an existing base rule sitting after media queries above the first media block', async () => {
+    const source = '<h1 class="hero-h1">Hi</h1>\n\n<style>\n  @media (max-width: 599px) {\n    .hero-h1 {\n      font-size: 48px;\n    }\n  }\n\n  @media (min-width: 600px) and (max-width: 808px) {\n    .hero-h1 {\n      font-size: 72px;\n    }\n  }\n\n  .hero-h1 {\n    font-size: 120px;\n  }\n</style>\n';
+    const out = await scopedRule(readOf(source), { file: FILE, line: 1, col: 1 }, { 'font-size': '160px' }, undefined, Scope.Element, undefined, undefined, null);
+    const text = out.ok ? out.change.after : '';
+
+    expect(text.indexOf('font-size: 160px')).toBeGreaterThan(-1);
+    expect(text.indexOf('font-size: 160px')).toBeLessThan(text.indexOf('@media (max-width: 599px)'));
+    expect(text).toContain('font-size: 48px');
+    expect(text).toContain('font-size: 72px');
+  });
 });

@@ -62,12 +62,15 @@ function tabletSpan(set: Breakpoints): { low: number; high: number } {
 
 const deviceOf = (width: number): string => Object.values(Size).map((size) => SIZES[size]).find((spec) => spec.width === width)?.label ?? `${width}px`;
 
+const XL_FALLBACK_WIDTH = 1600;
+
 export function frameTarget(choice: string, width: number | null, set: Breakpoints): FrameScope | null {
   if (width === null) {
     return null;
   }
   const above = set.points.find((p) => p.px > DESKTOP_WIDTH);
-  const xl = above !== undefined && width >= above.px;
+  const xlMin = above?.px ?? XL_FALLBACK_WIDTH;
+  const xl = width >= xlMin;
   const device = xl ? XL_LABEL : deviceOf(width);
   if (choice === ALL_SIZES || (choice !== FOLLOW && pointOf(set, choice))) {
     return { target: choice, device };
@@ -75,7 +78,7 @@ export function frameTarget(choice: string, width: number | null, set: Breakpoin
 
   const { low, high } = tabletSpan(set);
   const targets: [boolean, string][] = [
-    [xl, rangeName(above?.px ?? null, null)],
+    [xl, rangeName(xlMin, null)],
     [width >= DESKTOP_WIDTH, ALL_SIZES],
     [width >= high, activeAt(set, width)?.name ?? ALL_SIZES],
     [width >= low, rangeName(low, high)]

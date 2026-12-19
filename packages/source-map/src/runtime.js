@@ -239,18 +239,33 @@ const selectorOf = (key) => {
 
 const ruleOf = (key, css) => `${selectorOf(key)}{${Object.entries(css).map(([n, v]) => `${n}:${v} !important`).join(';')}}`;
 
-function render(doc) {
-  sheetOf(doc).textContent = [...previewsOf(doc)].map(([source, css]) => ruleOf(source, css)).join('\n');
+function render(doc, updatedKey, updatedCss) {
+  const style = sheetOf(doc);
+  if (updatedKey && updatedCss && style.sheet) {
+    const selector = selectorOf(updatedKey);
+    const rules = style.sheet.cssRules;
+    for (let i = 0; i < rules.length; i++) {
+      if (rules[i].selectorText === selector) {
+        for (const [n, v] of Object.entries(updatedCss)) {
+          rules[i].style.setProperty(n, v, 'important');
+        }
+        return;
+      }
+    }
+  }
+  style.textContent = [...previewsOf(doc)].map(([source, css]) => ruleOf(source, css)).join('\n');
 }
 
 export function previewEdit(doc, { source, inner, text, src, style, state }) {
-  for (const element of sourcedIn(doc, source)) {
-    if (typeof text === 'string') {
-      element.textContent = text;
-    }
-    if (typeof src === 'string') {
-      element.removeAttribute('srcset');
-      element.setAttribute('src', src);
+  if (typeof text === 'string' || typeof src === 'string') {
+    for (const element of sourcedIn(doc, source)) {
+      if (typeof text === 'string') {
+        element.textContent = text;
+      }
+      if (typeof src === 'string') {
+        element.removeAttribute('srcset');
+        element.setAttribute('src', src);
+      }
     }
   }
   const css = Object.fromEntries(Object.entries(style ?? {}).map(([name, value]) => [kebab(name), value]));
@@ -260,7 +275,7 @@ export function previewEdit(doc, { source, inner, text, src, style, state }) {
   const all = previewsOf(doc);
   const key = keyOf(source, inner, state);
   all.set(key, { ...all.get(key), ...css });
-  render(doc);
+  render(doc, key, css);
 }
 
 const HIDDEN_STYLE_ID = 'feega-hidden';
