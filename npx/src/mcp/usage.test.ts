@@ -66,4 +66,13 @@ describe('mcpUsage', () => {
 
     expect(t.sent).toEqual([]);
   });
+
+  it('sends outcome and error_class when provided', async () => {
+    const t = setup();
+    t.usage.called('feega_check', 'error', 'agent_context_limit');
+    await t.usage.end();
+
+    const call = t.sent.flat().find((e) => e.event === 'mcp_tool_call');
+    expect(call).toMatchObject({ tool: 'feega_check', outcome: 'error', error_class: 'agent_context_limit' });
+  });
 });
