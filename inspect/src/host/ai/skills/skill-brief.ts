@@ -37,7 +37,7 @@ export const skillsFor = (agent: AcpId, skills: Skill[], cwdProject: string): Sk
 
 const READ_TOOL = 'feega_skill_read';
 
-const propose = `If a capability you need has no skill, you may draft one at ${PROPOSED_DIR}/<name>/${SKILL_FILE} (frontmatter with name and description, then the steps). Feega shows it to the user, who accepts or dismisses it. Never install a skill yourself and never fetch one from the internet.`;
+const propose = `Actively learn from mistakes, failed checks, user corrections, and new project knowledge. When you hit a recurring error, discover a non-obvious rule, or need a missing capability, draft a concise note or skill at ${PROPOSED_DIR}/<name>/${SKILL_FILE} (frontmatter with name and description, then: the mistake or problem, root cause, fix or steps, and how to verify it). Feega shows it to the user, who accepts or dismisses it. Never install a skill yourself and never fetch one from the internet.`;
 
 const listed = (skills: Skill[]): string =>
   [`Available skills. Read one with the ${READ_TOOL} tool (by name) before following it:`, ...skills.map((s) => `- ${s.name}: ${s.description} (${s.path})`)].join('\n');

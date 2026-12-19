@@ -49,6 +49,9 @@ describe('skillBrief', () => {
     const text = skillBrief([]);
 
     expect(text).toContain('.feega/skills-proposed/<name>/SKILL.md');
+    expect(text).toContain('mistakes, failed checks, user corrections, and new project knowledge');
+    expect(text).toContain('root cause');
+    expect(text).toContain('Never install a skill yourself');
     expect(text).not.toContain('Available skills');
   });
 });
