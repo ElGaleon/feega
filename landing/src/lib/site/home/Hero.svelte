@@ -36,7 +36,7 @@
     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" role="img"><title>Linux</title><path d="M12 2.5c-2 0-3.4 1.8-3.4 4.3 0 1.3.2 2.3-.5 3.5-.9 1.5-2.6 3.6-2.6 6 0 .9.3 1.6.8 2.1-.4.6-1 .9-1.7 1.2-.7.3-.4 1 .3 1.2 1 .3 2.2.2 2.9.9.6.6 1.4 1.2 2.4 1.2 1 0 1.5-.5 2.3-.5s1.3.5 2.3.5c1 0 1.8-.6 2.4-1.2.7-.7 1.9-.6 2.9-.9.7-.2 1-.9.3-1.2-.7-.3-1.3-.6-1.7-1.2.5-.5.8-1.2.8-2.1 0-2.4-1.7-4.5-2.6-6-.7-1.2-.5-2.2-.5-3.5 0-2.5-1.4-4.3-3.4-4.3zm-1.4 4.3c.4 0 .7.5.7 1s-.3.9-.7.9-.7-.4-.7-.9.3-1 .7-1zm2.8 0c.4 0 .7.5.7 1s-.3.9-.7.9-.7-.4-.7-.9.3-1 .7-1zM12 9c1 0 1.9.6 1.9 1.1S13 11.4 12 11.4s-1.9-.7-1.9-1.2S11 9 12 9z"/></svg>
   </a>
 
-  <h1 class="site-display" class:compact={size === HeadlineSize.Compact} data-agent-id="hero-title">{lower(headline)}</h1>
+  <h1 class="site-display hero-h1" class:compact={size === HeadlineSize.Compact} data-agent-id="hero-title">{lower(headline)}</h1>
 
   <p class="lead" data-agent-id="hero-lead">
     {#if lead}
@@ -252,5 +252,10 @@
     .lead {
       font-size: 16px;
     }
+  }
+  .hero-h1 {
+    font-size: 72px;
+    line-height: 68px;
+    letter-spacing: -2.4px;
   }
 </style>

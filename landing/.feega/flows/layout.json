@@ -1,0 +1,69 @@
+{
+  "v": 1,
+  "boxes": {
+    "/agencies::desktop": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900
+    },
+    "/pricing::desktop": {
+      "x": 1800,
+      "y": 0,
+      "w": 1440,
+      "h": 900
+    },
+    "/download/thanks::desktop": {
+      "x": 0,
+      "y": 1260,
+      "w": 1440,
+      "h": 900
+    },
+    "/download::desktop": {
+      "x": 1800,
+      "y": 1260,
+      "w": 1440,
+      "h": 900
+    },
+    "/changelog::desktop": {
+      "x": 3600,
+      "y": 1260,
+      "w": 1440,
+      "h": 900
+    },
+    "/alternatives::desktop": {
+      "x": 0,
+      "y": 2520,
+      "w": 1440,
+      "h": 900
+    },
+    "/templates::desktop": {
+      "x": 1800,
+      "y": 2520,
+      "w": 1440,
+      "h": 900
+    }
+  },
+  "devices": {},
+  "hidden": [
+    "/feega-not-found::desktop",
+    "/::desktop",
+    "/[doc=legal]::desktop",
+    "/alternatives/[slug=alternative]::desktop",
+    "/best::desktop",
+    "/best/[slug=best]::desktop",
+    "/features::desktop",
+    "/features/[slug=feature]::desktop",
+    "/for::desktop",
+    "/for/[slug=stack]::desktop",
+    "/headless-commerce::desktop",
+    "/integrations::desktop",
+    "/integrations/[slug=editor]::desktop",
+    "/plugins::desktop",
+    "/plugins/[id]::desktop",
+    "/plugins/icons::desktop",
+    "/templates/[id=template]::desktop",
+    "/templates/[slug=templatehub]::desktop"
+  ],
+  "copies": []
+}

@@ -1,0 +1,11 @@
+import { join } from 'node:path';
+import { DARK, openPanel } from './harness.mts';
+const panel = await openPanel(process.env.APP!, DARK);
+console.log('URL', panel.url);
+const { page } = panel;
+await page.waitForTimeout(3000);
+await panel.pickAt('h1');
+await page.waitForTimeout(1500);
+await page.screenshot({ path: join(process.env.SHOTS!, 'probe.png') });
+await panel.close();
+process.exit(0);

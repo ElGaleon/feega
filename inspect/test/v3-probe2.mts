@@ -1,0 +1,14 @@
+import { join } from 'node:path';
+import { DARK, openPanel } from './harness.mts';
+const panel = await openPanel(process.env.APP!, DARK);
+const { page } = panel;
+await page.setViewportSize({ width: 1280, height: 960 });
+await page.waitForTimeout(3500);
+await panel.pickAt('h1');
+await page.waitForTimeout(2000);
+console.log(await page.evaluate(() => [...document.querySelectorAll('input')].slice(0, 30).map((i) => `${i.getAttribute('data-testid')}|${i.getAttribute('aria-label')}|${i.getAttribute('data-field')}|${i.value}`)));
+await page.locator('[data-testid=insert-button]').click().catch((e) => console.log('no insert'));
+await page.waitForTimeout(800);
+await page.screenshot({ path: join(process.env.SHOTS!, 'p2-insert.png') });
+console.log(await page.evaluate(() => [...document.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid')).filter((t) => /library|insert|add/.test(t!))));
+await panel.close(); process.exit(0);

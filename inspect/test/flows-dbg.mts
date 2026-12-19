@@ -1,0 +1,10 @@
+import { DARK, openPanel } from './harness.mts';
+const panel = await openPanel(process.env.APP!, DARK);
+const { page } = panel;
+await page.setViewportSize({ width: 1280, height: 960 });
+await page.waitForTimeout(3000);
+await page.locator('[data-testid=flows-mode]').click();
+await page.locator('[data-testid=pages-canvas]').waitFor();
+await page.waitForTimeout(20000);
+console.log(await page.locator('[data-testid=canvas-frame]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + ' | ' + e.className + ' | ' + getComputedStyle(e).opacity + ' | ' + e.innerHTML.slice(0, 0) + [...e.querySelectorAll('*')].filter((c) => !(c instanceof HTMLIFrameElement)).map((c) => c.className && String(c.className.baseVal ?? c.className)).filter(Boolean).slice(0, 12).join(','))));
+await panel.close(); process.exit(0);

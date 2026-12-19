@@ -1,0 +1,20 @@
+import { join } from 'node:path';
+import { DARK, openPanel } from './harness.mts';
+const OUT = process.env.SHOTS!;
+const panel = await openPanel(process.env.APP!, DARK);
+const { page } = panel;
+await page.setViewportSize({ width: 1280, height: 960 });
+await page.waitForTimeout(3000);
+await page.locator('[data-testid=flows-mode]').click();
+await page.locator('[data-testid=pages-canvas]').waitFor();
+await page.locator('[data-testid=flows-empty-dismiss]').click().catch(() => undefined);
+
+await page.locator('[data-testid=canvas-fit]').click();
+await page.waitForTimeout(15000);
+await page.screenshot({ path: join(OUT, 'a-fit.png') });
+console.log(await page.locator('[data-testid=flow-arrow]').evaluateAll((els) => els.map((el) => el.getAttribute('data-edge'))));
+await page.locator('.side-toggle').first().click();
+await page.locator('[data-testid=canvas-fit]').click();
+await page.waitForTimeout(8000);
+await page.screenshot({ path: join(OUT, 'b-zoom.png') });
+await panel.close(); process.exit(0);

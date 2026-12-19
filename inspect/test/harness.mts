@@ -116,7 +116,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   }).listen(PANEL_PORT);
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF ?? 2) });
   if (process.env.PROBE) {
     page.on('console', (m) => console.log('console', m.text().slice(0, 800)));
     page.on('pageerror', (e) => console.log('pageerror', e.message));
@@ -165,6 +165,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         ...aiOverride,
         root: () => appRoot,
         mcp: () => [],
+        agents: async () => JSON.parse(process.env.AGENT_DEFS ?? '[]'),
         images: imageStore({ dir: process.env.CHAT_IMAGES_DIR ?? join(tmpdir(), 'feega-harness-images'), maxBytes: IMAGE_CAP_BYTES }),
         alerts: { raise: async () => undefined, clear: () => undefined },
         confirm: async () => true,
