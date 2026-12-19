@@ -111,4 +111,14 @@ describe('projectsOf', () => {
     expect(list[0].lastEditedBy).toEqual({ id: 'ada', name: 'Ada', avatar: null });
     expect(list[0].lastEditedAt).toBe(ago(HOUR));
   });
+
+  it('signs the stored thumbnail of each project', async () => {
+    const storage = { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((path) => ({ path, signedUrl: `https://files.test/${path}`, error: null })), error: null }) }) };
+    const db = Object.assign(fakeDb({ team_projects: [project('shop', { thumbnail_path: 'org-1/shop.jpg' }), project('bare')] }), { storage });
+
+    const list = await projectsOf(ORG, db, NOW);
+
+    expect(list.find((entry) => entry.id === 'shop')?.thumbnail).toBe('https://files.test/org-1/shop.jpg');
+    expect(list.find((entry) => entry.id === 'bare')?.thumbnail).toBeNull();
+  });
 });

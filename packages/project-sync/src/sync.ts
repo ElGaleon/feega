@@ -10,6 +10,7 @@ export type PresenceBody = { surface: SyncSurface; device: string | null; edited
 export type SyncApi = {
   seen: (facts: ProjectFacts) => Promise<{ id: string }>;
   presence: (id: string, body: PresenceBody) => Promise<unknown>;
+  thumbnail?: (id: string, jpeg: string) => Promise<unknown>;
 };
 
 export type ProjectSyncDeps = {
@@ -20,16 +21,21 @@ export type ProjectSyncDeps = {
   device: string | null;
   isGone: (failure: unknown) => boolean;
   edits?: () => Promise<boolean>;
+  shoot?: () => Promise<string | null>;
   intervalMs?: number;
 };
 
 export const BEAT_MS = 60_000;
 
-export function projectSync({ api, surface, signedIn, facts, device, isGone, edits, intervalMs = BEAT_MS }: ProjectSyncDeps) {
+export const THUMB_GAP_MS = 3 * BEAT_MS;
+
+export function projectSync({ api, surface, signedIn, facts, device, isGone, edits, shoot, intervalMs = BEAT_MS }: ProjectSyncDeps) {
   let timer: ReturnType<typeof setInterval> | null = null;
   let id: string | null = null;
   let dirty = false;
   let beating = false;
+  let stale = true;
+  let shotAt = 0;
 
   async function report(): Promise<void> {
     if (!api) {
@@ -56,6 +62,28 @@ export function projectSync({ api, surface, signedIn, facts, device, isGone, edi
       throw failure;
     }
     dirty = dirty && !edited;
+    stale = stale || edited;
+
+    await refreshThumbnail(id);
+  }
+
+  async function refreshThumbnail(projectId: string): Promise<void> {
+    if (!stale || !shoot || !api?.thumbnail || Date.now() - shotAt < THUMB_GAP_MS) {
+      return;
+    }
+
+    try {
+      const jpeg = await shoot();
+      if (!jpeg) {
+        return;
+      }
+
+      await api.thumbnail(projectId, jpeg);
+      stale = false;
+      shotAt = Date.now();
+    } catch {
+      shotAt = Date.now();
+    }
   }
 
   async function beat(): Promise<void> {
@@ -85,6 +113,8 @@ export function projectSync({ api, surface, signedIn, facts, device, isGone, edi
 
   function reseen(): void {
     id = null;
+    stale = true;
+    shotAt = 0;
     void beat();
   }
 

@@ -139,6 +139,7 @@
   import { browserAlerts, desktopBridge } from './alerts';
   import { BRIDGE_GRACE_MS, emptyText, Preview, previewOf } from './preview-load';
   import { answerAsk } from './agent-ask';
+  import { shrink } from './thumbnail';
   import { ai, aiHeard } from './ai-state.svelte';
   import { gitHeard } from './git-state.svelte';
   import { withImpact } from './ai-context';
@@ -1083,7 +1084,7 @@
     [ToView.AlertClear]: (m) => pageAlerts.clear(m.chat),
     [ToView.ShowChat]: (m) => ((tab = Tab.Ai), (barClosed = false)),
     [ToView.AiChat]: aiHeard,
-    [ToView.AgentAsk]: (m) => void answerAsk(m, { capture: shoot, context: () => (aiContext === null ? null : withImpact(aiContext, impact)), changes: () => changes }).then(toHost),
+    [ToView.AgentAsk]: (m) => void answerAsk(m, { capture: shoot, context: () => (aiContext === null ? null : withImpact(aiContext, impact)), changes: () => changes, shrink }).then(toHost),
     [ToView.SkillHint]: (m) => (skillHint = m.command),
     [ToView.DevStopped]: (m) => (devStop = m.stop),
     [ToView.Notices]: (m) => (notices = { notices: m.notices, updateHow: m.updateHow }),

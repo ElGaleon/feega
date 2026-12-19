@@ -19,5 +19,7 @@ export type ProjectCard = {
   branch: string | null;
   presence: Presence[];
   liveLinkId: string | null;
+  thumbnail: string | null;
+  lastEditor: string | null;
   at: string;
 };

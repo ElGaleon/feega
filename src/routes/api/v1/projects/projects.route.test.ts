@@ -11,6 +11,7 @@ import { fakeDb, type FakeDb } from '$lib/server/cloud/testing/fake-db';
 import { GET } from './+server';
 import { POST as seen } from './seen/+server';
 import { POST as presence } from './[id]/presence/+server';
+import { POST as thumbnail } from './[id]/thumbnail/+server';
 
 const ORG = 'org-1';
 const PROJECT = '11111111-1111-4111-8111-111111111111';
@@ -142,5 +143,57 @@ describe('GET /api/v1/projects', () => {
     expect(body.projects).toHaveLength(1);
     expect(body.projects[0]).toMatchObject({ id: PROJECT, name: 'shop' });
     expect(body.projects[0].presence).toHaveLength(1);
+  });
+});
+
+describe('POST /api/v1/projects/:id/thumbnail', () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]).toString('base64');
+  const upload = (body: unknown, id = PROJECT) => thumbnail({ request: post(body), params: { id } } as never);
+  const withStorage = (db: FakeDb, error: { message: string } | null = null) => {
+    const uploaded: string[] = [];
+    Object.assign(db, { storage: { from: () => ({ upload: async (path: string) => (uploaded.push(path), { error }) }) } });
+
+    return uploaded;
+  };
+
+  it('answers 401 without credentials', async () => {
+    expect((await upload({ jpeg: JPEG })).status).toBe(401);
+  });
+
+  it('stores the image and records it on the project', async () => {
+    const db = seed();
+    const uploaded = withStorage(db);
+    as('ada', db);
+
+    const response = await upload({ jpeg: JPEG });
+
+    expect(response.status).toBe(200);
+    expect(uploaded).toEqual([`${ORG}/${PROJECT}.jpg`]);
+    expect(db.tables.team_projects[0].thumbnail_path).toBe(`${ORG}/${PROJECT}.jpg`);
+  });
+
+  it('answers 404 for a project of another org', async () => {
+    const db = seed();
+    withStorage(db);
+    as('ada', db, 'org-2');
+
+    expect((await upload({ jpeg: JPEG })).status).toBe(404);
+  });
+
+  it('answers 400 for something that is not a small jpeg', async () => {
+    const db = seed();
+    const uploaded = withStorage(db);
+    as('ada', db);
+
+    expect((await upload({ jpeg: 'bm90IGEganBlZw==' })).status).toBe(400);
+    expect(uploaded).toHaveLength(0);
+  });
+
+  it('answers 503 when the bucket does not exist yet', async () => {
+    const db = seed();
+    withStorage(db, { message: 'Bucket not found' });
+    as('ada', db);
+
+    expect((await upload({ jpeg: JPEG })).status).toBe(503);
   });
 });

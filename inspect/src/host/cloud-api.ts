@@ -144,6 +144,7 @@ export function cloudApi({ base = CLOUD_BASE, token, fetch: send = fetch }: Clou
     setMember: (id: string, userId: string, role: VisitorRole) => call<unknown>(Verb.Post, `/sessions/${id}/members/${userId}`, { role }),
     projectSeen: (facts: ProjectFacts) => call<{ id: string }>(Verb.Post, '/projects/seen', facts),
     projectPresence: (id: string, body: PresenceBody) => call<{ ok: boolean }>(Verb.Post, `/projects/${id}/presence`, body),
+    projectThumbnail: (id: string, jpeg: string) => call<{ ok: boolean }>(Verb.Post, `/projects/${id}/thumbnail`, { jpeg }),
     libraryPro: async (id: string, framework: string) => (await call<{ files: ProFile[] }>(Verb.Get, `/library/pro/${id}?framework=${framework}`)).files
   };
 }

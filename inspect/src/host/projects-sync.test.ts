@@ -6,16 +6,17 @@ import { deviceNameOf, factsOf, projectsSync, type ProjectsApi } from './project
 const FACTS: ProjectFacts = { name: 'shop', framework: 'next', repo: 'acme/shop', branch: 'main' };
 const MINUTE = 60_000;
 
-function setup(over: { api?: Partial<ProjectsApi>; signedIn?: boolean; facts?: ProjectFacts | null } = {}) {
+function setup(over: { api?: Partial<ProjectsApi>; signedIn?: boolean; facts?: ProjectFacts | null; shoot?: () => Promise<string | null> } = {}) {
   const calls: string[] = [];
   const presences: { id: string; surface: SyncSurface; device: string; edited: boolean }[] = [];
   const state = { signedIn: over.signedIn ?? true, facts: over.facts === undefined ? FACTS : over.facts };
   const api: ProjectsApi = {
     projectSeen: async (facts) => (calls.push(`seen:${facts.name}`), { id: 'p1' }),
     projectPresence: async (id, body) => (calls.push('presence'), void presences.push({ id, ...body })),
+    projectThumbnail: async (id, jpeg) => void calls.push(`thumb:${id}:${jpeg}`),
     ...over.api
   };
-  const sync = projectsSync({ api, signedIn: async () => state.signedIn, facts: async () => state.facts, device: 'Ada MacBook' });
+  const sync = projectsSync({ api, signedIn: async () => state.signedIn, facts: async () => state.facts, device: 'Ada MacBook', shoot: over.shoot });
 
   return { sync, calls, presences, state };
 }
@@ -251,5 +252,73 @@ describe('factsOf', () => {
     }, '/tmp/x', null);
 
     expect(facts).toEqual({ name: 'x', framework: null, repo: null, branch: null });
+  });
+});
+
+describe('projectsSync thumbnails', () => {
+  const THUMB_GAP_MS = 3 * MINUTE;
+
+  it('uploads one on the first beat after the project is known', async () => {
+    const { sync, calls } = setup({ shoot: async () => 'JPEG1' });
+
+    sync.start();
+    await flush();
+
+    expect(calls).toEqual(['seen:shop', 'presence', 'thumb:p1:JPEG1']);
+  });
+
+  it('keeps trying while the preview is not up yet', async () => {
+    const shots = [null, null, 'JPEG1'];
+    const { sync, calls } = setup({ shoot: async () => shots.shift() ?? null });
+
+    sync.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await vi.advanceTimersByTimeAsync(MINUTE);
+
+    expect(calls.filter((call) => call.startsWith('thumb'))).toEqual(['thumb:p1:JPEG1']);
+  });
+
+  it('does not shoot again without edits', async () => {
+    const { sync, calls } = setup({ shoot: async () => 'JPEG1' });
+
+    sync.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(THUMB_GAP_MS * 2);
+
+    expect(calls.filter((call) => call.startsWith('thumb'))).toHaveLength(1);
+  });
+
+  it('shoots again after an edit but not more often than every three minutes', async () => {
+    const { sync, calls } = setup({ shoot: async () => 'JPEG1' });
+    sync.start();
+    await flush();
+
+    sync.edited();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(calls.filter((call) => call.startsWith('thumb'))).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(THUMB_GAP_MS);
+
+    expect(calls.filter((call) => call.startsWith('thumb'))).toHaveLength(2);
+  });
+
+  it('keeps beating when the upload fails', async () => {
+    const { sync, calls } = setup({ shoot: async () => 'JPEG1', api: { projectThumbnail: async () => Promise.reject(new Error('503')) } });
+
+    sync.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+
+    expect(calls.filter((call) => call === 'presence')).toHaveLength(2);
+  });
+
+  it('takes none when nobody asked for them', async () => {
+    const { sync, calls } = setup();
+
+    sync.start();
+    await flush();
+
+    expect(calls.some((call) => call.startsWith('thumb'))).toBe(false);
   });
 });

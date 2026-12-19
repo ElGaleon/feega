@@ -119,4 +119,12 @@
     line-height: 1.5;
     color: var(--sx-ink-2);
   }
+
+  @media (max-width: 767.98px) {
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
 </style>

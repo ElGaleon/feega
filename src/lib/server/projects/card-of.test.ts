@@ -16,6 +16,7 @@ const entry = (over: Partial<ProjectEntry> = {}): ProjectEntry => ({
   presence: [],
   links: { live: 0, viewers: 0 },
   liveLinkId: null,
+  thumbnail: null,
   ...over
 });
 
@@ -65,5 +66,17 @@ describe('cardOf', () => {
 
   it('shows not edited yet for a project never edited', () => {
     expect(cardOf(entry()).presence).toEqual([{ kind: PresenceKind.Idle, who: null, avatar: null, at: null }]);
+  });
+});
+
+describe('cardOf row fields', () => {
+  it('carries the thumbnail and the last editor name', () => {
+    const card = cardOf(entry({ thumbnail: 'https://files.test/t.jpg', lastEditedBy: { id: 'u', name: 'Ada', avatar: null } }));
+
+    expect(card).toMatchObject({ thumbnail: 'https://files.test/t.jpg', lastEditor: 'Ada' });
+  });
+
+  it('has no last editor for a project never edited', () => {
+    expect(cardOf(entry()).lastEditor).toBeNull();
   });
 });

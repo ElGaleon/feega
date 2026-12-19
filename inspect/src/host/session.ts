@@ -261,6 +261,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     api: platform.projects,
     signedIn: async () => Boolean(await platform.account.read()),
     facts: () => projectFactsOf(execGit, workspace, running?.plan.framework ?? null),
+    shoot: async () => (await viewAsks.ask(AgentAsk.Thumbnail, false))?.png ?? null,
     device: deviceNameOf(hostname())
   });
   const teams = teamsHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (list) => post({ kind: ToView.Teams, teams: list, manageUrl: platform.teams?.teamUrl ?? null }), openExternal: platform.openExternal, reseen: projects.reseen });

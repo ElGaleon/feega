@@ -8,7 +8,7 @@ const row: ChangeRow = { id: 1, at: 'src/App.svelte:4:2', prop: 'color', value: 
 
 const deps = (png: string | null, text: string | null, changes: ChangeRow[] = []) => {
   const captured: boolean[] = [];
-  return { captured, deps: { capture: async (selection: boolean) => (captured.push(selection), png), context: () => text, changes: () => changes } };
+  return { captured, deps: { capture: async (selection: boolean) => (captured.push(selection), png), context: () => text, changes: () => changes, shrink: async (png: string) => `small:${png}` } };
 };
 
 describe('answering the agent from the panel', () => {
@@ -53,5 +53,18 @@ describe('answering the agent from the panel', () => {
     const { deps: d } = deps(null, null, []);
 
     expect(await answerAsk({ id: 8, ask: AgentAsk.Changes, selection: false }, d)).toEqual({ kind: ToHost.AgentAnswer, id: 8, png: null, text: null });
+  });
+
+  it('answers a thumbnail ask with the shrunk picture of the tab, never the full one', async () => {
+    const { deps: d, captured } = deps('iVBORw0K', null);
+
+    expect(await answerAsk({ id: 9, ask: AgentAsk.Thumbnail, selection: false }, d)).toEqual({ kind: ToHost.AgentAnswer, id: 9, png: 'small:iVBORw0K', text: null });
+    expect(captured).toEqual([false]);
+  });
+
+  it('answers a thumbnail ask with nothing when the tab cannot be drawn', async () => {
+    const { deps: d } = deps(null, null);
+
+    expect(await answerAsk({ id: 10, ask: AgentAsk.Thumbnail, selection: false }, d)).toEqual({ kind: ToHost.AgentAnswer, id: 10, png: null, text: null });
   });
 });

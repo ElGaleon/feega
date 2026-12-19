@@ -22,6 +22,8 @@
   const where = $derived([project.repo, project.branch].filter(Boolean).join(' · '));
   const actions = $derived(actionsOf(project));
   const icon = $derived(project.framework ? frameworkIconPath(project.framework) : null);
+  const rowMeta = $derived([project.lastEditor, agoAt(Date.parse(project.at), now.getTime())].filter(Boolean).join(' · '));
+  const rowActions = $derived([actions.primary, ...actions.overflow]);
   const menuHost = $derived(card?.closest('.fd')?.querySelector<HTMLElement>('.menu-host') ?? undefined);
 
   async function copyLive() {
@@ -31,7 +33,40 @@
   }
 </script>
 
+{#snippet items(list: CardAction[])}
+  {#each list as action (action)}
+    {#if action === CardAction.OpenBrowser}
+      <DropdownMenu.Item><a class="entry" href={browserHref} target="_blank" rel="noopener" data-sveltekit-reload>{$_('app.projects.openBrowser')}</a></DropdownMenu.Item>
+    {:else if action === CardAction.OpenDesktop}
+      <DropdownMenu.Item><a class="entry" href={desktopHref}>{$_('app.projects.openDesktop')}</a></DropdownMenu.Item>
+    {:else}
+      <DropdownMenu.Item onSelect={copyLive}><span class="entry">{copied ? $_('app.links.copied') : $_('app.projects.copyLive')}</span></DropdownMenu.Item>
+    {/if}
+  {/each}
+{/snippet}
+
 <article class="card" data-testid="project-card" bind:this={card}>
+  <div class="thumb" class:blank={!project.thumbnail} data-testid="project-thumb">
+    {#if project.thumbnail}
+      <img src={project.thumbnail} alt="" loading="lazy" />
+    {:else if icon}
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icon} /></svg>
+    {/if}
+  </div>
+
+  <div class="row-text">
+    <h3>{project.name}</h3>
+    <p>{rowMeta}</p>
+    <a class="row-link" href={browserHref ?? desktopHref} aria-label={project.name} data-sveltekit-reload></a>
+  </div>
+
+  <DropdownMenu.Root>
+    <DropdownMenu.Trigger class="row-more" aria-label={$_('app.projects.more')} data-testid="row-more"><EllipsisIcon size={20} /></DropdownMenu.Trigger>
+    <DropdownMenu.Content align="end" class="fd-menu" portalProps={{ to: menuHost }}>
+      {@render items(rowActions)}
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>
+
   <div class="top">
     <h2>{project.name}</h2>
     {#if where}<p class="where">{where}</p>{/if}
@@ -62,13 +97,7 @@
         <DropdownMenu.Root>
           <DropdownMenu.Trigger class="more" aria-label={$_('app.projects.more')} data-testid="card-more"><EllipsisIcon size={16} /></DropdownMenu.Trigger>
           <DropdownMenu.Content align="start" class="fd-menu" portalProps={{ to: menuHost }}>
-            {#each actions.overflow as action (action)}
-              {#if action === CardAction.OpenDesktop}
-                <DropdownMenu.Item><a class="entry" href={desktopHref}>{$_('app.projects.openDesktop')}</a></DropdownMenu.Item>
-              {:else}
-                <DropdownMenu.Item onSelect={copyLive}><span class="entry">{copied ? $_('app.links.copied') : $_('app.projects.copyLive')}</span></DropdownMenu.Item>
-              {/if}
-            {/each}
+            {@render items(actions.overflow)}
           </DropdownMenu.Content>
         </DropdownMenu.Root>
       {/if}
@@ -103,6 +132,32 @@
 
   .top {
     min-width: 0;
+  }
+
+  .thumb {
+    order: -1;
+    overflow: hidden;
+    margin: -24px -24px 0;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--sx-radius-xl) var(--sx-radius-xl) 0 0;
+    background: #101010;
+  }
+
+  .thumb.blank {
+    display: none;
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .row-text,
+  .card :global(.row-more) {
+    display: none;
   }
 
   h2 {
@@ -258,5 +313,91 @@
   .badge svg {
     width: 14px;
     height: 14px;
+  }
+
+  @media (max-width: 767.98px) {
+    .card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 90px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      min-height: 0;
+      padding: 10px 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+
+    .thumb,
+    .thumb.blank {
+      display: grid;
+      place-items: center;
+      order: 0;
+      width: 90px;
+      margin: 0;
+      aspect-ratio: 1;
+      border-radius: 14px;
+      color: var(--sx-ink-3);
+    }
+
+    .thumb svg {
+      width: 30px;
+      height: 30px;
+      opacity: 0.5;
+    }
+
+    .row-text {
+      display: block;
+      min-width: 0;
+    }
+
+    .row-link {
+      position: absolute;
+      inset: 0;
+    }
+
+    .card :global(.row-more) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .row-text h3 {
+      margin: 0;
+      overflow: hidden;
+      color: #fff;
+      font-size: 20px;
+      font-weight: var(--sx-w-body);
+      line-height: 1.2;
+      text-overflow: ellipsis;
+      text-transform: lowercase;
+      white-space: nowrap;
+    }
+
+    .row-text p {
+      margin: 6px 0 0;
+      overflow: hidden;
+      color: var(--sx-ink-3);
+      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card :global(.row-more) {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border: 1px solid rgb(255 255 255 / 0.2);
+      border-radius: 999px;
+      background: none;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .top,
+    .meta {
+      display: none;
+    }
   }
 </style>

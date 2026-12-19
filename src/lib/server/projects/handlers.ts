@@ -3,6 +3,7 @@ import { openOrg } from '$lib/server/cli-auth';
 import { bodyOf, Http, reject } from '$lib/server/cloud/access';
 import { beat, BeatOutcome, seenProject } from './store';
 import { isProjectId, parsePresence, parseSeen } from './validate';
+import { parseThumbnail, saveThumbnail, ThumbOutcome } from './thumbnail';
 import { whoIs } from './who';
 
 export async function markSeen(request: Request): Promise<Response> {
@@ -52,4 +53,32 @@ export function asBearer(sessionToken: string, body: Record<string, unknown>): R
     headers: { authorization: `Bearer ${sessionToken}`, 'content-type': 'application/json' },
     body: JSON.stringify(body)
   });
+}
+
+const THUMB_ERRORS: Record<Exclude<ThumbOutcome, ThumbOutcome.Done>, [string, Http]> = {
+  [ThumbOutcome.NotFound]: ['project_not_found', Http.NotFound],
+  [ThumbOutcome.Unavailable]: ['thumbnails_unavailable', Http.Unavailable]
+};
+
+export async function markThumbnail(request: Request, projectId: string): Promise<Response> {
+  const opened = await openOrg(request);
+  if (opened.error) {
+    return opened.error;
+  }
+
+  if (!isProjectId(projectId)) {
+    return reject('project_not_found', Http.NotFound);
+  }
+
+  const jpeg = parseThumbnail(await bodyOf(request));
+  if (!jpeg) {
+    return reject('invalid_thumbnail', Http.BadRequest);
+  }
+
+  const outcome = await saveThumbnail(opened.call.supabase, opened.call.orgId, projectId, jpeg, new Date());
+  if (outcome !== ThumbOutcome.Done) {
+    return reject(...THUMB_ERRORS[outcome]);
+  }
+
+  return json({ ok: true }, { status: Http.Ok });
 }

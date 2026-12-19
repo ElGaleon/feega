@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isFresh } from '$lib/cloud/links';
 import { peopleOf, type Person } from '$lib/server/cloud/sessions';
 import type { Surface } from './store';
+import { signThumbnails } from './thumbnail';
 
 export type PresenceLine = { userId: string; name: string; avatar: string | null; surface: Surface; device: string | null; since: string };
 
@@ -17,6 +18,7 @@ export type ProjectEntry = {
   presence: PresenceLine[];
   links: { live: number; viewers: number };
   liveLinkId: string | null;
+  thumbnail: string | null;
 };
 
 type ProjectRow = {
@@ -29,6 +31,7 @@ type ProjectRow = {
   last_edited_at: string | null;
   last_edited_by: string | null;
   last_edited_by_name: string | null;
+  thumbnail_path?: string | null;
 };
 
 type PresenceRow = { project_id: string; user_id: string; user_name: string; surface: Surface; device: string | null; since: string; last_seen_at: string };
@@ -87,6 +90,8 @@ export async function projectsOf(orgId: string, db: SupabaseClient, now: Date = 
   const sessionsByProject = group(sessions, (session) => session.team_project_id);
   const viewersBySession = group(members, (member) => member.session_id);
 
+  const thumbnails = await signThumbnails(db, projects.flatMap((project) => (project.thumbnail_path ? [project.thumbnail_path] : [])));
+
   const entries = projects.map((project): ProjectEntry => {
     const live = sessionsByProject.get(project.id) ?? [];
 
@@ -101,6 +106,7 @@ export async function projectsOf(orgId: string, db: SupabaseClient, now: Date = 
       lastEditedBy: project.last_edited_by ? { id: project.last_edited_by, name: project.last_edited_by_name ?? '', avatar: people.get(project.last_edited_by)?.avatar ?? null } : null,
       presence: (activeByProject.get(project.id) ?? []).map(lineOf(people)),
       liveLinkId: live[0]?.id ?? null,
+      thumbnail: (project.thumbnail_path && thumbnails.get(project.thumbnail_path)) || null,
       links: { live: live.length, viewers: live.reduce((total, session) => total + (viewersBySession.get(session.id)?.length ?? 0), 0) }
     };
   });

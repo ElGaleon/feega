@@ -26,6 +26,8 @@ export function cardOf(entry: ProjectEntry): ProjectCard {
     branch: entry.branch,
     presence: presenceOf(entry),
     liveLinkId: entry.liveLinkId,
+    thumbnail: entry.thumbnail,
+    lastEditor: entry.lastEditedBy?.name ?? null,
     at: entry.lastEditedAt ?? entry.lastOpenedAt
   };
 }

@@ -6,12 +6,14 @@ import { repoOf, type Git } from './review-link';
 export type ProjectsApi = {
   projectSeen: (facts: ProjectFacts) => Promise<{ id: string }>;
   projectPresence: (id: string, body: PresenceBody) => Promise<unknown>;
+  projectThumbnail: (id: string, jpeg: string) => Promise<unknown>;
 };
 
 export type ProjectsSyncDeps = {
   api: ProjectsApi | undefined;
   signedIn: () => Promise<boolean>;
   facts: () => Promise<ProjectFacts | null>;
+  shoot?: () => Promise<string | null>;
   device: string;
   intervalMs?: number;
 };
@@ -35,4 +37,4 @@ export async function factsOf(git: Git, workspace: string, framework: string | n
 const isGone = (failure: unknown): boolean => failure instanceof CloudError && failure.status === HTTP_NOT_FOUND;
 
 export const projectsSync = ({ api, ...rest }: ProjectsSyncDeps) =>
-  projectSync({ ...rest, api: api && { seen: api.projectSeen, presence: api.projectPresence }, surface: SyncSurface.Local, isGone });
+  projectSync({ ...rest, api: api && { seen: api.projectSeen, presence: api.projectPresence, thumbnail: api.projectThumbnail }, surface: SyncSurface.Local, isGone });
