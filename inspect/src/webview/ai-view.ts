@@ -26,7 +26,7 @@ export const statusOf = (state: AiState): Status => STATUS[state];
 
 export const placeholderOf = (label: string | null): string => `Ask ${label ?? 'an agent'} about this element…`;
 
-const AGENT_PREFERENCE: string[] = ['claude', 'codex', 'opencode', 'gemini', 'cursor', 'copilot', 'kimi'];
+const AGENT_PREFERENCE: string[] = ['claude', 'codex', 'opencode', 'gemini', 'antigravity', 'cursor', 'copilot', 'kimi'];
 
 const preferenceRank = (id: string): number => {
   const rank = AGENT_PREFERENCE.indexOf(id);

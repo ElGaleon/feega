@@ -33,6 +33,7 @@ Feega talks to agents over the [Agent Client Protocol](https://agentclientprotoc
 | Qoder | `qodercli --acp` |
 | Factory Droid | `droid exec --output-format acp` |
 | Mistral Vibe | `vibe-acp` |
+| Antigravity | `agy acp` |
 
 Claude Code, Codex and Pi need a small open-source adapter. Feega downloads it once from npm, at an exact pinned version, with your own `npm install` into its own storage folder (the extension's storage in VS Code, the `feega` cache folder for `npx feega`). Nothing is installed globally and no `npx` runs later: the adapter starts directly with Node.
 
