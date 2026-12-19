@@ -44,7 +44,7 @@
 
 <style>
   .summary {
-    padding: var(--ui-space-3) var(--ui-space-4);
+    padding: 18px 20px;
     font-size: var(--ui-text-xs);
   }
 
@@ -52,44 +52,57 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 4px;
+    gap: 8px;
+    padding-bottom: 12px;
   }
 
   h4 {
     margin: 0;
-    font-size: var(--ui-text-sm);
+    font-size: 13px;
     font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   .periods {
     display: flex;
     gap: 2px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--ui-backdrop);
   }
 
   .periods button {
-    height: 18px;
-    padding: 0 6px;
+    height: 22px;
+    padding: 0 8px;
     border: 0;
-    border-radius: var(--ui-radius-sm);
+    border-radius: 6px;
     background: none;
     color: var(--ui-text-3);
     font: inherit;
+    font-weight: 500;
     cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+  }
+
+  .periods button:hover {
+    color: var(--ui-text-2);
   }
 
   .periods button.on {
-    background: var(--ui-input);
+    background: var(--ui-panel);
     color: var(--ui-text);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
   }
 
   .agent {
-    padding: 4px 0;
+    padding: 6px 0;
   }
 
   .who {
     display: flex;
     align-items: center;
     gap: 6px;
+    margin-bottom: 4px;
   }
 
   .name {
@@ -105,20 +118,23 @@
 
   .item {
     display: flex;
+    align-items: center;
     gap: 6px;
     width: 100%;
-    height: 20px;
-    padding: 0 0 0 22px;
+    height: 26px;
+    padding: 0 8px 0 22px;
     border: 0;
+    border-radius: 8px;
     background: none;
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition: background 140ms ease;
   }
 
   .item:hover {
-    background: var(--ui-input);
+    background: var(--ui-backdrop);
   }
 
   .label {

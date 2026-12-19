@@ -299,7 +299,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    padding: 16px 20px 20px;
+    padding: 4px 0 0;
     outline: none;
     user-select: none;
   }
@@ -312,15 +312,15 @@
 
   .progress-track {
     flex: 1;
-    height: 3px;
+    height: 4px;
     overflow: hidden;
-    border-radius: var(--ui-radius-full);
+    border-radius: 999px;
     background: var(--ui-divider);
   }
 
   .progress-fill {
     height: 100%;
-    border-radius: var(--ui-radius-full);
+    border-radius: 999px;
     background: var(--ui-text);
     transition: width 240ms ease;
   }
@@ -328,7 +328,7 @@
   .count {
     flex: none;
     color: var(--ui-text-2);
-    font-size: var(--ui-text-xs);
+    font-size: 12px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -344,10 +344,10 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 20px;
-    border-radius: 16px;
+    padding: 24px;
+    border-radius: 20px;
     background: var(--ui-panel);
-    box-shadow: 0 0 0 1px var(--ui-divider), 0 10px 28px rgb(0 0 0 / 0.22);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.14), 0 0 0 1px var(--ui-divider);
     touch-action: none;
     will-change: transform;
   }
@@ -380,10 +380,10 @@
   .card-title {
     margin: 0;
     color: var(--ui-text);
-    font-size: 19px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 650;
     line-height: 1.25;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
 
@@ -395,7 +395,7 @@
     margin: 0;
     color: var(--ui-text-2);
     font-size: 13px;
-    line-height: 1.45;
+    line-height: 1.5;
   }
 
   .card-why a {
@@ -414,9 +414,8 @@
   .artifact {
     overflow: hidden;
     border: 1px solid var(--ui-divider);
-    border-radius: 12px;
-    background: var(--ui-bg, var(--ui-input));
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
+    border-radius: 14px;
+    background: var(--ui-backdrop);
   }
 
   .artifact.is-preview {
@@ -482,7 +481,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 16px;
+    padding: 16px 18px;
   }
 
   .note-head {
@@ -510,8 +509,8 @@
     max-height: 260px;
     overflow-y: auto;
     color: var(--ui-text);
-    font-size: 13px;
-    line-height: 1.55;
+    font-size: 13.5px;
+    line-height: 1.6;
     overflow-wrap: anywhere;
     user-select: text;
     white-space: pre-wrap;
@@ -520,25 +519,30 @@
 
   .note-files {
     display: flex;
-    flex-direction: column;
-    gap: 3px;
+    flex-wrap: wrap;
+    gap: 6px;
     margin: 0;
-    padding: 10px 0 0;
+    padding: 12px 0 0;
     border-top: 1px solid var(--ui-divider);
     list-style: none;
-    color: var(--ui-text-3);
+    color: var(--ui-text-2);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11px;
   }
 
   .note-files li {
+    max-width: 100%;
     overflow: hidden;
+    padding: 3px 8px;
+    border: 1px solid var(--ui-divider);
+    border-radius: 6px;
+    background: var(--ui-panel);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .note-more {
-    color: var(--ui-text-2);
+    color: var(--ui-text-3);
     font-family: inherit;
     font-weight: 500;
   }
@@ -550,22 +554,23 @@
     z-index: 3;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     padding: 0;
-    border: 1px solid var(--ui-divider);
-    border-radius: var(--ui-radius-full);
+    border: 0;
+    border-radius: 999px;
     background: var(--ui-panel);
     color: var(--ui-text);
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.16), 0 0 0 1px var(--ui-divider);
     cursor: pointer;
     transform: translateY(-50%);
-    transition: background var(--ui-dur-fast) ease, border-color var(--ui-dur-fast) ease;
+    transition: background var(--ui-dur-fast) ease, box-shadow var(--ui-dur-fast) ease, transform var(--ui-dur-fast) ease;
   }
 
   .tweak-fab:hover {
-    border-color: var(--ui-field-border-hover);
     background: var(--ui-input);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.2), 0 0 0 1px var(--ui-field-border-hover);
+    transform: translateY(-50%) translateY(-1px);
   }
 
   .stamp {
@@ -635,6 +640,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    padding-top: 4px;
   }
 
   .act {
@@ -642,12 +648,12 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 44px;
-    border: 1px solid var(--ui-divider);
+    height: 48px;
+    border: 0;
     font: inherit;
     font-weight: 600;
     cursor: pointer;
-    transition: background var(--ui-dur-fast) ease, border-color var(--ui-dur-fast) ease, transform var(--ui-dur-fast) ease;
+    transition: background var(--ui-dur-fast) ease, box-shadow var(--ui-dur-fast) ease, color var(--ui-dur-fast) ease, opacity var(--ui-dur-fast) ease, transform var(--ui-dur-fast) ease;
   }
 
   .act:active {
@@ -656,36 +662,42 @@
 
   .act.circle {
     flex: none;
-    width: 44px;
+    width: 48px;
     padding: 0;
-    border-radius: var(--ui-radius-full);
+    border-radius: 999px;
     background: var(--ui-panel);
     color: var(--ui-text-2);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.1), 0 0 0 1px var(--ui-divider);
   }
 
   .act.circle:hover {
-    border-color: var(--ui-field-border-hover);
-    color: var(--ui-text);
     background: var(--ui-input);
+    color: var(--ui-text);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.14), 0 0 0 1px var(--ui-field-border-hover);
+    transform: translateY(-1px);
   }
 
   .act.circle.no:hover {
-    border-color: var(--ui-red);
+    background: color-mix(in srgb, var(--ui-red) 10%, var(--ui-panel));
     color: var(--ui-red);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.12), 0 0 0 1px color-mix(in srgb, var(--ui-red) 40%, transparent);
   }
 
   .act.primary {
     flex: 1;
     padding: 0 20px;
-    border-color: var(--ui-text);
     border-radius: 999px;
     background: var(--ui-text);
     color: var(--ui-panel);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
     font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   .act.primary:hover {
-    opacity: 0.9;
+    opacity: 0.92;
+    transform: translateY(-1px);
   }
 
   .undo {
@@ -712,16 +724,28 @@
   .empty {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
     align-items: center;
-    padding: var(--ui-space-6) 0;
+    padding: 56px 28px;
+    border-radius: 20px;
+    background: var(--ui-panel);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--ui-divider);
     text-align: center;
   }
 
+  .empty strong {
+    color: var(--ui-text);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
   .empty-hint {
+    max-width: 300px;
     margin: 0;
     color: var(--ui-text-3);
     font-size: var(--ui-text-xs);
+    line-height: 1.5;
   }
 
   .pixels {

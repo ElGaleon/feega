@@ -6620,7 +6620,7 @@ import { canvasSurface } from './canvas-surface';
   }
 
   .overview-flows {
-    padding: var(--ui-space-3) var(--ui-space-4);
+    padding: 18px 20px;
     font-size: var(--ui-text-xs);
   }
 
@@ -6629,37 +6629,39 @@ import { canvasSurface } from './canvas-surface';
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding-bottom: 8px;
+    padding-bottom: 12px;
   }
 
   .overview-flows h4 {
     margin: 0;
-    font-size: var(--ui-text-sm);
+    font-size: 13px;
     font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   .overview-flows .badge {
-    padding: 2px 7px;
-    border-radius: var(--ui-radius-full);
-    background: var(--ui-input);
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ui-backdrop);
     color: var(--ui-text-3);
+    font-size: 11px;
     font-weight: 500;
   }
 
   .overview-flows .badge.bad {
-    background: color-mix(in srgb, var(--ui-red) 18%, transparent);
+    background: color-mix(in srgb, var(--ui-red) 14%, transparent);
     color: var(--ui-red);
   }
 
   .overview-flows .badge.ok {
-    background: color-mix(in srgb, #30d158 18%, transparent);
-    color: #30d158;
+    background: color-mix(in srgb, #30d158 14%, transparent);
+    color: #28b74d;
   }
 
   .overview-flows ul {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -6669,16 +6671,21 @@ import { canvasSurface } from './canvas-surface';
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: var(--ui-radius-md);
-    background: var(--ui-input);
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--ui-backdrop);
+    transition: background 140ms ease;
+  }
+
+  .overview-flows .flow-row:hover {
+    background: color-mix(in srgb, var(--ui-text) 6%, var(--ui-backdrop));
   }
 
   .overview-flows .flow-info {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     min-width: 0;
   }
 
@@ -6696,19 +6703,21 @@ import { canvasSurface } from './canvas-surface';
   .overview-flows .flow-actions {
     display: flex;
     flex: none;
-    gap: 4px;
+    gap: 6px;
   }
 
   .overview-flows .flow-actions button {
-    height: 22px;
-    padding: 0 8px;
+    height: auto;
+    padding: 4px 10px;
     border: 1px solid var(--ui-divider);
-    border-radius: var(--ui-radius-sm);
+    border-radius: 999px;
     background: var(--ui-panel);
     color: var(--ui-text);
     font: inherit;
+    font-size: 11px;
     font-weight: 500;
     cursor: pointer;
+    transition: background 140ms ease, filter 140ms ease;
   }
 
   .overview-flows .flow-actions button:hover {

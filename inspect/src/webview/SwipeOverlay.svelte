@@ -41,7 +41,8 @@
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: color-mix(in srgb, #000 55%, transparent);
+    background: rgb(0 0 0 / 0.42);
+    backdrop-filter: blur(6px);
     animation: scrim-in 160ms ease-out;
   }
 
@@ -62,17 +63,16 @@
     height: min(840px, calc(100vh - 64px));
     overflow: hidden;
     transform: translate(-50%, -50%);
-    border-radius: 16px;
+    border-radius: 20px;
     background: var(--ui-backdrop);
-    box-shadow: 0 0 0 1px var(--ui-divider), 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: 0 0 0 1px var(--ui-divider), 0 32px 80px rgb(0 0 0 / 0.45);
   }
 
   header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 24px 12px;
-    border-bottom: 1px solid var(--ui-divider);
+    padding: 20px 28px 8px;
   }
 
   .title {
@@ -84,9 +84,9 @@
 
   h2 {
     margin: 0;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
   .sub {
@@ -97,36 +97,44 @@
   .close {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: var(--ui-radius-sm);
-    background: transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-text) 6%, transparent);
     color: var(--ui-text-2);
     cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, transform 140ms ease;
   }
 
   .close:hover {
-    background: var(--ui-input);
+    background: color-mix(in srgb, var(--ui-text) 12%, transparent);
     color: var(--ui-text);
+  }
+
+  .close:active {
+    transform: scale(0.95);
   }
 
   .body {
     display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 24px;
     min-height: 0;
-    padding: 16px 24px 24px;
+    padding: 12px 28px 28px;
     overflow: auto;
   }
 
   .stage {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    max-width: 600px;
     min-width: 0;
     min-height: 0;
+    margin: 0 auto;
     --deck-stack-height: 480px;
   }
 
@@ -139,9 +147,10 @@
 
   .panel {
     overflow: hidden;
-    border: 1px solid var(--ui-divider);
-    border-radius: 14px;
+    border: 0;
+    border-radius: 16px;
     background: var(--ui-panel);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--ui-divider);
   }
 
   @media (max-width: 820px) {
