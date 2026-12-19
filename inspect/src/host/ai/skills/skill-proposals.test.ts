@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { acceptProposal, dismissProposal, proposedSkills } from './skill-proposals';
+import { acceptProposal, dismissProposal, proposedSkills, pruneExpiredProposals } from './skill-proposals';
 
 const made: string[] = [];
 
@@ -67,5 +67,32 @@ describe('skills an agent proposes', () => {
 
     await expect(acceptProposal(root, '../../etc')).rejects.toThrow('invalid skill name');
     await expect(dismissProposal(root, '..')).rejects.toThrow('invalid skill name');
+  });
+
+  it('includes source provenance and hides expired drafts', async () => {
+    const root = project();
+    draft(root, 'fresh', '---\nname: fresh\ndescription: Keep me\nsource: ai-chat error\nexpires: 2027-01-10\n---\nsteps\n');
+    draft(root, 'stale', '---\nname: stale\ndescription: Drop me\nsource: old workaround\nexpires: 2026-12-01\n---\nsteps\n');
+    draft(root, 'permanent', '---\nname: permanent\ndescription: Forever\n---\nsteps\n');
+
+    const now = Date.parse('2026-12-19T00:00:00.000Z');
+    const active = await proposedSkills(root, now);
+
+    expect(active).toEqual([
+      { name: 'fresh', description: 'Keep me', source: 'ai-chat error', expires: '2027-01-10' },
+      { name: 'permanent', description: 'Forever' }
+    ]);
+  });
+
+  it('prunes expired draft folders without touching active ones', async () => {
+    const root = project();
+    draft(root, 'fresh', '---\nname: fresh\ndescription: Keep me\nexpires: 2027-01-10\n---\nsteps\n');
+    draft(root, 'stale', '---\nname: stale\ndescription: Drop me\nexpires: 2026-12-01\n---\nsteps\n');
+
+    const removed = await pruneExpiredProposals(root, Date.parse('2026-12-19T00:00:00.000Z'));
+
+    expect(removed).toEqual(['stale']);
+    expect(existsSync(join(root, '.feega/skills-proposed/stale'))).toBe(false);
+    expect(existsSync(join(root, '.feega/skills-proposed/fresh'))).toBe(true);
   });
 });

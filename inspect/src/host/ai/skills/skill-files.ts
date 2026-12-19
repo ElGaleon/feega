@@ -7,7 +7,7 @@ export enum SkillScope {
   Project = 'project'
 }
 
-export type Skill = { name: string; description: string; scope: SkillScope; dir: string; root: string; path: string };
+export type Skill = { name: string; description: string; scope: SkillScope; dir: string; root: string; path: string; source?: string; expires?: string };
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
 
@@ -27,8 +27,19 @@ export const skillAt = async (root: string, scope: SkillScope, dir: string, fold
   }
 
   const head = FRONTMATTER.exec(text)?.[1] ?? '';
+  const source = fieldOf(head, 'source');
+  const expires = fieldOf(head, 'expires');
 
-  return { name: fieldOf(head, 'name') || folder, description: fieldOf(head, 'description'), scope, dir, root, path };
+  return {
+    name: fieldOf(head, 'name') || folder,
+    description: fieldOf(head, 'description'),
+    scope,
+    dir,
+    root,
+    path,
+    ...(source ? { source } : {}),
+    ...(expires ? { expires } : {})
+  };
 };
 
 const inDir = async (root: string, scope: SkillScope, dir: string): Promise<Skill[]> => {
