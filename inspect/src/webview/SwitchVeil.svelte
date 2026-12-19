@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import X from '@lucide/svelte/icons/x';
   import type { Entered } from '../host/agent-runs/entry';
   import type { AgentDef } from '../agents/agent-def';
   import type { RunView } from '../host/agent-runs/run-view';
@@ -10,9 +11,9 @@
   import { switchLook, switchMessage, type SwitchLook } from './switch-message';
   import { intensityAt, isOver, type Timeline } from './switch-timeline';
 
-  type Props = { switching: TreeSwitch; runs?: Pick<RunView, 'id' | 'agent' | 'chat'>[]; entered?: Entered | null; chats?: Pick<ChatRow, 'id' | 'slug'>[]; defs?: Pick<AgentDef, 'slug' | 'name' | 'provider'>[] };
+  type Props = { switching: TreeSwitch; runs?: Pick<RunView, 'id' | 'agent' | 'chat'>[]; entered?: Entered | null; chats?: Pick<ChatRow, 'id' | 'slug'>[]; defs?: Pick<AgentDef, 'slug' | 'name' | 'provider'>[]; oncancel?: () => void };
 
-  let { switching, runs = [], entered = null, chats = [], defs = [] }: Props = $props();
+  let { switching, runs = [], entered = null, chats = [], defs = [], oncancel }: Props = $props();
 
   const AVATAR_PX = 56;
 
@@ -62,6 +63,18 @@
     intensity = 0;
   }
 
+  function cancel() {
+    cancelAnimationFrame(frame);
+    finish();
+    oncancel?.();
+  }
+
+  function onKey(event: KeyboardEvent) {
+    if (shown && event.key === 'Escape') {
+      cancel();
+    }
+  }
+
   $effect(() => {
     if (moving) {
       untrack(begin);
@@ -75,9 +88,14 @@
   onDestroy(() => cancelAnimationFrame(frame));
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 {#if shown}
   <div class="veil" data-testid="switch-veil" role="status" style={`--p: ${intensity}`}>
     <div class="card">
+      <button class="cancel" type="button" data-testid="switch-veil-cancel" aria-label="Cancel" onclick={cancel}>
+        <X size={14} strokeWidth={2} />
+      </button>
       {#if look}
         <AgentAvatar seed={look.seed} provider={look.provider} label={look.provider} size={AVATAR_PX} badge={Badge.Hidden} busy />
       {/if}
@@ -103,6 +121,8 @@
   }
 
   .card {
+    position: relative;
+    pointer-events: auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -117,6 +137,27 @@
     font-size: var(--ui-text-sm, 13px);
     opacity: var(--p);
     transform: scale(calc(0.96 + var(--p) * 0.04));
+  }
+
+  .cancel {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-text-2);
+    cursor: pointer;
+  }
+
+  .cancel:hover {
+    background: var(--ui-input);
+    color: var(--ui-text);
   }
 
   .message {

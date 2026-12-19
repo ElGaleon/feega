@@ -99,7 +99,8 @@
   import { swipe } from './swipe-state.svelte';
   import AgentSummary from './AgentSummary.svelte';
   import { Period, summaryOf, type SummaryItem } from './agent-summary';
-  import { Verdict, deckOf, type DeckCard, type DeckTake } from './review-deck';
+  import { Verdict, deckOf, proposalContextOf, withdrawMessage, type DeckCard, type DeckTake, type PendingProposalEdit } from './review-deck';
+  import { ContextClearReason } from './ai-chip';
   import { isRunTake } from './run-card';
   import { runMessage } from './run-verdict';
   import type { ProposalOverview } from '../host/proposals/overview';
@@ -254,7 +255,7 @@ import { canvasSurface } from './canvas-surface';
   import type { CanvasOpen } from './canvas-open';
   import { RecordPhase, flowsState } from './flows-state.svelte';
   import { pictureFiller } from './flow-pictures';
-  import { marksOf } from './flow-status';
+  import { FlowMark, StepStatus, marksOf, stepKey } from './flow-status';
   import { autoReplay, type BrokenNotice } from './flow-auto-replay';
   import { FocusKind, type FlowsFocus } from './flows-focus';
   import { matchRoute } from '../route-match';
@@ -1069,6 +1070,7 @@ import { canvasSurface } from './canvas-surface';
 
   const importAgents = (refs: string[]) => toHost({ kind: ToHost.AgentImportAdd, refs });
   const ignoreAgents = (refs: string[]) => toHost({ kind: ToHost.AgentImportIgnore, refs });
+  const scanAgents = () => toHost({ kind: ToHost.AgentImportRescan });
 
   onMount(() => {
     toHost({ kind: ToHost.AiList });
@@ -1531,6 +1533,14 @@ import { canvasSurface } from './canvas-surface';
   });
   const pictures = pictureFiller({ flows: () => flows.state.flows, replay: flows.replay, ready: () => server === ServerState.Running && flows.state.phase === RecordPhase.Idle && !hostedPending });
   const flowMarks = $derived(marksOf(flows.state.flows.map((f) => f.flow), flows.state.results, new Set(flows.state.stale)));
+  const brokenFlows = $derived(
+    flows.state.flows
+      .filter((entry) => flowMarks[entry.flow.slug] === FlowMark.Broken)
+      .map((entry) => {
+        const index = entry.flow.steps.findIndex((_, i) => flows.state.results[stepKey(entry.flow.slug, i)]?.status === StepStatus.Broken);
+        return { slug: entry.flow.slug, name: entry.flow.name, step: index >= 0 ? index + 1 : null };
+      })
+  );
   const autoReplayOn = $derived(settings?.[SettingKey.AutoReplayFlows] !== false);
   const replayFirst = $derived([
     ...(landing?.kind === FocusKind.Flow ? [landing.slug] : []),
@@ -3167,7 +3177,44 @@ import { canvasSurface } from './canvas-surface';
   const deckCards = $derived(deckOf(proposals, proposalOverview?.shape ?? {}, ai.runs));
   const agentRows = $derived(summaryOf(proposals, proposalOverview?.decided ?? [], proposalOverview?.suggestions ?? [], summaryPeriod, Date.now()));
 
+  function agentForTake(take: DeckTake): AgentDef | undefined {
+    const run = isRunTake(take) ? ai.runs.find((item) => item.id === take.proposal.id) : undefined;
+    const chatSlug = run?.chat ? ai.chats.find((chat) => chat.id === run.chat)?.slug : undefined;
+    const byChat = chatSlug ? roster.defs.find((def) => def.slug === chatSlug) : undefined;
+    if (byChat) {
+      return byChat;
+    }
+    const agent = take.proposal.agent;
+    const byAgent = roster.defs.find((def) => def.name === agent || def.slug === agent || def.provider === agent);
+    if (byAgent) {
+      return byAgent;
+    }
+
+    return roster.defs.find((def) => def.slug === agentFocus.slug) ?? roster.defs[0];
+  }
+
+  function editTake(take: DeckTake) {
+    swipe.open = false;
+    proposalContext = proposalContextOf(take);
+    pendingProposalEdit = { id: take.proposal.id, isRun: isRunTake(take) };
+    const def = agentForTake(take);
+    agentSettings = false;
+    agentFocus.overlay = true;
+    if (def) {
+      agentFocus.slug = def.slug;
+      if (agentFocus.pinned) {
+        dock.show(def);
+      }
+      openAgent(def, ai.chats, toHost);
+    }
+    chatFocus += 1;
+  }
+
   function reviewed(verdict: Verdict, take: DeckTake, card: DeckCard) {
+    if (verdict === Verdict.Edit) {
+      editTake(take);
+      return;
+    }
     if (isRunTake(take)) {
       toHost(runMessage(verdict, take, ai.runs.find((run) => run.id === take.proposal.id)?.chat ?? null));
       return;
@@ -3178,8 +3225,6 @@ import { canvasSurface } from './canvas-surface';
       others.forEach((one) => toHost({ kind: ToHost.ProposalDiscard, id: one.proposal.id }));
     } else if (verdict === Verdict.Discard) {
       card.takes.forEach((one) => toHost({ kind: ToHost.ProposalDiscard, id: one.proposal.id }));
-    } else if (verdict === Verdict.Edit) {
-      openProposal(take.proposal);
     } else {
       askAiAbout(`Make another version of "${take.proposal.line}" on ${take.proposal.route}.`);
     }
@@ -4033,7 +4078,17 @@ import { canvasSurface } from './canvas-surface';
 
   let aiContext = $state<string | null>(null);
   let flowsContext = $state<string | null>(null);
-  const chatContext = $derived(shown === ViewKind.PagesCanvas && flowsContext !== null ? flowsContext : aiContext === null ? null : withImpact(aiContext, impact));
+  let proposalContext = $state<string | null>(null);
+  let pendingProposalEdit = $state<PendingProposalEdit | null>(null);
+  const chatContext = $derived(proposalContext ?? (shown === ViewKind.PagesCanvas && flowsContext !== null ? flowsContext : aiContext === null ? null : withImpact(aiContext, impact)));
+
+  function clearProposalContext(reason: ContextClearReason) {
+    if (reason === ContextClearReason.Sent && pendingProposalEdit) {
+      toHost(withdrawMessage(pendingProposalEdit));
+    }
+    proposalContext = null;
+    pendingProposalEdit = null;
+  }
 
   let flowsDetails = $state(true);
   let chatFocus = $state(0);
@@ -4436,7 +4491,7 @@ import { canvasSurface } from './canvas-surface';
 <div class="shell" class:phone style={`--row: ${rowPx}px`}>
 <ModeRail mode={active} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)}>
   {#snippet agents()}
-  <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} open={dockOpen} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onall={allChats} swipe={deckCards.length} swipeOpen={swipe.open} onswipe={() => (swipe.open = !swipe.open)} found={agentImport.found} onimport={importAgents} onskipimport={ignoreAgents} />
+  <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} {needsReply} current={agentFocus.overlay ? agentFocus.slug : null} open={dockOpen} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onpin={pinWith} onnew={newRailAgent} onscan={scanAgents} onall={allChats} swipe={deckCards.length} swipeOpen={swipe.open} onswipe={() => (swipe.open = !swipe.open)} found={agentImport.found} onimport={importAgents} onskipimport={ignoreAgents} />
   {/snippet}
   {#snippet top()}
   <RailTip label="Feega menu: settings and account"><FeegaMenu comments={cloudOn ? { unread: tabCount(unreadComments, COMMENTS_BADGE_CAP)?.text ?? '' } : null} oncomments={() => ((leftTab = LeftTab.Comments), savePrefs())} branch={branchNow} onbranch={openBranches} onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : sandboxCloudOf({ cloudProject: share?.cloudProject, visitorRole: account.visitor?.role })} oncloud={(action) => (!inCloud && action === CloudAction.EnvVars && share?.cloudProject ? window.open(envPageUrlOf(share.cloudProject), '_blank', 'noopener') : toHost({ kind: ToHost.CloudAction, action }))} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => request({ kind: ToHost.Setting, key, value }, [ToView.Settings])} onlink={(link) => external.link(link)} /></RailTip>
@@ -4444,7 +4499,7 @@ import { canvasSurface } from './canvas-surface';
   <ConnectorsButton />
 </ModeRail>
 {#if dockShown}
-  <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
+  <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} onclearcontext={clearProposalContext} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
 {/if}
 <main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:slim-bar={slim} class:beside class:flows={shown === ViewKind.PagesCanvas} class:paged={shown === ViewKind.PagesCanvas && pageFocus !== null} data-mode={active} data-left={row.left} data-view={row.view} data-thumbing={thumbing ? '' : undefined} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
@@ -4534,7 +4589,7 @@ import { canvasSurface } from './canvas-surface';
     {#if !leftClosed && !cms}<span class="edge-right" role="separator" aria-orientation="vertical" aria-label="Resize Layers" title="Drag to resize, double-click to reset" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (leftSizing = { x: e.clientX, width: leftPx }))} onpointermove={(e) => leftSizing && (leftWidth = leftSizing.width + (e.clientX - leftSizing.x))} onpointerup={() => leftSizing && ((leftSizing = null), (leftWidth = leftPx), savePrefs())} ondblclick={() => ((leftWidth = LEFT_DEFAULT_PX), savePrefs())}></span>{/if}
   </aside>
   <section class="view">
-    <SwitchVeil switching={ai.switching} runs={ai.runs} entered={ai.entered} chats={ai.chats} defs={roster.defs} />
+    <SwitchVeil switching={ai.switching} runs={ai.runs} entered={ai.entered} chats={ai.chats} defs={roster.defs} oncancel={() => toHost({ kind: ToHost.AgentRunLeave })} />
     {#if phone && pane !== Pane.Preview}<button type="button" class="peek" aria-label="Back to the preview" data-testid="phone-peek" onclick={() => showPane(tapOutside(pane))}></button>{/if}
     {#if phone && sheet === Sheet.Open}<button type="button" class="sheet-scrim" aria-label="Close" data-testid="sheet-scrim" onclick={() => (sheet = Sheet.Closed)}></button>{/if}
     {#if phone && sheet === Sheet.Open}
@@ -4870,7 +4925,7 @@ import { canvasSurface } from './canvas-surface';
 </div>
 
 {#snippet chat()}
-  <AgentOverlay scrim={shown !== ViewKind.PagesCanvas} cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentFocus.pinned ? agentWidth : overlayWidth} onwidth={(px) => ((agentFocus.pinned ? (agentWidth = px) : (overlayWidth = px)), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
+  <AgentOverlay scrim={shown !== ViewKind.PagesCanvas} cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentFocus.pinned ? agentWidth : overlayWidth} onwidth={(px) => ((agentFocus.pinned ? (agentWidth = px) : (overlayWidth = px)), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} onclearcontext={clearProposalContext} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
 {/snippet}
 
 {#if agentFocus.overlay && !agentFocus.pinned}
@@ -4881,6 +4936,36 @@ import { canvasSurface } from './canvas-surface';
   <SwipeOverlay onclose={() => (swipe.open = false)}>
     {#snippet children()}
       <ReviewDeck cards={deckCards} base={url ?? ''} variantUrl={(id) => pageVariantView?.rows.find((one) => one.id === id)?.url ?? null} focus={deckFocus} ondecide={reviewed} />
+    {/snippet}
+    {#snippet flowsPanel()}
+      <section class="overview-flows" aria-label="Flows" data-testid="overview-flows">
+        <header>
+          <h4>Flows</h4>
+          {#if brokenFlows.length > 0}
+            <span class="badge bad">{brokenFlows.length} broken</span>
+          {/if}
+        </header>
+        {#if brokenFlows.length > 0}
+          <ul>
+            {#each brokenFlows as item (item.slug)}
+              <li class="flow-row">
+                <div class="flow-info">
+                  <span class="flow-name">{item.name}</span>
+                  <span class="flow-step">{item.step !== null ? `Step ${item.step} broken` : 'Broken'}</span>
+                </div>
+                <div class="flow-actions">
+                  <button type="button" onclick={() => { swipe.open = false; showBrokenFlow(item.slug); }}>Open</button>
+                  <button type="button" class="fix" onclick={() => { swipe.open = false; askAiAbout(item.step !== null ? `Fix broken flow "${item.name}" at step ${item.step}.` : `Fix broken flow "${item.name}".`); }}>Fix</button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {:else if flows.state.flows.length > 0}
+          <p class="flow-ok"><span class="ok-dot" aria-hidden="true"></span>All {flows.state.flows.length} flows passing</p>
+        {:else}
+          <p class="flow-empty">No flows recorded yet</p>
+        {/if}
+      </section>
     {/snippet}
     {#snippet summary()}
       <AgentSummary rows={agentRows} period={summaryPeriod} now={Date.now()} onperiod={(next) => (summaryPeriod = next)} onopen={summaryOpened} />
@@ -6572,5 +6657,137 @@ import { canvasSurface } from './canvas-surface';
     flex-direction: column;
     gap: var(--ui-space-2);
     padding: var(--ui-space-2) var(--ui-space-3);
+  }
+
+  .overview-flows {
+    padding: 18px 20px;
+    font-size: var(--ui-text-xs);
+  }
+
+  .overview-flows header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+
+  .overview-flows h4 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .overview-flows .badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ui-backdrop);
+    color: var(--ui-text-3);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .overview-flows .badge.bad {
+    background: color-mix(in srgb, var(--ui-red) 14%, transparent);
+    color: var(--ui-red);
+  }
+
+  .overview-flows ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .overview-flows .flow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--ui-backdrop);
+    transition: background 140ms ease;
+  }
+
+  .overview-flows .flow-row:hover {
+    background: color-mix(in srgb, var(--ui-text) 6%, var(--ui-backdrop));
+  }
+
+  .overview-flows .flow-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .overview-flows .flow-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .overview-flows .flow-step {
+    color: var(--ui-red);
+  }
+
+  .overview-flows .flow-actions {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+
+  .overview-flows .flow-actions button {
+    height: auto;
+    padding: 4px 10px;
+    border: 1px solid var(--ui-divider);
+    border-radius: 999px;
+    background: var(--ui-panel);
+    color: var(--ui-text);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 140ms ease, filter 140ms ease;
+  }
+
+  .overview-flows .flow-actions button:hover {
+    background: var(--ui-input-hover);
+  }
+
+  .overview-flows .flow-actions button.fix {
+    border-color: transparent;
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+  }
+
+  .overview-flows .flow-actions button.fix:hover {
+    filter: brightness(1.08);
+  }
+
+  .overview-flows .flow-ok {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--ui-text-2);
+    font-size: 12.5px;
+  }
+
+  .overview-flows .ok-dot {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: #30d158;
+  }
+
+  .overview-flows .flow-empty {
+    margin: 0;
+    color: var(--ui-text-3);
   }
 </style>

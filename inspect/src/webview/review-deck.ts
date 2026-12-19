@@ -1,6 +1,7 @@
 import type { Proposal } from '../host/proposals/proposal';
 import type { ProposalShape } from '../host/proposals/overview';
 import type { RunPullRequest, RunView } from '../host/agent-runs/run-view';
+import { ToHost, type HostMessage } from '../messages';
 import { reviewableRuns, runTake } from './run-card';
 
 export enum Verdict {
@@ -10,7 +11,11 @@ export enum Verdict {
   Redo = 'redo'
 }
 
-export type DeckTake = { proposal: Proposal; shape: ProposalShape; run?: { pr: RunPullRequest | null } };
+export type DeckTake = {
+  proposal: Proposal;
+  shape: ProposalShape;
+  run?: { pr: RunPullRequest | null; prompt: string; summary: string; files: string[] };
+};
 
 export type DeckCard = { key: string; takes: DeckTake[] };
 
@@ -50,4 +55,57 @@ export function deckOf(proposals: Proposal[], shapes: Record<string, ProposalSha
   return [...cards.values(), ...runCards];
 }
 
+export function deferCard(keys: string[], key: string): string[] {
+  return [...keys.filter((item) => item !== key), key];
+}
+
+export function orderCards(cards: DeckCard[], deferred: string[], focus: string | null): DeckCard[] {
+  const rankOf = (key: string) => deferred.indexOf(key);
+  const fresh = cards.filter((card) => rankOf(card.key) === -1);
+  const isFocused = (card: DeckCard) => card.takes.some((take) => take.proposal.id === focus);
+  const later = cards.filter((card) => rankOf(card.key) !== -1).sort((a, b) => rankOf(a.key) - rankOf(b.key));
+
+  return [...fresh.filter(isFocused), ...fresh.filter((card) => !isFocused(card)), ...later];
+}
+
 export const filesOf = (card: DeckCard): number => card.takes.reduce((most, take) => Math.max(most, take.shape.files), 0);
+
+const PROPOSAL_TITLE_MAX = 40;
+
+const shortTitle = (raw: string): string => {
+  const line = raw.split('\n').map((part) => part.trim()).find(Boolean) ?? 'Proposal';
+  if (line.length <= PROPOSAL_TITLE_MAX) {
+    return line;
+  }
+
+  return `${line.slice(0, PROPOSAL_TITLE_MAX).trimEnd()}…`;
+};
+
+export function proposalContextOf(take: DeckTake): string {
+  const summary = take.run?.summary || take.proposal.line;
+  const lines = [`Proposal: ${shortTitle(summary)}`];
+  if (take.proposal.agent) {
+    lines.push(`agent: ${take.proposal.agent}`);
+  }
+  if (take.proposal.route) {
+    lines.push(`route: ${take.proposal.route}`);
+  }
+  if (take.run?.files.length) {
+    lines.push(`files: ${take.run.files.join(', ')}`);
+  }
+  if (summary) {
+    lines.push(`summary: ${summary}`);
+  }
+
+  return lines.join('\n');
+}
+
+export type PendingProposalEdit = { id: string; isRun: boolean };
+
+export function withdrawMessage(edit: PendingProposalEdit): HostMessage {
+  if (edit.isRun) {
+    return { kind: ToHost.AgentRunReject, id: edit.id };
+  }
+
+  return { kind: ToHost.ProposalDiscard, id: edit.id };
+}

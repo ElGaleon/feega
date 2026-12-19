@@ -21,6 +21,26 @@ describe('agent runs in the review deck', () => {
     expect(card.takes[0].run?.pr).toEqual({ number: 7, url: 'https://github.com/o/r/pull/7' });
   });
 
+  it('carries prompt, summary, and changed file paths to the card', () => {
+    const [card] = deckOf([], {}, [
+      run({
+        prompt: 'Bigger hero',
+        summary: 'Made the hero bigger\nAdded extra padding',
+        files: [
+          { path: 'src/Hero.svelte', kind: FileKind.Modified, diff: null },
+          { path: 'src/hero.css', kind: FileKind.Added, diff: null }
+        ]
+      })
+    ]);
+
+    expect(card.takes[0].run).toEqual({
+      pr: null,
+      prompt: 'Bigger hero',
+      summary: 'Made the hero bigger\nAdded extra padding',
+      files: ['src/Hero.svelte', 'src/hero.css']
+    });
+  });
+
   it('leaves out runs still working or failed', () => {
     expect(deckOf([], {}, [run({ status: RunStatus.Working }), run({ id: 'r2', status: RunStatus.Failed })])).toEqual([]);
   });

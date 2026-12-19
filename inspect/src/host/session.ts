@@ -1840,6 +1840,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
     agentSourcesWatching.dispose();
     agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
+    void agentImporting.changed();
     personasWatching.dispose();
     personasWatching = personasNow.watch();
     flowsWatching.dispose();
@@ -2486,6 +2487,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentImportAdd]: (m) => agentImporting.add(m.refs),
     [ToHost.AgentImportIgnore]: (m) => agentImporting.ignore(m.refs),
     [ToHost.AgentImportAsked]: () => agentImporting.answered(),
+    [ToHost.AgentImportRescan]: () => agentImporting.rescan(),
     [ToHost.AgentTasks]: (m) => void Promise.all(m.tasks.map((each) => ai.task(each.slug, each.text, each.connect))),
     [ToHost.ConnectApp]: connectApp,
     [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),

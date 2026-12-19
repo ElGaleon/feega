@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDLE, SwitchPhase, type TreeSwitch } from '../host/tree-switch';
 import SwitchVeil from './SwitchVeil.svelte';
 
@@ -13,8 +13,8 @@ afterEach(() => {
 
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
 
-const veil = (switching: TreeSwitch, runs: { id: string; agent: string; chat: string | null }[] = []) => {
-  mounted = mount(SwitchVeil, { target: document.body, props: { switching, runs } });
+const veil = (switching: TreeSwitch, runs: { id: string; agent: string; chat: string | null }[] = [], oncancel?: () => void) => {
+  mounted = mount(SwitchVeil, { target: document.body, props: { switching, runs, oncancel } });
   flushSync();
 };
 
@@ -55,5 +55,16 @@ describe('the switch veil', () => {
 
     expect(q('switch-veil')).toBeNull();
     expect(q('switch-error')?.textContent).toContain('The dev server stopped');
+  });
+
+  it('hides the veil and calls oncancel when clicking cancel', () => {
+    const oncancel = vi.fn();
+    veil({ phase: SwitchPhase.Moving, run: 'r1', error: null }, [{ id: 'r1', agent: 'Claude Code', chat: null }], oncancel);
+
+    q('switch-veil-cancel')?.click();
+    flushSync();
+
+    expect(q('switch-veil')).toBeNull();
+    expect(oncancel).toHaveBeenCalledTimes(1);
   });
 });
