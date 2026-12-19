@@ -20,7 +20,8 @@ export enum AcpId {
   Kimi = 'kimi',
   Qoder = 'qoder',
   Droid = 'droid',
-  Vibe = 'vibe'
+  Vibe = 'vibe',
+  Antigravity = 'antigravity'
 }
 
 export type AdapterSpec = { pkg: string; version: string };
@@ -47,7 +48,8 @@ const ENTRIES: Record<AcpId, Entry> = {
   [AcpId.Kimi]: { label: 'Kimi CLI', launch: { command: 'kimi', args: ['acp'] }, adapter: null, clues: binary('kimi'), install: 'uv tool install kimi-cli' },
   [AcpId.Qoder]: { label: 'Qoder', launch: { command: 'qodercli', args: ['--acp'] }, adapter: null, clues: binary('qodercli'), install: 'npm i -g @qoder-ai/qodercli' },
   [AcpId.Droid]: { label: 'Factory Droid', launch: { command: 'droid', args: ['exec', '--output-format', 'acp'] }, adapter: null, clues: binary('droid'), install: 'curl -fsSL https://app.factory.ai/cli | sh' },
-  [AcpId.Vibe]: { label: 'Mistral Vibe', launch: { command: 'vibe-acp', args: [] }, adapter: null, clues: binary('vibe-acp'), install: 'uv tool install mistral-vibe' }
+  [AcpId.Vibe]: { label: 'Mistral Vibe', launch: { command: 'vibe-acp', args: [] }, adapter: null, clues: binary('vibe-acp'), install: 'uv tool install mistral-vibe' },
+  [AcpId.Antigravity]: { label: 'Antigravity', launch: { command: 'agy', args: ['acp'] }, adapter: null, clues: binary('agy'), install: 'https://antigravity.google' }
 };
 
 export type AcpAgent = { id: AcpId; label: string; installed: boolean; install: string; adapter: boolean };

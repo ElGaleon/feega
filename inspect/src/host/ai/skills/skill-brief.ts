@@ -6,7 +6,8 @@ type Native = { dirs: string[]; otherProjects: boolean };
 
 const NATIVE: Partial<Record<AcpId, Native>> = {
   [AcpId.Claude]: { dirs: ['.claude/skills'], otherProjects: true },
-  [AcpId.Codex]: { dirs: ['.codex/skills', '.agents/skills'], otherProjects: false }
+  [AcpId.Codex]: { dirs: ['.codex/skills', '.agents/skills'], otherProjects: false },
+  [AcpId.Antigravity]: { dirs: ['.agents/skills'], otherProjects: false }
 };
 
 const NONE: Native = { dirs: [], otherProjects: false };
