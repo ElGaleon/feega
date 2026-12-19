@@ -3179,6 +3179,9 @@ import { canvasSurface } from './canvas-surface';
   function reviewed(verdict: Verdict, take: DeckTake, card: DeckCard) {
     if (isRunTake(take)) {
       toHost(runMessage(verdict, take, ai.runs.find((run) => run.id === take.proposal.id)?.chat ?? null));
+      if (verdict === Verdict.Edit) {
+        swipe.open = false;
+      }
       return;
     }
     const others = card.takes.filter((one) => one !== take);
@@ -3188,6 +3191,7 @@ import { canvasSurface } from './canvas-surface';
     } else if (verdict === Verdict.Discard) {
       card.takes.forEach((one) => toHost({ kind: ToHost.ProposalDiscard, id: one.proposal.id }));
     } else if (verdict === Verdict.Edit) {
+      swipe.open = false;
       openProposal(take.proposal);
     } else {
       askAiAbout(`Make another version of "${take.proposal.line}" on ${take.proposal.route}.`);
@@ -4541,7 +4545,7 @@ import { canvasSurface } from './canvas-surface';
     {#if !leftClosed && !cms}<span class="edge-right" role="separator" aria-orientation="vertical" aria-label="Resize Layers" title="Drag to resize, double-click to reset" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (leftSizing = { x: e.clientX, width: leftPx }))} onpointermove={(e) => leftSizing && (leftWidth = leftSizing.width + (e.clientX - leftSizing.x))} onpointerup={() => leftSizing && ((leftSizing = null), (leftWidth = leftPx), savePrefs())} ondblclick={() => ((leftWidth = LEFT_DEFAULT_PX), savePrefs())}></span>{/if}
   </aside>
   <section class="view">
-    <SwitchVeil switching={ai.switching} runs={ai.runs} entered={ai.entered} chats={ai.chats} defs={roster.defs} />
+    <SwitchVeil switching={ai.switching} runs={ai.runs} entered={ai.entered} chats={ai.chats} defs={roster.defs} oncancel={() => toHost({ kind: ToHost.AgentRunLeave })} />
     {#if phone && pane !== Pane.Preview}<button type="button" class="peek" aria-label="Back to the preview" data-testid="phone-peek" onclick={() => showPane(tapOutside(pane))}></button>{/if}
     {#if phone && sheet === Sheet.Open}<button type="button" class="sheet-scrim" aria-label="Close" data-testid="sheet-scrim" onclick={() => (sheet = Sheet.Closed)}></button>{/if}
     {#if phone && sheet === Sheet.Open}
