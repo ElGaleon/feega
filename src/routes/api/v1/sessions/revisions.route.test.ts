@@ -36,7 +36,7 @@ function seedDb(): FakeDb {
         { id: 'ada', name: 'Ada', email: 'a@x.co' }
       ],
       share_sessions: [
-        { id: SID, org_id: ORG, project_id: 'p1', host_user_id: 'host-1', project_name: 'Landing', visitor_role: 'viewer', status: 'live', started_at: new Date().toISOString(), closed_at: null, expires_at: FUTURE, snapshot_path: null }
+        { id: SID, org_id: ORG, project_id: 'p1', host_user_id: 'host-1', project_name: 'Landing', visitor_role: 'viewer', visibility: 'link', status: 'live', started_at: new Date().toISOString(), closed_at: null, expires_at: FUTURE, snapshot_path: null }
       ],
       share_members: [{ session_id: SID, org_id: ORG, user_id: 'ada', role: 'viewer', removed_at: null }]
     },
@@ -70,14 +70,23 @@ describe('session revisions', () => {
     expect((await publish({ summary: 'R1', changes: CHANGES })).status).toBe(401);
   });
 
-  it('answers 402 plan_required when the org has no Cloud plan', async () => {
-    as('host-1', seedDb());
+  it('answers 402 plan_required for a collaborators-only session when the org has no Cloud plan', async () => {
+    const db = seedDb();
+    db.tables.share_sessions[0].visibility = 'org';
+    as('host-1', db);
     mocks.env.CLOUD_ORG_IDS = 'another-org';
 
     const response = await publish({ summary: 'R1', changes: CHANGES });
 
     expect(response.status).toBe(402);
     expect(await response.json()).toEqual({ error: 'plan_required' });
+  });
+
+  it('does not ask a Cloud plan for an anyone-with-the-link session', async () => {
+    as('host-1', seedDb());
+    mocks.env.CLOUD_ORG_IDS = 'another-org';
+
+    expect((await publish({ summary: 'R1', changes: CHANGES })).status).toBe(201);
   });
 
   it('lets only the host publish a revision', async () => {

@@ -15,6 +15,7 @@ function row(over: Partial<SessionRow> = {}): SessionRow {
     host_user_id: HOST,
     project_name: 'Landing',
     visitor_role: 'editor',
+    visibility: 'link',
     status: 'live',
     started_at: NOW.toISOString(),
     closed_at: null,
@@ -108,6 +109,32 @@ describe('roleIn', () => {
     expect(await roleIn(db, session, 'newcomer')).toBe('editor');
     expect(await roleIn(db, session, 'promoted')).toBe('viewer');
     expect(await roleIn(db, session, 'kicked')).toBeNull();
+  });
+});
+
+describe('roleIn for collaborators only', () => {
+  const db = () => fakeDb({ orgs_members: [{ org_id: ORG, user_id: 'colleague', role: 'member' }] });
+
+  it('lets a member of the host org in and refuses an outsider', async () => {
+    const session = row({ visibility: 'org' });
+
+    expect(await roleIn(db(), session, 'colleague')).toBe('editor');
+    expect(await roleIn(db(), session, 'outsider')).toBeNull();
+    expect(await roleIn(db(), session, HOST)).toBe('host');
+  });
+
+  it('refuses an outsider even with a stale member row', async () => {
+    const withRow = fakeDb({ share_members: [{ session_id: 'abcdefghij', user_id: 'outsider', role: 'editor', removed_at: null }] });
+
+    expect(await roleIn(withRow, row({ visibility: 'org' }), 'outsider')).toBeNull();
+  });
+});
+
+describe('startSession visibility', () => {
+  it('stores the visibility', async () => {
+    const created = await startSession(fakeDb({}, { unique: { cloud_projects: ['org_id', 'name'] } }), { orgId: ORG, hostId: HOST, projectName: 'Landing', visitorRole: 'viewer', visibility: 'org', now: NOW });
+
+    expect(created.visibility).toBe('org');
   });
 });
 

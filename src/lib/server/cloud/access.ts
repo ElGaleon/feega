@@ -4,6 +4,7 @@ import { can, OrgAction, type OrgRole } from '$lib/org-roles';
 import { openOrg, type OrgCall } from '$lib/server/cli-auth';
 import { cloudEntitled } from './entitlement';
 import { isSid } from './sid';
+import { needsCloud } from './visibility';
 import { roleIn, sessionFor, type SessionRole, type SessionRow } from './sessions';
 
 export enum Http {
@@ -62,7 +63,7 @@ export async function openCloudSessionCall(request: Request, id: string): Promis
     return opened;
   }
 
-  if (!(await cloudEntitled(opened.call.supabase, opened.session.org_id))) {
+  if (needsCloud(opened.session.visibility) && !(await cloudEntitled(opened.call.supabase, opened.session.org_id))) {
     return reject('plan_required', Http.PaymentRequired);
   }
 

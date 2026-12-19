@@ -10,6 +10,7 @@ import { dbNotifyStore } from '$lib/server/cloud/notify-db';
 import { notifySessionShared, vapidFromEnv } from '$lib/server/cloud/notify';
 import { liveSessions, namesOf, startSession, type VisitorRole } from '$lib/server/cloud/sessions';
 import { signToken } from '$lib/server/cloud/token';
+import { isVisibility, needsCloud, Visibility } from '$lib/server/cloud/visibility';
 
 const PROJECT_NAME_MAX_CHARS = 200;
 const VISITOR_ROLES: readonly string[] = ['viewer', 'editor'];
@@ -32,7 +33,12 @@ export const POST: RequestHandler = async ({ request, url }) => {
     return reject('invalid_visitor_role', Http.BadRequest);
   }
 
-  if (!(await cloudEntitled(supabase, orgId))) {
+  const visibility = body.visibility === undefined ? Visibility.Link : body.visibility;
+  if (!isVisibility(visibility)) {
+    return reject('invalid_visibility', Http.BadRequest);
+  }
+
+  if (needsCloud(visibility) && !(await cloudEntitled(supabase, orgId))) {
     return reject('plan_required', Http.PaymentRequired);
   }
   if (!(await mayEdit(supabase, orgId, user.id))) {
@@ -44,7 +50,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
     return reject('relay_not_configured', Http.ServerError);
   }
 
-  const session = await startSession(supabase, { orgId, hostId: user.id, projectName, visitorRole: body.visitorRole as VisitorRole, now: new Date() });
+  const session = await startSession(supabase, { orgId, hostId: user.id, projectName, visitorRole: body.visitorRole as VisitorRole, visibility, now: new Date() });
   const hostToken = await signToken(
     { sid: session.id, role: 'host', sub: user.id, org: orgId, exp: Math.floor(new Date(session.expires_at).getTime() / MS_PER_SECOND) },
     secret

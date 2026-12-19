@@ -27,6 +27,7 @@ function sessionRow(over: Record<string, unknown> = {}) {
     host_user_id: 'host-1',
     project_name: 'Landing',
     visitor_role: 'editor',
+    visibility: 'link',
     status: 'live',
     started_at: '2026-11-21T09:00:00Z',
     closed_at: null,
@@ -145,6 +146,15 @@ describe('/s/[id] load for a visitor outside the host org', () => {
     mocks.service.current = fakeDb({ share_sessions: [sessionRow()], share_members: [{ session_id: SID, org_id: 'org-1', user_id: 'ada', role: 'editor', removed_at: '2026-11-21T09:30:00Z' }] });
 
     expect(isHttpError(await thrown(run(outsider())), 403)).toBe(true);
+  });
+
+  it('tells an outsider the link is for collaborators only when the host chose that', async () => {
+    mocks.service.current = fakeDb({ share_sessions: [sessionRow({ visibility: 'org' })] });
+
+    const error = await thrown(run(outsider()));
+
+    expect(isHttpError(error, 403)).toBe(true);
+    expect((error as { body: { message: string } }).body.message).toBe('This link is for collaborators only');
   });
 
   it('is a 404 when the session does not exist', async () => {

@@ -19,6 +19,7 @@ function session(over: Record<string, unknown> = {}) {
     host_user_id: 'host-1',
     project_name: 'Landing',
     visitor_role: 'viewer',
+    visibility: 'link',
     status: 'live',
     started_at: '2026-11-21T09:00:00Z',
     closed_at: null,
@@ -29,6 +30,21 @@ function session(over: Record<string, unknown> = {}) {
 }
 
 const run = (db: ReturnType<typeof fakeDb>, userId: string, next: string | null = '/dashboard', hostOffline = false) => visit(db, { sid: SID, userId, next, secret: SECRET, now: NOW, hostOffline });
+
+describe('visit a collaborators-only session', () => {
+  it('sends a member of the host org in', async () => {
+    const db = fakeDb({ share_sessions: [session({ visibility: 'org' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }] });
+
+    expect((await run(db, 'ada')).kind).toBe(VisitKind.Enter);
+  });
+
+  it('refuses an outsider with a collaborators-only page', async () => {
+    const db = fakeDb({ share_sessions: [session({ visibility: 'org' })] });
+
+    expect(await run(db, 'stranger')).toEqual({ kind: VisitKind.CollaboratorsOnly });
+    expect(db.tables.share_members ?? []).toHaveLength(0);
+  });
+});
 
 describe('visit', () => {
   it('sends a member to the session origin with a signed visitor token and the path to open', async () => {

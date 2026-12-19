@@ -58,6 +58,7 @@ function seedDb(extra: Record<string, Record<string, unknown>[]> = {}): FakeDb {
           host_user_id: 'host-1',
           project_name: 'Landing',
           visitor_role: 'editor',
+          visibility: 'link',
           status: 'live',
           started_at: new Date().toISOString(),
           closed_at: null,
@@ -100,14 +101,41 @@ describe('POST /api/v1/sessions', () => {
     expect((await post({ projectName: 'P', visitorRole: 'viewer' })).status).toBe(401);
   });
 
-  it('answers 402 plan_required when the org is not entitled to Cloud', async () => {
+  it('answers 402 plan_required for collaborators only when the org is not entitled to Cloud', async () => {
     as('host-1', seedDb());
+    mocks.env.CLOUD_ORG_IDS = 'some-other-org';
+
+    const response = await post({ projectName: 'P', visitorRole: 'viewer', visibility: 'org' });
+
+    expect(response.status).toBe(402);
+    expect(await response.json()).toEqual({ error: 'plan_required' });
+  });
+
+  it('shares with anyone with the link for free, and says so on the session', async () => {
+    const db = seedDb();
+    as('host-1', db);
     mocks.env.CLOUD_ORG_IDS = 'some-other-org';
 
     const response = await post({ projectName: 'P', visitorRole: 'viewer' });
 
-    expect(response.status).toBe(402);
-    expect(await response.json()).toEqual({ error: 'plan_required' });
+    expect(response.status).toBe(201);
+    expect(db.tables.share_sessions.at(-1)).toMatchObject({ visibility: 'link' });
+  });
+
+  it('stores collaborators only when the org is entitled', async () => {
+    const db = seedDb();
+    as('host-1', db);
+
+    const response = await post({ projectName: 'P', visitorRole: 'viewer', visibility: 'org' });
+
+    expect(response.status).toBe(201);
+    expect(db.tables.share_sessions.at(-1)).toMatchObject({ visibility: 'org' });
+  });
+
+  it('rejects an unknown visibility', async () => {
+    as('host-1', seedDb());
+
+    expect((await post({ projectName: 'P', visitorRole: 'viewer', visibility: 'public' })).status).toBe(400);
   });
 
   it('lets an org with an active Cloud subscription start a session', async () => {
@@ -116,7 +144,7 @@ describe('POST /api/v1/sessions', () => {
     mocks.env.STRIPE_PRICE_CLOUD_MONTHLY = 'price_m';
     mocks.seatCount.mockResolvedValue(2);
 
-    const response = await post({ projectName: 'P', visitorRole: 'viewer' });
+    const response = await post({ projectName: 'P', visitorRole: 'viewer', visibility: 'org' });
 
     expect(response.status).toBe(201);
     expect(mocks.seatCount).toHaveBeenCalledWith('cus_1', ['price_m']);
@@ -333,7 +361,7 @@ describe('POST /api/v1/sessions/:id/members/:userId', () => {
 
     it('ignores editors of closed sessions', async () => {
       const closed = { ...editing, session_id: 'zzzzzzzzzz' };
-      as('host-1', seedDb({ orgs: [{ id: ORG, stripe_customer_id: 'cus_1' }], share_members: [closed], share_sessions: [{ id: 'zzzzzzzzzz', org_id: ORG, host_user_id: 'host-1', status: 'closed', expires_at: FUTURE }, { id: SID, org_id: ORG, host_user_id: 'host-1', visitor_role: 'editor', status: 'live', expires_at: FUTURE }] }));
+      as('host-1', seedDb({ orgs: [{ id: ORG, stripe_customer_id: 'cus_1' }], share_members: [closed], share_sessions: [{ id: 'zzzzzzzzzz', org_id: ORG, host_user_id: 'host-1', status: 'closed', expires_at: FUTURE }, { id: SID, org_id: ORG, host_user_id: 'host-1', visitor_role: 'editor', visibility: 'link', status: 'live', expires_at: FUTURE }] }));
 
       expect((await setRole({ role: 'editor' })).status).toBe(200);
     });

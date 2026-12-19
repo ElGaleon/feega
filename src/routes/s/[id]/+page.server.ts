@@ -16,6 +16,7 @@ const FORBIDDEN = 403;
 const SERVER_ERROR = 500;
 const UNAUTHORIZED = 401;
 const BAD_REQUEST = 400;
+const COLLABORATORS_ONLY = 'This link is for collaborators only';
 const LOGIN_PATH = '/login';
 const OFFLINE_PARAM = 'offline';
 const OFFLINE_ON = '1';
@@ -50,6 +51,9 @@ export const load: PageServerLoad = async ({ params, url, cookies, locals: { saf
 
   if (outcome.kind === VisitKind.NotFound) {
     throw error(NOT_FOUND, 'Session not found');
+  }
+  if (outcome.kind === VisitKind.CollaboratorsOnly) {
+    throw error(FORBIDDEN, COLLABORATORS_ONLY);
   }
   if (outcome.kind === VisitKind.Removed) {
     throw error(FORBIDDEN, 'You were removed from this session');

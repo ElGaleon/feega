@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { newSid } from './sid';
+import { mayVisit, Visibility } from './visibility';
 
 export type VisitorRole = 'viewer' | 'editor';
 export type SessionRole = 'host' | VisitorRole;
@@ -11,6 +12,7 @@ export type SessionRow = {
   host_user_id: string;
   project_name: string;
   visitor_role: VisitorRole;
+  visibility: Visibility;
   status: 'live' | 'closed';
   started_at: string;
   closed_at: string | null;
@@ -33,7 +35,7 @@ const UNIQUE_VIOLATION = '23505';
 const SID_ATTEMPTS = 5;
 const UNKNOWN_HOST = 'Someone';
 
-type Input = { orgId: string; hostId: string; projectName: string; visitorRole: VisitorRole; now: Date };
+type Input = { orgId: string; hostId: string; projectName: string; visitorRole: VisitorRole; visibility?: Visibility; now: Date };
 
 function failure(error: { message: string }): Error {
   return new Error(`cloud sessions: ${error.message}`);
@@ -77,6 +79,7 @@ export async function startSession(db: SupabaseClient, input: Input): Promise<Se
         host_user_id: input.hostId,
         project_name: input.projectName,
         visitor_role: input.visitorRole,
+        visibility: input.visibility ?? Visibility.Link,
         status: 'live',
         started_at: input.now.toISOString(),
         expires_at: expiresAt
@@ -142,9 +145,19 @@ export async function namesOf(db: SupabaseClient, userIds: string[]): Promise<Ma
   return new Map(people.map((person) => [person.id, person.name || person.email?.split('@')[0] || UNKNOWN_HOST]));
 }
 
+export async function inOrg(db: SupabaseClient, orgId: string, userId: string): Promise<boolean> {
+  const { data } = await db.from('orgs_members').select('user_id').eq('org_id', orgId).eq('user_id', userId).maybeSingle();
+
+  return Boolean(data);
+}
+
 export async function roleIn(db: SupabaseClient, session: SessionRow, userId: string): Promise<SessionRole | null> {
   if (session.host_user_id === userId) {
     return 'host';
+  }
+
+  if (!mayVisit(session.visibility, { inHostOrg: await inOrg(db, session.org_id, userId) })) {
+    return null;
   }
 
   const { data } = await db.from('share_members').select('role, removed_at').eq('session_id', session.id).eq('user_id', userId).maybeSingle();

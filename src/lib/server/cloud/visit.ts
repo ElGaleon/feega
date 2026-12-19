@@ -3,12 +3,14 @@ import { visitorAuthUrl } from './hosts';
 import { listComments, type Comment } from './comments';
 import { listRevisions, ReviewStatus, type Revision } from './revisions';
 import { isSid } from './sid';
-import { joinSession, namesOf, roleIn, sessionById, SESSION_MAX_MS, type SessionRow } from './sessions';
+import { inOrg, joinSession, namesOf, roleIn, sessionById, SESSION_MAX_MS, type SessionRow } from './sessions';
 import { signToken } from './token';
+import { mayVisit } from './visibility';
 
 export enum VisitKind {
   NotFound = 'not_found',
   Removed = 'removed',
+  CollaboratorsOnly = 'collaborators_only',
   Enter = 'enter',
   Ended = 'ended'
 }
@@ -27,6 +29,7 @@ export type Ended = {
 export type Visit =
   | { kind: VisitKind.NotFound }
   | { kind: VisitKind.Removed }
+  | { kind: VisitKind.CollaboratorsOnly }
   | { kind: VisitKind.Enter; url: string }
   | { kind: VisitKind.Ended; ended: Ended };
 
@@ -52,6 +55,10 @@ export async function visit(
   const session = isSid(input.sid) ? await sessionById(db, input.sid) : null;
   if (!session) {
     return { kind: VisitKind.NotFound };
+  }
+
+  if (!mayVisit(session.visibility, { inHostOrg: await inOrg(db, session.org_id, input.userId) })) {
+    return { kind: VisitKind.CollaboratorsOnly };
   }
 
   const role = await roleIn(db, session, input.userId);
