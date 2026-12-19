@@ -2,6 +2,7 @@
   import Hero from '$lib/site/home/Hero.svelte';
   import Compare from '$lib/site/home/Compare.svelte';
   import Codebase from '$lib/site/home/Codebase.svelte';
+  import Pillars from '$lib/site/home/Pillars.svelte';
   import EditorGuide from '$lib/site/home/EditorGuide.svelte';
   import TemplatesTeaser from '$lib/site/home/TemplatesTeaser.svelte';
   import Pricing from '$lib/site/pricing/Pricing.svelte';
@@ -33,6 +34,8 @@
 </div>
 
 <EditorGuide />
+
+<Pillars />
 
 <TemplatesTeaser count={data.freeTemplates} />
 
