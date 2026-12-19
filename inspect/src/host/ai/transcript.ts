@@ -63,8 +63,14 @@ export const heard = (items: Item[], event: AgentEvent): Item[] => {
     case AgentEventKind.Config:
     case AgentEventKind.Usage:
       return items;
-    case AgentEventKind.Failed:
+    case AgentEventKind.Failed: {
+      const last = items.at(-1);
+      if (last?.kind === ItemKind.Error && last.text === event.reason) {
+        return items;
+      }
+
       return [...items, { kind: ItemKind.Error, text: event.reason }];
+    }
     case AgentEventKind.Done:
       return event.reason === CANCELLED ? [...items, { kind: ItemKind.Note, text: STOPPED }] : items;
   }

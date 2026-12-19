@@ -14,7 +14,7 @@ export enum AgentErrorClass {
 const ROWS: [RegExp, AgentErrorClass][] = [
   [/ENOENT|command not found|not found in path|is not installed/i, AgentErrorClass.NotInstalled],
   [/\b401\b|unauthori[sz]ed|not (logged|signed) in|not authenticated|authentication (required|failed)|\/login|login required/i, AgentErrorClass.NotLoggedIn],
-  [/\b429\b|rate.?limit|quota|usage limit|too many requests/i, AgentErrorClass.RateLimited],
+  [/\b429\b|rate.?limit|quota|usage limit|weekly limit|hit your .* limit|too many requests/i, AgentErrorClass.RateLimited],
   [/context (length|window|size)|prompt is too long|max(imum)? tokens|token limit|auto.?compact.*(fail|error)|failed to compact/i, AgentErrorClass.ContextLimit],
   [/ETIMEDOUT|timed? ?out|timeout/i, AgentErrorClass.Timeout],
   [/EACCES|EPERM|spawn \S+ E[A-Z]+/i, AgentErrorClass.SpawnFailed],
@@ -50,7 +50,8 @@ const TEXTS: Partial<Record<AgentErrorClass, (agent: AgentHelp) => string>> = {
 };
 
 const REASONS: Partial<Record<AgentErrorClass, (reason: string, agent: AgentHelp) => string>> = {
-  [AgentErrorClass.Crashed]: crashed
+  [AgentErrorClass.Crashed]: crashed,
+  [AgentErrorClass.RateLimited]: (reason, { label }) => `${label} reached its usage limit (${reason}). Switch to another provider to continue.`
 };
 
 export const agentErrorText = (cls: AgentErrorClass, reason: string, agent: AgentHelp): string => TEXTS[cls]?.(agent) ?? REASONS[cls]?.(reason, agent) ?? reason;
