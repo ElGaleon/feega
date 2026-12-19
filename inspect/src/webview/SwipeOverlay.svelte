@@ -30,7 +30,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: 60;
     background: color-mix(in srgb, #000 55%, transparent);
     animation: scrim-in 160ms ease-out;
   }
@@ -45,7 +45,7 @@
     position: fixed;
     top: 50%;
     left: 50%;
-    z-index: 41;
+    z-index: 61;
     display: flex;
     flex-direction: column;
     width: min(720px, calc(100vw - 96px));

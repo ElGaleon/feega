@@ -218,6 +218,7 @@
         {#each EMPTY_PIXELS as [px, py]}<rect x={px} y={py} width="1" height="1" />{/each}
       </svg>
       <strong>Nothing new right now</strong>
+      <p class="empty-hint">Proposals and agent runs waiting for your review show up here.</p>
     </div>
   {/if}
   {#if lead}
@@ -494,6 +495,12 @@
     align-items: center;
     padding: var(--ui-space-4) 0;
     text-align: center;
+  }
+
+  .empty-hint {
+    margin: 0;
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
   }
 
   .pixels {

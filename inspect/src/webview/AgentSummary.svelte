@@ -29,7 +29,7 @@
         <span class="name">{row.agent}</span>
         <span class="counts" data-testid="summary-counts">{row.accepted} accepted · {row.discarded} discarded · {row.review} to review</span>
       </div>
-      {#each [...row.recent.slice(0, 2), ...row.suggestions.slice(0, 2)] as item (item.proposal ?? `${item.label}:${item.route}`)}
+      {#each [...row.recent.slice(0, 2), ...row.suggestions.slice(0, 2)] as item, index (item.proposal ?? `${item.label}:${item.route}:${index}`)}
         <button type="button" class="item" data-testid="summary-item" onclick={() => onopen(item)}>
           <span class="label">{item.label}</span>
           <span class="route">{item.route}</span>
