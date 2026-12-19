@@ -197,7 +197,7 @@ import { mailbox } from '../swarm/mailbox';
 import { personasHost } from './personas-host';
 import { swarmCommands } from './swarm-commands';
 import { machineEnv } from './agents';
-import { listRoutes, listedFiles } from './project-routes';
+import { listRoutes, listRoutesFast, listedFiles } from './project-routes';
 import { pageRenderer, realRender } from './render-page';
 import { generatorPages, routeRuntime } from './route-runtime';
 import { listComponents, scanComponents } from './component-list';
@@ -911,7 +911,10 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     if (out.ok) {
       projects.edited();
       void personasNow.edited(out.path);
-      usage?.edit(editKind, usage ? await editDetails(out, ask, replay) : {});
+      if (usage) {
+        const tracker = usage;
+        void editDetails(out, ask, replay).then((details) => tracker.edit(editKind, details));
+      }
     }
     const written = edits.latest();
     if (out.ok && replay === Replay.Fresh && author && written !== null) {
@@ -929,9 +932,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
     usages.invalidate();
     classes.invalidate();
-    await postHistory();
     const saved = ask ? (liveAtOf(ask.at) ?? undefined) : undefined;
     await post(out.ok ? { kind: ToView.Edited, ok: true, change: replay === Replay.Fresh ? (written ?? undefined) : undefined, fromHistory: replay === Replay.History, written: out.written, saved, note: out.note, select: out.selected, inject: out.created ? ask?.css : undefined } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
+    void postHistory();
     return out;
   }
 
@@ -1107,6 +1110,11 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   async function routesShown(): Promise<void> {
     const at = root;
+    const fast = runtime.overlay(await listRoutesFast(appRootNow()));
+    if (root !== at) {
+      return routesShown();
+    }
+    await post({ kind: ToView.Routes, routes: fast });
     const routes = await routesNow();
     if (root !== at) {
       return routesShown();
@@ -1581,21 +1589,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await post({ kind: ToView.Impact, id, impact: await impact(ask) });
   }
 
-  async function held(ask: EditAsk): Promise<boolean> {
+  async function held(ask: EditAsk): Promise<{ blocked: boolean; found: Impact | null }> {
     const asked = platform.settings()[SettingKey.PreviewUnknown] !== false && ask.prop !== LiveProp.Text;
     const found = asked ? await impact(ask) : null;
     const reason = found && holdReason(found);
     if (!reason) {
-      return false;
+      return { blocked: false, found };
     }
     const preview = await edits.preview(ask);
     const files = preview.ok ? diffOf(preview.changes ?? []) : [];
     if (!files.length) {
-      return false;
+      return { blocked: false, found };
     }
     author && approvals.set(askKey(ask), author);
     await post({ kind: ToView.Preview, ask, reason, files, by: author });
-    return true;
+    return { blocked: true, found };
   }
 
   async function propsHeld(ask: ApplyAsk): Promise<boolean> {
@@ -1637,11 +1645,18 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function edit(ask: EditAsk, gate = Gate.Ask): Promise<Written | null> {
-    if (gate === Gate.Ask && (await held(ask))) {
-      return null;
+    let found: Impact | null = null;
+    if (gate === Gate.Ask) {
+      const check = await held(ask);
+      if (check.blocked) {
+        return null;
+      }
+      found = check.found;
     }
-    blastNext = blastOf(await impactFound(ask));
-    return edits.edit(ask).then((out) => edited(out, ask));
+    const blastPending = found ? Promise.resolve(found) : impactFound(ask);
+    const out = await edits.edit(ask);
+    blastNext = blastOf(await blastPending);
+    return edited(out, ask);
   }
   const showMotion = () => edits.motionScan().then((model) => post({ kind: ToView.Motion, model }));
 

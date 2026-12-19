@@ -90,7 +90,7 @@
   import type { CommentDraft } from '../host/cloud-api';
   import PinLayer, { type PinBox } from './PinLayer.svelte';
   import { elementUnder, sourceOfText, type Rect, type SnapAsk } from './snapshot-comments';
-  import type { PageRow } from './pages';
+  import { ExampleKind, type PageRow } from './pages';
   import { SIZES, Size } from './sizes';
   import VariantBand from './VariantBand.svelte';
   import { nextName } from './page-variant-menu';
@@ -103,7 +103,11 @@
   let { focus = null, synced = false, account = null, details = true, onselect = () => undefined, onmenu = () => undefined, onpick = () => undefined, swarmLink = null, swarm = null, pageVariants = null, proposals = [], onvariant = () => undefined, onnewvariant = () => undefined, restored = emptyFlowsView(), onstate = () => undefined, cacheStamp = 0, onsnaps = () => undefined, landOn = null, threads = [], activePin = null, commentsOn = false, onsnapcomment = () => undefined, onpin = () => undefined, flows = [], notes = [], results = {}, marks = {}, replaying = null, onask = () => undefined, onexample = () => undefined, onlinks = () => undefined, hintDismissed = false, ondismisshint = () => undefined, onrecord = () => undefined, onreplay = () => undefined, onretake = () => undefined, onbranch = () => undefined, onsignin = () => undefined, signinIcon, onnotes = () => undefined, layout: layoutIn = emptyFlowLayout(), layoutResets = 0, onlayout = () => undefined, rows: rowsIn, base, current = null, layerHover = null,   onedit = () => undefined, ondrop = () => undefined, onframe = () => undefined, onopen, onadd, oncomment, onclose, changed, askAgent = null, appearance = () => [], appearanceKey = '', voice = null }: Props = $props();
   let pinned = $state<string[]>([]);
   let reached = $state<{ route: string; from: string }[]>([]);
-  const rows = $derived(focus === null ? (swarm ? withReached(rowsIn, reached) : []) : rowsIn.filter((row) => row.route === focus));
+  const placeholderRow = (route: string): PageRow => ({ route, dynamic: false, current: true, kind: ExampleKind.Found, examples: [], notFound: null });
+  const rows = $derived(focus === null ? (swarm ? withReached(rowsIn, reached) : []) : (() => {
+    const matched = rowsIn.filter((row) => row.route === focus);
+    return matched.length > 0 ? matched : [placeholderRow(focus)];
+  })());
 
   const FLOWS_MIN_LIVE_WIDTH = 250;
 

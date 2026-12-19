@@ -41,6 +41,10 @@ export async function listedFiles(appRoot: string): Promise<string[]> {
   return listed.flat();
 }
 
+export async function listRoutesFast(appRoot: string): Promise<PageRoute[]> {
+  return routesOf(await listedFiles(appRoot));
+}
+
 export async function listRoutes(appRoot: string): Promise<PageRoute[]> {
   const files = await listedFiles(appRoot);
 

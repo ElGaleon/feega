@@ -627,8 +627,8 @@ import { canvasSurface } from './canvas-surface';
   let pagesShare = $state(DEFAULT_PAGES_SHARE);
   let project = $state('');
   let componentsOpen = $state(false);
-  let canvasShown = $state<CanvasKind | null>(null);
   const PAGE_MODES = new Set([EditorMode.Design, EditorMode.Flows]);
+  let canvasShown = $state<CanvasKind | null>(PAGE_MODES.has(DEFAULT_EDITOR_MODE) ? CanvasKind.Pages : null);
   let opensOnFlows = $state(PAGE_MODES.has(DEFAULT_EDITOR_MODE));
   let modePicked = false;
   let projectRoutes = $state<PageRoute[]>([]);
@@ -2641,7 +2641,11 @@ import { canvasSurface } from './canvas-surface';
     badgeVisibility = prefs.problemsHidden ? BadgeVisibility.Hidden : BadgeVisibility.Shown;
     editorMode = modePicked ? editorMode : editorModeOf(prefs.editorMode);
     opensOnFlows = !modePicked && PAGE_MODES.has(editorMode);
-    opensOnFlows && toHost({ kind: ToHost.Routes });
+    if (opensOnFlows) {
+      canvasShown = CanvasKind.Pages;
+      pageFocus ??= shownRoute;
+      toHost({ kind: ToHost.Routes });
+    }
     tab = DEFAULT_TAB;
     editorMode === EditorMode.Cms && (toHost({ kind: ToHost.Content }), toHost({ kind: ToHost.Data }), toHost({ kind: ToHost.CollectionsList }), toHost({ kind: ToHost.FormMessages }));
     componentProps.load(prefs.components);
@@ -2782,7 +2786,14 @@ import { canvasSurface } from './canvas-surface';
     [ToView.CloudState]: (m) => (cloudState = m.state),
     [ToView.Peers]: (m) => (peers = share ? strangersOf(m.peers, HOST_PEER) : m.peers),
     [ToView.Library]: (m) => (libraryItems = m.items),
-    [ToView.Routes]: (m) => ((projectRoutes = m.routes), opensOnFlows && m.routes.length > 0 && ((opensOnFlows = false), (canvasShown = CanvasKind.Pages), (pageFocus = m.routes.find((r) => r.route === shownRoute)?.route ?? m.routes[0].route))),
+    [ToView.Routes]: (m) => {
+      projectRoutes = m.routes;
+      if (opensOnFlows && m.routes.length > 0) {
+        opensOnFlows = false;
+        canvasShown = CanvasKind.Pages;
+        pageFocus = m.routes.find((r) => r.route === shownRoute)?.route ?? m.routes[0].route;
+      }
+    },
     [ToView.Components]: (m) => ((projectComponents = m.components), (componentsListing = Listing.Done), toHost({ kind: ToHost.ComponentPreviews, files: m.components.map((component) => component.file) })),
     [ToView.ComponentPreviews]: (m) => shots.seed(m.previews),
     [ToView.ComponentExamples]: (m) => (projectComponents = withExamples(projectComponents, m)),
