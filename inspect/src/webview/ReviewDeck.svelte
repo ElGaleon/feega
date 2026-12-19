@@ -26,7 +26,14 @@
   const STACK_SHOWN = 3;
   const EMPTY_PIXELS = [[3, 0], [4, 0], [2, 1], [5, 1], [1, 2], [6, 2], [1, 3], [6, 3], [1, 4], [6, 4], [2, 5], [5, 5], [3, 6], [4, 6], [3, 3], [4, 3]];
   const TILT_DEG_PER_PX = 0.05;
+  const MAX_SHOWN_FILES = 8;
   const TURN_ACTIONS = new Set([Verdict.Edit, Verdict.Redo]);
+  const STAMP_OF: Record<Verdict, string> = {
+    [Verdict.Accept]: 'Accept',
+    [Verdict.Discard]: 'Discard',
+    [Verdict.Edit]: 'Tweak',
+    [Verdict.Redo]: 'Another'
+  };
 
   let decisions = $state.raw<Decision[]>([]);
   let parked = $state<string[]>([]);
@@ -50,6 +57,11 @@
   const pathOf = (url: string | null, at: string) => (url ? `${url.replace(/\/$/, '')}${at}` : null);
   const afterSrc = $derived(take ? pathOf(variantUrl(take.proposal.variant), route) : null);
   const beforeSrc = $derived(pathOf(base, route));
+  const noteBody = $derived(take?.run?.summary || take?.proposal.line || '');
+  const notePrompt = $derived(take?.run?.prompt && take.run.prompt !== noteBody ? take.run.prompt : '');
+  const noteFiles = $derived(take?.run?.files ?? []);
+  const shownFiles = $derived(noteFiles.slice(0, MAX_SHOWN_FILES));
+  const moreFiles = $derived(Math.max(0, noteFiles.length - MAX_SHOWN_FILES));
   const lead = $derived(decisions.at(-1));
 
   function commit(decision: Decision) {
@@ -108,7 +120,7 @@
   const keyup = (event: KeyboardEvent) => (event.key === 'b' ? (holdBefore = false) : undefined);
 
   function down(event: PointerEvent) {
-    if ((event.target as HTMLElement).closest('button')) {
+    if ((event.target as HTMLElement).closest('button, a, .note-body')) {
       return;
     }
     dragging = true;
@@ -171,30 +183,57 @@
         {@const index = Math.min(waiting.length, STACK_SHOWN) - 1 - reversed}
         <article class="card" class:front={index === 0} class:dragging class:settling={!dragging} style:transform={shiftOf(index)} style:z-index={STACK_SHOWN - index} data-testid="review-card" data-proposal={card.takes[0].proposal.id} onpointerdown={index === 0 ? down : undefined} onpointermove={index === 0 ? move : undefined} onpointerup={index === 0 ? up : undefined} onpointercancel={index === 0 ? up : undefined}>
           {#if index === 0}
-            <div class="preview" bind:clientWidth={previewW}>
-              <div class="frames" style:width="{DESKTOP_WIDTH}px" style:height="{DESKTOP_HEIGHT}px" style:transform="scale({scale})">
-                {#if beforeSrc}<iframe class="shot" title="Before" src={beforeSrc} tabindex="-1" data-testid="review-before"></iframe>{/if}
-                {#if afterSrc}<iframe class="shot" class:hidden={holdBefore} title="After" src={afterSrc} tabindex="-1" data-testid="review-after"></iframe>{/if}
-              </div>
-              <span class="tag" data-testid="review-which">{holdBefore ? 'Before' : 'After'}</span>
-              {#if hint}<span class="stamp" data-verdict={hint}>{hint === Verdict.Accept ? 'Accept' : hint === Verdict.Discard ? 'Discard' : hint === Verdict.Edit ? 'Tweak' : 'Another'}</span>{/if}
-              <button type="button" class="hold" aria-label="Hold to see before" data-testid="review-hold" onpointerdown={() => (holdBefore = true)} onpointerup={() => (holdBefore = false)} onpointerleave={() => (holdBefore = false)}>Hold for before</button>
-              {#if take.shape.routes.length > 1}
-                <div class="pager routes" data-testid="review-routes">
-                  <button type="button" aria-label="Previous page" onclick={() => (routeAt = (routeAt + take.shape.routes.length - 1) % take.shape.routes.length)}><ChevronLeft size={12} /></button>
-                  <span>{route} · {routeAt + 1}/{take.shape.routes.length}</span>
-                  <button type="button" aria-label="Next page" onclick={() => (routeAt = (routeAt + 1) % take.shape.routes.length)}><ChevronRight size={12} /></button>
+            {#if afterSrc}
+              <div class="preview" bind:clientWidth={previewW}>
+                <div class="frames" style:width="{DESKTOP_WIDTH}px" style:height="{DESKTOP_HEIGHT}px" style:transform="scale({scale})">
+                  {#if beforeSrc}<iframe class="shot" title="Before" src={beforeSrc} tabindex="-1" data-testid="review-before"></iframe>{/if}
+                  <iframe class="shot" class:hidden={holdBefore} title="After" src={afterSrc} tabindex="-1" data-testid="review-after"></iframe>
                 </div>
-              {/if}
-            </div>
-            <div class="meta">
-              <AgentAvatar seed={take.proposal.agent} provider={take.proposal.agent} label={take.proposal.agent} size={22} badge={Badge.Hidden} />
-              <div class="text">
-                <span class="line" data-testid="review-line">{take.proposal.line}</span>
-                <span class="sub">{take.proposal.agent} · {route}{#if take.run?.pr} · <a href={take.run.pr.url} data-testid="review-pr">PR #{take.run.pr.number}</a>{:else if take.run} · <a href={CONNECT_GITHUB_URL} data-testid="review-connect">connect GitHub to get PRs</a>{/if}</span>
+                <span class="tag" data-testid="review-which">{holdBefore ? 'Before' : 'After'}</span>
+                <button type="button" class="hold" aria-label="Hold to see before" data-testid="review-hold" onpointerdown={() => (holdBefore = true)} onpointerup={() => (holdBefore = false)} onpointerleave={() => (holdBefore = false)}>Hold for before</button>
+                {#if take.shape.routes.length > 1}
+                  <div class="pager routes" data-testid="review-routes">
+                    <button type="button" aria-label="Previous page" onclick={() => (routeAt = (routeAt + take.shape.routes.length - 1) % take.shape.routes.length)}><ChevronLeft size={12} /></button>
+                    <span>{route} · {routeAt + 1}/{take.shape.routes.length}</span>
+                    <button type="button" aria-label="Next page" onclick={() => (routeAt = (routeAt + 1) % take.shape.routes.length)}><ChevronRight size={12} /></button>
+                  </div>
+                {/if}
               </div>
-              <span class="files" data-testid="review-files">{filesOf(card)} {filesOf(card) === 1 ? 'file' : 'files'}</span>
-            </div>
+              <div class="meta">
+                <AgentAvatar seed={take.proposal.agent} provider={take.proposal.agent} label={take.proposal.agent} size={22} badge={Badge.Hidden} />
+                <div class="text">
+                  <span class="line" data-testid="review-line">{take.proposal.line}</span>
+                  <span class="sub">{take.proposal.agent} · {route}{#if take.run?.pr} · <a href={take.run.pr.url} data-testid="review-pr">PR #{take.run.pr.number}</a>{:else if take.run} · <a href={CONNECT_GITHUB_URL} data-testid="review-connect">connect GitHub to get PRs</a>{/if}</span>
+                </div>
+                <span class="files" data-testid="review-files">{filesOf(card)} {filesOf(card) === 1 ? 'file' : 'files'}</span>
+              </div>
+            {:else}
+              <div class="note" data-testid="review-note-card">
+                <div class="note-head">
+                  <AgentAvatar seed={take.proposal.agent} provider={take.proposal.agent} label={take.proposal.agent} size={24} badge={Badge.Hidden} />
+                  <div class="text">
+                    <span class="note-agent">{take.proposal.agent}</span>
+                    <span class="sub">{route}{#if take.run?.pr} · <a href={take.run.pr.url} data-testid="review-pr">PR #{take.run.pr.number}</a>{:else if take.run} · <a href={CONNECT_GITHUB_URL} data-testid="review-connect">connect GitHub to get PRs</a>{/if}</span>
+                  </div>
+                  <span class="files" data-testid="review-files">{filesOf(card)} {filesOf(card) === 1 ? 'file' : 'files'}</span>
+                </div>
+                {#if notePrompt}
+                  <div class="note-prompt" data-testid="review-note-prompt">{notePrompt}</div>
+                {/if}
+                <div class="note-body" data-testid="review-line">{noteBody}</div>
+                {#if shownFiles.length > 0}
+                  <ul class="note-files" data-testid="review-note-files">
+                    {#each shownFiles as path}
+                      <li>{path}</li>
+                    {/each}
+                    {#if moreFiles > 0}
+                      <li class="note-more">+{moreFiles} more</li>
+                    {/if}
+                  </ul>
+                {/if}
+              </div>
+            {/if}
+            {#if hint}<span class="stamp" data-verdict={hint}>{STAMP_OF[hint]}</span>{/if}
             {#if card.takes.length > 1}
               <div class="pager variants" data-testid="review-variants">
                 <button type="button" aria-label="Previous version" onclick={() => ((variantAt = (variantAt + card.takes.length - 1) % card.takes.length), (routeAt = 0))}><ChevronLeft size={12} /></button>
@@ -207,10 +246,10 @@
       {/each}
     </div>
     <div class="actions">
-      <button type="button" class="act no" title="Discard (←)" aria-label="Discard" data-testid="review-discard" onclick={() => decide(Verdict.Discard)}><X size={16} /></button>
-      <button type="button" class="act" title="Ask for another version (↓)" aria-label="Another version" data-testid="review-redo" onclick={() => decide(Verdict.Redo)}><RefreshCw size={14} /></button>
-      <button type="button" class="act" title="Open in editor (↑)" aria-label="Tweak by hand" data-testid="review-edit" onclick={() => decide(Verdict.Edit)}><PenLine size={14} /></button>
-      <button type="button" class="act yes" title="Accept (→)" aria-label="Accept" data-testid="review-accept" onclick={() => decide(Verdict.Accept)}><Check size={16} /></button>
+      <button type="button" class="act no" title="Discard (←)" aria-label="Discard" data-testid="review-discard" onclick={() => decide(Verdict.Discard)}><X size={14} /><span>Discard</span></button>
+      <button type="button" class="act" title="Ask for another version (↓)" aria-label="Another version" data-testid="review-redo" onclick={() => decide(Verdict.Redo)}><RefreshCw size={13} /><span>Another</span></button>
+      <button type="button" class="act" title="Open in editor (↑)" aria-label="Tweak by hand" data-testid="review-edit" onclick={() => decide(Verdict.Edit)}><PenLine size={13} /><span>Tweak</span></button>
+      <button type="button" class="act yes" title="Accept (→)" aria-label="Accept" data-testid="review-accept" onclick={() => decide(Verdict.Accept)}><Check size={14} /><span>Accept</span></button>
     </div>
   {:else}
     <div class="empty" data-testid="review-empty">
@@ -261,12 +300,10 @@
 
   .stack {
     position: relative;
-    height: var(--deck-stack-height, 330px);
+    min-height: var(--deck-stack-height, 220px);
   }
 
   .card {
-    position: absolute;
-    inset: 0 0 auto;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -277,12 +314,14 @@
     will-change: transform;
   }
 
-  .card:not(.front) {
-    bottom: 0;
+  .card.front {
+    position: relative;
+    cursor: grab;
   }
 
-  .card.front {
-    cursor: grab;
+  .card:not(.front) {
+    position: absolute;
+    inset: 0;
   }
 
   .card.dragging {
@@ -351,11 +390,13 @@
     position: absolute;
     top: 38%;
     left: 50%;
+    z-index: 2;
     padding: 4px 14px;
     border: 2px solid currentColor;
     border-radius: var(--ui-radius-md);
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(0 0 0 / 0.65);
     font-weight: 700;
+    pointer-events: none;
     text-transform: uppercase;
     transform: translateX(-50%);
   }
@@ -375,7 +416,7 @@
 
   .meta {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     padding: 8px 10px;
   }
@@ -388,10 +429,75 @@
   }
 
   .line {
-    overflow: hidden;
     font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .note-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .note-agent {
+    font-size: var(--ui-text-sm);
+    font-weight: 600;
+  }
+
+  .note-prompt {
+    color: var(--ui-text);
+    font-size: var(--ui-text-xs);
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .note-body {
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    border: 1px solid var(--ui-divider);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font-size: var(--ui-text-xs);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    user-select: text;
+    white-space: pre-wrap;
+    cursor: text;
+  }
+
+  .note-files {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ui-text-3);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+  }
+
+  .note-files li {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .note-more {
+    color: var(--ui-text-2, var(--ui-text));
+    font-family: inherit;
+    font-weight: 500;
   }
 
   .sub,
@@ -440,20 +546,24 @@
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 10px;
+    gap: 6px;
   }
 
   .act {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
     border: 1px solid var(--ui-divider);
-    border-radius: 50%;
+    border-radius: var(--ui-radius-md);
     background: var(--ui-panel);
     color: var(--ui-text);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    font-weight: 500;
     cursor: pointer;
   }
 

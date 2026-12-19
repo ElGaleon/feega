@@ -10,7 +10,11 @@ export enum Verdict {
   Redo = 'redo'
 }
 
-export type DeckTake = { proposal: Proposal; shape: ProposalShape; run?: { pr: RunPullRequest | null } };
+export type DeckTake = {
+  proposal: Proposal;
+  shape: ProposalShape;
+  run?: { pr: RunPullRequest | null; prompt: string; summary: string; files: string[] };
+};
 
 export type DeckCard = { key: string; takes: DeckTake[] };
 
