@@ -50,6 +50,8 @@ describe('skillBrief', () => {
 
     expect(text).toContain('.feega/skills-proposed/<name>/SKILL.md');
     expect(text).toContain('mistakes, failed checks, user corrections, and new project knowledge');
+    expect(text).toContain('source provenance');
+    expect(text).toContain('expires YYYY-MM-DD');
     expect(text).toContain('root cause');
     expect(text).toContain('Never install a skill yourself');
     expect(text).not.toContain('Available skills');
