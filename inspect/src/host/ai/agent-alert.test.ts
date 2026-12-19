@@ -35,6 +35,12 @@ describe('the alert an agent event raises', () => {
     expect(alertOf(done('refusal'), subject)?.text).toBe('Claude Code was refused in shop');
     expect(alertOf({ kind: AgentEventKind.Failed, reason: 'token sk-123 rejected' }, subject)?.text).toBe('Claude Code stopped with an error in shop');
   });
+
+  it('tells the user to switch provider on a usage limit alert', () => {
+    expect(alertOf({ kind: AgentEventKind.Failed, reason: "You've hit your weekly limit" }, subject)?.text).toBe(
+      'Claude Code hit its usage limit in shop. Switch provider to continue.'
+    );
+  });
 });
 
 const setup = (values: Partial<Record<SettingKey, boolean>> = {}, looking?: boolean) => {
