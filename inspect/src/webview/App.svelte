@@ -2869,6 +2869,7 @@ import { FocusMode, type MountStatus } from './page-bridge';
 
   function pressOverlay(e: PointerEvent) {
     const at = pagePoint(e);
+    console.log('DBGAPP press', JSON.stringify(at), JSON.stringify(picked?.rect), several, picked?.source?.line);
     if (picked && !several && inside(at, picked.rect)) {
       drag = { ...at, active: false };
     }
@@ -2886,9 +2887,11 @@ import { FocusMode, type MountStatus } from './page-bridge';
     drag = { ...drag, active: true };
     const target = await bridge.at(at.x, at.y);
     drop = target ? dropOf(picked, target, at) : null;
+    console.log('DBGAPP move', Math.round(at.x), Math.round(at.y), target?.source?.line, target?.instanceIndex, drop?.kind);
   }
 
   function releaseOverlay() {
+    console.log('DBGAPP release', drag?.active, drop?.kind);
     const done = drag?.active ? drop : null;
     const wasDrag = drag?.active ?? false;
     drag = null;

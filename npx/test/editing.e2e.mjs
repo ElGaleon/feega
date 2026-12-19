@@ -98,6 +98,8 @@ const { cli, url } = await started();
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+  await page.addInitScript(() => { for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'dragstart', 'lostpointercapture']) { window.addEventListener(t, (e) => { if (window.__n === undefined) window.__n = 0; if (t === 'pointermove' && window.__n++ > 40) return; console.log('DBGAPP win ' + t + ' ' + (e.target.tagName || '') + ' ' + String(e.target.className && e.target.className.baseVal === undefined ? e.target.className : '').slice(0, 30) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)); }, true); } });
+  page.on('console', (m) => m.text().startsWith('DBGAPP') && console.log(m.text().slice(0, 240)));
   await page.goto(url);
   const frame = page.frameLocator('[data-testid="app-frame"]');
   await openDesign(page);

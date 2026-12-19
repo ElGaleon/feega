@@ -204,7 +204,8 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
   function inspect(query: { x: number; y: number } | { selector: string; index?: number } | { from: string; move: Move }): Promise<Pick | null> {
     const id = ++next;
     return new Promise((resolve) => {
-      waiting.set(id, resolve);
+      waiting.set(id, (v) => (console.log('DBGAPP got', id), resolve(v)));
+      console.log('DBGAPP ask', id, JSON.stringify(query));
       send({ type: INSPECT, id, ...query });
     });
   }
