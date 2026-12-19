@@ -589,6 +589,9 @@ export function aiChat(deps: AiChatDeps) {
 
     record.items = record.items.slice(0, from).concat(record.items.slice(from).filter((item) => item.kind !== ItemKind.Error));
     chat.busy = true;
+    if (record.id === active) {
+      snapshot(chat);
+    }
     deliver(chat, { kind: AgentEventKind.Tool, tool: compactTool });
     state(chat);
 
