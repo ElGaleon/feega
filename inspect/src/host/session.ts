@@ -2487,6 +2487,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentImportAdd]: (m) => agentImporting.add(m.refs),
     [ToHost.AgentImportIgnore]: (m) => agentImporting.ignore(m.refs),
     [ToHost.AgentImportAsked]: () => agentImporting.answered(),
+    [ToHost.AgentImportRescan]: () => agentImporting.rescan(),
     [ToHost.AgentTasks]: (m) => void Promise.all(m.tasks.map((each) => ai.task(each.slug, each.text, each.connect))),
     [ToHost.ConnectApp]: connectApp,
     [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),

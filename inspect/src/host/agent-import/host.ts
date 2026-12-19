@@ -20,6 +20,7 @@ export type ImportHost = {
   add: (refs: string[]) => Promise<void>;
   ignore: (refs: string[]) => Promise<void>;
   answered: () => Promise<void>;
+  rescan: () => Promise<void>;
   changed: () => Promise<void>;
 };
 
@@ -51,6 +52,10 @@ export function agentImportHost(deps: ImportHostDeps): ImportHost {
     async ignore(refs) {
       await imports().ignore(refs);
       await answered();
+    },
+    async rescan() {
+      await deps.state.save(NO_STATE);
+      await show();
     },
     async changed() {
       if (await imports().sync()) {

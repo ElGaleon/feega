@@ -13,12 +13,12 @@
   import { tabCount } from './tab-badge';
   import { AgentStatus, lastTitle, statusOf, type Unread } from './agent-status';
 
-  type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; open?: string[]; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onall: () => void; swipe?: number; swipeOpen?: boolean; onswipe?: () => void; found?: FoundView[]; onimport?: (refs: string[]) => void; onskipimport?: (refs: string[]) => void };
+  type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; open?: string[]; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onscan?: () => void; onall: () => void; swipe?: number; swipeOpen?: boolean; onswipe?: () => void; found?: FoundView[]; onimport?: (refs: string[]) => void; onskipimport?: (refs: string[]) => void };
 
   const UNREAD_CAP = 9;
   const PULSE_MS = 1600;
 
-  let { defs, chats, unread, needsReply, current, open = [], onpick, onedit, onchat, onpin, onnew, onall, swipe = 0, swipeOpen = false, onswipe, found = [], onimport = () => undefined, onskipimport = () => undefined }: Props = $props();
+  let { defs, chats, unread, needsReply, current, open = [], onpick, onedit, onchat, onpin, onnew, onscan = () => undefined, onall, swipe = 0, swipeOpen = false, onswipe, found = [], onimport = () => undefined, onskipimport = () => undefined }: Props = $props();
 
   let pulse = $state(false);
   let seen = 0;
@@ -78,6 +78,7 @@
     <DropdownMenu.Portal>
       <DropdownMenu.Content class="rail-menu" side="right" sideOffset={8} data-testid="rail-add-menu">
         <DropdownMenu.Item class="rail-menu-item" data-testid="agent-add" onSelect={onnew}>New agent</DropdownMenu.Item>
+        <DropdownMenu.Item class="rail-menu-item" data-testid="agent-scan" onSelect={onscan}>Scan for existing agents</DropdownMenu.Item>
         <DropdownMenu.Item class="rail-menu-item" data-testid="all-chats" onSelect={onall}>All chats</DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>

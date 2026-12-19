@@ -568,6 +568,7 @@ export enum ToHost {
   AgentImportAdd = 'agent-import-add',
   AgentImportIgnore = 'agent-import-ignore',
   AgentImportAsked = 'agent-import-asked',
+  AgentImportRescan = 'agent-import-rescan',
   AiStart = 'ai-start',
   AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
@@ -1206,6 +1207,7 @@ export type HostMessage =
   | { kind: ToHost.AgentImportAdd; refs: string[] }
   | { kind: ToHost.AgentImportIgnore; refs: string[] }
   | { kind: ToHost.AgentImportAsked }
+  | { kind: ToHost.AgentImportRescan }
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
