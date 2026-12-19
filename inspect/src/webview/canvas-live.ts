@@ -1,12 +1,12 @@
 import type { CanvasFrame } from './canvas-layout';
 import type { CanvasView, Viewport } from './canvas-view';
 
-export const LIVE_CAP = 12;
+export const LIVE_CAP = 6;
 export const VISIBLE_MARGIN = 200;
 export const MIN_LIVE_WIDTH = 240;
 export const STICKY_MARGIN = 300;
 
-export const prefetchMargin = (viewport: Viewport) => Math.max(VISIBLE_MARGIN, viewport.w, viewport.h);
+export const prefetchMargin = (_viewport: Viewport) => VISIBLE_MARGIN;
 
 export type Placed = Pick<CanvasFrame, 'key' | 'target' | 'x' | 'y' | 'width' | 'height'>;
 

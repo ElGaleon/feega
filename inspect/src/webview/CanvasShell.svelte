@@ -562,10 +562,13 @@
   function drag(start: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerId'>) {
     let last = { x: start.clientX, y: start.clientY };
     const move = (e: PointerEvent) => {
-      view = panBy(view, e.clientX - last.x, e.clientY - last.y);
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
       last = { x: e.clientX, y: e.clientY };
+      nudge((current) => panBy(current, dx, dy));
     };
     const end = () => {
+      nudge.flush();
       panning = false;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
@@ -683,9 +686,8 @@
   bind:clientHeight={viewport.h}
   use:attach
   onpointerdowncapture={press}
-  style={`background-position:${view.x}px ${view.y}px`}
 >
-  <div class="world" style={`transform:translate(${view.x}px,${view.y}px) scale(${view.scale});--zoom:${view.scale};--tag-scale:${tagScale(view.scale)};--label:${labels.font}px;--label-pad:${labels.pad}px`}>
+  <div class="world" style={`transform:translate3d(${view.x}px,${view.y}px,0) scale(${view.scale});--zoom:${view.scale};--tag-scale:${tagScale(view.scale)};--label:${labels.font}px;--label-pad:${labels.pad}px`}>
     {@render world?.()}
 
     {#each frames as frame (slotOf(frame))}
@@ -742,16 +744,18 @@
     width: 0;
     height: 0;
     transform-origin: 0 0;
+    will-change: transform;
   }
 
   .frame {
     position: absolute;
     container-type: inline-size;
-    border-radius: min(calc(10px / var(--zoom)), 3cqw);
+    contain: layout style;
+    border-radius: 10px;
     background: var(--ui-panel);
     box-shadow:
-      0 0 0 calc(1px / var(--zoom)) color-mix(in srgb, var(--ui-text) 8%, transparent),
-      0 calc(4px / var(--zoom)) calc(18px / var(--zoom)) color-mix(in srgb, #000 12%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--ui-text) 8%, transparent),
+      0 4px 18px color-mix(in srgb, #000 12%, transparent);
   }
 
   .frame.snug {
@@ -891,7 +895,7 @@
   iframe {
     visibility: hidden;
     opacity: 0;
-    background: white;
+    background: transparent;
   }
 
   iframe.shown {
@@ -900,9 +904,7 @@
   }
 
   iframe.blend {
-    transition:
-      opacity var(--swap-blend, 120ms) linear,
-      visibility 0s linear;
+    transition: opacity var(--swap-blend, 120ms) linear;
   }
 
   .debug {
