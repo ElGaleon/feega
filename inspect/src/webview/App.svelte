@@ -254,7 +254,7 @@ import { canvasSurface } from './canvas-surface';
   import type { CanvasOpen } from './canvas-open';
   import { RecordPhase, flowsState } from './flows-state.svelte';
   import { pictureFiller } from './flow-pictures';
-  import { marksOf } from './flow-status';
+  import { FlowMark, StepStatus, marksOf, stepKey } from './flow-status';
   import { autoReplay, type BrokenNotice } from './flow-auto-replay';
   import { FocusKind, type FlowsFocus } from './flows-focus';
   import { matchRoute } from '../route-match';
@@ -1532,6 +1532,14 @@ import { canvasSurface } from './canvas-surface';
   });
   const pictures = pictureFiller({ flows: () => flows.state.flows, replay: flows.replay, ready: () => server === ServerState.Running && flows.state.phase === RecordPhase.Idle && !hostedPending });
   const flowMarks = $derived(marksOf(flows.state.flows.map((f) => f.flow), flows.state.results, new Set(flows.state.stale)));
+  const brokenFlows = $derived(
+    flows.state.flows
+      .filter((entry) => flowMarks[entry.flow.slug] === FlowMark.Broken)
+      .map((entry) => {
+        const index = entry.flow.steps.findIndex((_, i) => flows.state.results[stepKey(entry.flow.slug, i)]?.status === StepStatus.Broken);
+        return { slug: entry.flow.slug, name: entry.flow.name, step: index >= 0 ? index + 1 : null };
+      })
+  );
   const autoReplayOn = $derived(settings?.[SettingKey.AutoReplayFlows] !== false);
   const replayFirst = $derived([
     ...(landing?.kind === FocusKind.Flow ? [landing.slug] : []),
@@ -4881,6 +4889,40 @@ import { canvasSurface } from './canvas-surface';
     {#snippet children()}
       <ReviewDeck cards={deckCards} base={url ?? ''} variantUrl={(id) => pageVariantView?.rows.find((one) => one.id === id)?.url ?? null} focus={deckFocus} ondecide={reviewed} />
     {/snippet}
+    {#snippet flows()}
+      <section class="overview-flows" aria-label="Flows" data-testid="overview-flows">
+        <header>
+          <h4>Flows</h4>
+          {#if brokenFlows.length > 0}
+            <span class="badge bad">{brokenFlows.length} broken</span>
+          {:else if flows.state.flows.length > 0}
+            <span class="badge ok">All passing</span>
+          {:else}
+            <span class="badge">None</span>
+          {/if}
+        </header>
+        {#if brokenFlows.length > 0}
+          <ul>
+            {#each brokenFlows as item (item.slug)}
+              <li class="flow-row">
+                <div class="flow-info">
+                  <span class="flow-name">{item.name}</span>
+                  <span class="flow-step">{item.step !== null ? `Step ${item.step} broken` : 'Broken'}</span>
+                </div>
+                <div class="flow-actions">
+                  <button type="button" onclick={() => { swipe.open = false; showBrokenFlow(item.slug); }}>Open</button>
+                  <button type="button" class="fix" onclick={() => { swipe.open = false; askAiAbout(item.step !== null ? `Fix broken flow "${item.name}" at step ${item.step}.` : `Fix broken flow "${item.name}".`); }}>Fix</button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {:else if flows.state.flows.length > 0}
+          <p class="flow-empty">All passing</p>
+        {:else}
+          <p class="flow-empty">No flows recorded yet</p>
+        {/if}
+      </section>
+    {/snippet}
     {#snippet summary()}
       <AgentSummary rows={agentRows} period={summaryPeriod} now={Date.now()} onperiod={(next) => (summaryPeriod = next)} onopen={summaryOpened} />
     {/snippet}
@@ -6571,5 +6613,116 @@ import { canvasSurface } from './canvas-surface';
     flex-direction: column;
     gap: var(--ui-space-2);
     padding: var(--ui-space-2) var(--ui-space-3);
+  }
+
+  .overview-flows {
+    padding: var(--ui-space-3) var(--ui-space-4);
+    font-size: var(--ui-text-xs);
+  }
+
+  .overview-flows header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .overview-flows h4 {
+    margin: 0;
+    font-size: var(--ui-text-sm);
+    font-weight: 600;
+  }
+
+  .overview-flows .badge {
+    padding: 2px 7px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    color: var(--ui-text-3);
+    font-weight: 500;
+  }
+
+  .overview-flows .badge.bad {
+    background: color-mix(in srgb, var(--ui-red) 18%, transparent);
+    color: var(--ui-red);
+  }
+
+  .overview-flows .badge.ok {
+    background: color-mix(in srgb, #30d158 18%, transparent);
+    color: #30d158;
+  }
+
+  .overview-flows ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .overview-flows .flow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+  }
+
+  .overview-flows .flow-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .overview-flows .flow-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .overview-flows .flow-step {
+    color: var(--ui-red);
+  }
+
+  .overview-flows .flow-actions {
+    display: flex;
+    flex: none;
+    gap: 4px;
+  }
+
+  .overview-flows .flow-actions button {
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--ui-divider);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    color: var(--ui-text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .overview-flows .flow-actions button:hover {
+    background: var(--ui-input-hover);
+  }
+
+  .overview-flows .flow-actions button.fix {
+    border-color: transparent;
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+  }
+
+  .overview-flows .flow-actions button.fix:hover {
+    filter: brightness(1.08);
+  }
+
+  .overview-flows .flow-empty {
+    margin: 0;
+    color: var(--ui-text-3);
   }
 </style>

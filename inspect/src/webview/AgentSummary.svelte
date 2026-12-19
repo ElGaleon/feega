@@ -44,8 +44,7 @@
 
 <style>
   .summary {
-    padding: var(--ui-space-2) var(--ui-space-4) var(--ui-space-3);
-    border-top: 1px solid var(--ui-divider);
+    padding: var(--ui-space-3) var(--ui-space-4);
     font-size: var(--ui-text-xs);
   }
 

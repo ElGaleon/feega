@@ -2,9 +2,9 @@
   import type { Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
 
-  type Props = { onclose: () => void; children: Snippet; summary: Snippet };
+  type Props = { onclose: () => void; children: Snippet; summary: Snippet; flows?: Snippet };
 
-  let { onclose, children, summary }: Props = $props();
+  let { onclose, children, summary, flows }: Props = $props();
 
   function key(event: KeyboardEvent) {
     if (event.key === 'Escape') {
@@ -17,13 +17,23 @@
 <svelte:window onkeydowncapture={key} />
 
 <div class="scrim" role="presentation" onpointerdown={onclose}></div>
-<section class="swipe" role="dialog" aria-label="Swipe" data-testid="swipe-overlay">
+<section class="swipe" role="dialog" aria-label="Overview" data-testid="swipe-overlay">
   <header>
-    <h2>Swipe</h2>
-    <button type="button" class="close" aria-label="Close" data-testid="swipe-close" onclick={onclose}><X size={14} /></button>
+    <div class="title">
+      <h2>Overview</h2>
+      <span class="sub">Suggestions, flows, and agent activity</span>
+    </div>
+    <button type="button" class="close" aria-label="Close" data-testid="swipe-close" onclick={onclose}><X size={16} /></button>
   </header>
-  <div class="stage">{@render children()}</div>
-  <div class="below">{@render summary()}</div>
+  <div class="body">
+    <div class="stage">{@render children()}</div>
+    <aside class="side">
+      {#if flows}
+        <div class="panel">{@render flows()}</div>
+      {/if}
+      <div class="panel">{@render summary()}</div>
+    </aside>
+  </div>
 </section>
 
 <style>
@@ -48,12 +58,12 @@
     z-index: 61;
     display: flex;
     flex-direction: column;
-    width: min(720px, calc(100vw - 96px));
-    max-height: calc(100vh - 64px);
-    overflow: auto;
+    width: min(1160px, calc(100vw - 64px));
+    height: min(840px, calc(100vh - 64px));
+    overflow: hidden;
     transform: translate(-50%, -50%);
-    border-radius: var(--ui-radius-lg, 12px);
-    background: var(--ui-panel);
+    border-radius: 16px;
+    background: var(--ui-backdrop);
     box-shadow: 0 0 0 1px var(--ui-divider), 0 24px 64px rgb(0 0 0 / 0.45);
   }
 
@@ -61,37 +71,82 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--ui-space-3) var(--ui-space-4) 0;
+    padding: 18px 24px 12px;
+    border-bottom: 1px solid var(--ui-divider);
+  }
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
   }
 
   h2 {
     margin: 0;
-    font-size: var(--ui-text-sm);
+    font-size: 15px;
     font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .sub {
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
   }
 
   .close {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 0;
     border-radius: var(--ui-radius-sm);
     background: transparent;
-    color: var(--ui-text);
+    color: var(--ui-text-2);
     cursor: pointer;
   }
 
   .close:hover {
-    background: var(--ui-hover);
+    background: var(--ui-input);
+    color: var(--ui-text);
+  }
+
+  .body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
+    gap: 20px;
+    min-height: 0;
+    padding: 16px 24px 24px;
+    overflow: auto;
   }
 
   .stage {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
     --deck-stack-height: 480px;
   }
 
-  .below {
-    border-top: 1px solid var(--ui-divider);
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .panel {
+    overflow: hidden;
+    border: 1px solid var(--ui-divider);
+    border-radius: 14px;
+    background: var(--ui-panel);
+  }
+
+  @media (max-width: 820px) {
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>
