@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ContextMenu, DropdownMenu, Tooltip } from 'bits-ui';
-  import Layers from '@lucide/svelte/icons/layers';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import Plus from '@lucide/svelte/icons/plus';
   import type { AgentDef } from '../agents/agent-def';
   import type { FoundView } from '../agents/agent-import/found';
@@ -37,7 +37,7 @@
   {#if onswipe}
     <RailTip label="Swipe" detail={swipe > 0 ? `${swipe} to review` : 'Nothing to review'}>
       <button type="button" class="agent swipe" class:on={swipeOpen} class:pulse aria-label="Swipe" data-testid="rail-swipe" onclick={onswipe}>
-        <Layers size={16} />
+        <LayoutDashboard size={16} />
         {#if swipe > 0}<span class="count" data-testid="swipe-badge">{swipe}</span>{/if}
       </button>
     </RailTip>
