@@ -74,9 +74,12 @@ export function spacingHandlesOf(box: Rect, styles: Record<string, string>, over
   const mBottom = pickVal('margin-bottom', styles['margin-bottom'] ?? styles['marginBottom']);
   const mLeft = pickVal('margin-left', styles['margin-left'] ?? styles['marginLeft']);
 
+  const isAuto = (raw: string | undefined) => (raw ?? '').trim().toLowerCase() === 'auto';
+  const hasMaxWidth = Boolean(styles['max-width'] && styles['max-width'] !== 'none');
+
   const pushPadding = (side: SpacingSide, cssProp: string, value: number, bar: Rect, area: Rect, axis: 'x' | 'y', direction: 1 | -1) => {
     const id = `padding-${side}`;
-    if (value <= 0 && override?.id !== id) {
+    if (isAuto(styles[cssProp]) || (value <= 0 && override?.id !== id)) {
       return;
     }
     out.push({ id, kind: SpacingKind.Padding, side, cssProp, value, bar, area, axis, direction });
@@ -121,7 +124,8 @@ export function spacingHandlesOf(box: Rect, styles: Record<string, string>, over
 
   const pushMargin = (side: SpacingSide, cssProp: string, value: number, bar: Rect, area: Rect, axis: 'x' | 'y', direction: 1 | -1) => {
     const id = `margin-${side}`;
-    if (value === 0 && override?.id !== id) {
+    const horizontalAuto = (side === SpacingSide.Left || side === SpacingSide.Right) && hasMaxWidth;
+    if (isAuto(styles[cssProp]) || horizontalAuto || (value === 0 && override?.id !== id)) {
       return;
     }
     out.push({ id, kind: SpacingKind.Margin, side, cssProp, value, bar, area, axis, direction });

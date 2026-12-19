@@ -706,9 +706,69 @@ function colourVariables(element) {
     .filter((v) => isColour(element.ownerDocument, v.value));
 }
 
+function hasAuthoredLength(element, prop) {
+  const inline = element.style?.getPropertyValue(prop)?.trim();
+  if (inline) {
+    return inline !== 'auto';
+  }
+  const sheets = element.ownerDocument.styleSheets ?? [];
+  for (let s = 0; s < sheets.length; s++) {
+    let rules;
+    try {
+      rules = sheets[s].cssRules;
+    } catch {
+      continue;
+    }
+    if (!rules) {
+      continue;
+    }
+    if (rulesSetProp(element, rules, prop)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function rulesSetProp(element, rules, prop) {
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (rule.cssRules) {
+      const media = rule.media?.mediaText;
+      if (!media || element.ownerDocument.defaultView.matchMedia(media).matches) {
+        if (rulesSetProp(element, rule.cssRules, prop)) {
+          return true;
+        }
+      }
+      continue;
+    }
+    if (!rule.selectorText || !rule.style) {
+      continue;
+    }
+    const value = rule.style.getPropertyValue(prop)?.trim();
+    if (!value || value === 'auto') {
+      continue;
+    }
+    try {
+      if (element.matches(rule.selectorText)) {
+        return true;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
 function designStyles(element) {
   const computed = element.ownerDocument.defaultView.getComputedStyle(element);
-  return Object.fromEntries(DESIGN_PROPERTIES.map((name) => [name, computed.getPropertyValue(name)]));
+  const styles = Object.fromEntries(DESIGN_PROPERTIES.map((name) => [name, computed.getPropertyValue(name)]));
+  if (!hasAuthoredLength(element, 'width')) {
+    styles['width-mode'] = 'auto';
+  }
+  if (!hasAuthoredLength(element, 'height')) {
+    styles['height-mode'] = 'auto';
+  }
+  return styles;
 }
 
 function truncate(text, max) {

@@ -37,6 +37,8 @@
   let picked = $state<Unit | null>(untrack(() => start));
   let scrub = $state<{ x: number; start: number } | null>(null);
   let draft = $state<number | null>(null);
+  let editing = $state(false);
+  let rawText = $state('');
   let held = $state<Held | null>(null);
   let locked = $state<Step | null>(null);
 
@@ -124,6 +126,7 @@
     const input = e.currentTarget as HTMLInputElement;
     if (e.key === 'Enter') {
       typed.commit(input.value);
+      rawText = input.value;
       input.select();
       return;
     }
@@ -132,6 +135,7 @@
       e.preventDefault();
       const next = clamp(Number(((shown as number) + dir * step * (e.shiftKey ? COARSE : 1)).toFixed(DECIMALS)));
       draft = next;
+      rawText = String(next);
       live.nudge(written(next));
       hold(next);
       draft = null;
@@ -178,7 +182,28 @@
   <span class="prefix" role="presentation" onpointerdown={grab} onpointermove={drag} onpointerup={drop} onlostpointercapture={drop}>
     {#if icon}{@render icon()}{:else}{prefix}{/if}
   </span>
-  <input class="value" type="text" inputmode="decimal" aria-label={name} value={text} placeholder={px === MIXED ? 'Mixed' : ''} onkeydown={onKey} onfocus={typed.focus} onchange={(e) => typed.commit(e.currentTarget.value)} />
+  <input
+    class="value"
+    type="text"
+    inputmode="decimal"
+    aria-label={name}
+    value={editing ? rawText : text}
+    placeholder={px === MIXED ? 'Mixed' : ''}
+    onkeydown={onKey}
+    onfocus={(e) => {
+      const input = e.currentTarget;
+      editing = true;
+      rawText = text;
+      typed.focus();
+      queueMicrotask(() => input.select());
+    }}
+    oninput={(e) => (rawText = e.currentTarget.value)}
+    onblur={() => (editing = false)}
+    onchange={(e) => {
+      rawText = e.currentTarget.value;
+      typed.commit(e.currentTarget.value);
+    }}
+  />
   {#if lengthy}
     <select class="unit" class:keyword={isKeyword(chosen)} value={chosen} aria-label={`${name} unit`} onchange={(e) => pickUnit(e.currentTarget.value as Unit)}>
       {#each units! as u (u)}<option value={u}>{u || '–'}</option>{/each}

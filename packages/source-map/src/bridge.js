@@ -412,7 +412,7 @@ function editText(win, target, request, reply, unsaved) {
   const wasHtml = element.innerHTML;
   element.setAttribute('contenteditable', EDITABLE);
   element.focus?.();
-  request.select ? selectAll(win, element) : placeCaret(win, element, request);
+  selectAll(win, element);
 
   const release = () => {
     element.removeEventListener('keydown', onKey);
