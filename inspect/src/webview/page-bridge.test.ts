@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BRIDGE_READY, CAPTURED, FOCUSED, KEY, LINKS, OPEN_EXTERNAL, PREVIEW, PREVIEW_SETTLE, TEXT_CANCEL, TRACKED, TREE_RESULT } from '../messages';
+import { BRIDGE_READY, CAPTURED, EXTERNAL_LINK, FOCUSED, KEY, LINKS, MODE, OPEN_EXTERNAL, PREVIEW, PREVIEW_SETTLE, TEXT_CANCEL, TRACKED, TREE_RESULT } from '../messages';
 import { CAPTURE_TIMEOUT_MS, pageBridge } from './page-bridge';
 
 const ORIGIN = 'http://localhost:5173';
@@ -324,5 +324,44 @@ describe('adopting a device frame that navigated in place', () => {
     bridge.adopt(frame);
 
     expect(adopted).toEqual(['/changelog']);
+  });
+});
+
+describe('external link clicks in Move mode', () => {
+  it('forwards http(s) URLs from active or sibling frames and ignores other protocols', () => {
+    pageWindow();
+    const mine = { postMessage: () => undefined };
+    const sibling = { postMessage: () => undefined };
+    const stranger = { postMessage: () => undefined };
+    const asked: string[] = [];
+    const activeEl = { src: `${ORIGIN}/`, contentWindow: mine } as unknown as HTMLIFrameElement;
+    const siblingEl = { src: `${ORIGIN}/about`, contentWindow: sibling } as unknown as HTMLIFrameElement;
+    pageBridge(() => activeEl, { externalLink: (url: string) => asked.push(url) } as never, undefined, () => [activeEl, siblingEl]);
+
+    dispatchFrom(stranger, { type: EXTERNAL_LINK, url: 'https://stranger.example' });
+    dispatchFrom(mine, { type: EXTERNAL_LINK, url: 'https://example.com/a' });
+    dispatchFrom(sibling, { type: EXTERNAL_LINK, url: 'https://example.com/b' });
+    dispatchFrom(mine, { type: EXTERNAL_LINK, url: 'javascript:alert(1)' });
+
+    expect(asked).toEqual(['https://example.com/a', 'https://example.com/b']);
+  });
+
+  it('broadcasts mode to every sibling frame and replays it on ready', () => {
+    pageWindow();
+    const activeSent: unknown[] = [];
+    const siblingSent: unknown[] = [];
+    const lateSent: unknown[] = [];
+    const frameOf = (into: unknown[]) => ({ src: `${ORIGIN}/`, contentWindow: { postMessage: (message: unknown) => into.push(message) } }) as unknown as HTMLIFrameElement;
+    const active = frameOf(activeSent);
+    const sibling = frameOf(siblingSent);
+    const late = frameOf(lateSent);
+    const bridge = pageBridge(() => active, {} as never, undefined, () => [active, sibling, late]);
+
+    bridge.mode('navigate' as never);
+    dispatchFrom(late.contentWindow, { type: BRIDGE_READY, path: '/' });
+
+    expect(activeSent).toContainEqual({ type: MODE, mode: 'navigate' });
+    expect(siblingSent).toContainEqual({ type: MODE, mode: 'navigate' });
+    expect(lateSent).toContainEqual({ type: MODE, mode: 'navigate' });
   });
 });

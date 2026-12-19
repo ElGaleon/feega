@@ -1414,6 +1414,7 @@ export const PREVIEW_SETTLE = 'feega:preview:settle';
 export const PREVIEW_SETTLED = 'feega:preview:settled';
 export const LOCATION = 'feega:location';
 export const OPEN_EXTERNAL = 'feega:open-external';
+export const EXTERNAL_LINK = 'feega:external-link';
 export const LINKS = 'feega:links';
 export const CHECK = 'feega:check';
 export const CHECKED = 'feega:checked';
