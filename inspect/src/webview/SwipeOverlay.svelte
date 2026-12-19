@@ -2,9 +2,9 @@
   import type { Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
 
-  type Props = { onclose: () => void; children: Snippet; summary: Snippet; flows?: Snippet };
+  type Props = { onclose: () => void; children: Snippet; summary: Snippet; flowsPanel?: Snippet };
 
-  let { onclose, children, summary, flows }: Props = $props();
+  let { onclose, children, summary, flowsPanel }: Props = $props();
 
   function key(event: KeyboardEvent) {
     if (event.key === 'Escape') {
@@ -28,8 +28,8 @@
   <div class="body">
     <div class="stage">{@render children()}</div>
     <aside class="side">
-      {#if flows}
-        <div class="panel">{@render flows()}</div>
+      {#if flowsPanel}
+        <div class="panel">{@render flowsPanel()}</div>
       {/if}
       <div class="panel">{@render summary()}</div>
     </aside>

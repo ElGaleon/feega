@@ -4889,7 +4889,7 @@ import { canvasSurface } from './canvas-surface';
     {#snippet children()}
       <ReviewDeck cards={deckCards} base={url ?? ''} variantUrl={(id) => pageVariantView?.rows.find((one) => one.id === id)?.url ?? null} focus={deckFocus} ondecide={reviewed} />
     {/snippet}
-    {#snippet flows()}
+    {#snippet flowsPanel()}
       <section class="overview-flows" aria-label="Flows" data-testid="overview-flows">
         <header>
           <h4>Flows</h4>
