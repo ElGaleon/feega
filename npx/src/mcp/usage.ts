@@ -29,7 +29,11 @@ export function mcpUsage({ cwd, env, version, install = fileInstallStore(), send
 
   return {
     connected: (client: string | undefined) => session.track(UsageKind.McpSession, { agent: clientOf(client), launched_by: launcherOf(env) }),
-    called: (tool: string) => session.track(UsageKind.McpToolCall, { tool: TOOL_NAME.test(tool) ? tool : UNKNOWN_TOOL }),
+    called: (tool: string, outcome?: string, errorClass?: string) => session.track(UsageKind.McpToolCall, {
+      tool: TOOL_NAME.test(tool) ? tool : UNKNOWN_TOOL,
+      ...(outcome ? { outcome } : {}),
+      ...(errorClass ? { error_class: errorClass } : {})
+    }),
     end: () => session.end()
   };
 }

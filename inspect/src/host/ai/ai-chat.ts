@@ -11,9 +11,9 @@ import { rolePrompt, type AgentDef } from '../../agents/agent-def';
 import { refusalText, vet, type Run } from '../../agents/team';
 import { PeerPrefix, peerPrompt, teamRoster, teamUpdate, type Teammate } from '../../agents/team-roster';
 import { AlertKind, alertOf, type Alert, type AlertSink } from './agent-alert';
-import { agentErrorClass, agentErrorText } from './agent-error';
+import { AgentErrorClass, agentErrorClass, agentErrorText } from './agent-error';
 import { isPolicy, type Policy } from './permission-policy';
-import { AgentEventKind, type AgentEvent, type AgentFiles, type AgentSession, type ChatUsage, type ConfigView, type McpServerSpec, type ModeView, type OpenAgent, type ImageRef, type Picture } from './agent-session';
+import { AgentEventKind, ToolStatus, type AgentEvent, type AgentFiles, type AgentSession, type ChatUsage, type ConfigView, type McpServerSpec, type ModeView, type OpenAgent, type ImageRef, type Picture } from './agent-session';
 import { handoffPrompt } from './handoff';
 import { toolPoint } from './tool-point';
 import { turnWatch, type TurnWatch } from './turn-changes';
@@ -30,6 +30,8 @@ const NOT_IN_CHAT = 'This tool works only inside a Feega agent chat.';
 const STOPPED_TEXT = 'The user stopped this conversation.';
 const NO_REPLY_TEXT = '(the agent finished without a text reply)';
 const NO_SUCH_MESSAGE = 'No message with that handle. It may already have been answered.';
+const COMPACT_KIND = 'compact';
+const COMPACT_TITLE = 'Compacting conversation';
 
 export const MAX_LIVE = 4;
 
@@ -575,6 +577,57 @@ export function aiChat(deps: AiChatDeps) {
 
   const answerOf = (turn: Item[]) => turn.flatMap((item) => (item.kind === ItemKind.Agent ? [item.text] : [])).join('\n\n');
 
+  const hitContextLimit = (turn: Item[]): boolean => {
+    const failure = turn.find((item) => item.kind === ItemKind.Error);
+
+    return failure?.kind === ItemKind.Error && agentErrorClass(failure.text) === AgentErrorClass.ContextLimit;
+  };
+
+  async function compactRetry(chat: Chat, body: string, images: Picture[], from: number): Promise<Outcome> {
+    const { record } = chat;
+    const compactTool = { id: `compact-${record.id}`, title: COMPACT_TITLE, kind: COMPACT_KIND, status: ToolStatus.Running, diffs: [] };
+
+    record.items = record.items.slice(0, from).concat(record.items.slice(from).filter((item) => item.kind !== ItemKind.Error));
+    chat.busy = true;
+    if (record.id === active) {
+      snapshot(chat);
+    }
+    deliver(chat, { kind: AgentEventKind.Tool, tool: compactTool });
+    state(chat);
+
+    await halt(chat);
+    record.sessionId = null;
+    record.handoff = labelOf(record.agent);
+
+    if (!(await connect(chat))) {
+      deliver(chat, { kind: AgentEventKind.Tool, tool: { ...compactTool, status: ToolStatus.Failed } });
+      chat.busy = false;
+      state(chat);
+      await runEnded(chat);
+
+      return { error: `${labelOf(record.agent)} could not start.` };
+    }
+
+    const prompted = await framed(chat, body);
+    const retryFrom = record.items.length;
+    deliver(chat, { kind: AgentEventKind.Tool, tool: { ...compactTool, status: ToolStatus.Done } });
+
+    const session = chat.live;
+    if (!session) {
+      chat.busy = false;
+      state(chat);
+      return { error: `${labelOf(record.agent)} was closed.` };
+    }
+
+    chat.watch = workdirOf(chat) ? null : turnWatch(rootOf(chat));
+    await chat.watch?.begin();
+    await session.send(prompted, images);
+    await chat.settling;
+    await runEnded(chat);
+
+    return outcomeOf(chat, record.items.slice(retryFrom));
+  }
+
   async function sendIn(chat: Chat, { text, context, images, peer, by }: Input, tried: string[] = []): Promise<Outcome> {
     const { record } = chat;
     await untilOpened(chat);
@@ -613,6 +666,10 @@ export function aiChat(deps: AiChatDeps) {
     await chat.settling;
 
     const turn = record.items.slice(from);
+    if (!chat.turn?.run.stopped && hitContextLimit(turn)) {
+      return compactRetry(chat, body, images, from);
+    }
+
     const fallback = peer ? null : modelFallback(record.configs, answerOf(turn), tried);
     if (!fallback) {
       await runEnded(chat);
