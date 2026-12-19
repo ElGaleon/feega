@@ -52,6 +52,14 @@ describe('the chat transcript', () => {
     expect(heard([], { kind: AgentEventKind.Failed, reason: 'boom' })).toEqual([{ kind: ItemKind.Error, text: 'boom' }]);
   });
 
+  it('collapses repeated identical error lines into one', () => {
+    let items = heard([], { kind: AgentEventKind.Failed, reason: 'the agent supervisor stopped' });
+    items = heard(items, { kind: AgentEventKind.Failed, reason: 'the agent supervisor stopped' });
+    items = heard(items, { kind: AgentEventKind.Failed, reason: 'the agent supervisor stopped' });
+
+    expect(items).toEqual([{ kind: ItemKind.Error, text: 'the agent supervisor stopped' }]);
+  });
+
   it('notes a cancelled turn and ignores a normal end', () => {
     expect(heard([], { kind: AgentEventKind.Done, reason: 'end_turn' })).toEqual([]);
     expect(heard([], { kind: AgentEventKind.Done, reason: 'cancelled' })).toEqual([{ kind: ItemKind.Note, text: 'Stopped' }]);

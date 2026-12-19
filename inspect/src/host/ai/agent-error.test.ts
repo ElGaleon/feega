@@ -13,6 +13,7 @@ const CASES: [string, AgentErrorClass][] = [
   ['HTTP 429 Too Many Requests', AgentErrorClass.RateLimited],
   ['You exceeded your current quota', AgentErrorClass.RateLimited],
   ['Claude usage limit reached', AgentErrorClass.RateLimited],
+  ["You've hit your weekly limit · resets 6am (Europe/Rome)", AgentErrorClass.RateLimited],
   ['context length exceeded', AgentErrorClass.ContextLimit],
   ['prompt is too long', AgentErrorClass.ContextLimit],
   ['maximum tokens reached', AgentErrorClass.ContextLimit],
@@ -70,5 +71,11 @@ describe('agentErrorText', () => {
 
   it('keeps the original reason for every other class', () => {
     expect(agentErrorText(AgentErrorClass.Failed, 'odd thing', agent)).toBe('odd thing');
+  });
+
+  it('asks the user to switch provider when rate limited', () => {
+    expect(agentErrorText(AgentErrorClass.RateLimited, "You've hit your weekly limit", agent)).toBe(
+      "Claude Code reached its usage limit (You've hit your weekly limit). Switch to another provider to continue."
+    );
   });
 });
