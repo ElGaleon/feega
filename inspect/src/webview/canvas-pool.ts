@@ -1,5 +1,5 @@
-export const POOL_CAP = 14;
-export const MAX_LOADING = 4;
+export const POOL_CAP = 8;
+export const MAX_LOADING = 1;
 export const SETTLE_MS = 250;
 export const PAINT_FALLBACK_MS = 1500;
 export const LOAD_TIMEOUT_MS = 3000;
