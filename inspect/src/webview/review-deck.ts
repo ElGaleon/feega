@@ -54,4 +54,17 @@ export function deckOf(proposals: Proposal[], shapes: Record<string, ProposalSha
   return [...cards.values(), ...runCards];
 }
 
+export function deferCard(keys: string[], key: string): string[] {
+  return [...keys.filter((item) => item !== key), key];
+}
+
+export function orderCards(cards: DeckCard[], deferred: string[], focus: string | null): DeckCard[] {
+  const rankOf = (key: string) => deferred.indexOf(key);
+  const fresh = cards.filter((card) => rankOf(card.key) === -1);
+  const isFocused = (card: DeckCard) => card.takes.some((take) => take.proposal.id === focus);
+  const later = cards.filter((card) => rankOf(card.key) !== -1).sort((a, b) => rankOf(a.key) - rankOf(b.key));
+
+  return [...fresh.filter(isFocused), ...fresh.filter((card) => !isFocused(card)), ...later];
+}
+
 export const filesOf = (card: DeckCard): number => card.takes.reduce((most, take) => Math.max(most, take.shape.files), 0);

@@ -3,6 +3,7 @@
   import Check from '@lucide/svelte/icons/check';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Clock from '@lucide/svelte/icons/clock';
   import PenLine from '@lucide/svelte/icons/pen-line';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -10,7 +11,7 @@
   import AgentAvatar from './AgentAvatar.svelte';
   import { markdown } from './ai-markdown';
   import { Badge } from './agent-badge';
-  import { VERDICT_OF_KEY, Verdict, filesOf, verdictOfDrag, type DeckCard, type DeckTake } from './review-deck';
+  import { VERDICT_OF_KEY, Verdict, deferCard, filesOf, orderCards, verdictOfDrag, type DeckCard, type DeckTake } from './review-deck';
 
   type Props = { cards: DeckCard[]; base: string; variantUrl: (variant: string) => string | null; focus?: string | null; ondecide: (verdict: Verdict, take: DeckTake, card: DeckCard) => void };
 
@@ -40,6 +41,7 @@
 
   let decisions = $state.raw<Decision[]>([]);
   let parked = $state<string[]>([]);
+  let deferred = $state<string[]>([]);
   let dx = $state(0);
   let dy = $state(0);
   let dragging = $state(false);
@@ -52,7 +54,7 @@
   let origin = { x: 0, y: 0 };
 
   const open = $derived(cards.filter((card) => !parked.includes(card.key) && !decisions.some((d) => d.card.key === card.key)));
-  const waiting = $derived([...open.filter((card) => card.takes.some((s) => s.proposal.id === focus)), ...open.filter((card) => !card.takes.some((s) => s.proposal.id === focus))]);
+  const waiting = $derived(orderCards(open, deferred, focus));
   const top = $derived(waiting[0]);
   const take = $derived(top ? top.takes[Math.min(variantAt, top.takes.length - 1)] : null);
   const route = $derived(take ? take.shape.routes[Math.min(routeAt, take.shape.routes.length - 1)] : '/');
@@ -115,6 +117,18 @@
     }, FLING_MS);
   }
 
+  function defer() {
+    if (!top || flung || waiting.length < 2) {
+      return;
+    }
+
+    deferred = deferCard(deferred, top.key);
+    variantAt = 0;
+    routeAt = 0;
+    dx = 0;
+    dy = 0;
+  }
+
   function undo() {
     const last = decisions.at(-1);
     if (!last) {
@@ -136,6 +150,9 @@
     if (verdict && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       decide(verdict);
+    } else if ((event.key === 'l' || event.key === 'L') && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      defer();
     } else if (event.key === 'b') {
       holdBefore = true;
     }
@@ -286,6 +303,9 @@
     <div class="actions">
       <button type="button" class="act circle no" title="Discard (←)" aria-label="Discard" data-testid="review-discard" onclick={() => decide(Verdict.Discard)}>
         <X size={18} />
+      </button>
+      <button type="button" class="act circle later" title="Decide later (L)" aria-label="Decide later" data-testid="review-later" disabled={waiting.length < 2} onclick={defer}>
+        <Clock size={16} />
       </button>
       <button type="button" class="act primary" title="Accept (→)" aria-label="Accept" data-testid="review-accept" onclick={() => decide(Verdict.Accept)}>
         <Check size={16} />
@@ -763,7 +783,13 @@
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.1), 0 0 0 1px var(--ui-divider);
   }
 
-  .act.circle:hover {
+  .act.circle:disabled {
+    opacity: 0.4;
+    cursor: default;
+    transform: none;
+  }
+
+  .act.circle:hover:not(:disabled) {
     background: var(--ui-input);
     color: var(--ui-text);
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.14), 0 0 0 1px var(--ui-field-border-hover);
