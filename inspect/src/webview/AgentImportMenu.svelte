@@ -26,7 +26,7 @@
     <RailTip label={countTitle(found.length)} detail={appsLine(found)}>
       <Popover.Trigger class="import-trigger" aria-label={countTitle(found.length)} data-testid="rail-agent-import">
         <span class="grid" aria-hidden="true">
-          {#each previewOf(found) as name (name)}
+          {#each previewOf(found) as name, index (index)}
             <span data-testid="agent-import-avatar"><AgentAvatar seed={slugOf(name)} provider={AVATAR_PROVIDER} label={name} size={GRID_AVATAR_PX} badge={Badge.Hidden} /></span>
           {/each}
         </span>

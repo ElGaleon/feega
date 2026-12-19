@@ -1840,6 +1840,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
     agentSourcesWatching.dispose();
     agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
+    void agentImporting.changed();
     personasWatching.dispose();
     personasWatching = personasNow.watch();
     flowsWatching.dispose();
