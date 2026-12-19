@@ -99,7 +99,7 @@
   import { swipe } from './swipe-state.svelte';
   import AgentSummary from './AgentSummary.svelte';
   import { Period, summaryOf, type SummaryItem } from './agent-summary';
-  import { Verdict, deckOf, type DeckCard, type DeckTake } from './review-deck';
+  import { Verdict, deckOf, proposalContextOf, type DeckCard, type DeckTake } from './review-deck';
   import { isRunTake } from './run-card';
   import { runMessage } from './run-verdict';
   import type { ProposalOverview } from '../host/proposals/overview';
@@ -3176,12 +3176,45 @@ import { canvasSurface } from './canvas-surface';
   const deckCards = $derived(deckOf(proposals, proposalOverview?.shape ?? {}, ai.runs));
   const agentRows = $derived(summaryOf(proposals, proposalOverview?.decided ?? [], proposalOverview?.suggestions ?? [], summaryPeriod, Date.now()));
 
+  function agentForTake(take: DeckTake): AgentDef | undefined {
+    const run = isRunTake(take) ? ai.runs.find((item) => item.id === take.proposal.id) : undefined;
+    const chatSlug = run?.chat ? ai.chats.find((chat) => chat.id === run.chat)?.slug : undefined;
+    const byChat = chatSlug ? roster.defs.find((def) => def.slug === chatSlug) : undefined;
+    if (byChat) {
+      return byChat;
+    }
+    const agent = take.proposal.agent;
+    const byAgent = roster.defs.find((def) => def.name === agent || def.slug === agent || def.provider === agent);
+    if (byAgent) {
+      return byAgent;
+    }
+
+    return roster.defs.find((def) => def.slug === agentFocus.slug) ?? roster.defs[0];
+  }
+
+  function editTake(take: DeckTake) {
+    swipe.open = false;
+    proposalContext = proposalContextOf(take);
+    const def = agentForTake(take);
+    agentSettings = false;
+    agentFocus.overlay = true;
+    if (def) {
+      agentFocus.slug = def.slug;
+      if (agentFocus.pinned) {
+        dock.show(def);
+      }
+      openAgent(def, ai.chats, toHost);
+    }
+    chatFocus += 1;
+  }
+
   function reviewed(verdict: Verdict, take: DeckTake, card: DeckCard) {
+    if (verdict === Verdict.Edit) {
+      editTake(take);
+      return;
+    }
     if (isRunTake(take)) {
       toHost(runMessage(verdict, take, ai.runs.find((run) => run.id === take.proposal.id)?.chat ?? null));
-      if (verdict === Verdict.Edit) {
-        swipe.open = false;
-      }
       return;
     }
     const others = card.takes.filter((one) => one !== take);
@@ -3190,9 +3223,6 @@ import { canvasSurface } from './canvas-surface';
       others.forEach((one) => toHost({ kind: ToHost.ProposalDiscard, id: one.proposal.id }));
     } else if (verdict === Verdict.Discard) {
       card.takes.forEach((one) => toHost({ kind: ToHost.ProposalDiscard, id: one.proposal.id }));
-    } else if (verdict === Verdict.Edit) {
-      swipe.open = false;
-      openProposal(take.proposal);
     } else {
       askAiAbout(`Make another version of "${take.proposal.line}" on ${take.proposal.route}.`);
     }
@@ -4046,7 +4076,8 @@ import { canvasSurface } from './canvas-surface';
 
   let aiContext = $state<string | null>(null);
   let flowsContext = $state<string | null>(null);
-  const chatContext = $derived(shown === ViewKind.PagesCanvas && flowsContext !== null ? flowsContext : aiContext === null ? null : withImpact(aiContext, impact));
+  let proposalContext = $state<string | null>(null);
+  const chatContext = $derived(proposalContext ?? (shown === ViewKind.PagesCanvas && flowsContext !== null ? flowsContext : aiContext === null ? null : withImpact(aiContext, impact)));
 
   let flowsDetails = $state(true);
   let chatFocus = $state(0);
@@ -4455,7 +4486,7 @@ import { canvasSurface } from './canvas-surface';
   <ConnectorsButton />
 </ModeRail>
 {#if dockShown}
-  <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
+  <ChatDock columns={dockColumns} focus={dock.focus} width={dockSpace.width} onwidth={(px) => ((agentWidth = px), savePrefs())} onunpin={pinOverlay} onclose={closeColumn} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onconnect={() => (reopened = true)} onclearcontext={() => (proposalContext = null)} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
 {/if}
 <main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${LEFT_COLUMN[row.left]()}px minmax(0, 1fr) ${rightPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing || modeSwitching} class:bare class:slim-bar={slim} class:beside class:flows={shown === ViewKind.PagesCanvas} class:paged={shown === ViewKind.PagesCanvas && pageFocus !== null} data-mode={active} data-left={row.left} data-view={row.view} data-thumbing={thumbing ? '' : undefined} data-aside={row.rightAside ? 'on' : 'off'} class:preview={showPreview} class:variant={pageVariantView?.active != null}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
@@ -4881,7 +4912,7 @@ import { canvasSurface } from './canvas-surface';
 </div>
 
 {#snippet chat()}
-  <AgentOverlay scrim={shown !== ViewKind.PagesCanvas} cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentFocus.pinned ? agentWidth : overlayWidth} onwidth={(px) => ((agentFocus.pinned ? (agentWidth = px) : (overlayWidth = px)), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
+  <AgentOverlay scrim={shown !== ViewKind.PagesCanvas} cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} def={overlayDef} pinned={agentFocus.pinned} width={agentFocus.pinned ? agentWidth : overlayWidth} onwidth={(px) => ((agentFocus.pinned ? (agentWidth = px) : (overlayWidth = px)), savePrefs())} bind:settings={agentSettings} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onpin={pinOverlay} onclose={() => (agentFocus.overlay = false)} onconnect={() => (reopened = true)} onclearcontext={() => (proposalContext = null)} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} />
 {/snippet}
 
 {#if agentFocus.overlay && !agentFocus.pinned}

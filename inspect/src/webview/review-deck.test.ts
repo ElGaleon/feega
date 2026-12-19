@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FileKind, RunStatus, type RunView } from '../host/agent-runs/run-view';
-import { deckOf, deferCard, orderCards } from './review-deck';
+import { deckOf, deferCard, orderCards, proposalContextOf } from './review-deck';
 
 const run = (id: string): RunView => ({
   id,
@@ -63,5 +63,38 @@ describe('orderCards', () => {
     const ordered = orderCards(cardsOf(['a', 'b']), ['run:gone', 'run:a'], null);
 
     expect(ordered.map((card) => card.key)).toEqual(['run:b', 'run:a']);
+  });
+});
+
+describe('proposalContextOf', () => {
+  it('formats a run take with a short title first, agent, route, files, and summary', () => {
+    const [card] = deckOf([], {}, [
+      {
+        ...run('r1'),
+        summary: 'Made the hero bigger\nAdded extra padding',
+        files: [
+          { path: 'src/Hero.svelte', kind: FileKind.Modified, diff: null },
+          { path: 'src/hero.css', kind: FileKind.Added, diff: null }
+        ]
+      }
+    ]);
+
+    expect(proposalContextOf(card.takes[0])).toBe(
+      [
+        'Proposal: Made the hero bigger',
+        'agent: OpenCode',
+        'route: /',
+        'files: src/Hero.svelte, src/hero.css',
+        'summary: Made the hero bigger\nAdded extra padding'
+      ].join('\n')
+    );
+  });
+
+  it('truncates long first lines for the chip title', () => {
+    const long = 'Refactored the entire navigation header layout to support nested dropdown menus';
+    const [card] = deckOf([], {}, [{ ...run('r2'), summary: long }]);
+    const first = proposalContextOf(card.takes[0]).split('\n')[0];
+
+    expect(first).toBe('Proposal: Refactored the entire navigation header…');
   });
 });

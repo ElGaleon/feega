@@ -68,3 +68,33 @@ export function orderCards(cards: DeckCard[], deferred: string[], focus: string 
 }
 
 export const filesOf = (card: DeckCard): number => card.takes.reduce((most, take) => Math.max(most, take.shape.files), 0);
+
+const PROPOSAL_TITLE_MAX = 40;
+
+const shortTitle = (raw: string): string => {
+  const line = raw.split('\n').map((part) => part.trim()).find(Boolean) ?? 'Proposal';
+  if (line.length <= PROPOSAL_TITLE_MAX) {
+    return line;
+  }
+
+  return `${line.slice(0, PROPOSAL_TITLE_MAX).trimEnd()}…`;
+};
+
+export function proposalContextOf(take: DeckTake): string {
+  const summary = take.run?.summary || take.proposal.line;
+  const lines = [`Proposal: ${shortTitle(summary)}`];
+  if (take.proposal.agent) {
+    lines.push(`agent: ${take.proposal.agent}`);
+  }
+  if (take.proposal.route) {
+    lines.push(`route: ${take.proposal.route}`);
+  }
+  if (take.run?.files.length) {
+    lines.push(`files: ${take.run.files.join(', ')}`);
+  }
+  if (summary) {
+    lines.push(`summary: ${summary}`);
+  }
+
+  return lines.join('\n');
+}
