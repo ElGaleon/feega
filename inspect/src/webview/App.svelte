@@ -410,7 +410,8 @@ import { canvasSurface } from './canvas-surface';
   const ASK_SHOT_NAME = 'element.png';
   const HTML_TYPE = 'text/html';
   const FIGMA_MARK = '(figma)';
-  const SETTLE_MS = 1200;
+  const SETTLE_MS = 250;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
   const BAR_DEFAULT_PX = 340;
   const BAR_MIN_PX = 240;
   const BAR_MAX_SHARE = 0.5;
@@ -538,7 +539,7 @@ import { canvasSurface } from './canvas-surface';
   let baseline = $state<Styles | null>(null);
   const writtenState = $derived(elementState === ElementState.Default ? undefined : elementState);
   const TOAST_MS = 2500;
-  const UNDO_LOCATE_MS = 400;
+  const UNDO_LOCATE_MS = 120;
   const TREE_RETRY_MS = [1000, 3000, 6000, 10000];
   const TEXT_EDIT_HINT = 'Enter or click outside to save';
   let noSourceDismissed = $state(false);
@@ -2780,17 +2781,17 @@ import { canvasSurface } from './canvas-surface';
       if (m.note) {
         showToast(m.note);
       }
-      server = ServerState.Reloading;
+      if (m.fromHistory) {
+        bridge.clearAll();
+      }
       const created = m.select;
-      setTimeout(() => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
         server = bridged ? ServerState.Running : server;
         if (created) {
           select(created);
           contentAdded && editorMode === EditorMode.Cms && (contentFocus = sourceText(created));
           contentAdded = false;
-        }
-        if (m.fromHistory) {
-          bridge.clearAll();
         }
         if (picked) {
           bridge.settle(picked.source, writtenState);
@@ -2800,7 +2801,19 @@ import { canvasSurface } from './canvas-surface';
         }
       }, SETTLE_MS);
     },
-    [ToView.Located]: (m) => m.route && m.route !== route && go(m.route),
+    [ToView.Located]: (m) => {
+      if (!m.route) {
+        return;
+      }
+      if (canvasShown !== null && pageFocus !== m.route) {
+        canvasShown = CanvasKind.Pages;
+        goOnCanvas(m.route);
+        return;
+      }
+      if (m.route !== route) {
+        go(m.route);
+      }
+    },
     [ToView.Undone]: (m) => void showUndone(m),
     [ToView.Plugin]: (m) => plugins.answer(m.id, m.result),
     [ToView.Plugins]: (m) => plugins.sync(m.catalog, m.canInstall),
@@ -3072,13 +3085,17 @@ import { canvasSurface } from './canvas-surface';
     if (!m.selector) {
       return;
     }
-    await liveReady();
+    if (canvasShown !== CanvasKind.Pages) {
+      await liveReady();
+    }
     await new Promise((done) => setTimeout(done, UNDO_LOCATE_MS));
     const pick = await bridge.find(m.selector);
     if (!pick) {
       return;
     }
     bridge.reveal(pick.source);
+    picked = pick;
+    select(pick.source);
     clearTimeout(flashTimer);
     agentFlash = { rect: pick.rect, id: `undo-${Date.now()}` };
     flashTimer = setTimeout(() => (agentFlash = null), AGENT_FLASH_MS);
@@ -3349,7 +3366,7 @@ import { canvasSurface } from './canvas-surface';
     }
   }
 
-  const askContext = $derived({ scope, state: writtenState, breakpoint: target, theme: writtenThemeName, cls: classTarget ?? undefined, route });
+  const askContext = $derived({ scope, state: writtenState, breakpoint: target, theme: writtenThemeName, cls: classTarget ?? undefined, route: shown === ViewKind.PagesCanvas && pageFocus ? pageFocus : route });
   const marked = (pick: Pick) => ({ ...pick, selector: selectorOf(pick) });
   const askOf = (row: Row, value: string, token?: string) => askOfTarget(marked(picked!), row, value, token, askContext);
   const selectedPicks = () => (picked ? [...others, picked] : []);
@@ -4310,6 +4327,16 @@ import { canvasSurface } from './canvas-surface';
     if (escapeHeldByLayer(e)) {
       return;
     }
+    const cmdEarly = e.metaKey || e.ctrlKey;
+    const earlyLetter = letterOf(e);
+    if (cmdEarly && (earlyLetter === 'z' || (earlyLetter === 'y' && isRedo(e, isMac)))) {
+      const inRightBar = Boolean((e.target as HTMLElement | null)?.closest?.('[data-field], .right, .panel'));
+      if (!typing(e) || inRightBar) {
+        e.preventDefault();
+        toHost({ kind: isRedo(e, isMac) ? ToHost.Redo : ToHost.Undo });
+        return;
+      }
+    }
     if (isFlowsKey(e) && !typing(e) && !editing) {
       e.preventDefault();
       pageFocus = shown === ViewKind.PagesCanvas && pageFocus === null ? pagedRoute() : null;
@@ -4357,7 +4384,8 @@ import { canvasSurface } from './canvas-surface';
       k: () => quickRect && quickTick++
     };
     const letter = letterOf(e);
-    if (cmd && shortcuts[letter] && !(letter === 'z' && typing(e))) {
+    const inRightBar = Boolean((e.target as HTMLElement | null)?.closest?.('[data-field], .right, .panel'));
+    if (cmd && shortcuts[letter] && !(letter === 'z' && typing(e) && !inRightBar)) {
       e.preventDefault();
       shortcuts[letter]();
       return;

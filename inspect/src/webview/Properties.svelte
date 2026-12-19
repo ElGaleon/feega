@@ -114,7 +114,36 @@
   let sizeLinked = $state(true);
   let limitsChoice = $state<{ source: string; open: boolean }>({ source: '', open: false });
   let closed = $state<Record<string, boolean>>(Object.fromEntries(EXTRA_SECTIONS.map((s) => [s, true])));
+  const pxNum = (prop: string) => Math.round(Number.parseFloat(pick.styles[prop] ?? '0') || 0);
+  const autoMode = (props: [string, string, string, string]): SideMode => {
+    const [t, r, b, l] = props.map(pxNum);
+    if (t === r && r === b && b === l) {
+      return SideMode.All;
+    }
+    if (t === b && l === r) {
+      return SideMode.Axis;
+    }
+    return SideMode.Each;
+  };
+  const groupProps: Record<Group, [string, string, string, string]> = {
+    [Group.Padding]: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+    [Group.Margin]: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
+    [Group.Radius]: ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']
+  };
   let modes = $state<Record<string, SideMode>>({ [Group.Padding]: SideMode.All, [Group.Margin]: SideMode.All, [Group.Radius]: SideMode.All });
+  let modeForSource = '';
+  $effect(() => {
+    const key = `${pick.source.file}:${pick.source.line}:${pick.source.col}`;
+    if (key === modeForSource) {
+      return;
+    }
+    modeForSource = key;
+    modes = {
+      [Group.Padding]: autoMode(groupProps[Group.Padding]),
+      [Group.Margin]: autoMode(groupProps[Group.Margin]),
+      [Group.Radius]: autoMode(groupProps[Group.Radius])
+    };
+  });
 
   const byName = (name: string) => ROWS.find((r) => r.name === name)!;
   const num = (name: string) => byName(name) as NumberRow;
@@ -226,7 +255,7 @@
 
 {#snippet field(r: NumberRow, prefix = r.label, iconSvg = '', compact = false, twin: NumberRow | null = null)}
   {#snippet glyph()}<Icon svg={iconSvg} />{/snippet}
-  <Field name={r.name} radius={r.section === Section.Radius} steps={scaleFor(r.name, scales)} css={SIZE_LIMITS.includes(r.name) ? (pick.styles[READS[r.name]] ?? '') : ''} {prefix} icon={iconSvg ? glyph : undefined} {compact} px={shared(r)} units={r.units} unit={r.units ? '' : r.unit} {context} min={r.range.min} max={r.range.max} onpreview={(v) => (onpreview(r, v), twin && onpreview(twin, v))} onchange={(v) => (onchange(r, v), twin && onchange(twin, v))} />
+  <Field name={r.name} radius={r.section === Section.Radius} steps={scaleFor(r.name, scales)} css={SIZE_LIMITS.includes(r.name) ? (pick.styles[READS[r.name]] ?? '') : r.name === 'width' || r.name === 'height' ? (pick.styles[`${r.name}-mode`] ?? '') : ''} {prefix} icon={iconSvg ? glyph : undefined} {compact} px={shared(r)} units={r.units} unit={r.units ? '' : r.unit} {context} min={r.range.min} max={r.range.max} onpreview={(v) => (onpreview(r, v), twin && onpreview(twin, v))} onchange={(v) => (onchange(r, v), twin && onchange(twin, v))} />
 {/snippet}
 
 {#snippet segmented(r: Row, options: { value: string; label: string; icon: IconComponent }[])}

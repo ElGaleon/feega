@@ -1073,19 +1073,28 @@
   let aimed = $state<{ card: string; pick: Pick } | null>(null);
   let aiming = false;
   const aimedCard = $derived(aimed ? (cardFrames.find((f) => f.key === aimed!.card) ?? null) : null);
-  const aimedBox = $derived(aimed && aimedCard && !pickBoxes.some((one) => one.id === slotOf(aimed!.pick)) ? worldRect(aimedCard, aimed.pick.rect) : null);
+  const aimedBox = $derived(aimed && aimedCard && !(pickedCard?.key === aimed.card && pickBoxes.some((one) => one.id === slotOf(aimed!.pick))) ? worldRect(aimedCard, aimed.pick.rect) : null);
 
   const layerFrame = $derived(cardFrames.find((f) => f.key === (picks.list[0]?.card ?? (focus === null ? '' : focusedKey(focus, selected)))) ?? null);
   const layerBox = $derived(focus !== null && layerHover && layerFrame && !pickBoxes.some((one) => one.id === slotOf(layerHover!)) ? worldRect(layerFrame, layerHover.rect) : null);
 
+  let aimSeq = 0;
+  let aimedKey = '';
+
   async function aim(frame: CanvasFrame, e: PointerEvent) {
-    if (aiming || e.buttons !== 0 || !cards.isCard(frame) || cards.holdBack(frame) || !bridge.ready(frame.key)) {
+    if (e.buttons !== 0 || !cards.isCard(frame) || cards.holdBack(frame) || !bridge.ready(frame.key)) {
       return;
     }
-    aiming = true;
+    if (aimed && aimed.card !== frame.key) {
+      aimed = null;
+    }
+    const seq = ++aimSeq;
+    aimedKey = frame.key;
     const point = pointInCard({ x: e.clientX, y: e.clientY }, (e.currentTarget as HTMLElement).getBoundingClientRect(), frame.width);
     const found = await bridge.at(frame.key, point);
-    aiming = false;
+    if (seq !== aimSeq || aimedKey !== frame.key) {
+      return;
+    }
     aimed = isElement(found) ? { card: frame.key, pick: found } : null;
   }
   const askContext = $derived(pickedCard ? askViewOf(picks.list.map((one) => one.pick), { route: pickedCard.route, width: pickedCard.width, size: pickedCard.size }) : null);

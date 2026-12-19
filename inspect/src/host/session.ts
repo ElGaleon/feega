@@ -1722,10 +1722,14 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await pickApp(target.app).catch(() => undefined);
     }
     const place = { route: change?.page, viewport: change?.viewport, selector: change?.selector };
-    change && (await post({ kind: ToView.Located, ...place }));
+    if (change) {
+      void post({ kind: ToView.Located, ...place });
+    }
     const out = await (undoing ? (reverted(), target.edits.undo()) : target.edits.redo());
+    if (change && out.ok) {
+      void post({ kind: ToView.Undone, redo: !undoing, label: noteOf(direction, change, target.app), project: target.app ?? undefined, ...place });
+    }
     await edited(out, null, Replay.History);
-    change && out.ok && (await post({ kind: ToView.Undone, redo: !undoing, label: noteOf(direction, change, target.app), project: target.app ?? undefined, ...place }));
   }
 
   const undo = () => stepShared(Direction.Undo);

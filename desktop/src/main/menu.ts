@@ -10,5 +10,16 @@ export function installMenu({ showSettings, checkUpdates, cloud, setCloud }: Men
   const appMenu: MenuItemConstructorOptions = platformRow(process.platform).appMenu
     ? { label: 'Feega', submenu: [{ role: 'about' }, updates, { type: 'separator' }, settings, cloudItem, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }
     : { label: 'File', submenu: [settings, cloudItem, updates, { type: 'separator' }, { role: 'quit' }] };
-  Menu.setApplicationMenu(Menu.buildFromTemplate([appMenu, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  const editMenu: MenuItemConstructorOptions = {
+    label: 'Edit',
+    submenu: [
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      { role: 'delete' },
+      { type: 'separator' },
+      { role: 'selectAll' }
+    ]
+  };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([appMenu, editMenu, { role: 'windowMenu' }]));
 }
