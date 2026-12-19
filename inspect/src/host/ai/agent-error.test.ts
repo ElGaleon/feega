@@ -17,6 +17,7 @@ const CASES: [string, AgentErrorClass][] = [
   ['prompt is too long', AgentErrorClass.ContextLimit],
   ['maximum tokens reached', AgentErrorClass.ContextLimit],
   ['auto-compact failed', AgentErrorClass.ContextLimit],
+  ['auto-compact completed', AgentErrorClass.Failed],
   ['request timed out', AgentErrorClass.Timeout],
   ['ETIMEDOUT', AgentErrorClass.Timeout],
   ['spawn EACCES', AgentErrorClass.SpawnFailed],
