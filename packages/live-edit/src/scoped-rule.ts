@@ -169,10 +169,24 @@ export function selectorInBody(body: string, selector: string, css: Map<string, 
   }
   if (found) {
     const text = MINIFIED_BODY.test(found.own) && !found.nested ? inlineRule(selector, all, found.indent) : ruleText(selector, all, found.indent, found.nested || undefined);
+    const firstMedia = body.search(/(?:^|\n)[ \t]*@media\b/);
+    if (firstMedia >= 0 && found.index > firstMedia && mediaAt(body, found.index).length === 0) {
+      const stripped = body.slice(0, found.index) + body.slice(found.index + found.length).replace(/^\n(?=\s*\n)/, '');
+      const nextMedia = stripped.search(/(?:^|\n)[ \t]*@media\b/);
+      const before = stripped.slice(0, nextMedia).trimEnd();
+      const after = stripped.slice(nextMedia).replace(/^\n+/, '');
+      return `${before}${before ? '\n\n' : '\n'}${text}\n\n${after}`;
+    }
     return body.slice(0, found.index) + found.lead + text + body.slice(found.index + found.length);
   }
   if (!all.size) {
     return body;
+  }
+  const firstMedia = body.search(/(?:^|\n)[ \t]*@media\b/);
+  if (firstMedia >= 0) {
+    const before = body.slice(0, firstMedia).trimEnd();
+    const after = body.slice(firstMedia).replace(/^\n+/, '');
+    return `${before}${before ? '\n\n' : '\n'}${ruleText(selector, all, indent)}\n\n${after}`;
   }
   const head = body.trimEnd();
   return `${head}${head ? '\n' : ''}${indent === '' && head ? '\n' : ''}${ruleText(selector, all, indent)}\n`;

@@ -263,6 +263,7 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
     find: (selector: string, index = 0) => inspect({ selector, index }),
     again: (source: Source, index?: number) => inspect({ selector: selectorOf(source), index }),
     preview: (source: Source, style: Record<string, string>, inner?: string, state?: ElementState) => send({ type: PREVIEW, source: sourceText(source), inner, style, state }, undefined, Reach.Every),
+    previewActive: (source: Source, style: Record<string, string>, inner?: string, state?: ElementState) => send({ type: PREVIEW, source: sourceText(source), inner, style, state }, undefined, Reach.Active),
     previewText: (source: Source, text: string) => send({ type: PREVIEW, source: sourceText(source), text }),
     previewSrc: (source: Source, src: string) => send({ type: PREVIEW, source: sourceText(source), src }),
     clear: (source: Source, state?: ElementState) => send({ type: PREVIEW_CLEAR, source: sourceText(source), state }, undefined, Reach.Every),

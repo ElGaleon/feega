@@ -182,10 +182,11 @@ describe('frameTarget', () => {
     expect(frameTarget(FOLLOW, 1536, DEFAULT_BREAKPOINTS)).toEqual({ target: rangeName(1536, null), device: 'XL' });
   });
 
-  it('keeps a frame past desktop on the base when the project has no breakpoint above it', () => {
+  it('scopes a frame past desktop to xl min-width when the project has no breakpoint above it', () => {
     const none = { direction: Direction.MobileFirst, points: [{ name: 'md', px: 768 }] };
 
-    expect(frameTarget(FOLLOW, 1920, none)).toEqual({ target: ALL_SIZES, device: 'XL' });
+    expect(frameTarget(FOLLOW, 1920, none)).toEqual({ target: rangeName(1600, null), device: 'XL' });
+    expect(frameTarget(FOLLOW, 1440, none)).toEqual({ target: ALL_SIZES, device: 'Desktop' });
   });
 
   it('follows the real frame width, not the preset name', () => {
