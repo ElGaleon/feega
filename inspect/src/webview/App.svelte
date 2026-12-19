@@ -4941,10 +4941,6 @@ import { canvasSurface } from './canvas-surface';
           <h4>Flows</h4>
           {#if brokenFlows.length > 0}
             <span class="badge bad">{brokenFlows.length} broken</span>
-          {:else if flows.state.flows.length > 0}
-            <span class="badge ok">All passing</span>
-          {:else}
-            <span class="badge">None</span>
           {/if}
         </header>
         {#if brokenFlows.length > 0}
@@ -4963,7 +4959,7 @@ import { canvasSurface } from './canvas-surface';
             {/each}
           </ul>
         {:else if flows.state.flows.length > 0}
-          <p class="flow-empty">All passing</p>
+          <p class="flow-ok"><span class="ok-dot" aria-hidden="true"></span>All {flows.state.flows.length} flows passing</p>
         {:else}
           <p class="flow-empty">No flows recorded yet</p>
         {/if}
@@ -6695,11 +6691,6 @@ import { canvasSurface } from './canvas-surface';
     color: var(--ui-red);
   }
 
-  .overview-flows .badge.ok {
-    background: color-mix(in srgb, #30d158 14%, transparent);
-    color: #28b74d;
-  }
-
   .overview-flows ul {
     display: flex;
     flex-direction: column;
@@ -6774,6 +6765,23 @@ import { canvasSurface } from './canvas-surface';
 
   .overview-flows .flow-actions button.fix:hover {
     filter: brightness(1.08);
+  }
+
+  .overview-flows .flow-ok {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--ui-text-2);
+    font-size: 12.5px;
+  }
+
+  .overview-flows .ok-dot {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: #30d158;
   }
 
   .overview-flows .flow-empty {
