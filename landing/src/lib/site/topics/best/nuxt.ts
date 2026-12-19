@@ -30,7 +30,7 @@ export const BEST_NUXT: Topic = {
         ['', 'Type', 'Starts at', 'Nuxt support', 'Drawback'],
         [
           ['Nuxt Studio', 'Git-based visual editor for Nuxt Content', 'Free, MIT, self-hosted', 'Built for Nuxt Content', 'Only for Nuxt Content projects'],
-          ['Feega', 'Edits .vue pages and Nuxt Content files', 'Editor free, Studio €15 per editor a month', 'Nuxt 3.21 and Nuxt 4', 'No content API, client script added by hand'],
+          ['Feega', 'Edits .vue pages and Nuxt Content files', 'Editor free, Studio on Pro, €15 per editor a month', 'Nuxt 3.21 and Nuxt 4', 'No content API, client script added by hand'],
           ['Storyblok', 'Hosted headless CMS with a visual editor', 'Free Starter, Growth $99 a month', 'Nuxt guides on its site', 'Content lives in Storyblok'],
           ['Sanity', 'Hosted content API', 'Free, then $15 per seat a month', 'Nuxt is listed in its docs', 'Content leaves the repo'],
           ['Decap CMS', 'Files in Git through an admin page', 'Free software, MIT', 'A Nuxt guide exists', 'You write config.yml'],

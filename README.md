@@ -34,7 +34,11 @@ It runs on macOS, Windows and Linux. Everything is local: no account, and nothin
 - **Feega Studio** is a reduced editor and CMS for content editors at `oh.feega.app/studio`. It works through one script snippet on the site or the Chrome extension.
 - **Feega Cloud** is the editor in the cloud.
 
-One account, one team with roles (admin, developer, content editor, viewer), and one GitHub connection that belongs to the team. Content editors and viewers are free and unlimited: only admins and developers take a seat.
+One account, one team with roles (admin, developer, content editor, viewer), and one GitHub connection that belongs to the team. Content editors and viewers are free and unlimited: only editors pay.
+
+## Pricing
+
+Free when you work alone, paid when you work together. Free is solo and local: the full editor, Flows, read-only share links and agents on your own Claude or ChatGPT subscription. Pro is €15 per editor a month (€12 billed annually) with a 7-day trial, and adds realtime editing together, Studio for clients, the team workspace and, coming soon, a cloud machine with compute included. Optional AI credits and compute upgrades are coming soon. See [feega.app/pricing](https://www.feega.app/pricing).
 
 ## Install
 

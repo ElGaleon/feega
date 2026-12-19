@@ -1,23 +1,26 @@
 <script lang="ts">
-  import { PLAN } from '$lib/site/pricing/plan';
+  import { PLAN, PAY_LINE, pricingFaqFor } from '$lib/site/pricing/plan';
   import PriceGrid from '$lib/site/pricing/PriceGrid.svelte';
   import PricingFaq from '$lib/site/pricing/PricingFaq.svelte';
   import CurrencySwitch from '$lib/site/pricing/CurrencySwitch.svelte';
+  import IntervalSwitch from '$lib/site/pricing/IntervalSwitch.svelte';
+  import Simulator from '$lib/site/pricing/Simulator.svelte';
+  import PlanCompare from '$lib/site/pricing/PlanCompare.svelte';
   import { pricingMeta } from '$lib/site/seo';
-  import { faqFor } from '$lib/site/home';
   import { faqJsonLd } from '$lib/site/structured-data';
   import type { Currency } from '../../../../packages/pricing/src/currency';
-  import { priceCopy } from '../../../../packages/pricing/src/prices';
+  import { CloudInterval, priceCopy } from '../../../../packages/pricing/src/prices';
 
   let { data } = $props();
 
   let chosen = $state<Currency | null>(null);
+  let interval = $state(CloudInterval.Monthly);
 
   const currency = $derived(chosen ?? data.currency);
 
   const price = $derived(priceCopy(currency));
   const meta = $derived(pricingMeta(price));
-  const faq = $derived(faqFor(price));
+  const faq = $derived(pricingFaqFor(currency));
 </script>
 
 <svelte:head>
@@ -33,11 +36,18 @@
 <div class="raised">
 <main class="page site-wide">
   <h1>pricing</h1>
-  <p class="lead">Feega is free, and for a limited time so is all of Feega Cloud for every team. Cloud sandboxes are paid. Afterwards live share and collaboration are part of Pro, {price.monthly} per editor a month, and viewers are free.</p>
+  <p class="lead">{PAY_LINE}</p>
 
-  <div class="currency"><CurrencySwitch {currency} onchoose={(next) => (chosen = next)} /></div>
+  <div class="switches">
+    <IntervalSwitch {interval} onchoose={(next) => (interval = next)} />
+    <CurrencySwitch {currency} onchoose={(next) => (chosen = next)} />
+  </div>
 
-  <PriceGrid plan={PLAN} {currency} details="show" />
+  <PriceGrid plan={PLAN} {currency} {interval} />
+
+  <Simulator {currency} {interval} />
+
+  <PlanCompare />
 
   <PricingFaq items={faq} />
 </main>
@@ -62,8 +72,10 @@
     letter-spacing: -0.05em;
   }
 
-  .currency {
+  .switches {
     display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
     margin: 0 0 16px;
   }
 

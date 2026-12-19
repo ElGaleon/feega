@@ -29,7 +29,7 @@ export const BEST_ASTRO: Topic = {
       html: glance(
         ['', 'Type', 'Starts at', 'Astro support', 'Drawback'],
         [
-          ['Feega', 'Edits your files, Markdown and Astro pages', 'Editor free, Studio €15 per editor a month', 'Astro 5 and 7 verified, Astro 6 untested', 'No content API, dev server must be started by Feega'],
+          ['Feega', 'Edits your files, Markdown and Astro pages', 'Editor free, Studio on Pro, €15 per editor a month', 'Astro 5 and 7 verified, Astro 6 untested', 'No content API, dev server must be started by Feega'],
           ['Keystatic', 'Files in the repo, no database', 'Open source, MIT', 'Astro guide on its site', 'Cloud pricing not checked'],
           ['Decap CMS', 'Files in Git through an admin page', 'Free software, MIT', 'Works from the public folder, no Astro guide listed', 'You write config.yml by hand'],
           ['Sanity', 'Hosted content API', 'Free, then $15 per seat a month', 'Astro listed in its docs', 'Content leaves the repo'],

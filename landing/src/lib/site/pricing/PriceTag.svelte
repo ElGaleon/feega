@@ -16,8 +16,9 @@
 
   .price {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 4px 8px;
     margin: 0;
   }
 

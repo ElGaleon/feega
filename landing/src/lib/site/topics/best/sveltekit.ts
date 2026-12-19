@@ -29,7 +29,7 @@ export const BEST_SVELTEKIT: Topic = {
       html: glance(
         ['', 'Type', 'Starts at', 'SvelteKit support', 'Drawback'],
         [
-          ['Feega', 'Edits your routes and Markdown', 'Editor free, Studio €15 per editor a month', 'Selection and text edits, not reordering {#each} items', 'No content API'],
+          ['Feega', 'Edits your routes and Markdown', 'Editor free, Studio on Pro, €15 per editor a month', 'Selection and text edits, not reordering {#each} items', 'No content API'],
           ['Decap CMS', 'Files in Git through an admin page', 'Free software, MIT', 'A Svelte and SvelteKit guide exists', 'You write config.yml'],
           ['Storyblok', 'Hosted headless CMS with a visual editor', 'Free Starter, Growth $99 a month', 'A Svelte quickstart, SvelteKit not named', 'Plan limits on seats and traffic'],
           ['Strapi', 'Open-source headless CMS, self-hosted', 'Community edition free, Growth $45 a month', 'No framework named on its intro page', 'You host and maintain it'],
@@ -140,7 +140,7 @@ export const BEST_SVELTEKIT: Topic = {
     { q: 'What is the best CMS for SvelteKit?', a: 'For markdown in a repo, Decap or Feega. For an API with roles, Strapi or Directus. For a visual page builder, Storyblok.' },
     { q: 'Does SvelteKit have a built-in CMS?', a: 'No. It routes and loads data, and leaves content storage to you.' },
     { q: 'Can I use mdsvex with these?', a: 'Feega finds +page.md routes written with mdsvex. For the other tools we did not check.' },
-    { q: 'Is Feega free for SvelteKit?', a: 'The editor is free. Studio for clients is part of Feega Cloud, free for a limited time and then €15 per editor a month, with content editors free.' }
+    { q: 'Is Feega free for SvelteKit?', a: 'The editor is free. Studio for clients is part of Pro, €15 per editor a month, with clients free.' }
   ],
   sources: [DECAP_INTRO, DECAP_INSTALL, STORYBLOK_PRICING, STORYBLOK_GUIDES, STRAPI_PRICING, STRAPI_DOCS, DIRECTUS_PRICING, DIRECTUS_DOCS, DOCS_CMS, DOCS_COLLECTIONS],
   readNext: ['/best/cms-for-astro', '/best/cms-for-nuxt', '/features/git-based-cms', '/for/sveltekit', '/alternatives/decap-cms', '/download']

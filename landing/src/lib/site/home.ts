@@ -55,8 +55,8 @@ export const faqFor = (price: PriceCopy) => [
     a: "No. Feega works without agents. Feega has no model of its own and no credits: if you want an agent, bring yours. Your edits are written to your code deterministically, and you review every change as a diff."
   },
   {
-    q: "What is Feega Cloud?",
-    a: `Cloud links edit in the browser, in beta, for some apps only, free for one editor. Pro adds Live links, which run your app from your computer for every supported app, real-time collaboration, comments, collaborators-only links, roles, GitHub sync, sections and templates, at ${price.monthly} per editor a month. Viewers are free.`
+    q: "What does Pro add?",
+    a: `Editing together in realtime, Studio for clients, the team workspace with synced projects and roles, and a cloud machine (coming soon), for ${price.monthly} per editor a month with a 7-day trial. Only editors pay: clients who edit content in Studio and viewers are free. See <a href="/pricing">pricing</a>.`
   },
   {
     q: "Who owns my work, and is it used to train AI?",

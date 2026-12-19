@@ -14,7 +14,7 @@ A team has four roles. The team owner is an admin who also renames the team, tra
 | **Content editor** | Only the CMS, in Studio or the Chrome extension: fields, drafts, publishing, and views for clients. No editor, no Cloud editor, no code, structure, settings or keys. |
 | **Viewer** | Looks at the preview and comments. Cannot edit. |
 
-**Content editors and viewers are free and unlimited.** Only admins and developers count as paid seats.
+**Content editors and viewers are free and unlimited.** Only admins and developers count as editors, and only editors pay. See [Plans and pricing](/more/plans-and-pricing/).
 
 ## What each role sees
 

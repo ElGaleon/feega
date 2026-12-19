@@ -98,7 +98,7 @@ describe('structured data', () => {
 
   it('answers what people ask assistants', () => {
     const q = FAQ.map((f) => f.q).join('\n');
-    for (const topic of [/free/i, /agent/i, /editors/i, /cloud/i]) {
+    for (const topic of [/free/i, /agent/i, /editors/i, /pro/i]) {
       expect(q).toMatch(topic);
     }
   });
@@ -120,7 +120,7 @@ describe('llms.txt', () => {
     for (const text of [llmsTxt(), llmsFullTxt()]) {
       expect(text).toContain('## Live share and collaboration');
       expect(text).toMatch(/viewers by default/i);
-      expect(text).toMatch(/Feega Cloud/);
+      expect(text).toMatch(/Pro/);
     }
   });
 
@@ -131,23 +131,23 @@ describe('llms.txt', () => {
 });
 
 describe('pricing surfaces', () => {
-  it('say Cloud is live', () => {
+  it('mark the cloud machine as coming soon and nothing else', () => {
     expect(PRICING_META.description).not.toMatch(/coming soon/i);
-    expect(FAQ.map((f) => f.a).join(' ')).not.toMatch(/coming soon/i);
+    expect(FAQ.map((f) => f.a).join(' ')).toMatch(/cloud machine \(coming soon\)/);
   });
 });
 
 describe('llms surfaces', () => {
-  it('states editors and terminal as available, the desktop app on three systems with the download page, and Cloud as live, without a direct asset link', () => {
+  it('states editors and terminal as available, the desktop app on three systems with the download page, and Pro priced in bands, without a direct asset link', () => {
     for (const text of [llmsTxt(), llmsFullTxt()]) {
       expect(text).toContain('## Where it runs');
       expect(text).toMatch(/Cursor, Windsurf and VSCodium/);
       expect(text).toContain('`npx feega`');
       expect(text).toMatch(/Desktop app: macOS, Windows \(beta\) and Linux, at https:\/\/www\.feega\.app\/download/);
       expect(text).not.toMatch(/Desktop app: coming soon/);
-      expect(text).toMatch(/Feega Cloud: the browser editor is free for one editor/);
-      expect(text).toMatch(/Live share and collaboration need Pro/);
-      expect(text).not.toMatch(/coming soon/i);
+      expect(text).toMatch(/Pro starts at/);
+      expect(text).toMatch(/12% markup/);
+      expect(text).toMatch(/Starting a live link and editing together are part of Pro/);
       expect(text).not.toMatch(/\.dmg|desktop-latest/);
     }
   });

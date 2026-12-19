@@ -76,7 +76,7 @@ export const CMS: Topic = {
     { q: 'Does Feega need a database for content?', a: 'No. Pages and Markdown collections are edited in your files. A database only appears if you add a data view for rows you already have.' },
     { q: 'Can a client break the site?', a: 'A client edits only the fields you share, the editor refuses any other edit, and the publish policy can hold images and data for approval. Every published change can be undone with a revert commit.' },
     { q: 'Does it work with my framework?', a: 'Page text is edited in the markup of your source, so it follows the stacks Feega supports. Collections are found for Astro, Contentlayer, Velite, Nuxt Content and plain Markdown folders.' },
-    { q: 'Is the CMS free?', a: 'CMS mode in the editor is free and needs no account. Studio, shared drafts and roles are part of Feega Cloud, free for a limited time and then €15 per editor a month, with free seats for content editors and viewers.' }
+    { q: 'Is the CMS free?', a: 'CMS mode in the editor is free and needs no account. Studio, shared drafts and roles are part of Pro, €15 per editor a month, with free seats for clients and viewers.' }
   ],
   sources: [
     FEEGA_SOURCE,

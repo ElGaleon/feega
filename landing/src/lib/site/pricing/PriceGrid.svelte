@@ -3,10 +3,14 @@
   import { TEAM_URL } from '../links';
   import { primaryCta } from '../install';
   import PriceTag from './PriceTag.svelte';
-  import { FREE_FOR, FREE_LINES, TEAM_FOR, TEAM_LINES, priceLabel, priceUnit, type CloudPlan } from './plan';
+  import { FREE_FOR, FREE_LINES, TEAM_FOR, teamLines, priceUnit, type CloudPlan } from './plan';
+  import { CloudInterval, priceCopy } from '../../../../../packages/pricing/src/prices';
   import type { Currency } from '../../../../../packages/pricing/src/currency';
 
-  let { plan, currency, details = 'hide' }: { plan: CloudPlan; currency: Currency; details?: 'show' | 'hide' } = $props();
+  let { plan, currency, interval = CloudInterval.Monthly }: { plan: CloudPlan; currency: Currency; interval?: CloudInterval } = $props();
+
+  const amount = $derived(interval === CloudInterval.Annual ? priceCopy(currency).annual : priceCopy(currency).monthly);
+  const unit = $derived(interval === CloudInterval.Annual ? `${priceUnit(plan)}, billed yearly` : priceUnit(plan));
 
   const install = primaryCta();
 </script>
@@ -26,9 +30,9 @@
     <div class="strip canvas" aria-hidden="true"></div>
     <h3>{plan.name}</h3>
     <p class="for">{lower(TEAM_FOR)}</p>
-    <PriceTag amount={priceLabel(currency)} unit={lower(priceUnit(plan))} cta="go pro" href={TEAM_URL} tone="outline" plan="cloud" />
+    <PriceTag {amount} unit={lower(unit)} cta="start 7-day trial" href={TEAM_URL} tone="outline" plan="cloud" />
     <ul>
-      {#each TEAM_LINES as line (line)}<li>{lower(line)}</li>{/each}
+      {#each teamLines(currency) as line (line)}<li>{lower(line)}</li>{/each}
     </ul>
   </article>
 </div>

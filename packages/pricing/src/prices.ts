@@ -46,6 +46,10 @@ function formatterOf(currency: Currency): Intl.NumberFormat {
   return made;
 }
 
+const exactFormatter = new Intl.NumberFormat(PRICE_LOCALE, { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+
+export const formatMoneyExact = (amount: number, currency: Currency): string => `${formatMoney(0, currency).replace(/0/, '')}${exactFormatter.format(amount)}`;
+
 export const formatMoney = (amount: number, currency: Currency): string => formatterOf(currency).format(amount);
 
 export type PriceCopy = { monthly: string; annual: string; yearly: string };

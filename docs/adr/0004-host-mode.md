@@ -25,7 +25,7 @@ Already built and reused here:
 
 `npx feega host` runs the existing host process headless on a machine the user owns. The owner and the team open it from `oh.feega.app` in any browser, or from the desktop app. The host does the heavy work: apps, dev servers, agents, worktrees. The client renders the editor and sends edits.
 
-Business model: solo local use is free. Users pay for collaboration, editing together; the cloud machine is an included bonus, not the only reason to pay. Most users run Feega locally (desktop or extension) and share with others. A Cloud host registers in the account exactly like a self-run one.
+Business model: the same software runs on the user's hardware for free, or on our machines as paid Feega Cloud. We sell machine power, not features. A Cloud host registers in the account exactly like a self-run one.
 
 ### Pairing and account
 
@@ -117,48 +117,42 @@ Remote access to a machine that runs code is remote code execution if the accoun
 
 ### One machine per team
 
-A Cloud host is one machine per workspace, not per developer or per project. It is the team host: everyone who opens a project connects to the same host session and sees presence, cursors, selections and edits in realtime, with one dev server. Each person's agents run in their own worktrees on it. A solo user is a team of one.
+A Cloud host is one machine per team, not per developer or per project. It is the team host: everyone who opens a project connects to the same host session and sees presence, cursors, selections and edits in realtime, with one dev server. Each person's agents run in their own worktrees on it. A solo user is a team of one.
 
-| Plan | Machine | Agents at once |
-|---|---|---|
-| Free | your own | 1 |
-| Pro | 2 vCPU / 4 GB | 3 |
-| Studio | 4 / 8 | 6 |
-| Business | 4 / 16 | 12 |
-| Enterprise | custom | custom |
+| Tier | Machine |
+|---|---|
+| Included with Pro | 2 vCPU / 4 GB, about 20 hours per editor |
+| Standard | 4 GB, 2 machines at once, about 100 hours |
+| Advanced | up to 8 GB, 4 machines at once, about 200 hours |
+| Scale | up to 16 GB, intensive agency use |
+| Enterprise | custom |
 
-The machine size follows the workspace plan, not the number of developers. The limit is agents at once on that machine. Studio clients (content editors) and viewers are not members and consume nothing. Compute upgrades: +€25, +€50, +€100, shown as machine hours. The machine auto-sleeps.
+Each workspace has one team machine by default and more machines at once on the upgrades above. Viewers, commenters and content editors consume nothing. The machine auto-sleeps.
 
 ### Pricing
 
-Pricing is per workspace, in €, with member caps. Two subscriptions: software, and optional AI credits.
+Pricing is per editor. Only editors pay; clients editing content in Studio and viewers are free. There are no member caps and no Studio or Business tiers. Two subscriptions: software, and optional AI credits.
 
-Principle: solo local use is free. Users pay for collaboration; the cloud machine is an included bonus.
+Software:
 
-| Plan | Price/workspace | Members | Agents at once | Team machine | Compute included |
-|---|---|---|---|---|---|
-| Free | €0 | 1 | 1 | your own | n/a |
-| Pro | €19 | up to 5 | 3 | 2 vCPU / 4 GB | €5 |
-| Studio | €59 | up to 20 | 6 | 4 / 8 | €20 |
-| Business | €129 | unlimited | 12 | 4 / 16 | €50 |
-| Enterprise | custom | | | | |
+| Plan | Monthly per editor | Annual (per month) | Compute included |
+|---|---|---|---|
+| Free | €0 | n/a | self-hosted / own machine |
+| Pro | €15 | €12 | €5 per editor |
+| Enterprise | contact | contact | custom |
 
-- Annual: -20%.
-- Pro has a 7-day trial.
-- Free includes the full editor, agents with your own subscriptions, Flows, local use and read-only share links.
-- Paid unlocks others editing with you in realtime, Studio for clients, the team workspace with synced projects and roles, and the cloud machine.
-- Studio clients (content editors) and viewers do not count as members.
-- Compute upgrades: +€25, +€50, +€100, shown as machine hours.
-- Compute billing waits for cloud host mode. Until it exists, only software and AI credits are sellable.
+- Free is solo and local: the full editor, agents with the user's own subscription, Flows, read-only share links.
+- Pro has a 7-day free trial and unlocks realtime editing together, Studio for clients, the team workspace (synced projects, roles) and the cloud machine.
+- Editors are priced in bands, each at its own price: 1 to 3 €15, 4 to 10 €13, 11 to 25 €11, 26 and more €9. 5 editors pay €71 a month, 10 pay €136. Annual billing takes 20% off the total.
+- Compute upgrades, per workspace and monthly: Standard +€25, Advanced +€50, Scale +€250, then Enterprise custom. Each tier is shown as hours, machine size and machines at once, never only as euros.
+- Compute billing requires cloud host mode. Until it exists, the cloud machine, compute and AI credits are shown as coming soon and only the software plans are sellable.
 
-AI credits, an optional second subscription: €20, €50, €100, €200 per month.
+AI credits, an optional second subscription: Starter €20, Creator €50, Power €100, Ultra €200 per month.
 
-- Routed through Vercel AI Gateway at provider price, no markup on tokens.
+- Routed through Vercel AI Gateway at provider list price, sold with a 12% markup. Vercel adds none.
 - Vercel AI Gateway charges no markup and no platform fee on tokens, BYOK included; BYOK needs the paid tier and purchased credits, and failed BYOK requests fall back to system credentials charged to the balance. Sources: https://vercel.com/docs/ai-gateway/pricing and https://vercel.com/docs/ai-gateway/faq (via Context7, 2026-12-19).
-- Open decision: Stripe fees (about 1.5 to 3%) make credits at cost lose money. Either a credit subscription grants slightly less than face value, or the software margin absorbs the fee.
+- The 12% markup covers Stripe fees (about 1.5 to 3%) on credits.
 - Users' own Claude/ChatGPT subscriptions remain the default.
-
-Considered: pen.dev charges per user ($16 and $48) and caps agents at 1, 3 and 6. Rakazo and Lovable have no seats. We price per workspace with member caps: seats punish inviting people, while a flat workspace price does not. Unlimited members exist only on Business, because widening a cap later is easy and taking it away is hard.
 
 ### Cloud is the same host
 

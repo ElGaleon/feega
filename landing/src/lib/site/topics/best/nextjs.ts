@@ -30,7 +30,7 @@ export const BEST_NEXTJS: Topic = {
         [
           ['Payload', 'Self-hosted, inside your Next.js app', 'Open source, MIT', 'Installs in your existing app folder', 'You run the database and the hosting'],
           ['Sanity', 'Hosted content API', 'Free, then $15 per seat a month', 'Next.js is listed in its docs', 'Content leaves the repo'],
-          ['Feega', 'Edits your pages and MDX files', 'Editor free, Studio €15 per editor a month', 'App and Pages Router, not Turbopack', 'No content API'],
+          ['Feega', 'Edits your pages and MDX files', 'Editor free, Studio on Pro, €15 per editor a month', 'App and Pages Router, not Turbopack', 'No content API'],
           ['TinaCMS', 'Git-backed files, with an optional hosted backend', 'Free for 2 users, Team $24 per project a month', 'Visual editing for React', 'Schema and data layer to set up'],
           ['Keystatic', 'Files in the repo, with an admin', 'Open source, MIT', 'Next.js guide on its site', 'Another admin surface to host'],
           ['Contentful', 'Hosted enterprise platform', 'Free for 10 users, Lite €300 a month', 'Next.js tutorial in its docs', 'Price jumps and record limits']

@@ -18,7 +18,7 @@ describe('billing page, Free editor', () => {
   it('names the plan, offers the upgrade and the annual price with its saving', () => {
     const body = html(FREE);
 
-    expect(body).toContain('Free editor');
+    expect(body).toContain('Free');
     expect(body).toContain('data-testid="billing-upgrade-button"');
     expect(body).not.toContain('data-testid="billing-manage"');
     expect(body).toContain('€12');
@@ -29,13 +29,12 @@ describe('billing page, Free editor', () => {
   it('lists what Cloud includes and the FAQ', () => {
     const body = html(FREE);
 
-    expect(body).toContain('Shared sessions, one link to review live');
-    expect(body).toContain('Comments on elements, from your phone');
-    expect(body).toContain('MCP for agents');
-    expect(body).toContain('Unlimited viewers, free');
+    expect(body).toContain('Editing together in realtime');
+    expect(body).toContain('Studio for clients');
+    expect(body).toContain('Team workspace: synced projects and roles');
     expect(body).toContain('Who pays?');
-    expect(body).toContain('Editors. Every owner, admin and member takes a seat.');
-    expect(body).toContain('Yes. Invite as many viewers as you want');
+    expect(body).toContain('Editors only. Clients who edit content in Studio and viewers are free.');
+    expect(body).toContain('Yes. Invite as many clients and viewers as you want');
   });
 });
 
@@ -44,7 +43,7 @@ describe('billing page, Cloud', () => {
     const body = html(CLOUD);
 
     expect(body).toContain('data-testid="billing-current"');
-    expect(body).toContain('Feega Cloud');
+    expect(body).toContain('Pro');
     expect(body).toContain('current plan');
     expect(body).toContain('3 / 3');
     expect(body).toContain('€12');
@@ -66,7 +65,7 @@ describe('billing page, Cloud', () => {
     expect(body).not.toContain('data-testid="interval-annual"');
     expect(body).not.toContain('data-testid="billing-upgrade-button"');
     expect(body).not.toContain('data-testid="billing-upgrade"');
-    expect(body).not.toContain('Free editor');
+    expect(body).not.toContain('Free');
   });
 
   it('offers a small downgrade to free through the portal', () => {

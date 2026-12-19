@@ -27,19 +27,21 @@ import { priceCopyAny } from '../../../../packages/pricing/src/prices';
 
 const PRICE = priceCopyAny();
 
-const SUMMARY = `Feega is a free, open-source (Apache-2.0) tool to design in your codebase: click any element of your running app, edit it like in Figma, and the change is written to your code. Bring your own agent, no credits, with diffs and undo. React, Next.js, SvelteKit, Vue, Nuxt, React Router, Astro and Vite, with Tailwind or plain CSS. Runs as a VS Code extension, or from any terminal with npx feega. Feega Cloud: free for a limited time, then the browser editor is free for one editor, and live share and collaboration are part of Pro at ${PRICE.monthly} per editor a month, with content editors and viewers free.`;
+const SUMMARY = `Feega is a free, open-source (Apache-2.0) tool to design in your codebase: click any element of your running app, edit it like in Figma, and the change is written to your code. Bring your own agent, no credits, with diffs and undo. React, Next.js, SvelteKit, Vue, Nuxt, React Router, Astro and Vite, with Tailwind or plain CSS. Runs as a VS Code extension, or from any terminal with npx feega. Free when you work alone, paid when you work together: Pro is ${PRICE.monthly} per editor a month, with a 7-day trial, and clients and viewers are free.`;
 
 const SURFACES = [
   '- VS Code extension: the same editor inside VS Code, and inside VS Code-based editors Cursor, Windsurf and VSCodium. VS Code installs from the Visual Studio Marketplace; Cursor, Windsurf and VSCodium install from Open VSX. macOS, Windows and Linux.',
   '- Terminal: `npx feega` in the app folder opens the same editor in your browser, no IDE needed. It finds the app, starts its dev server and opens the editor.',
   '- Desktop app: macOS, Windows (beta) and Linux, at https://www.feega.app/download. A standalone app, one tab per folder, no editor needed. It updates itself. The macOS build is signed and notarized.',
-  `- Feega Cloud: the browser editor is free for one editor, and for a limited time Cloud is free for every team (Cloud links that edit in the browser, in beta, for some apps only). Live share and collaboration need Pro: ${PRICE.monthly} per editor a month (${PRICE.annual} a month billed annually, ${PRICE.yearly} a year), viewers free and unlimited. It adds Live links from your computer, real-time collaboration, comments, collaborators-only links, team members and roles, GitHub sync, sections and templates, and all Pro templates. Early users: code EARLY, 40% off forever, until 3 March 2027.`
+  `- Pricing: Free is solo and local, with the full editor, Flows, read-only share links and agents on your own Claude or ChatGPT subscription. Pro starts at ${PRICE.monthly} per editor a month and gets cheaper per editor as the team grows: editors 1 to 3 ${PRICE.monthly}, 4 to 10 €13, 11 to 25 €11, 26 and more €9, each band at its own price. Annual billing takes 20% off. 7-day trial. It adds editing together in realtime, Studio for clients, the team workspace with synced projects and roles, a cloud machine (coming soon) and compute included. Clients who edit content and viewers are free, only editors pay.`,
+  '- Compute upgrades (coming soon), per workspace a month: Standard +€25 (about 100 hours, 2 machines at once, 4 GB), Advanced +€50 (about 200 hours, 4 at once, up to 8 GB), Scale +€250 (intensive agency use, up to 16 GB), Enterprise custom.',
+  '- AI credits (coming soon): an optional second subscription at provider price plus a 12% markup. Starter €20, Creator €50, Power €100, Ultra €200 a month. Your own Claude or ChatGPT subscription stays the default.'
 ].join('\n');
 
 const LIVE_SHARE = [
   '- Share the app you are editing with a link: teammates open it in the browser, with nothing to install.',
   '- People who open the link are viewers by default. The host makes a signed-in person an editor; guests always stay viewers. Viewers are free and unlimited.',
-  '- Starting a live link and editing together are part of Feega Cloud, with a seat for every editor who shares.',
+  '- Starting a live link and editing together are part of Pro, with a seat for every editor who shares.',
   '- A teammate\'s edit lands in the host\'s source files as a diff in Changes, which the host can review and undo.'
 ].join('\n');
 

@@ -4,21 +4,28 @@
   import { PRICING_PATH } from '../paths';
   import { eventAttrs } from '../analytics/attrs';
   import CurrencySwitch from './CurrencySwitch.svelte';
+  import IntervalSwitch from './IntervalSwitch.svelte';
   import { faqFor } from '../home';
-  import type { CloudPlan } from './plan';
+  import { PAY_LINE, type CloudPlan } from './plan';
+  import { CloudInterval } from '../../../../../packages/pricing/src/prices';
   import type { Currency } from '../../../../../packages/pricing/src/currency';
   import { priceCopy } from '../../../../../packages/pricing/src/prices';
 
   let { plan, currency, onchoose }: { plan: CloudPlan; currency: Currency; onchoose: (currency: Currency) => void } = $props();
+
+  let interval = $state(CloudInterval.Monthly);
 </script>
 
 <section class="pricing site-wide" id="pricing" aria-labelledby="pricing-title">
   <header>
-    <h2 id="pricing-title" data-agent-id="pricing-title">Solo is free. Teams go Pro.</h2>
-    <div class="currency"><CurrencySwitch {currency} {onchoose} /></div>
+    <h2 id="pricing-title" data-agent-id="pricing-title">{PAY_LINE}</h2>
+    <div class="switches">
+      <IntervalSwitch {interval} onchoose={(next) => (interval = next)} />
+      <CurrencySwitch {currency} {onchoose} />
+    </div>
   </header>
 
-  <PriceGrid {plan} {currency} />
+  <PriceGrid {plan} {currency} {interval} />
 
   <PricingFaq items={faqFor(priceCopy(currency))} />
 
@@ -50,6 +57,12 @@
     line-height: 36px;
     letter-spacing: -0.04em;
     font-weight: 400;
+  }
+
+  .switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
   }
 
   .full {

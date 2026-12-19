@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PLAN, TEAM_LINES, FREE_LINES, freeAnswer, priceLabel } from './plan';
+import { PLAN, FREE_LINES, freeAnswer, priceLabel, teamLines, pricingFaqFor, COMPARE_ROWS } from './plan';
 import { Currency } from '../../../../../packages/pricing/src/currency';
 import { priceCopy, priceCopyAny } from '../../../../../packages/pricing/src/prices';
 import { faqFor } from '../home';
@@ -49,28 +49,41 @@ describe('the Pro price', () => {
 });
 
 describe('the plans', () => {
-  it('free includes Cloud in the browser for one editor, without live share', () => {
-    expect(FREE_LINES.join(' ')).toMatch(/browser/);
-    expect(FREE_LINES).toContain('Feega Cloud in the browser (beta, some apps)');
-    expect(FREE_LINES.join(' ')).not.toMatch(/Live links/);
-    expect(FREE_LINES.join(' ')).not.toMatch(/Comments/);
+  it('free is solo and local with the full editor', () => {
+    expect(FREE_LINES.join(' ')).toMatch(/full editor/);
+    expect(FREE_LINES).toContain('Read-only share links');
+    expect(FREE_LINES).toContain('Flows');
+    expect(FREE_LINES.join(' ')).not.toMatch(/realtime/);
   });
 
-  it('team lists what it adds', () => {
-    expect(TEAM_LINES).toContain('Live links, anyone with the link, visitors sign in free');
-    expect(TEAM_LINES).toContain('Real-time collaboration');
-    expect(TEAM_LINES).toContain('Comments');
-    expect(TEAM_LINES).toContain('Collaborators-only links');
-    expect(TEAM_LINES).toContain('Team members and roles');
-    expect(TEAM_LINES).toContain('GitHub sync');
+  it('pro lists what it unlocks and marks the cloud machine as coming soon', () => {
+    const lines = teamLines(Currency.Eur);
+
+    expect(lines).toContain('Editing together in realtime');
+    expect(lines).toContain('Studio for clients');
+    expect(lines).toContain('Team workspace: synced projects and roles');
+    expect(lines).toContain('Cloud machine (coming soon)');
+    expect(lines).toContain('€5 of compute included per editor (coming soon)');
+    expect(lines).toContain('7-day free trial');
   });
 
-  it('the free answer no longer says coming soon', () => {
-    expect(freeAnswer(priceCopyAny())).not.toMatch(/coming soon/i);
-    expect(freeAnswer(priceCopyAny())).toMatch(/Cloud/);
-    expect(freeAnswer(priceCopyAny())).toMatch(/Live links, comments and real-time collaboration need Pro/);
-    expect(freeAnswer(priceCopyAny())).toMatch(/Viewers are free/);
+  it('the free answer says what Pro costs and that clients are free', () => {
+    expect(freeAnswer(priceCopyAny())).toMatch(/€15 or \$15 per editor a month/);
+    expect(freeAnswer(priceCopyAny())).toMatch(/Clients and viewers are free/);
   });
+
+  it('compares free and pro row by row, with the cloud machine marked coming soon', () => {
+    expect(COMPARE_ROWS.map((row) => row[0])).toContain('Clients and viewers');
+    expect(COMPARE_ROWS.find((row) => row[0] === 'Cloud machine')).toEqual(['Cloud machine', 'No', 'Yes (coming soon)']);
+  });
+
+  it('the pricing faq has five questions: editors, local and cloud, compute hours, credits and trial', () => {
+    const questions = pricingFaqFor(Currency.Eur).map((item) => item.q);
+
+    expect(questions).toEqual(['Who counts as an editor?', 'What is the difference between local and cloud?', 'What are compute hours?', 'Do I need AI credits?', 'Is there a trial?']);
+    expect(pricingFaqFor(Currency.Eur).map((item) => item.a).join(' ')).not.toContain(';');
+  });
+
   it('shows no notes under the price cards', () => {
     const grid = readFileSync('src/lib/site/pricing/PriceGrid.svelte', 'utf8');
     expect(grid).not.toContain('class="start"');
