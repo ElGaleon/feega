@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { classifyFailure, FailureKind, formatTraceLine, parseTraceLine, TraceOutcome, type TraceEntry } from './trace';
-import { appendTrace, readTraces } from './trace-store';
+import { appendTrace, defaultTraceDir, readTraces } from './trace-store';
 
 const sample = (overrides: Partial<TraceEntry> = {}): TraceEntry => ({
   id: 'tr-1',
@@ -87,24 +87,28 @@ describe('trace-store', () => {
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  it('returns empty list when no trace file exists', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'feega-trace-'));
-    dirs.push(root);
+  it('uses global ~/.feega/traces as the default directory', () => {
+    expect(defaultTraceDir()).toBe(join(homedir(), '.feega', 'traces'));
+  });
 
-    expect(await readTraces(root)).toEqual([]);
+  it('returns empty list when no trace file exists', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'feega-trace-'));
+    dirs.push(dir);
+
+    expect(await readTraces(dir)).toEqual([]);
   });
 
   it('appends and reads trace entries in order', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'feega-trace-'));
-    dirs.push(root);
+    const dir = await mkdtemp(join(tmpdir(), 'feega-trace-'));
+    dirs.push(dir);
 
     const first = sample({ id: 'tr-1' });
     const second = sample({ id: 'tr-2', outcome: TraceOutcome.Failed, tools: [{ name: 'feega_score', ok: false, durationMs: 50, error: 'no chrome' }] });
 
-    await appendTrace(root, first);
-    await appendTrace(root, second);
+    await appendTrace(first, dir);
+    await appendTrace(second, dir);
 
-    const loaded = await readTraces(root);
+    const loaded = await readTraces(dir);
 
     expect(loaded).toHaveLength(2);
     expect(loaded[0].id).toBe('tr-1');
@@ -113,14 +117,14 @@ describe('trace-store', () => {
   });
 
   it('respects optional limit returning the newest entries', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'feega-trace-'));
-    dirs.push(root);
+    const dir = await mkdtemp(join(tmpdir(), 'feega-trace-'));
+    dirs.push(dir);
 
-    await appendTrace(root, sample({ id: 'tr-1' }));
-    await appendTrace(root, sample({ id: 'tr-2' }));
-    await appendTrace(root, sample({ id: 'tr-3' }));
+    await appendTrace(sample({ id: 'tr-1' }), dir);
+    await appendTrace(sample({ id: 'tr-2' }), dir);
+    await appendTrace(sample({ id: 'tr-3' }), dir);
 
-    const loaded = await readTraces(root, 2);
+    const loaded = await readTraces(dir, 2);
 
     expect(loaded.map((entry) => entry.id)).toEqual(['tr-2', 'tr-3']);
   });

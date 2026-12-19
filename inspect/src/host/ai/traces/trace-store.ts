@@ -1,26 +1,28 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { classifyFailure, formatTraceLine, parseTraceLine, type TraceEntry } from './trace';
 
-export const TRACE_DIR = '.feega/traces';
 export const TRACE_FILE = 'agent-traces.jsonl';
 
-const tracePath = (root: string): string => join(root, TRACE_DIR, TRACE_FILE);
+export const defaultTraceDir = (): string => join(homedir(), '.feega', 'traces');
 
-export const appendTrace = async (root: string, entry: TraceEntry): Promise<TraceEntry> => {
+const tracePath = (dir: string): string => join(dir, TRACE_FILE);
+
+export const appendTrace = async (entry: TraceEntry, dir: string = defaultTraceDir()): Promise<TraceEntry> => {
   const stored: TraceEntry = {
     ...entry,
     failure: entry.failure ?? classifyFailure(entry)
   };
 
-  await mkdir(join(root, TRACE_DIR), { recursive: true });
-  await appendFile(tracePath(root), `${formatTraceLine(stored)}\n`, 'utf8');
+  await mkdir(dir, { recursive: true });
+  await appendFile(tracePath(dir), `${formatTraceLine(stored)}\n`, 'utf8');
 
   return stored;
 };
 
-export const readTraces = async (root: string, limit?: number): Promise<TraceEntry[]> => {
-  const raw = await readFile(tracePath(root), 'utf8').catch(() => null);
+export const readTraces = async (dir: string = defaultTraceDir(), limit?: number): Promise<TraceEntry[]> => {
+  const raw = await readFile(tracePath(dir), 'utf8').catch(() => null);
   if (raw === null) {
     return [];
   }
