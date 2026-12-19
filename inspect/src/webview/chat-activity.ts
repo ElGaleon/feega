@@ -14,7 +14,8 @@ const ACTIVITY: Record<string, (tool: ToolView) => string> = {
   search: () => 'Searching…',
   execute: () => 'Running a command…',
   fetch: () => 'Fetching…',
-  think: () => 'Thinking…'
+  think: () => 'Thinking…',
+  compact: () => 'Compacting conversation…'
 };
 
 export const activityOf = (items: Item[]): string => {
