@@ -8,6 +8,7 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import X from '@lucide/svelte/icons/x';
   import AgentAvatar from './AgentAvatar.svelte';
+  import { markdown } from './ai-markdown';
   import { Badge } from './agent-badge';
   import { VERDICT_OF_KEY, Verdict, filesOf, verdictOfDrag, type DeckCard, type DeckTake } from './review-deck';
 
@@ -27,6 +28,8 @@
   const EMPTY_PIXELS = [[3, 0], [4, 0], [2, 1], [5, 1], [1, 2], [6, 2], [1, 3], [6, 3], [1, 4], [6, 4], [2, 5], [5, 5], [3, 6], [4, 6], [3, 3], [4, 3]];
   const TILT_DEG_PER_PX = 0.05;
   const MAX_SHOWN_FILES = 8;
+  const LEADING_HEADING = /^#{1,6}\s+(.+)/;
+  const TITLE_MARKDOWN = /\*\*|`|#+\s*/g;
   const TURN_ACTIONS = new Set([Verdict.Edit, Verdict.Redo]);
   const STAMP_OF: Record<Verdict, string> = {
     [Verdict.Accept]: 'Accept',
@@ -57,8 +60,21 @@
   const pathOf = (url: string | null, at: string) => (url ? `${url.replace(/\/$/, '')}${at}` : null);
   const afterSrc = $derived(take ? pathOf(variantUrl(take.proposal.variant), route) : null);
   const beforeSrc = $derived(pathOf(base, route));
-  const cardTitle = $derived(take?.run?.prompt || take?.proposal.line || '');
-  const noteBody = $derived(take?.run?.summary || take?.proposal.line || '');
+  function cleanTitle(raw: string): string {
+    return raw.replace(TITLE_MARKDOWN, '').trim();
+  }
+
+  function splitArticle(titleIn: string, bodyIn: string): { title: string; body: string } {
+    const lines = bodyIn.split('\n');
+    const firstHeading = lines[0]?.trim().match(LEADING_HEADING);
+    const useHeading = Boolean(firstHeading && (!titleIn.trim() || titleIn.trim() === bodyIn.trim()));
+    const title = cleanTitle(useHeading ? firstHeading![1] : titleIn);
+    const body = useHeading ? lines.slice(1).join('\n').trimStart() : bodyIn;
+
+    return { title, body };
+  }
+
+  const article = $derived(splitArticle(take?.run?.prompt || take?.proposal.line || '', take?.run?.summary || take?.proposal.line || ''));
   const noteFiles = $derived(take?.run?.files ?? []);
   const shownFiles = $derived(noteFiles.slice(0, MAX_SHOWN_FILES));
   const moreFiles = $derived(Math.max(0, noteFiles.length - MAX_SHOWN_FILES));
@@ -128,7 +144,7 @@
   const keyup = (event: KeyboardEvent) => (event.key === 'b' ? (holdBefore = false) : undefined);
 
   function down(event: PointerEvent) {
-    if ((event.target as HTMLElement).closest('button, a, .note-body')) {
+    if ((event.target as HTMLElement).closest('button, a, video, .note-body')) {
       return;
     }
 
@@ -196,7 +212,7 @@
         <article class="card" class:front={index === 0} class:dragging class:settling={!dragging} style:transform={shiftOf(index)} style:z-index={STACK_SHOWN - index} data-testid="review-card" data-proposal={card.takes[0].proposal.id} onpointerdown={index === 0 ? down : undefined} onpointermove={index === 0 ? move : undefined} onpointerup={index === 0 ? up : undefined} onpointercancel={index === 0 ? up : undefined}>
           {#if index === 0}
             <div class="card-head">
-              <h4 class="card-title" data-testid={afterSrc ? 'review-line' : undefined}>{cardTitle}</h4>
+              <h4 class="card-title" data-testid={afterSrc ? 'review-line' : undefined}>{article.title}</h4>
               <p class="card-why">
                 <span>{take.proposal.agent}</span>
                 <span aria-hidden="true">·</span>
@@ -237,7 +253,7 @@
                       <span class="note-agent">{take.proposal.agent}</span>
                       <span class="note-meta">{fileLabel}</span>
                     </div>
-                    <div class="note-body" data-testid="review-line">{noteBody}</div>
+                    <div class="note-body article" data-testid="review-line">{@html article.body ? markdown(article.body) : ''}</div>
                     {#if shownFiles.length > 0}
                       <ul class="note-files" data-testid="review-note-files">
                         {#each shownFiles as path}
@@ -506,15 +522,92 @@
   }
 
   .note-body {
-    max-height: 260px;
+    max-height: 360px;
     overflow-y: auto;
     color: var(--ui-text);
     font-size: 13.5px;
-    line-height: 1.6;
+    line-height: 1.65;
     overflow-wrap: anywhere;
     user-select: text;
-    white-space: pre-wrap;
     cursor: text;
+  }
+
+  .article :global(p) {
+    margin: 0 0 10px;
+  }
+
+  .article :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .article :global(h3),
+  .article :global(h4),
+  .article :global(h5) {
+    margin: 14px 0 6px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .article :global(h3:first-child),
+  .article :global(h4:first-child),
+  .article :global(h5:first-child) {
+    margin-top: 0;
+  }
+
+  .article :global(ul),
+  .article :global(ol) {
+    margin: 6px 0 10px;
+    padding-left: 20px;
+  }
+
+  .article :global(a) {
+    color: var(--ui-accent);
+    text-decoration: none;
+  }
+
+  .article :global(a:hover) {
+    text-decoration: underline;
+  }
+
+  .article :global(code) {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--ui-input);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+  }
+
+  .article :global(pre) {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--ui-panel);
+    border: 1px solid var(--ui-divider);
+    overflow-x: auto;
+  }
+
+  .article :global(pre code) {
+    padding: 0;
+    background: none;
+  }
+
+  .article :global(blockquote) {
+    margin: 10px 0;
+    padding: 4px 12px;
+    border-left: 3px solid var(--ui-line-strong);
+    color: var(--ui-text-2);
+  }
+
+  .article :global(img),
+  .article :global(video) {
+    display: block;
+    max-width: 100%;
+    max-height: 300px;
+    margin: 10px 0;
+    border-radius: 10px;
+    border: 1px solid var(--ui-divider);
+    object-fit: contain;
+    background: var(--ui-panel);
   }
 
   .note-files {
