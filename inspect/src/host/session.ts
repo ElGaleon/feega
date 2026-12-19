@@ -87,6 +87,7 @@ import { editorMcp } from './ai/editor-mcp';
 import { viewAsker } from './view-ask';
 import { machineEnv } from './agents';
 import { listRoutes, listedFiles } from './project-routes';
+import { runView, viewIds } from './views';
 import { pageRenderer, realRender } from './render-page';
 import { generatorPages, routeRuntime } from './route-runtime';
 import { listComponents, scanComponents } from './component-list';
@@ -452,6 +453,16 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   const componentsNow = () => listComponents(appRootNow(), usersOfFile);
   let componentScans = 0;
   const live = projectLive({ appRoot: appRootNow, routes: routesNow, components: componentsNow, post, touched: (files) => void runtime.touched(files).catch(() => undefined) });
+
+  async function viewRun(id: string) {
+    await post({ kind: ToView.ViewData, view: await runView(appRootNow(), id) });
+  }
+
+  async function viewsShown() {
+    const ids = await viewIds(appRootNow());
+    await post({ kind: ToView.Views, ids });
+    ids.forEach((id) => void viewRun(id));
+  }
 
   async function routesShown() {
     const routes = await routesNow();
@@ -1215,6 +1226,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,
     [ToHost.Components]: componentsShown,
+    [ToHost.Views]: viewsShown,
+    [ToHost.ViewRun]: (m) => viewRun(m.id),
     [ToHost.LibraryInsert]: libraryInserted,
     [ToHost.NewPage]: pageCreated,
     [ToHost.Plugin]: async (m) => post({ kind: ToView.Plugin, id: m.id, result: await pluginRun(m.ask) }),

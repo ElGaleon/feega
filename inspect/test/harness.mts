@@ -27,6 +27,7 @@ import { commentsHost, type CommentsCloud } from '../src/host/comments.ts';
 import type { CommentDraft } from '../src/host/cloud-api.ts';
 import { entriesOf, insertAskOf } from '../src/host/library.ts';
 import { listRoutes } from '../src/host/project-routes.ts';
+import { runView, viewIds } from '../src/host/views.ts';
 import { listComponents } from '../src/host/component-list.ts';
 import { usageIndex } from '../src/host/usages.ts';
 import { buildCatalog } from '../../packages/library/src/catalog.ts';
@@ -234,6 +235,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
     if (m.kind === ToHost.Routes) {
       await reply({ kind: ToView.Routes, routes: await listRoutes(appRoot) });
+    }
+    if (m.kind === ToHost.Views) {
+      const ids = await viewIds(appRoot);
+      await reply({ kind: ToView.Views, ids });
+      ids.forEach((id) => void runView(appRoot, id).then((view) => reply({ kind: ToView.ViewData, view })));
+    }
+    if (m.kind === ToHost.ViewRun) {
+      await reply({ kind: ToView.ViewData, view: await runView(appRoot, m.id as string) });
     }
     if (m.kind === ToHost.Components) {
       await reply({ kind: ToView.Components, components: await listComponents(appRoot, async (file) => (await usageIndex(appRoot).usersOf(file)).map((site) => site.file)) });

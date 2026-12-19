@@ -95,6 +95,10 @@
   import TabDesign from '@lucide/svelte/icons/swatch-book';
   import MotionPanel from './MotionPanel.svelte';
   import LogsPanel from './LogsPanel.svelte';
+  import ViewsList from './ViewsList.svelte';
+  import ViewPanel from './ViewPanel.svelte';
+  import TabViews from '@lucide/svelte/icons/layout-dashboard';
+  import type { ViewResult } from '../views-model';
   import { logs, logsHeard, openLogs, wireLogs } from './logs-state.svelte';
   import { BOTTOM_PANELS, BottomPanel, shownPanel } from './bottom-panel';
   import AnimationsSection from './AnimationsSection.svelte';
@@ -321,6 +325,11 @@
   let design = $state<DesignItem[] | null>(null);
 
   let leftTab = $state<string>(LeftTab.Layers);
+  let viewIds = $state<string[]>([]);
+  let viewData = $state<Record<string, ViewResult>>({});
+  let viewOpen = $state<string | null>(null);
+  let viewBusy = $state(false);
+  const refreshView = () => viewOpen && ((viewBusy = true), toHost({ kind: ToHost.ViewRun, id: viewOpen }));
   let project = $state('');
   let pagesOpen = $state(false);
   let componentsOpen = $state(false);
@@ -1142,6 +1151,8 @@
     [ToView.Peers]: (m) => (peers = share ? strangersOf(m.peers, HOST_PEER) : m.peers),
     [ToView.Library]: (m) => (libraryItems = m.items),
     [ToView.Routes]: (m) => (projectRoutes = m.routes),
+    [ToView.Views]: (m) => (viewIds = m.ids),
+    [ToView.ViewData]: (m) => ((viewData = { ...viewData, [m.view.id]: m.view }), (viewBusy = false)),
     [ToView.Components]: (m) => ((projectComponents = m.components), (componentsListing = Listing.Done)),
     [ToView.ComponentExamples]: (m) => (projectComponents = withExamples(projectComponents, m)),
     [ToView.FilesChanged]: (m) => (canvasShown !== CanvasKind.Pages && forgetPages(sessionSnaps, m.files), (filesChanged = { files: m.files })),
@@ -1662,6 +1673,7 @@
     [LeftTab.Layers]: null,
     [LeftTab.Pages]: () => toHost({ kind: ToHost.Routes }),
     [LeftTab.Components]: () => toHost({ kind: ToHost.Components }),
+    [LeftTab.Views]: () => toHost({ kind: ToHost.Views }),
     [LeftTab.Comments]: null
   };
 
@@ -2134,6 +2146,7 @@
       <Tabs.Trigger value={LeftTab.Layers} class="tab" data-testid="layers-tab"><TabLayers size={14} />Layers</Tabs.Trigger>
       <Tabs.Trigger value={LeftTab.Pages} class="tab" data-testid="pages-tab"><TabPages size={14} />Pages</Tabs.Trigger>
       <Tabs.Trigger value={LeftTab.Components} class="tab" data-testid="components-tab"><TabComponents size={14} />Components</Tabs.Trigger>
+      <Tabs.Trigger value={LeftTab.Views} class="tab" data-testid="views-tab"><TabViews size={14} />Views</Tabs.Trigger>
       {#if cloudOn}<Tabs.Trigger value={LeftTab.Comments} class="tab" data-testid="comments-tab"><TabComments size={14} />Comments{#if tabCount(unreadComments, COMMENTS_BADGE_CAP)}{@const badge = tabCount(unreadComments, COMMENTS_BADGE_CAP)}<span class="count corner" class:pill={badge?.pill} data-testid="comments-badge">{badge?.text}</span>{/if}</Tabs.Trigger>{/if}
     </ScrollTabs>
     <Tabs.Content value={LeftTab.Layers}>
@@ -2148,6 +2161,9 @@
     <Tabs.Content value={LeftTab.Components}>
       <ComponentsList rows={projectComponents} listing={componentsListing} open={componentFolders} onfolders={(open) => ((componentFolders = open), savePrefs())} onopen={openComponent} oncanvas={CANVAS_RELEASED ? () => openCanvas(CanvasKind.Components) : undefined} />
     </Tabs.Content>
+    <Tabs.Content value={LeftTab.Views}>
+      <ViewsList ids={viewIds} data={viewData} open={viewOpen} onopen={(id) => (viewOpen = id)} />
+    </Tabs.Content>
     <Tabs.Content value={LeftTab.Comments}>
       <CommentsList {cloud} {picked} access={commentsAccess} {composing} onsubmit={(draft) => (draft.parentId ? toHost({ kind: ToHost.CommentAdd, draft }) : sendComment(draft))} oncancel={() => (composing = false)} onresolve={(id) => toHost({ kind: ToHost.CommentResolve, id })} onselect={select} oncopy={copyComment} onpublish={(summary) => toHost({ kind: ToHost.RevisionPublish, summary })} />
     </Tabs.Content>
@@ -2161,6 +2177,7 @@
     {#if phone && sheet === Sheet.Open}
       <PhoneSheet {route} {mode} {size} {fit} scheme={shownScheme} {canBack} {canForward} {canUndo} {canRedo} sharing={sharePopover} onclose={() => (sheet = Sheet.Closed)} ongo={go} onback={() => go(history.back())} onforward={() => go(history.forward())} onmode={setMode} onundo={() => toHost({ kind: ToHost.Undo })} onredo={() => toHost({ kind: ToHost.Redo })} onsize={pickSize} onwidth={(w) => ((custom = snapped(w)), (size = Size.Custom), savePrefs())} onscheme={switchScheme} onbrowser={openInBrowser} />
     {/if}
+    {#if viewOpen && viewData[viewOpen]}<ViewPanel view={viewData[viewOpen]} busy={viewBusy} onrefresh={refreshView} onclose={() => (viewOpen = null)} />{/if}
     {#if shown === ViewKind.PagesCanvas && url}<PagesCanvas rows={pages} base={url} onopen={openFromCanvas} onadd={typedExample} onclose={() => showView(ViewKind.Editor)} changed={filesChanged} />{/if}
     {#if shown === ViewKind.ComponentsCanvas && url}<ComponentsCanvas rows={projectComponents} props={componentProps} base={url} onopen={openFromComponentsCanvas} onclose={() => showView(ViewKind.Editor)} changed={filesChanged} />{/if}
 

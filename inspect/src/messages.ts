@@ -1,3 +1,4 @@
+import type { ViewResult } from './views-model';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { Team } from './host/teams';
@@ -307,6 +308,8 @@ export enum ToHost {
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
+  Views = 'views',
+  ViewRun = 'view-run',
   LibraryInsert = 'library-insert',
   NewPage = 'new-page',
   Plugin = 'plugin',
@@ -513,6 +516,8 @@ export enum ToView {
   GitResult = 'git-result',
   Routes = 'routes',
   Components = 'components',
+  Views = 'views',
+  ViewData = 'view-data',
   ComponentExamples = 'componentExamples',
   FilesChanged = 'files-changed',
   Notices = 'notices',
@@ -641,6 +646,8 @@ export type HostMessage =
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }
+  | { kind: ToHost.Views }
+  | { kind: ToHost.ViewRun; id: string }
   | { kind: ToHost.LibraryInsert; id: string; at: string; place: AddPlace }
   | { kind: ToHost.NewPage; route: string; item: string | null }
   | { kind: ToHost.Plugin; id: number; ask: PluginAsk }
@@ -716,6 +723,8 @@ export type ViewMessage =
   | { kind: ToView.Library; items: LibraryEntry[] }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
+  | { kind: ToView.Views; ids: string[] }
+  | { kind: ToView.ViewData; view: ViewResult }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }
   | { kind: ToView.FilesChanged; files: string[] }
   | { kind: ToView.Notices; notices: Notices; updateHow: string | null }

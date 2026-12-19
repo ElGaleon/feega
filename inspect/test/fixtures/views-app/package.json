@@ -1,0 +1,7 @@
+{
+  "name": "inspect-views-app",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "seed": "node data/seed.mjs" },
+  "devDependencies": { "vite": "^6.3.0" }
+}
