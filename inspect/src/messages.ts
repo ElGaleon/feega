@@ -1229,7 +1229,7 @@ export type ViewMessage =
   | { kind: ToView.Wiring; at: string; instance?: number; wiring: Wiring }
   | { kind: ToView.Classes; view: ClassesView }
   | { kind: ToView.Motion; model: MotionModel }
-  | { kind: ToView.Flows; flows: LoadedFlow[]; notes: Note[]; layout: FlowLayout; swarm: string | null }
+  | { kind: ToView.Flows; flows: LoadedFlow[]; notes: Note[]; layout: FlowLayout; swarm: string | null; account: { email: string; password: string } | null }
   | { kind: ToView.FlowsCache; entries: CachedSnap[] }
   | ({ kind: ToView.Externals } & ExternalSync)
   | { kind: ToView.ExternalOffers; offers: ExternalOffer[] }
@@ -1332,6 +1332,9 @@ export const REPLAY = 'feega:replay';
 export const REPLAYED = 'feega:replayed';
 export const OPEN_PATH = 'feega:open-path';
 export const PATH_OPENED = 'feega:path-opened';
+export const HOLD_RELEASE = 'feega:hold-release';
+export const LOGIN = 'feega:login';
+export const LOGGED_IN = 'feega:logged-in';
 export const KEY = 'feega:key';
 export const BRIDGE_READY = 'feega:source-map:ready';
 export const MODE = 'feega:mode';
@@ -1372,6 +1375,7 @@ export const TRACKED = 'feega:tracked';
 export const LEAVE = 'feega:leave';
 export const FORCE = 'feega:force';
 export const FREEZE = 'feega:freeze';
+export const PAINTED = 'feega:painted';
 export const THEME = 'feega:theme';
 export const TOKEN = 'feega:token';
 export const TOKEN_SETTLE = 'feega:token:settle';

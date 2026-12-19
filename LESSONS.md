@@ -1968,3 +1968,11 @@ bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.
 ## 1.700 file di test rallentano ogni modifica e la CI, per poca protezione
 
 **Segnale:** ogni cambio fa girare e riscrivere test che coprono dettagli di UI, copy e glue; la suite pesa più del rischio che copre. **Mossa:** un test unitario solo se fondamentale (scrittura sorgente, source mapping, auth, billing, sync/perdita dati, sicurezza, regressione di un incidente vero); il resto si pota, non si scrive.
+
+## La canvas Flows scatta in pan e zoom e si accusano gli iframe
+
+**Segnale:** su un progetto pesante il pan a 4x CPU sta a 12 fps con decine di long task e `BeginMainFrame` domina la traccia. **Mossa:** gli iframe dello stesso sito (stesso site, origin diversa) girano nel thread principale del pannello, quindi la traccia li confonde con l'app. Misurare prima di nasconderli: con `display:none` su tutti gli iframe l'fps non cambiava; il costo era `arrowsOf` ricalcolato a ogni passo di zoom perché prendeva `scale` solo per la testa delle frecce. Ora la geometria si calcola una volta e la testa si disegna con `headPath(arrow, scale)`. Il profilo si prende con `PROFILE=1` in `inspect/test/flows-perf.mts`, headed (`HEADED=1`), mai headless.
+
+## Un iframe rimesso con `display:none` lampeggia di bianco
+
+**Segnale:** nel probe `flows-perf.mts` una sola cornice bianca (media 255) tra la snapshot e la pagina live, nessuna con la sola `visibility:hidden`. **Mossa:** `display:none` scarta le tile dell'iframe, e il segnale `PAINTED` (due rAF nella pagina) arriva prima che il compositor le abbia ridisegnate. Per fermare un iframe si usa `visibility:hidden`, non `display:none`.

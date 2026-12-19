@@ -184,7 +184,12 @@
   }
 
   .changes {
+    margin: 0 -6px;
     font-size: 13px;
+  }
+
+  .changes :global(.list) {
+    max-height: min(280px, 40vh);
   }
 
   .branch-dot {
