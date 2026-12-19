@@ -27,12 +27,15 @@
 {/each}
 
 {#each cards as card (card.key)}
-  <figure class="snap" data-testid="flow-snap" data-key={card.key} data-status={card.status} title={card.reason ?? undefined} style={`left:${card.x}px;top:${card.y}px;width:${card.width}px;height:${card.height}px`}>
+  <figure class="snap" data-testid="flow-snap" data-key={card.key} data-status={card.status} title={card.reason ?? undefined} style={`left:${card.x}px;top:${card.y}px;width:${card.width}px;height:${card.height}px${card.radius === null ? '' : `;--card-radius:${card.radius}px`}`}>
     <figcaption title={card.label}><b>{card.step}</b> {card.label}{#if card.status === StepStatus.Broken}<span class="broken" data-testid="flow-broken">{card.reason}</span>{/if}</figcaption>
     <button type="button" class="open" aria-label={`Open ${card.url}`} title={`Open ${card.url}`} onclick={() => onopen(card.url)}>
       {#if card.image}<img src={card.image} alt={card.label} draggable="false" />{:else}<span class="empty">Needs picture</span>{/if}
     </button>
-    <div class="tail" class:needs={!card.image}>{#if !card.image}<button type="button" class="branch" data-testid="flow-retake" disabled={replaying !== null} use:pending={() => onretake(card.flow, card.index)}>Retake</button>{/if}<button type="button" class="branch" data-testid="flow-branch-from" onclick={() => onbranch(card.flow, card.step)}>Branch from here</button></div>
+    <div class="tail" class:needs={!card.image} class:icons={card.radius !== null}>
+      {#if !card.image}<button type="button" class="branch" data-testid="flow-retake" title="Retake" aria-label="Retake" disabled={replaying !== null} use:pending={() => onretake(card.flow, card.index)}>{card.radius === null ? 'Retake' : '↻'}</button>{/if}
+      <button type="button" class="branch" data-testid="flow-branch-from" title="Branch from here" aria-label="Branch from here" onclick={() => onbranch(card.flow, card.step)}>{card.radius === null ? 'Branch from here' : '⑂'}</button>
+    </div>
   </figure>
 {/each}
 
@@ -122,7 +125,26 @@
 
   .tail {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    width: 100%;
     gap: 0.5em;
+  }
+
+  .tail.icons {
+    top: 0;
+    padding: 12px;
+    width: auto;
+  }
+
+  .tail.icons .branch {
+    min-width: 2.2em;
+    padding: 0.1em 0.5em;
+    border-radius: var(--ui-radius-full);
+    background: color-mix(in srgb, var(--ui-panel) 80%, transparent);
+    font-size: 28px;
+    line-height: 1.4;
   }
 
   .snap:hover .tail,
@@ -141,6 +163,7 @@
     font: inherit;
     font-size: max(var(--label), 22px);
     font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
   }
 
@@ -151,7 +174,7 @@
   .snap {
     position: absolute;
     margin: 0;
-    border-radius: calc(12px / var(--zoom));
+    border-radius: var(--card-radius, calc(12px / var(--zoom)));
     box-shadow:
       0 0 0 calc(1px / var(--zoom)) color-mix(in srgb, var(--ui-text) 8%, transparent),
       0 calc(4px / var(--zoom)) calc(18px / var(--zoom)) color-mix(in srgb, #000 12%, transparent);
