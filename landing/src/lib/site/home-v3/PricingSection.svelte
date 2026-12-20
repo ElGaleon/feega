@@ -8,7 +8,7 @@
 </script>
 
 <section class="pricing site-wide" id="pricing" aria-labelledby="pricing-title">
-  <h2 id="pricing-title" class="site-display">free to start. pro for teams.</h2>
+  <h2 id="pricing-title">free to start. pro for teams.</h2>
   <PriceGrid plan={PLAN} {currency} />
   <a href={PRICING_PATH}>see full pricing →</a>
 </section>
@@ -22,6 +22,11 @@
   }
 
   h2 {
+    font-family: var(--sx-font);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    color: #fff;
     margin: 0;
     font-size: 44px;
     text-align: center;

@@ -3,7 +3,7 @@
 </script>
 
 <section class="faq site-wide" aria-labelledby="faq-title">
-  <h2 id="faq-title" class="site-display">questions</h2>
+  <h2 id="faq-title">questions</h2>
   {#each FAQ as item (item.q)}
     <details>
       <summary>{item.q}</summary>
@@ -21,6 +21,11 @@
   }
 
   h2 {
+    font-family: var(--sx-font);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    color: #fff;
     margin: 0 0 24px;
     font-size: 44px;
   }

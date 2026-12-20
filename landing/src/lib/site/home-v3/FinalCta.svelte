@@ -3,7 +3,7 @@
 </script>
 
 <section class="closing site-wide">
-  <h2 class="site-display">your app, getting better every day.</h2>
+  <h2>your app, getting better every day.</h2>
   <InstallCta id="closing-install" place="closing" />
 </section>
 
@@ -18,6 +18,11 @@
   }
 
   h2 {
+    font-family: var(--sx-font);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    color: #fff;
     margin: 0;
     font-size: 48px;
     text-wrap: balance;
