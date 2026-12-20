@@ -25,168 +25,95 @@
     { name: 'Vite', icon: COLOR_ICONS.Vite },
     { name: 'Tailwind', icon: COLOR_ICONS.Tailwind, href: '/for/tailwind' }
   ];
+
+  const ROWS = [EDITORS, FRAMEWORKS];
 </script>
 
-<div class="bleed">
-  <div class="inspector" aria-label="Supported editors and frameworks">
-    <div class="top">
-      <span class="plugin">feega-source-map</span>
-      <span class="ok"><i aria-hidden="true"></i>0-config detection</span>
-    </div>
-
-    <div class="group">
-      <span class="label">Editors &amp; CLI</span>
-      <ul class="chips">
-        {#each EDITORS as item (item.name)}
-          <li>
-            {#if item.href}
-              <a href={item.href}>
-                <span class="ico">{@html item.icon}</span>
-                <span>{item.name}</span>
-              </a>
-            {:else}
-              <span class="pill">
-                <span class="ico">{@html item.icon}</span>
-                <span>{item.name}</span>
-              </span>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </div>
-
-    <div class="group">
-      <span class="label">Frameworks &amp; styling</span>
-      <ul class="chips">
-        {#each FRAMEWORKS as item (item.name)}
-          <li>
-            {#if item.href}
-              <a href={item.href}>
-                <span class="ico">{@html item.icon}</span>
-                <span>{item.name}</span>
-              </a>
-            {:else}
-              <span class="pill">
-                <span class="ico">{@html item.icon}</span>
-                <span>{item.name}</span>
-              </span>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </div>
-  </div>
+<div class="stack" aria-label="Supported editors and frameworks">
+  {#each ROWS as row, i (i)}
+    <ul>
+      {#each row as item (item.name)}
+        <li>
+          {#if item.href}
+            <a href={item.href} title={item.name} aria-label={item.name}>
+              <span class="ico">{@html item.icon}</span>
+            </a>
+          {:else}
+            <span class="ico" title={item.name} aria-label={item.name}>{@html item.icon}</span>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/each}
 </div>
 
 <style>
-  .bleed {
+  .stack {
     display: grid;
-    padding: 4px 0 0 22px;
-    overflow: hidden;
+    align-content: end;
+    justify-items: start;
+    gap: 16px;
+    padding: 16px 22px 24px;
   }
 
-  .inspector {
-    display: grid;
-    align-content: start;
-    gap: 14px;
-    width: calc(100% + 56px);
-    min-height: calc(100% + 18px);
-    padding: 0 0 18px;
-    overflow: hidden;
-    border-radius: 12px 0 0 0;
-    background: #181818;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-    font-family: var(--sx-font);
-  }
-
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 68px 10px 14px;
-    background: #1f1f1f;
-  }
-
-  .plugin {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10.5px;
-    color: rgba(240, 238, 233, 0.72);
-  }
-
-  .ok {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 9.5px;
-    color: #4ade80;
-  }
-
-  .ok i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-
-  .group {
-    display: grid;
-    gap: 8px;
-    padding: 0 14px;
-  }
-
-  .label {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 9.5px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: rgba(240, 238, 233, 0.42);
-  }
-
-  .chips {
+  ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
+    align-items: center;
+    gap: 14px 18px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  a,
-  .pill {
+  li {
+    display: inline-flex;
+  }
+
+  a {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 7px 11px;
-    border-radius: 8px;
-    background: #222222;
-    color: var(--site-ink);
-    font-size: 12.5px;
+    justify-content: center;
     text-decoration: none;
-    white-space: nowrap;
-    transition: background 0.15s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease;
   }
 
   a:hover {
-    background: #2b2b2b;
+    transform: translateY(-2px);
+    opacity: 0.88;
   }
 
   .ico {
     display: inline-flex;
-    width: 16px;
-    height: 16px;
-    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
   }
 
   .ico :global(svg) {
-    width: 16px;
-    height: 16px;
+    width: 26px;
+    height: 26px;
   }
 
   @media (min-width: 900px) {
-    .bleed {
-      padding: 4px 0 0 26px;
+    .stack {
+      gap: 18px;
+      padding: 18px 26px 28px;
+    }
+
+    ul {
+      gap: 16px 20px;
+    }
+
+    .ico {
+      width: 30px;
+      height: 30px;
+    }
+
+    .ico :global(svg) {
+      width: 28px;
+      height: 28px;
     }
   }
 </style>
