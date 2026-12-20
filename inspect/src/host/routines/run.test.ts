@@ -13,7 +13,7 @@ const routine = (patch: Partial<Routine> = {}): Routine => ({ id: 'r1', name: 'R
 
 const hook = (payload: unknown): RoutineEvent => ({ kind: TriggerKind.Webhook, routineId: 'r1', payload, at: NOW });
 
-type Setup = { runs?: Run[]; locked?: boolean; changed?: boolean; usage?: number };
+type Setup = { runs?: Run[]; locked?: boolean; changed?: boolean; usage?: number; capped?: string };
 
 function spy(setup: Setup = {}) {
   const jobs: Job[] = [];
@@ -37,7 +37,8 @@ function spy(setup: Setup = {}) {
     save: async (proposal: Proposal) => void saved.push(proposal),
     now: () => '2026-12-20T10:00:00.000Z',
     newId: () => 'p1',
-    settings: { load: async () => DEFAULTS, save: async () => undefined }
+    settings: { load: async () => DEFAULTS, save: async () => undefined },
+    spend: { admit: async () => setup.capped ?? null }
   } as unknown as WakePorts;
   const ports: RunPorts = { wake, now: () => NOW, runs: { load: async () => setup.runs ?? [], append: async (_id, run) => void appended.push(run) } };
 
@@ -118,5 +119,14 @@ describe('routine run', () => {
 
     expect((await runRoutine(ports, routine(), hook({})))?.outcome).toBe(Outcome.Nothing);
     expect(saved).toEqual([]);
+  });
+
+  it('stops at a project cap from governance and says which', async () => {
+    const { ports, jobs } = spy({ capped: 'Daily cap reached: the project used 200 of 200 runs today.' });
+
+    const run = await runRoutine(ports, routine(), hook({}));
+
+    expect(run).toMatchObject({ outcome: Outcome.OverRuns, note: expect.stringContaining('Daily cap reached') });
+    expect(jobs).toEqual([]);
   });
 });
