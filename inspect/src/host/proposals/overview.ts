@@ -1,11 +1,13 @@
 import { listVariants, overridesOf } from '../../../../packages/source-map/src/variants-store';
 import type { ProposalRequest } from '../signals/gate';
+import { loadReadings } from '../signals/readings';
 import { loadSignals } from '../signals/signal-store';
+import { sourcesOf, type SourceStatus } from '../signals/sources';
 import type { Proposal } from './proposal';
 
 export type ProposalShape = { routes: string[]; files: number };
 
-export type ProposalOverview = { decided: Proposal[]; suggestions: ProposalRequest[]; shape: Record<string, ProposalShape> };
+export type ProposalOverview = { decided: Proposal[]; suggestions: ProposalRequest[]; sources: SourceStatus[]; shape: Record<string, ProposalShape> };
 
 export async function overviewOf(root: string, ready: Proposal[], decided: Proposal[]): Promise<ProposalOverview> {
   const manifests = await listVariants(root);
@@ -20,5 +22,5 @@ export async function overviewOf(root: string, ready: Proposal[], decided: Propo
     shape[proposal.id] = { routes: manifest?.routes ?? [proposal.route], files: (await overridesOf(root, proposal.variant)).length };
   }
 
-  return { decided, suggestions: (await loadSignals(root)).pending, shape };
+  return { decided, suggestions: (await loadSignals(root)).pending, sources: sourcesOf(await loadReadings(root)), shape };
 }
