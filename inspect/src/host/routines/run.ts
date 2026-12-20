@@ -67,6 +67,11 @@ export async function runRoutine(ports: RunPorts, routine: Routine, event: Routi
   }
 
   try {
+    const capped = await ports.wake.spend?.admit(routine.agent, routine.id);
+    if (capped) {
+      return await finish(Outcome.OverRuns, { note: capped });
+    }
+
     return await started(ports, routine, event, { digest, tokenCap: routine.limits.tokensPerDay - used.tokens }, finish);
   } finally {
     await ports.wake.lock.free();
@@ -88,7 +93,7 @@ async function started(ports: RunPorts, routine: Routine, event: RoutineEvent, {
   const request = { agent: routine.agent, signal: { kind: ROUTINE_SIGNAL, route: routine.scope[0] ?? HOME, fingerprint: `${routine.id}:${digest}` } };
 
   try {
-    const proposal = await work(ports.wake, request, tokenCap, { brief, onUsage: (used) => (tokens = used) });
+    const proposal = await work(ports.wake, request, tokenCap, { brief, routine: routine.id, onUsage: (used) => (tokens = used) });
     const usage = tokens === undefined ? {} : { tokens };
     if (proposal?.state === ProposalState.Failed) {
       return finish(Outcome.Failed, { ...usage, note: proposal.line, proposals: [proposal.id] });
