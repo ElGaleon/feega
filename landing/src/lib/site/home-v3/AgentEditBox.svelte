@@ -90,7 +90,7 @@
     store.agent = 'codex';
     store.state = AiState.Ready;
     store.items = [
-      { kind: ItemKind.User, text: 'add a live treasury card to the hero and make the CTA solid blue on desktop & phone', context: null },
+      { kind: ItemKind.User, text: 'Make the hero CTA solid blue on desktop & phone', context: null },
       { kind: ItemKind.Tool, tool: { id: 'r1', title: 'Read Hero.svelte', kind: 'read', status: ToolStatus.Done, diffs: [] } },
       {
         kind: ItemKind.Tool,
@@ -102,7 +102,7 @@
           diffs: [{ path: 'src/lib/Hero.svelte', before: DIFF_BEFORE, after: DIFF_AFTER }]
         }
       },
-      { kind: ItemKind.Agent, text: 'Done. Added the live treasury card and updated .cta across Desktop 1440 and Phone 390.' }
+      { kind: ItemKind.Agent, text: 'Updated .cta across Desktop 1440 and Phone 390.' }
     ];
 
     props = { store, title: 'Designer', seed: 'feega', slug: 'feega', context: null, tohost: NOOP, capture: async () => null };
@@ -167,7 +167,7 @@
           <div class="frame desktop">
             <span class="frame-head"><span>Desktop 1440</span><em class="ok">updated</em></span>
             <div class="scaled-slot desktop-slot">
-              <Scaled width={960} height={1480} fit={Fit.Width}>
+              <Scaled width={800} height={1480} fit={Fit.Width}>
                 <div class="kova-desktop">
                   <div class="kd-nav">
                     <span class="kd-brand"><i class="kd-mark"></i>KOVA</span>
@@ -285,6 +285,23 @@
                     </div>
                   </div>
 
+                  <div class="kd-security">
+                    <div class="ks-head">
+                      <h5>Bank-grade security by default</h5>
+                      <span>Audited controls for treasury teams</span>
+                    </div>
+                    <div class="ksec-grid">
+                      <div class="ksec-item">
+                        <b>SOC2 Type II</b>
+                        <span>Continuous third-party audits and role-based approvals.</span>
+                      </div>
+                      <div class="ksec-item">
+                        <b>FDIC up to $25M</b>
+                        <span>Sweep networks across partner US depository banks.</span>
+                      </div>
+                    </div>
+                  </div>
+
                   <div class="kd-foot">
                     <strong>Ready to move off legacy banking?</strong>
                     <span class="kd-cta">Start free →</span>
@@ -297,7 +314,7 @@
           <div class="frame phone">
             <span class="frame-head"><span>Phone 390</span><em class="ok">synced</em></span>
             <div class="scaled-slot phone-slot">
-              <Scaled width={390} height={1480} fit={Fit.Width}>
+              <Scaled width={360} height={1480} fit={Fit.Width}>
                 <div class="kova-phone">
                   <div class="kp-nav">
                     <span class="kd-brand"><i class="kd-mark"></i>KOVA</span>
@@ -326,6 +343,11 @@
                         <b>Stripe Payout</b>
                         <strong class="credit">+$38,400</strong>
                       </div>
+                    </div>
+
+                    <div class="kp-metrics">
+                      <div><b>$4.2B+</b><span>Volume</span></div>
+                      <div><b>5.15%</b><span>T-Bill yield</span></div>
                     </div>
 
                     <div class="kp-stack">
@@ -535,7 +557,9 @@
   }
 
   .chat :global([data-testid='ai-thread']) {
-    padding-bottom: 10px;
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
   .chat :global([data-testid='chat-footer']) {
@@ -544,10 +568,10 @@
 
   .preview {
     display: none;
-    grid-template-columns: minmax(0, 1fr) 124px;
-    align-items: start;
+    grid-template-columns: 380px 144px;
+    align-items: stretch;
     gap: 14px;
-    padding: 18px 14px 0;
+    padding: 16px 14px 0;
     overflow: hidden;
     border-left: 1px solid var(--ui-divider);
     background-color: var(--ui-canvas-bg, #1c1c1c);
@@ -557,8 +581,11 @@
 
   .frame {
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 6px;
     min-width: 0;
+    min-height: 0;
+    height: 100%;
   }
 
   .frame-head {
@@ -584,14 +611,10 @@
     box-shadow: 0 22px 52px rgba(0, 0, 0, 0.5);
   }
 
-  .desktop-slot {
-    width: 100%;
-    height: 620px;
-  }
-
+  .desktop-slot,
   .phone-slot {
     width: 100%;
-    height: 620px;
+    height: 100%;
   }
 
   .kova-desktop,
@@ -611,7 +634,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 36px;
+    padding: 16px 28px;
     border-bottom: 1px solid rgba(17, 19, 24, 0.07);
   }
 
@@ -638,8 +661,8 @@
 
   .kd-links {
     display: flex;
-    gap: 28px;
-    font-size: 14px;
+    gap: 20px;
+    font-size: 13px;
     font-weight: 500;
     color: #5b6170;
   }
@@ -667,9 +690,9 @@
     display: grid;
     flex: none;
     grid-template-columns: 1.05fr 0.95fr;
-    gap: 36px;
+    gap: 28px;
     align-items: center;
-    padding: 36px 36px 40px;
+    padding: 32px 28px 36px;
   }
 
   .kd-copy {
@@ -705,7 +728,7 @@
 
   .kova-desktop h4 {
     margin: 0;
-    font-size: 48px;
+    font-size: 42px;
     font-weight: 700;
     letter-spacing: -0.045em;
     line-height: 0.98;
@@ -940,7 +963,7 @@
   .kd-section {
     display: grid;
     gap: 18px;
-    padding: 36px;
+    padding: 32px 28px;
     border-top: 1px solid rgba(17, 19, 24, 0.08);
     background: #f4f5f8;
   }
@@ -996,7 +1019,7 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 14px;
-    padding: 24px 36px;
+    padding: 24px 28px;
     border-top: 1px solid rgba(17, 19, 24, 0.08);
     background: #fff;
   }
@@ -1019,7 +1042,7 @@
   .kd-plans {
     display: grid;
     gap: 18px;
-    padding: 36px;
+    padding: 32px 28px;
     border-top: 1px solid rgba(17, 19, 24, 0.08);
     background: #fbfbfd;
   }
@@ -1078,11 +1101,73 @@
     color: rgba(255, 255, 255, 0.72);
   }
 
+  .kd-security {
+    display: grid;
+    gap: 16px;
+    padding: 32px 28px;
+    border-top: 1px solid rgba(17, 19, 24, 0.08);
+    background: #f4f5f8;
+  }
+
+  .ksec-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .ksec-item {
+    display: grid;
+    gap: 5px;
+    padding: 16px 18px;
+    border: 1px solid rgba(17, 19, 24, 0.08);
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .ksec-item b {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #111318;
+  }
+
+  .ksec-item span {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #555c69;
+  }
+
+  .kp-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .kp-metrics div {
+    padding: 12px 14px;
+    border: 1px solid rgba(17, 19, 24, 0.08);
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .kp-metrics b {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #111318;
+  }
+
+  .kp-metrics span {
+    font-size: 11px;
+    color: #5b6170;
+  }
+
   .kd-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 32px 36px;
+    margin-top: auto;
+    padding: 32px 28px;
     background: #181818;
     color: #fff;
   }
@@ -1131,7 +1216,7 @@
     }
 
     .editor {
-      width: calc(100% + 120px);
+      width: calc(100% + 220px);
       min-height: 0;
       height: 100%;
       border-radius: 12px 0 0 12px;
@@ -1139,6 +1224,10 @@
 
     .workspace {
       grid-template-columns: 296px minmax(0, 1fr);
+    }
+
+    .preview {
+      grid-template-columns: 420px 154px;
     }
   }
 </style>

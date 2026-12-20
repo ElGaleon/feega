@@ -18,4 +18,14 @@ describe('DesignSection SSR', () => {
 
     expect(heroRule).not.toContain('flex: 1');
   });
+
+  it('keeps fixed-width canvas artboards in AgentEditBox so scaled pages never shrink and leave blank voids', () => {
+    const src = readFileSync(resolve(import.meta.dirname, './AgentEditBox.svelte'), 'utf8');
+    const previewRule = src.match(/\.preview\s*\{([^}]*)\}/)?.[1] ?? '';
+    const desktopSlotRule = src.match(/\.desktop-slot\s*\{([^}]*)\}/)?.[1] ?? '';
+
+    expect(previewRule).not.toContain('minmax(0, 1fr)');
+    expect(desktopSlotRule).not.toContain('height: 620px');
+    expect(src).toContain('kd-security');
+  });
 });
