@@ -2,10 +2,10 @@
   import type { AnswerInput, ProfileView } from '../host/onboarding-profile';
   import ProfileQuestions from './ProfileQuestions.svelte';
 
-  let { view, onanswer, onskip }: { view: ProfileView | null; onanswer: (answer: AnswerInput) => void; onskip: () => void } = $props();
+  let { view, edited, onanswer, onskip }: { view: ProfileView | null; edited: boolean; onanswer: (answer: AnswerInput) => void; onskip: () => void } = $props();
 </script>
 
-{#if view?.ask}
+{#if view?.ask && edited}
   <section class="card" data-testid="profile-ask" aria-label="Tell us about you">
     <h2>Tell us about you</h2>
     <p>Two taps. We use them to show you the right place to start.</p>
@@ -16,8 +16,9 @@
 <style>
   .card {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    left: 50%;
+    bottom: 96px;
+    transform: translateX(-50%);
     z-index: 40;
     box-sizing: border-box;
     width: 340px;
