@@ -2,6 +2,7 @@
   import HeroBand from '$lib/site/home-v3/hero/HeroBand.svelte';
   import DesignSection from '$lib/site/home-v3/DesignSection.svelte';
   import UxSection from '$lib/site/home-v3/UxSection.svelte';
+  import LoopSection from '$lib/site/home-v3/LoopSection.svelte';
   import BentoSection from '$lib/site/home-v3/BentoSection.svelte';
   import Pricing from '$lib/site/pricing/Pricing.svelte';
   import { PLAN } from '$lib/site/pricing/plan';
@@ -35,6 +36,7 @@
   <HeroBand />
   <DesignSection />
   <UxSection />
+  <LoopSection />
   <div class="band black" data-hides-ask-ai>
     <div class="wrap roomy"><BentoSection /></div>
   </div>
