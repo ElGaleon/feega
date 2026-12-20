@@ -14,9 +14,9 @@ afterEach(() => {
 
 const SIGNED_OUT: ProfileView = { pending: false, answered: false, ask: true, orgId: '', canInvite: false, roles: [], start: startFor(null), max: 5 };
 
-const card = (view: ProfileView | null) => {
+const card = (view: ProfileView | null, edited = true) => {
   const calls = { onanswer: vi.fn(), onskip: vi.fn() };
-  mounted = mount(ProfileAsk, { target: document.body, props: { view, ...calls } });
+  mounted = mount(ProfileAsk, { target: document.body, props: { view, edited, ...calls } });
   flushSync();
 
   return calls;
@@ -31,6 +31,12 @@ describe('the profile card', () => {
 
     expect(id('profile-ask')).not.toBeNull();
     expect(id('profile-role-developer')).not.toBeNull();
+  });
+
+  it('waits for the first edit, so it never covers the panel while the user is still looking', () => {
+    card(SIGNED_OUT, false);
+
+    expect(id('profile-ask')).toBeNull();
   });
 
   it('is shown to a signed-in account too', () => {
