@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Scene from './Scene.svelte';
-  import Backdrop from './Backdrop.svelte';
-  import { Scene as PixelScene } from '../home/dither';
+  import RainBackdrop from './RainBackdrop.svelte';
   import { ramp, reveal } from './ramps';
   import { scopedTheme } from './real/scope-theme';
   import PersonaAvatar from '../../../../../inspect/src/webview/PersonaAvatar.svelte';
@@ -68,7 +67,7 @@
 
 <Scene id="loop" label="loop" height={300}>
   <div class="stage rui">
-    <div class="pixel-sky" aria-hidden="true"><Backdrop scene={PixelScene.Rain} /></div>
+    <div class="pixel-sky" aria-hidden="true"><RainBackdrop /></div>
     <header class="head">
       <h2>agents that get better every day.</h2>
       <p>powered by any provider you use — they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
@@ -142,21 +141,21 @@
   .pixel-sky {
     position: absolute;
     inset: 0 0 auto;
-    height: 46%;
-    opacity: 0.24;
+    height: 112px;
+    overflow: hidden;
     pointer-events: none;
-    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.45) 55%, transparent 100%);
   }
 
   .head {
     position: absolute;
-    top: 76px;
+    top: 84px;
     left: var(--gutter);
     right: var(--gutter);
     z-index: 1;
     display: grid;
     gap: 8px;
-    max-width: 58ch;
+    max-width: 64ch;
+    text-shadow: 0 2px 18px rgba(8, 8, 10, 0.95);
   }
 
   h2 {
@@ -424,8 +423,12 @@
   }
 
   @media (min-width: 900px) {
+    .pixel-sky {
+      height: 152px;
+    }
+
     .head {
-      top: 84px;
+      top: 100px;
       gap: 10px;
     }
 
@@ -438,7 +441,7 @@
     }
 
     .cards {
-      inset: 196px var(--gutter) 44px;
+      inset: 214px var(--gutter) 36px;
       gap: 16px;
     }
 
