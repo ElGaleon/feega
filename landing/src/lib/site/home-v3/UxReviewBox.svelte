@@ -369,7 +369,7 @@
     padding: 0 16px 16px;
     overflow: hidden;
     border-radius: 14px;
-    background: #161618;
+    background: #181818;
     box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
     transform-origin: 50% 85%;
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
@@ -504,7 +504,7 @@
     gap: 9px;
     padding: 13px;
     border-radius: 11px;
-    background: #1f1f22;
+    background: #1f1f1f;
   }
 
   .agent-row {
@@ -568,7 +568,7 @@
     overflow: hidden;
     padding: 5px 8px;
     border-radius: 6px;
-    background: #131316;
+    background: #141414;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: rgba(240, 238, 233, 0.58);
@@ -605,12 +605,12 @@
   .act.circle {
     flex: none;
     width: 38px;
-    background: #222226;
+    background: #242424;
     color: color-mix(in srgb, var(--site-ink) 74%, transparent);
   }
 
   .act.circle:hover {
-    background: #2b2b30;
+    background: #2b2b2b;
     color: var(--site-ink);
   }
 

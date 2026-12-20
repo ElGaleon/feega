@@ -94,7 +94,7 @@
     padding: 0 0 18px;
     overflow: hidden;
     border-radius: 12px 0 0 0;
-    background: #17171a;
+    background: #181818;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     font-family: var(--sx-font);
   }
@@ -105,7 +105,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 10px 68px 10px 14px;
-    background: #1d1d22;
+    background: #1f1f1f;
   }
 
   .plugin {
@@ -160,7 +160,7 @@
     gap: 7px;
     padding: 7px 11px;
     border-radius: 8px;
-    background: #202025;
+    background: #222222;
     color: var(--site-ink);
     font-size: 12.5px;
     text-decoration: none;
@@ -169,7 +169,7 @@
   }
 
   a:hover {
-    background: #2a2a31;
+    background: #2b2b2b;
   }
 
   .ico {

@@ -136,7 +136,7 @@
     flex-direction: column;
     height: 100%;
     border-radius: 0;
-    background: #17171a;
+    background: #181818;
     box-shadow: none;
   }
 
@@ -147,7 +147,7 @@
     gap: 10px;
     height: 40px;
     padding: 0 64px 0 14px;
-    background: #1d1d22;
+    background: #1f1f1f;
   }
 
   .route {
@@ -197,7 +197,7 @@
     height: 24px;
     padding: 0 10px;
     border-radius: 6px;
-    background: #26262c;
+    background: #262626;
     color: rgba(240, 238, 233, 0.75);
     font-size: 11px;
     font-weight: 500;
@@ -213,7 +213,7 @@
     min-height: 214px;
     padding: 16px 14px 0;
     overflow: hidden;
-    background-color: #161619;
+    background-color: #181818;
     background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
     background-size: 18px 18px;
   }
@@ -335,7 +335,7 @@
     gap: 9px;
     padding: 12px;
     border-radius: 10px;
-    background: #1f1f25;
+    background: #222222;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
     font-family: var(--sx-font);
   }
@@ -368,7 +368,7 @@
     gap: 6px;
     padding: 7px 8px;
     border-radius: 7px;
-    background: #121216;
+    background: #141414;
     color: rgba(240, 238, 233, 0.65);
   }
 

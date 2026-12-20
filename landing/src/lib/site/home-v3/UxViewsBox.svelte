@@ -317,7 +317,7 @@
     min-height: calc(100% + 28px);
     overflow: hidden;
     border-radius: 10px 0 0 0;
-    background: #151517;
+    background: #181818;
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62);
   }
 
@@ -328,7 +328,7 @@
     gap: 6px;
     padding: 0 11px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    background: #202023;
+    background: #222222;
   }
 
   .titlebar i {
@@ -362,7 +362,7 @@
     justify-content: space-between;
     gap: 14px;
     padding: 12px;
-    background: #121214;
+    background: #141414;
   }
 
   .sb-group {
@@ -402,7 +402,7 @@
   }
 
   .sb-item.on {
-    background: #222226;
+    background: #242424;
     color: var(--site-ink);
     font-weight: 500;
   }
@@ -530,7 +530,7 @@
   .count {
     padding: 3px 7px;
     border-radius: 6px;
-    background: #1f1f23;
+    background: #222222;
     color: rgba(240, 238, 233, 0.72);
   }
 
@@ -552,7 +552,7 @@
     gap: 3px;
     padding: 10px 11px;
     border-radius: 9px;
-    background: #1b1b1e;
+    background: #1f1f1f;
   }
 
   .kpi span {
@@ -575,7 +575,7 @@
   .table-wrap {
     overflow-x: auto;
     border-radius: 9px;
-    background: #1a1a1d;
+    background: #1c1c1c;
   }
 
   table {
@@ -688,7 +688,7 @@
     gap: 14px;
     padding: 14px;
     border-radius: 9px;
-    background: #1a1a1d;
+    background: #1c1c1c;
   }
 
   .funnel-head {

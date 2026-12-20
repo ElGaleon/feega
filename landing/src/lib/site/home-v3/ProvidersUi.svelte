@@ -68,7 +68,7 @@
     min-height: calc(100% + 18px);
     overflow: hidden;
     border-radius: 12px 0 0 0;
-    background: #17171a;
+    background: #181818;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     font-family: var(--sx-font);
   }
@@ -79,7 +79,7 @@
     justify-content: space-between;
     gap: 10px;
     padding: 11px 58px 11px 14px;
-    background: #1d1d22;
+    background: #1f1f1f;
   }
 
   .sheet-title {
@@ -130,7 +130,7 @@
   }
 
   li button.active {
-    background: #232328;
+    background: #262626;
   }
 
   .ico {

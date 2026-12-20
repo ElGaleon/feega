@@ -398,7 +398,7 @@
     gap: 14px;
     padding: 18px 16px 76px;
     overflow: hidden;
-    background-color: var(--ui-canvas-bg, #1c1c1e);
+    background-color: var(--ui-canvas-bg, #1c1c1c);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.13)) 1px, transparent 1px);
     background-size: 18px 18px;
   }
@@ -776,7 +776,7 @@
     min-height: 104px;
     padding: 9px 10px;
     border-radius: 9px;
-    background: #14161b;
+    background: #181818;
     box-shadow: 0 0 0 1.5px #30a46c, 0 10px 24px rgba(0, 0, 0, 0.36);
   }
 

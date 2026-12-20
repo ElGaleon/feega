@@ -114,7 +114,7 @@
     gap: 6px;
     padding: 6px 10px 6px 7px;
     border-radius: 999px;
-    background: #1d1d22;
+    background: #1f1f1f;
     box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
     white-space: nowrap;
   }

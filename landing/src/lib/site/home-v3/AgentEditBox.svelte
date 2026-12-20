@@ -502,7 +502,7 @@
     padding: 18px 14px 0;
     overflow: hidden;
     border-left: 1px solid var(--ui-divider);
-    background-color: var(--ui-canvas-bg, #1c1c1e);
+    background-color: var(--ui-canvas-bg, #1c1c1c);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
     background-size: 18px 18px;
   }
@@ -739,7 +739,7 @@
     gap: 18px;
     padding: 24px;
     border-radius: 18px;
-    background: #12141a;
+    background: #181818;
     color: #f4f6fb;
     box-shadow: 0 24px 56px rgba(17, 19, 24, 0.22);
   }
@@ -954,7 +954,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 32px 36px;
-    background: #12141a;
+    background: #181818;
     color: #fff;
   }
 

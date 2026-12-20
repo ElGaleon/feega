@@ -69,7 +69,7 @@
     min-height: calc(100% + 20px);
     overflow: hidden;
     border-radius: 12px 0 0 0;
-    background: #17171a;
+    background: #181818;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     color: var(--site-ink);
     font-family: var(--sx-font);
@@ -79,7 +79,7 @@
     display: grid;
     gap: 8px;
     padding: 12px 64px 10px 14px;
-    background: #1d1d22;
+    background: #1f1f1f;
   }
 
   .title-row {
@@ -108,7 +108,7 @@
     height: 26px;
     padding: 0 9px;
     border-radius: 7px;
-    background: #121215;
+    background: #141414;
     font-size: 11px;
     color: rgba(240, 238, 233, 0.38);
   }
@@ -147,7 +147,7 @@
     gap: 9px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: #1f1f24;
+    background: #222222;
   }
 
   .ico {

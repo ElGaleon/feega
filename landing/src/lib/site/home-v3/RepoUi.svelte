@@ -65,7 +65,7 @@
     min-height: calc(100% + 18px);
     overflow: hidden;
     border-radius: 12px 0 0 0;
-    background: #17171a;
+    background: #181818;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     color: var(--site-ink);
     font-family: var(--sx-font);
@@ -77,7 +77,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 9px 62px 9px 12px;
-    background: #1d1d22;
+    background: #1f1f1f;
   }
 
   .tabs {
@@ -97,7 +97,7 @@
   }
 
   .tabs button.on {
-    background: #28282f;
+    background: #2b2b2b;
     color: var(--site-ink);
   }
 
@@ -107,7 +107,7 @@
     gap: 5px;
     padding: 4px 10px;
     border-radius: 999px;
-    background: #25252b;
+    background: #262626;
     color: var(--site-ink);
     font-size: 11px;
     text-decoration: none;

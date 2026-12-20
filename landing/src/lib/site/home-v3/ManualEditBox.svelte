@@ -494,7 +494,7 @@
     justify-content: flex-end;
     padding: 16px 14px 0 14px;
     overflow: hidden;
-    background-color: var(--ui-canvas-bg, #1c1c1e);
+    background-color: var(--ui-canvas-bg, #1c1c1c);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
     background-size: 18px 18px;
   }
@@ -698,7 +698,7 @@
     margin-top: 6px;
     padding: 10px 12px;
     border-radius: 10px;
-    background: #13151a;
+    background: #181818;
     color: #f4f6fa;
     display: grid;
     gap: 9px;
