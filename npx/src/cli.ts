@@ -64,6 +64,7 @@ import { relayHostUrl } from '../../packages/share-protocol/src/operator';
 import { hostFiles } from './host/files';
 import { keepLinked, LinkEnd } from './host/link';
 import { relayConnector } from './host/relay-link';
+import { routineFeedApi, runRoutineFeed } from './host/routine-feed';
 import { installService, uninstallService } from './host/service';
 import { CLOUD_BASE } from '../../inspect/src/host/cloud-api';
 import { hostname } from 'node:os';
@@ -247,7 +248,7 @@ async function hostEditor(root: string) {
     say(`feega host: the dev server did not start (${friendlyReason(started)}). The editor still opens.`);
   }
 
-  return { editorUrl: editor.url, appUrl, close: async () => (await editing.stop(), await editor.close()) };
+  return { editorUrl: editor.url, appUrl, routines: editing.routines, close: async () => (await editing.stop(), await editor.close()) };
 }
 
 async function hostMain(args: Extract<Args, { run: Run.Host }>): Promise<number> {
@@ -286,6 +287,11 @@ async function hostMain(args: Extract<Args, { run: Run.Host }>): Promise<number>
 
       const editor = await hostEditor(root);
       say(`feega host: serving ${root}`);
+      const feeding = new AbortController();
+      abort.signal.addEventListener('abort', () => feeding.abort());
+      if (!operated) {
+        void runRoutineFeed({ id: config.id, privateKey, root, api: routineFeedApi(config.web, fetch), fire: editor.routines.event, now: Date.now }, feeding.signal, pause);
+      }
       const end = await keepLinked({
         id: config.id,
         privateKey,
@@ -299,6 +305,7 @@ async function hostMain(args: Extract<Args, { run: Run.Host }>): Promise<number>
         sleep: pause,
         connect: relayConnector({ relay: config.relay, web: config.web, editorUrl: editor.editorUrl, appUrl: editor.appUrl, root, seal: { identity: { publicKey, privateKey }, hostId: config.id, ...(config.allowUnsealed && { allowPlain: true as const }) } })
       });
+      feeding.abort();
       await editor.close();
 
       return end;
