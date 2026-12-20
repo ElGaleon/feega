@@ -55,7 +55,7 @@
     display: grid;
     grid-template-rows: auto 1fr auto;
     gap: 3svh;
-    padding: 0 6vw 6svh;
+    padding: 0 var(--gutter) 6svh;
     background: #f4efe7;
     color: #1d1a16;
     font-family: var(--sx-font);
@@ -65,12 +65,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 96px 0 0;
+    padding: 80px 0 0;
     font-size: 15px;
   }
 
   header b {
-    font-size: 22px;
+    font-size: 19px;
     font-weight: 600;
     letter-spacing: -0.04em;
   }
@@ -106,7 +106,7 @@
     position: relative;
     display: grid;
     margin: 0;
-    font-size: calc(clamp(40px, 8vw, 116px) * (1 + var(--k1) * 0.08));
+    font-size: calc(clamp(34px, 6.6vw, 96px) * (1 + var(--k1) * 0.08));
     font-weight: 500;
     letter-spacing: -0.05em;
     line-height: 0.95;
@@ -127,18 +127,18 @@
   .lead {
     margin: 0;
     max-width: 30ch;
-    font-size: clamp(16px, 1.6vw, 24px);
+    font-size: clamp(15px, 1.35vw, 20px);
     line-height: 1.25;
     color: rgba(29, 26, 22, 0.7);
   }
 
   .btn {
     position: relative;
-    padding: 16px 28px;
+    padding: 13px 24px;
     border-radius: calc(6px + var(--k2) * 993px);
     background: color-mix(in srgb, #ff4000 calc(var(--k2) * 100%), #1d1a16);
     color: #fff;
-    font-size: 18px;
+    font-size: 15px;
     text-decoration: none;
   }
 
@@ -162,7 +162,7 @@
 
   .swatch {
     display: block;
-    height: clamp(70px, 16svh, 200px);
+    height: clamp(60px, 14svh, 160px);
     border-radius: 10px;
   }
 
@@ -208,8 +208,8 @@
 
   .chip {
     position: absolute;
-    left: 0;
-    top: calc(100% + 14px);
+    left: 84px;
+    top: -34px;
     padding: 6px 12px;
     border-radius: 999px;
     background: #101010;
@@ -222,7 +222,7 @@
     line-height: 1.2;
     white-space: nowrap;
     opacity: var(--o);
-    transform: translateY(calc((1 - var(--o)) * 8px));
+    transform: none;
     z-index: 2;
   }
 

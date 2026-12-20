@@ -20,13 +20,13 @@
 
 <style>
   details {
-    padding: 20px 0;
+    padding: 16px 0;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
 
   summary {
     cursor: pointer;
-    font-size: 20px;
+    font-size: 18px;
     letter-spacing: -0.03em;
     list-style: none;
     color: #fff;
@@ -46,6 +46,7 @@
   @media (min-width: 900px) {
     .split {
       display: grid;
+      align-items: start;
       grid-template-columns: 1fr 1.2fr;
       gap: 64px;
     }

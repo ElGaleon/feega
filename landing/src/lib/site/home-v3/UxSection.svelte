@@ -82,20 +82,20 @@
     inset: 0;
     display: grid;
     place-items: center;
-    background-color: #090909;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px);
+    background-color: var(--site-raised, #3d3d3d);
+    background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1.5px, transparent 1.5px);
     background-size: 28px 28px;
   }
 
   .legend {
     position: absolute;
-    top: 96px;
-    left: 20px;
+    top: 84px;
+    left: var(--gutter);
     margin: 0;
     font-family: var(--sx-font);
     font-weight: 600;
     letter-spacing: -0.04em;
-    font-size: 22px;
+    font-size: 19px;
     color: #fff;
   }
 
@@ -141,7 +141,6 @@
 
   .stuck {
     border-color: color-mix(in srgb, #ff4000 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.14));
-    box-shadow: 0 0 calc(var(--stuck) * 60px) rgba(255, 64, 0, 0.55);
   }
 
   .stuck figcaption {
@@ -184,12 +183,11 @@
 
   @media (min-width: 900px) {
     .canvas {
-      --s: 1;
+      --s: 0.85;
     }
 
     .legend {
-      left: 6vw;
-      font-size: 32px;
+      font-size: 26px;
     }
   }
 </style>

@@ -12,7 +12,7 @@
   });
 </script>
 
-<section class="scene" {id} bind:this={scene} aria-label={label} style="height: {height}svh">
+<section class="scene" data-hides-ask-ai {id} bind:this={scene} aria-label={label} style="height: {height}svh">
   <div class="pin">
     {@render children()}
   </div>
@@ -21,7 +21,20 @@
 <style>
   .scene {
     --p: 0.5;
+    --gutter: 20px;
     position: relative;
+  }
+
+  @media (min-width: 810px) {
+    .scene {
+      --gutter: max(24px, calc((100vw - 1320px) / 2));
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .scene {
+      --gutter: max(32px, calc((100vw - 1320px) / 2));
+    }
   }
 
   .pin {

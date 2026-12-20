@@ -38,12 +38,12 @@
   .chat {
     display: grid;
     gap: 8px;
-    padding: 22px;
+    padding: 18px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 12px;
     background: #171717;
     color: #fff;
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .ask {
@@ -115,14 +115,14 @@
     display: grid;
     gap: 12px;
     justify-items: start;
-    padding: 24px;
+    padding: 20px;
     border-radius: 12px;
     background: #f4efe7;
     color: #1d1a16;
   }
 
   .page b {
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 500;
     letter-spacing: -0.04em;
   }
@@ -138,7 +138,7 @@
 
   .swipe {
     position: relative;
-    height: 140px;
+    height: 120px;
   }
 
   .card {

@@ -1,18 +1,19 @@
 <script lang="ts">
   import Hero from '$lib/site/home/Hero.svelte';
   import HeroTitle from '$lib/site/home/HeroTitle.svelte';
+  import { StackRows } from '$lib/site/home/headline-size';
+  import { Scene } from '$lib/site/home/dither';
   import DesignSection from '$lib/site/home-v3/DesignSection.svelte';
   import UxSection from '$lib/site/home-v3/UxSection.svelte';
   import BentoSection from '$lib/site/home-v3/BentoSection.svelte';
   import PricingSection from '$lib/site/home-v3/PricingSection.svelte';
   import FaqSection from '$lib/site/home-v3/FaqSection.svelte';
   import FinalCta from '$lib/site/home-v3/FinalCta.svelte';
+  import Stage from '$lib/site/home-v3/Stage.svelte';
+  import Layers from '$lib/site/home-v3/Layers.svelte';
   import { homeJsonLd } from '$lib/site/structured-data';
 
   import { HOME_META } from '$lib/site/seo';
-
-  import Stage from '$lib/site/home-v3/Stage.svelte';
-  import Layers from '$lib/site/home-v3/Layers.svelte';
 
   const HERO_BACK = { src: '/site/hero/flows.webp', alt: 'The Feega flow map with every page of a site and the paths between them', width: 2560, height: 1680 };
   const HERO_FRONT = { src: '/site/hero/personas.webp', alt: 'Simulated users with their goals, patience and device', width: 2560, height: 1680 };
@@ -30,37 +31,88 @@
   {@html homeJsonLd(data.currency)}
 </svelte:head>
 
-{#snippet lead()}change any screen in a click, see where users get stuck, and let your agent handle the rest.{/snippet}
+{#snippet lead()}<span class="balanced">change any screen in a click, see where users get stuck, and let your agent handle the rest.</span>{/snippet}
 
 {#snippet art()}
-  <Stage tone="blue">
-    <Layers back={HERO_BACK} front={HERO_FRONT} />
-  </Stage>
+  <div data-hides-ask-ai>
+    <Stage scene={Scene.Dusk}>
+      <Layers back={HERO_BACK} front={HERO_FRONT} />
+    </Stage>
+  </div>
 {/snippet}
 
-<div class="site-home">
-  <Hero {lead} {art}>
+<div class="site-home v3">
+  <Hero {lead} {art} stack={StackRows.Hide}>
     {#snippet title()}<HeroTitle />{/snippet}
   </Hero>
   <DesignSection />
   <UxSection />
-  <BentoSection />
-  <div class="panels">
-    <PricingSection currency={data.currency} />
-    <FaqSection />
-    <FinalCta />
+  <div class="band black" data-hides-ask-ai>
+    <div class="wrap"><BentoSection /></div>
+  </div>
+  <div class="band grey" data-hides-ask-ai>
+    <div class="wrap">
+      <PricingSection currency={data.currency} />
+      <FaqSection />
+    </div>
+  </div>
+  <div class="band black" data-hides-ask-ai>
+    <div class="wrap"><FinalCta /></div>
   </div>
 </div>
 
 <style>
   .site-home {
-    background: linear-gradient(#161616 0%, #000 5.37446%);
+    background: #000;
     overflow-x: clip;
   }
 
-  .panels {
+  .balanced {
+    display: block;
+    max-width: 60ch;
+    margin: 0 auto;
+    text-wrap: balance;
+  }
+
+  .v3 :global(.install) {
+    zoom: 0.85;
+  }
+
+  .v3 :global(.hero) {
+    padding-bottom: 64px;
+  }
+
+  .black {
+    --surface: #121212;
+    background: #000;
+  }
+
+  .grey {
+    --surface: #0d0d0d;
+    background: var(--site-raised, #3d3d3d);
+  }
+
+  .wrap {
     display: grid;
-    gap: 6px;
-    padding: 6px;
+    gap: 12px;
+    width: min(100% - 40px, var(--site-max, 1320px));
+    margin: 0 auto;
+    padding: 48px 0;
+  }
+
+  @media (min-width: 810px) {
+    .wrap {
+      width: min(100% - 48px, var(--site-max, 1320px));
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .wrap {
+      width: min(100% - 64px, var(--site-max, 1320px));
+    }
+
+    .v3 :global(.hero) {
+      padding-inline: 0;
+    }
   }
 </style>

@@ -4,10 +4,13 @@
   import AgentLoop from './AgentLoop.svelte';
   import Visual from './Visual.svelte';
   import { LOGOS } from '../surface/logos';
-  import { LEAD_AGENTS } from '../home/works-with';
+  import { EDITORS, FRAMEWORKS, LEAD_AGENTS, WORKS_WITH_CLOSING } from '../home/works-with';
+  import { lower } from '../lower';
   import { GITHUB_URL } from '../links';
   import { starCta } from '../install';
   import { eventAttrs } from '../analytics/attrs';
+
+  const STACK = [...EDITORS, ...FRAMEWORKS];
 
   const GEMINI = LEAD_AGENTS.find((agent) => agent.name === 'Gemini')!.icon;
 
@@ -64,6 +67,15 @@
     </div>
   </Cell>
 
+  <Cell span="full" title="runs on your stack." copy="your editor, your framework, your styles.">
+    <ul class="stack">
+      {#each STACK as item (item.name)}
+        <li><span class="icon">{@html item.icon}</span>{lower(item.name)}</li>
+      {/each}
+      <li class="more">{lower(WORKS_WITH_CLOSING)}</li>
+    </ul>
+  </Cell>
+
   <Cell span="wide" title="attach files in chat." copy="drop in a screenshot or a brief.">
     <Crop src="/img/integrations/vscode-shot-agent.webp" sheet={AGENT_SHEET} rect={COMPOSER} alt="The Feega agent chat box" />
   </Cell>
@@ -77,25 +89,32 @@
   .bento {
     display: grid;
     gap: 12px;
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 12px;
   }
 
   .logos {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  .stack {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stack li,
   .logos li {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;
     background: #171717;
@@ -103,15 +122,19 @@
     font-size: 15px;
   }
 
+  .stack .more {
+    color: rgba(255, 255, 255, 0.55);
+  }
+
   .icon {
     display: inline-flex;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
   .icon :global(svg) {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
   .open {
@@ -123,18 +146,18 @@
 
   .gh {
     display: inline-flex;
-    width: 56px;
-    height: 56px;
+    width: 44px;
+    height: 44px;
     color: #fff;
   }
 
   .gh :global(svg) {
-    width: 56px;
-    height: 56px;
+    width: 44px;
+    height: 44px;
   }
 
   .open a {
-    padding: 12px 22px;
+    padding: 10px 18px;
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 999px;
     color: #fff;
@@ -148,7 +171,7 @@
   @media (min-width: 900px) {
     .bento {
       grid-template-columns: repeat(4, 1fr);
-      grid-auto-rows: minmax(300px, auto);
+      grid-auto-rows: auto;
     }
   }
 </style>
