@@ -212,3 +212,47 @@ describe('multi-root components', () => {
     expect(covered.seen.text).toBe('y');
   });
 });
+
+describe('a tree kept fresh on a page that never stops changing', () => {
+  const treesOf = (win: JSDOM['window']) => {
+    const replies: { type: string }[] = [];
+    const parent = { postMessage: (data: { type: string }) => replies.push(data) };
+    win.dispatchEvent(new win.MessageEvent('message', { data: { type: 'feega:tree' }, source: parent as unknown as Window }));
+    return () => replies.filter((r) => r.type === 'feega:tree:result').length;
+  };
+  const restOf = (win: JSDOM['window'], on: boolean) => win.dispatchEvent(new win.MessageEvent('message', { data: { type: 'feega:rest', on } }));
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const keepChanging = (win: JSDOM['window'], ms: number) => {
+    const main = win.document.querySelector('main')!;
+    const timer = setInterval(() => (main.textContent = String(Math.random())), 20);
+    return wait(ms).then(() => clearInterval(timer));
+  };
+  const pageWith = () => new JSDOM('<body><main data-feega-src="src/App.jsx:3:5">x</main></body>').window;
+
+  it('waits longer after a slow build, so the page keeps most of the thread', async () => {
+    const win = pageWith();
+    let clock = 0;
+    Object.defineProperty(win, 'performance', { value: { now: () => (clock += 100) } });
+    installBridge(win as unknown as Window);
+    const sent = treesOf(win);
+
+    await keepChanging(win, 1500);
+
+    expect(sent()).toBeLessThanOrEqual(3);
+  });
+
+  it('is not rebuilt while the frame rests, and comes back when it wakes', async () => {
+    const win = pageWith();
+    installBridge(win as unknown as Window);
+    const sent = treesOf(win);
+    restOf(win, true);
+    const whileResting = sent();
+
+    await keepChanging(win, 500);
+    const afterResting = sent();
+    restOf(win, false);
+    await wait(400);
+
+    expect({ grewWhileResting: afterResting - whileResting, grewOnWake: sent() - afterResting > 0 }).toEqual({ grewWhileResting: 0, grewOnWake: true });
+  });
+});

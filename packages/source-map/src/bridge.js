@@ -84,6 +84,8 @@ export const Mode = { Navigate: 'navigate', Design: 'design' };
 const INSTALLED = Symbol.for('feega.source-map.bridge');
 const EDITABLE = 'plaintext-only';
 const TREE_REFRESH_MS = 150;
+const TREE_MAX_WAIT_MS = 2000;
+const TREE_BUILD_SHARE = 8;
 const TREE_ATTRIBUTES = ['class', 'id', 'style', 'aria-label', 'alt', SOURCE_ATTR];
 const THEME_REBUILD_MS = 100;
 const CHECKED_REFRESH_MS = 500;
@@ -107,6 +109,8 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   let forcedTimer = null;
   let themeTimer = null;
   let treeSent = '';
+  let treeWait = TREE_REFRESH_MS;
+  let resting = false;
   const toParent = (message) => (emit ? emit(message) : win.parent?.postMessage(message, '*'));
   let reply = toParent;
   const scroll = nested ? { restored: false, leave: () => undefined } : keepScroll(win);
@@ -120,7 +124,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   const siteErrors = nested ? null : watchErrors(win, () => refreshChecked());
   const recorder = nested ? { start: () => undefined, stop: () => undefined } : recorderOf(win, (message) => toParent(message));
   const motion = nested ? {} : motionBridge(win, (message) => (stampSources(doc), toParent(message)));
-  const resting = restable(win);
+  const heldFrames = restable(win);
   const tracker = trackRects(win, (slot, rect) => reply({ type: TRACKED, slot, rect }));
 
   function checkedNow(answer) {
@@ -146,24 +150,23 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     toParent({ type: NAVIGATED, id, ...result });
   }
 
-  function sendTree() {
-    stampSources(doc);
-    const tree = treeOf(doc, { bare: nested });
+  function sendTree(tree = treeOf(doc, { bare: nested })) {
     treeSent = JSON.stringify(tree);
     reply({ type: TREE_RESULT, tree });
   }
 
   function refreshTree() {
-    if (!treeWanted || treeTimer) {
+    if (!treeWanted || treeTimer || resting) {
       return;
     }
     treeTimer = win.setTimeout(() => {
       treeTimer = null;
+      const started = win.performance.now();
       stampSources(doc);
-      if (JSON.stringify(treeOf(doc, { bare: nested })) !== treeSent) {
-        sendTree();
-      }
-    }, TREE_REFRESH_MS);
+      const tree = treeOf(doc, { bare: nested });
+      JSON.stringify(tree) !== treeSent && sendTree(tree);
+      treeWait = Math.min(TREE_MAX_WAIT_MS, Math.max(TREE_REFRESH_MS, (win.performance.now() - started) * TREE_BUILD_SHARE));
+    }, treeWait);
   }
 
   function refreshForced() {
@@ -222,7 +225,11 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     [HEAD]: () => reply({ type: HEAD_RESULT, head: headOf(doc) }),
     [FREEZE]: () => freezePage(doc),
     [THAW]: () => thawPage(doc),
-    [REST]: (request) => resting.rest(request.on === true),
+    [REST]: (request) => {
+      resting = request.on === true;
+      heldFrames.rest(resting);
+      resting || (refreshTree(), refreshLinks());
+    },
     [NAVIGATE]: (request) => {
       const was = mode;
       mode = Mode.Navigate;
@@ -275,6 +282,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     [TRACK]: (request) => tracker.follow(request.slot, request.source, request.index),
     [TREE]: () => {
       treeWanted = true;
+      stampSources(doc);
       sendTree();
     },
     [SCROLL]: (request) => {
@@ -321,7 +329,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     handle(event.data);
   });
 
-  new win.MutationObserver(() => (keepPreviews(doc), refreshTree(), refreshForced(), refreshTheme(), refreshLinks(), tab.changed())).observe(doc.documentElement, { childList: true, subtree: true });
+  new win.MutationObserver(() => (keepPreviews(doc), refreshTree(), refreshForced(), refreshTheme(), resting || refreshLinks(), tab.changed())).observe(doc.documentElement, { childList: true, subtree: true });
   new win.MutationObserver(() => (refreshTree(), tab.changed())).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: TREE_ATTRIBUTES, characterData: true });
 
   doc.addEventListener('click', (e) => keepOnPage(e, mode, win.location.href, toParent), true);
