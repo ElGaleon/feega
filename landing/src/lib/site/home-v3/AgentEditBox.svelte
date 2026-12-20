@@ -284,6 +284,7 @@
 <style>
   .box {
     position: relative;
+    box-sizing: border-box;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
@@ -326,6 +327,8 @@
     display: grid;
     flex: 1;
     min-width: 0;
+    min-height: 0;
+    height: 100%;
     grid-template-rows: 42px minmax(0, 1fr);
   }
 
@@ -410,10 +413,24 @@
     display: none;
   }
 
+  .tb-right :global(.review-trigger) {
+    height: var(--topbar-control-h);
+    flex: none;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-accent);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
   .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+    overflow: hidden;
   }
 
   .chat {

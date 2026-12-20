@@ -318,6 +318,7 @@
 <style>
   .box {
     position: relative;
+    box-sizing: border-box;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
@@ -446,11 +447,25 @@
     display: none;
   }
 
+  .tb-right :global(.review-trigger) {
+    height: var(--topbar-control-h);
+    flex: none;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-accent);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
   .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 248px minmax(0, 1fr);
     min-height: 0;
+    overflow: hidden;
   }
 
   .canvas {
