@@ -171,17 +171,17 @@
   .stage {
     --p: 0;
     --blue: #2f6bff;
-    --orange: #ff4000;
+    --orange: #ff5100;
     position: relative;
     height: auto;
     padding: 136px 0 72px;
     box-sizing: border-box;
     overflow: hidden;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    background-color: #08080a;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1.25px, transparent 1.25px);
+    border-top: 1px solid var(--site-line);
+    background-color: #000;
+    background-image: radial-gradient(rgba(240, 238, 233, 0.08) 1.25px, transparent 1.25px);
     background-size: 28px 28px;
-    color: var(--ui-text);
+    color: var(--site-ink);
     font-family: var(--sx-font);
   }
 
@@ -211,20 +211,21 @@
 
   h2 {
     margin: 0;
-    font-weight: 600;
-    letter-spacing: -0.045em;
-    line-height: 1.06;
-    font-size: 22px;
-    color: #fff;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+    font-size: 26px;
+    color: var(--site-ink);
     text-wrap: balance;
   }
 
   .head p {
     margin: 0;
-    font-size: 13.5px;
-    line-height: 1.4;
+    font-size: 14.5px;
+    line-height: 1.45;
     letter-spacing: -0.01em;
-    color: rgba(255, 255, 255, 0.58);
+    color: color-mix(in srgb, var(--site-ink) 65%, transparent);
   }
 
   .cards {
@@ -236,17 +237,15 @@
     display: grid;
     gap: 10px;
     padding: 18px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    background: #121215;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    border: 1px solid #262626;
+    border-radius: 16px;
+    background: #111;
   }
 
   .dashed-card {
     border-style: dashed;
-    border-color: rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.025);
-    box-shadow: none;
+    border-color: var(--site-line);
+    background: #0a0a0a;
   }
 
   .row {
@@ -268,11 +267,12 @@
 
   h3 {
     margin: 0;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
-    font-size: 19px;
-    color: #fff;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    font-size: 20px;
+    color: var(--site-ink);
   }
 
   .label {
@@ -300,7 +300,7 @@
     font-size: 14.5px;
     line-height: 1.45;
     letter-spacing: -0.01em;
-    color: rgba(255, 255, 255, 0.62);
+    color: color-mix(in srgb, var(--site-ink) 65%, transparent);
   }
 
   .row p {
@@ -392,11 +392,12 @@
     position: relative;
     display: inline-grid;
     font-size: 48px;
-    font-weight: 600;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.05em;
     line-height: 0.92;
-    color: #fff;
+    color: var(--site-ink);
   }
 
   .big b {
@@ -546,7 +547,7 @@
     }
 
     h2 {
-      font-size: clamp(32px, 3.6vw, 44px);
+      font-size: clamp(34px, 4vw, 48px);
     }
 
     .head p {
@@ -559,8 +560,8 @@
 
     .card {
       gap: 12px;
-      padding: 30px;
-      border-radius: 24px;
+      padding: 28px;
+      border-radius: 16px;
     }
 
     .wide {

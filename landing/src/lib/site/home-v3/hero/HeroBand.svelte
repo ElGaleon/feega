@@ -103,10 +103,9 @@
   .panel {
     position: relative;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 22px;
-    background: #0b0b0d;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    border: 1px solid #262626;
+    border-radius: 16px;
+    background: #111;
   }
 
   .left {
@@ -116,32 +115,33 @@
     justify-content: center;
     gap: 24px;
     padding: 40px 26px;
-    background: #0b0b0d;
-    color: #fff;
+    background: #111;
+    color: var(--site-ink);
     text-align: left;
   }
 
   .icon {
     border-radius: 14px;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 1px rgba(240, 238, 233, 0.14), 0 10px 28px rgba(0, 0, 0, 0.45);
   }
 
   h1 {
     margin: 0;
-    font-family: var(--sx-font);
-    font-weight: 600;
-    letter-spacing: -0.05em;
-    line-height: 1.05;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
   }
 
   .hero-band h1 :global(.line) {
-    font-family: var(--sx-font);
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
     font-size: clamp(34px, 10vw, 46px);
     white-space: normal;
   }
 
   .hero-band h1 :global(.quiet) {
-    color: rgba(255, 255, 255, 0.52);
+    color: color-mix(in srgb, var(--site-ink) 54%, transparent);
   }
 
   .lead {
@@ -150,7 +150,7 @@
     font-size: 16px;
     line-height: 1.5;
     letter-spacing: -0.015em;
-    color: rgba(255, 255, 255, 0.68);
+    color: color-mix(in srgb, var(--site-ink) 68%, transparent);
   }
 
   .left :global(.install) {
@@ -164,7 +164,7 @@
 
   .platforms {
     margin-top: 2px;
-    color: rgba(255, 255, 255, 0.48);
+    color: color-mix(in srgb, var(--site-ink) 52%, transparent);
   }
 
   .art {

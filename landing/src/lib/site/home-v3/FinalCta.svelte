@@ -16,6 +16,7 @@
     position: relative;
     height: 440px;
     overflow: hidden;
+    border-top: 1px solid var(--site-line);
     background: #000;
   }
 
@@ -44,13 +45,14 @@
 
   h2 {
     margin: 0;
-    max-width: 15ch;
-    font-family: var(--sx-font);
-    font-weight: 600;
-    letter-spacing: -0.05em;
-    line-height: 1.02;
-    color: #fff;
-    font-size: 36px;
+    max-width: 14ch;
+    font-family: 'Instrument Serif', serif;
+    font-variation-settings: normal;
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    color: var(--site-ink);
+    font-size: 48px;
     text-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
     text-wrap: balance;
   }
@@ -76,7 +78,7 @@
     }
 
     h2 {
-      font-size: 56px;
+      font-size: 76px;
     }
   }
 </style>

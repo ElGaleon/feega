@@ -20,16 +20,15 @@
     grid-template-rows: auto 1fr;
     gap: 18px;
     padding: 22px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 22px;
-    background: var(--surface, #0e0e10);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    border: 1px solid #262626;
+    border-radius: 16px;
+    background: var(--surface, #111);
     overflow: hidden;
     transition: border-color 0.2s ease;
   }
 
   .cell:hover {
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: var(--site-line);
   }
 
   header {
@@ -39,12 +38,12 @@
 
   h3 {
     margin: 0;
-    font-family: var(--sx-font);
-    font-weight: 600;
-    font-size: 20px;
-    letter-spacing: -0.035em;
-    line-height: 1.1;
-    color: #fff;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
+    font-size: 22px;
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    color: var(--site-ink);
   }
 
   p {
@@ -52,7 +51,7 @@
     font-size: 14.5px;
     line-height: 1.45;
     letter-spacing: -0.01em;
-    color: rgba(255, 255, 255, 0.56);
+    color: color-mix(in srgb, var(--site-ink) 65%, transparent);
   }
 
   .visual {
@@ -69,7 +68,7 @@
     }
 
     h3 {
-      font-size: 21px;
+      font-size: 24px;
     }
 
     .two {

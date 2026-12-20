@@ -47,10 +47,10 @@
     display: grid;
     gap: 12px;
     padding: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    background: #141417;
-    color: #fff;
+    border: 1px solid #262626;
+    border-radius: 12px;
+    background: #0b0b0b;
+    color: var(--site-ink);
     font-family: var(--sx-font);
   }
 
@@ -60,7 +60,7 @@
     justify-content: space-between;
     gap: 10px;
     padding-bottom: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid #242424;
   }
 
   .agent {
@@ -68,7 +68,7 @@
     align-items: center;
     gap: 8px;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 400;
   }
 
   .status {
@@ -77,13 +77,13 @@
     gap: 6px;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
-    color: #5b8dff;
+    color: #ff5100;
   }
 
   .dot {
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: currentColor;
   }
 
@@ -107,9 +107,9 @@
     align-items: center;
     gap: 9px;
     padding: 9px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid #242424;
     border-radius: 10px;
-    background: #1a1a1f;
+    background: #141414;
   }
 
   .icon {
@@ -117,7 +117,7 @@
     flex: none;
     width: 18px;
     height: 18px;
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--site-ink);
   }
 
   .icon :global(svg) {
@@ -133,15 +133,15 @@
 
   strong {
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.1;
-    color: #fff;
+    color: var(--site-ink);
   }
 
   em {
     font-style: normal;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.48);
+    color: color-mix(in srgb, var(--site-ink) 52%, transparent);
   }
 </style>

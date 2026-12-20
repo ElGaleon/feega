@@ -76,23 +76,22 @@
 
   .site-home.v3 :global(section:is(.compare-grid, .downloads) h2) {
     margin: 0 0 32px;
-    font-family: var(--sx-font);
-    font-weight: 600;
-    letter-spacing: -0.05em;
-    line-height: 1;
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
     font-size: 34px;
-    color: #fff;
+    color: var(--site-ink);
   }
 
   .black {
-    --surface: #0e0e10;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    --surface: #111;
+    border-top: 1px solid var(--site-line);
     background: #000;
   }
 
   .grey {
     --surface: #0d0d0d;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--site-line);
     background: var(--site-raised, #3d3d3d);
   }
 
@@ -123,7 +122,7 @@
     }
 
     .site-home.v3 :global(section:is(.compare-grid, .downloads) h2) {
-      font-size: 46px;
+      font-size: 48px;
     }
   }
 

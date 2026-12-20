@@ -22,11 +22,11 @@
 
   h2 {
     margin: 0;
-    font-family: var(--sx-font);
-    font-weight: 600;
-    letter-spacing: -0.045em;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
+    letter-spacing: -0.04em;
     line-height: 1.04;
-    color: #fff;
+    color: var(--site-ink);
     font-size: clamp(32px, 8vw, 40px);
     text-wrap: balance;
   }
@@ -36,7 +36,7 @@
     font-size: 16.5px;
     line-height: 1.45;
     letter-spacing: -0.015em;
-    color: rgba(255, 255, 255, 0.58);
+    color: color-mix(in srgb, var(--site-ink) 65%, transparent);
   }
 
   @media (min-width: 900px) {

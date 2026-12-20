@@ -69,6 +69,12 @@
     min-height: 184px;
   }
 
+  .slot :global(.rui) {
+    border-radius: 12px;
+    background: #0b0b0b;
+    box-shadow: 0 0 0 1px #262626;
+  }
+
   .bar {
     position: relative;
     display: grid;
@@ -78,13 +84,13 @@
     padding: 20px 14px;
     overflow: hidden;
     box-sizing: border-box;
-    background: #0d0d10;
+    background: #0b0b0b;
   }
 
   .pixel {
     position: absolute;
     inset: 0;
-    opacity: 0.34;
+    opacity: 0.62;
     pointer-events: none;
   }
 
@@ -92,7 +98,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 50%, rgba(13, 13, 16, 0.25), rgba(13, 13, 16, 0.85) 80%);
+    background: radial-gradient(circle at 50% 50%, rgba(11, 11, 11, 0.15), rgba(11, 11, 11, 0.65) 85%);
   }
 
   .inner {

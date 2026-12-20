@@ -38,19 +38,19 @@
 <style>
   .repo {
     display: grid;
-    grid-template-rows: 52px 1fr;
+    grid-template-rows: 60px 1fr;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    background: #141417;
-    color: #e6edf3;
+    border: 1px solid #262626;
+    border-radius: 12px;
+    background: #0b0b0b;
+    color: var(--site-ink);
     font-family: var(--sx-font);
   }
 
   .banner {
     position: relative;
     overflow: hidden;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid #242424;
   }
 
   .body {
@@ -92,8 +92,8 @@
   }
 
   .name a {
-    color: #5b8dff;
-    font-weight: 600;
+    color: #ff5100;
+    font-weight: 500;
   }
 
   .name a:hover {
@@ -111,7 +111,7 @@
 
   p {
     margin: 0;
-    color: rgba(255, 255, 255, 0.76);
+    color: color-mix(in srgb, var(--site-ink) 74%, transparent);
     font-size: 14.5px;
     line-height: 1.45;
   }
@@ -124,12 +124,12 @@
 
   .tags span {
     padding: 3px 9px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid #2c2c2c;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.04);
+    background: #161616;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
-    color: rgba(255, 255, 255, 0.74);
+    color: color-mix(in srgb, var(--site-ink) 74%, transparent);
   }
 
   .foot {
@@ -138,12 +138,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-top: 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid #242424;
   }
 
   .license {
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    color: rgba(255, 255, 255, 0.48);
+    color: color-mix(in srgb, var(--site-ink) 50%, transparent);
     font-size: 11.5px;
   }
 
@@ -152,17 +152,17 @@
     align-items: center;
     gap: 6px;
     padding: 6px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid #333;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.07);
-    color: #fff;
+    background: #161616;
+    color: var(--site-ink);
     font-size: 13px;
-    font-weight: 500;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    font-weight: 400;
+    transition: border-color 0.15s ease, color 0.15s ease;
   }
 
   .star:hover {
-    border-color: rgba(255, 255, 255, 0.36);
-    background: rgba(255, 255, 255, 0.12);
+    border-color: #ff5100;
+    color: #ff5100;
   }
 </style>

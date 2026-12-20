@@ -120,9 +120,9 @@
   .collab :global(.rui) {
     display: flex;
     flex-direction: column;
-    border-radius: 14px;
-    background: #141417;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    background: #0b0b0b;
+    box-shadow: 0 0 0 1px #262626;
   }
 
   .bar {
@@ -132,7 +132,7 @@
     gap: 10px;
     height: 44px;
     padding: 0 12px 0 14px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid #242424;
   }
 
   .route {
@@ -241,9 +241,9 @@
     display: grid;
     gap: 6px;
     padding: 12px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid #262626;
     border-radius: 12px;
-    background: #141417;
+    background: #0b0b0b;
   }
 
   .top,
@@ -256,25 +256,25 @@
 
   .name {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: -0.02em;
-    color: #fff;
+    color: var(--site-ink);
   }
 
   .tag {
     padding: 2px 7px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid #2e2e2e;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.05);
+    background: #161616;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.72);
+    color: color-mix(in srgb, var(--site-ink) 74%, transparent);
     white-space: nowrap;
   }
 
   .meta {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.48);
+    color: color-mix(in srgb, var(--site-ink) 52%, transparent);
   }
 
   .state {
@@ -283,14 +283,14 @@
     gap: 5px;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
-    color: #5b8dff;
+    color: #ff5100;
     white-space: nowrap;
   }
 
   .dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
     background: currentColor;
   }
 

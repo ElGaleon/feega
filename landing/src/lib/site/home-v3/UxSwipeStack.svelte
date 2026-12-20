@@ -168,10 +168,10 @@
     gap: 12px;
     padding: 0 18px 18px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 20px;
-    background: #141417;
-    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+    border: 1px solid #2c2c2c;
+    border-radius: 16px;
+    background: #111;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
     transform-origin: 50% 85%;
     will-change: transform, opacity;
   }
@@ -267,22 +267,23 @@
 
   h3 {
     margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    color: #fff;
+    font-size: 21px;
+    font-weight: 400;
+    font-variation-settings: 'wght' 400;
+    letter-spacing: -0.04em;
+    line-height: 1.12;
+    color: var(--site-ink);
   }
 
   .meta {
     margin: 0;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.5);
+    color: color-mix(in srgb, var(--site-ink) 52%, transparent);
   }
 
   .pr {
-    color: #5b8dff;
+    color: #ff5100;
   }
 
   .note-box {
@@ -290,9 +291,9 @@
     align-content: start;
     gap: 10px;
     padding: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    background: #1b1b1f;
+    border: 1px solid #262626;
+    border-radius: 12px;
+    background: #181818;
   }
 
   .agent-row {
@@ -385,16 +386,16 @@
   .act.circle {
     flex: none;
     width: 40px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: #1c1c20;
-    color: rgba(255, 255, 255, 0.65);
+    border: 1px solid #2c2c2c;
+    background: #181818;
+    color: color-mix(in srgb, var(--site-ink) 70%, transparent);
   }
 
   .act.primary {
     flex: 1;
     padding: 0 16px;
-    background: #f0eee9;
-    color: #0e0e10;
+    background: #ff5100;
+    color: #fff;
   }
 
   .stamp {

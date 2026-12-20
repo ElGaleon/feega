@@ -89,15 +89,15 @@
     gap: 14px;
     padding: 16px 14px 14px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    background: #111115;
+    border: 1px solid #262626;
+    border-radius: 12px;
+    background: #0b0b0b;
   }
 
   .agent-pixel {
     position: absolute;
     inset: 0;
-    opacity: 0.26;
+    opacity: 0.52;
     pointer-events: none;
   }
 
@@ -126,16 +126,16 @@
     justify-content: center;
     gap: 10px;
     padding: 16px 4px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    background: rgba(16, 16, 20, 0.9);
-    color: #fff;
+    border: 1px solid #2a2a2a;
+    border-radius: 10px;
+    background: rgba(11, 11, 11, 0.92);
+    color: var(--site-ink);
     transition: border-color 0.2s ease, background 0.2s ease;
   }
 
   .logos li:hover {
-    border-color: rgba(255, 255, 255, 0.26);
-    background: rgba(24, 24, 30, 0.95);
+    border-color: #ff5100;
+    background: #111;
   }
 
   .logos .icon,
@@ -148,7 +148,7 @@
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     letter-spacing: 0;
-    color: rgba(255, 255, 255, 0.65);
+    color: color-mix(in srgb, var(--site-ink) 70%, transparent);
     text-align: center;
     white-space: nowrap;
   }
@@ -160,11 +160,13 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    margin: 0 -14px -14px;
+    padding: 10px 14px;
+    border-top: 1px solid #242424;
+    background: rgba(11, 11, 11, 0.9);
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
-    color: rgba(255, 255, 255, 0.54);
+    color: color-mix(in srgb, var(--site-ink) 74%, transparent);
   }
 
   .stack {
@@ -182,25 +184,25 @@
     align-items: center;
     gap: 9px;
     padding: 10px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    background: #141417;
-    color: rgba(255, 255, 255, 0.92);
+    border: 1px solid #262626;
+    border-radius: 10px;
+    background: #0b0b0b;
+    color: var(--site-ink);
     font-size: 14px;
     letter-spacing: -0.01em;
     transition: border-color 0.15s ease, background 0.15s ease;
   }
 
   .stack li:hover {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: #19191d;
+    border-color: var(--site-line);
+    background: #161616;
   }
 
   .stack .more {
     border-style: dashed;
-    border-color: rgba(255, 255, 255, 0.14);
+    border-color: var(--site-line);
     background: transparent;
-    color: rgba(255, 255, 255, 0.52);
+    color: color-mix(in srgb, var(--site-ink) 55%, transparent);
   }
 
   .icon {
