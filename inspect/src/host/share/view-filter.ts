@@ -86,6 +86,7 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.Motion]: Show.Everyone,
   [ToView.Status]: Show.Everyone,
   [ToView.Edited]: Show.Everyone,
+  [ToView.Patch]: Show.Everyone,
   [ToView.Design]: Show.Everyone,
   [ToView.Drift]: Show.Everyone,
   [ToView.Ignored]: Show.Everyone,

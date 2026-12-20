@@ -34,6 +34,8 @@ describe('watchAgentSources', () => {
     await mkdir(join(home, '.claude/agents'), { recursive: true });
     const changed = vi.fn();
     const watching = watchAgentSources(root, home, changed);
+    await new Promise((done) => setTimeout(done, 400));
+    changed.mockClear();
 
     await writeFile(join(root, 'notes.txt'), 'x');
     await new Promise((done) => setTimeout(done, 400));

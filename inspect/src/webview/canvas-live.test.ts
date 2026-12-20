@@ -7,8 +7,8 @@ const { frames } = layoutCanvas(pages, CANVAS_COLUMNS);
 const viewport = { w: 1000, h: 800 };
 const home = { scale: 1, x: 0, y: 0 };
 
-it('caps live frames at twelve', () => {
-  expect(LIVE_CAP).toBe(12);
+it('caps live frames at six', () => {
+  expect(LIVE_CAP).toBe(6);
 });
 
 describe('liveSet pinned order', () => {
@@ -86,15 +86,18 @@ describe('liveSet cap', () => {
 });
 
 describe('prefetch margin', () => {
-  it('is a whole viewport on the longer side, never less than the fixed margin', () => {
-    expect(prefetchMargin({ w: 1440, h: 900 })).toBe(1440);
+  it('is the fixed margin, whatever the viewport', () => {
+    expect(prefetchMargin({ w: 1440, h: 900 })).toBe(VISIBLE_MARGIN);
     expect(prefetchMargin({ w: 100, h: 80 })).toBe(VISIBLE_MARGIN);
   });
 
-  it('makes a card one viewport away live before it enters the view', () => {
+  it('keeps a card a viewport away asleep and wakes one inside the margin', () => {
     const viewport = { w: 1000, h: 800 };
+    const view = { scale: 1, x: 0, y: 0 };
     const far = [{ key: 'a', target: '/a', x: 1500, y: 0, width: 400, height: 300 }];
+    const near = [{ key: 'b', target: '/b', x: 1100, y: 0, width: 400, height: 300 }];
 
-    expect(liveSet(far, { scale: 1, x: 0, y: 0 }, viewport, [])).toEqual(['a']);
+    expect(liveSet(far, view, viewport, [])).toEqual([]);
+    expect(liveSet(near, view, viewport, [])).toEqual(['b']);
   });
 });

@@ -1,7 +1,8 @@
+import { quiet } from './quiet';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AskKind, Asker, SayKind } from '../../../packages/share-protocol/src/ask';
 import { MessageKind, StepKind, StepStatus, type AgentStep } from '../agent-steps';
 import { AgentAsk, ToHost, ToView, type ChangeRow, type HostMessage, type ViewMessage } from '../messages';
@@ -38,7 +39,7 @@ async function setup(approved = false) {
   await new Promise((resolve) => setTimeout(resolve, 50));
   const history = () => sent.flatMap((m) => (m.kind === ToView.History ? [m.changes] : [])).at(-1) as ChangeRow[];
 
-  return { dir, session, sent, send: (message: HostMessage) => handle(message), ask: answers!, history, read: (path: string) => readFileSync(join(dir, path), 'utf8') };
+  return { dir, session, sent, send: async (message: HostMessage) => ((await handle(message)), await quiet(sent)), ask: answers!, history, read: (path: string) => readFileSync(join(dir, path), 'utf8') };
 }
 
 describe('files of the open session, written by the MCP', () => {
@@ -153,7 +154,7 @@ describe('what the remote agent does, as the editor sees it', () => {
     expect(lastStep(sent, 'a2')).toMatchObject({ kind: StepKind.Edit, label: 'Shorten the headline', status: StepStatus.Undone });
     expect(undone.text).toBe('undone');
     expect(read('src/App.svelte')).toBe('<h1>Hi</h1>\n');
-    expect(history()).toEqual([]);
+    await vi.waitFor(() => expect(history()).toEqual([]));
     await session.stop();
   });
 

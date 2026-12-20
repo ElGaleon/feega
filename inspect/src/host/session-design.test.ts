@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -43,7 +44,7 @@ function setup(files: Record<string, string> = {}) {
     localBridge: async (_root: string, state: BridgeState) => ((bridge.state = state), { dispose: () => undefined })
   } as unknown as Platform;
   inspectSession(platform, root);
-  return { root, sent, opened, bridge, send: (m: HostMessage) => deliver(m) };
+  return { root, sent, opened, bridge, send: async (m: HostMessage) => ((await deliver(m)), await quiet(sent)) };
 }
 
 const histories = (sent: ViewMessage[]) => sent.filter((m) => m.kind === ToView.History).map((m) => (m as Extract<ViewMessage, { kind: ToView.History }>).changes);
