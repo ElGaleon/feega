@@ -25,6 +25,7 @@ import type { StartCause } from './host/start-cause';
 import type { VariantsView } from './host/page-variants';
 import type { Proposal as ProposalRecord } from './host/proposals/proposal';
 import type { ProposalOverview } from './host/proposals/overview';
+import type { RoutineRow } from './host/routines/rows';
 import type { DynamicChoice, SharedChoice } from './host/variant-choice';
 import type { Account, ProblemView } from './host/invite/invite-problems';
 import type { Prepared, StepReport } from './host/invite/invite-types';
@@ -565,6 +566,9 @@ export enum ToHost {
   ProposalsList = 'proposals-list',
   ProposalAccept = 'proposal-accept',
   ProposalDiscard = 'proposal-discard',
+  RoutinesList = 'routines-list',
+  RoutineRun = 'routine-run',
+  RoutineEnable = 'routine-enable',
   Plugin = 'plugin',
   PluginEnable = 'plugin-enable',
   PluginRemove = 'plugin-remove',
@@ -951,6 +955,7 @@ export enum ToView {
   PageCreated = 'page-created',
   PageVariants = 'page-variants',
   Proposals = 'proposals',
+  Routines = 'routines',
   Git = 'git',
   GitResult = 'git-result',
   GitBranches = 'git-branches',
@@ -1234,6 +1239,9 @@ export type HostMessage =
   | { kind: ToHost.ProposalsList }
   | { kind: ToHost.ProposalAccept; id: string }
   | { kind: ToHost.ProposalDiscard; id: string }
+  | { kind: ToHost.RoutinesList }
+  | { kind: ToHost.RoutineRun; id: string }
+  | { kind: ToHost.RoutineEnable; id: string; enabled: boolean }
   | { kind: ToHost.Publish; target: DeployTarget }
   | { kind: ToHost.PublishInfo }
   | { kind: ToHost.FieldHold; at: string; hold: Hold }
@@ -1416,6 +1424,7 @@ export type ViewMessage =
   | { kind: ToView.PageCreated; route: string }
   | { kind: ToView.PageVariants; view: VariantsView; refused?: string }
   | { kind: ToView.Proposals; proposals: ProposalRecord[]; refused?: string; overview?: ProposalOverview }
+  | { kind: ToView.Routines; routines: RoutineRow[]; note?: string }
   | { kind: ToView.Impact; id: number; impact: Impact }
   | { kind: ToView.Preview; ask: EditAsk; reason: string; files: DiffFile[]; by?: Author }
   | { kind: ToView.UsageProps; component: string; values: Record<string, Json>; dynamic: string[]; spread: boolean }

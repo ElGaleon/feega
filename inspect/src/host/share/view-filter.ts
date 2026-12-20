@@ -143,6 +143,7 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.PageCreated]: Show.Editors,
   [ToView.PageVariants]: Show.Editors,
   [ToView.Proposals]: Show.Editors,
+  [ToView.Routines]: Show.Nobody,
   [ToView.Impact]: Show.Editors,
   [ToView.FilesChanged]: Show.Editors,
   [ToView.Teams]: Show.Nobody,

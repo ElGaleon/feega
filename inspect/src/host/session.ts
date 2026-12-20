@@ -81,6 +81,8 @@ import { overviewOf } from './proposals/overview';
 import { projectFacts } from './signals/signal-facts';
 import { auditRecorded, recordAnalytics, replayRecorded } from './signals/record-sources';
 import { routineHost } from './routines/host';
+import { rowOf } from './routines/rows';
+import { ROUTINES_DIR } from './routines/store';
 import { wakePorts } from './wake/wake-host';
 import { externalOffers } from './external-offers';
 import { externalPages } from './external-pages';
@@ -1085,6 +1087,16 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   signalsScanned();
   const signalsTimer = setInterval(signalsScanned, SIGNAL_SCAN_MS);
   signalsTimer.unref();
+  const routinesShown = async (note?: string) => post({ kind: ToView.Routines, routines: (await routinesNow.list()).map(rowOf), note });
+  const routineRan = async (id: string) => {
+    const run = await routinesNow.runNow(id);
+    await routinesShown(run ? undefined : 'Another agent run is in progress. Try again in a minute.');
+  };
+  const routineSwitched = async (id: string, enabled: boolean) => {
+    await routinesNow.setEnabled(id, enabled);
+    await routinesShown();
+  };
+  let routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
   const routinesStop = routinesNow.start();
   let proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
   const pageVariantsMoved = async () => {
@@ -1913,6 +1925,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     variantsWatching = pageVariantsNow.watch(() => void pageVariantsMoved());
     proposalsWatching.dispose();
     proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
+    routinesWatching.dispose();
+    routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
     agentSourcesWatching.dispose();
     agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
     void agentImporting.changed();
@@ -2552,6 +2566,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.PageVariantDiscard]: (m) => pageVariantChosen(() => pageVariantsNow.discard(m.id)),
     [ToHost.PageVariantShare]: (m) => pageVariantShared(m.id, m.shared),
     [ToHost.ProposalsList]: () => proposalsShown(),
+    [ToHost.RoutinesList]: () => routinesShown(),
+    [ToHost.RoutineRun]: (m) => routineRan(m.id),
+    [ToHost.RoutineEnable]: (m) => routineSwitched(m.id, m.enabled),
     [ToHost.ProposalAccept]: (m) => proposalAccepted(m.id),
     [ToHost.ProposalDiscard]: (m) => proposalDiscarded(m.id),
     [ToHost.Plugin]: async (m) => post({ kind: ToView.Plugin, id: m.id, result: await pluginRun(m.ask) }),
@@ -2735,6 +2752,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       agentSourcesWatching.dispose();
       clearInterval(signalsTimer);
       routinesStop();
+      routinesWatching.dispose();
       personasWatching.dispose();
       flowsWatching.dispose();
       externalsNow.stop();

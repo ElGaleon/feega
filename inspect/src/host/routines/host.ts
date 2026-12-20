@@ -3,6 +3,7 @@ import type { ProposalRequest } from '../signals/gate';
 import { dispatcher } from './dispatch';
 import { TriggerKind, type Routine, type RoutineEvent } from './routine';
 import { runRoutine } from './run';
+import { loadHooks, type Hook } from './hooks';
 import { appendRun, loadNext, loadRoutines, loadRuns, saveNext, saveRoutine, usedToday, type Run } from './store';
 import { tick } from './ticker';
 
@@ -10,7 +11,7 @@ export const TICK_MS = 30_000;
 
 const HISTORY_SHOWN = 20;
 
-export type RoutineView = { routine: Routine; next: number | null; runsToday: number; history: Run[] };
+export type RoutineView = { routine: Routine; next: number | null; runsToday: number; hook: Hook | null; history: Run[] };
 
 export type RoutineHostDeps = { root: () => string; wake: () => WakePorts; now?: () => number };
 
@@ -28,7 +29,7 @@ export function routineHost({ root, wake, now = Date.now }: RoutineHostDeps) {
       const routines = await loadRoutines(root());
       const kept = await loadNext(root());
       const planned = tick(kept, routines.flatMap((r) => (r.trigger.kind === TriggerKind.Cron ? [{ id: r.id, enabled: r.enabled, schedule: r.trigger.schedule }] : [])), now());
-      if (Object.keys({ ...kept, ...planned.next }).length > 0) {
+      if (JSON.stringify(kept) !== JSON.stringify(planned.next) && Object.keys({ ...kept, ...planned.next }).length > 0) {
         await saveNext(root(), planned.next);
       }
       for (const id of planned.fire) {
@@ -57,12 +58,13 @@ export function routineHost({ root, wake, now = Date.now }: RoutineHostDeps) {
 
     async list(): Promise<RoutineView[]> {
       const next = await loadNext(root());
+      const hooks = await loadHooks(root());
 
       return Promise.all(
         (await loadRoutines(root())).map(async (routine) => {
           const runs = await loadRuns(root(), routine.id);
 
-          return { routine, next: next[routine.id] ?? null, runsToday: usedToday(runs, now()).runs, history: runs.slice(-HISTORY_SHOWN).reverse() };
+          return { routine, next: next[routine.id] ?? null, runsToday: usedToday(runs, now()).runs, hook: hooks[routine.id] ?? null, history: runs.slice(-HISTORY_SHOWN).reverse() };
         })
       );
     },
