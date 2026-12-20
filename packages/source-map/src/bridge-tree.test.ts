@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { installBridge } from './bridge.js';
 import { GUESS_ATTR, HTML_SOURCE, PAGE_SOURCE, inspectElement, treeOf } from './runtime.js';
 
@@ -254,5 +254,17 @@ describe('a tree kept fresh on a page that never stops changing', () => {
     await wait(400);
 
     expect({ grewWhileResting: afterResting - whileResting, grewOnWake: sent() - afterResting > 0 }).toEqual({ grewWhileResting: 0, grewOnWake: true });
+  });
+});
+
+describe('a frame at rest', () => {
+  it('rests the frames embedded in the page too', () => {
+    const win = new JSDOM('<body><iframe></iframe></body>').window;
+    installBridge(win as unknown as Window);
+    const told = vi.spyOn(win.document.querySelector('iframe')!.contentWindow!, 'postMessage');
+
+    win.dispatchEvent(new win.MessageEvent('message', { data: { type: 'feega:rest', on: true } }));
+
+    expect(told).toHaveBeenCalledWith({ type: 'feega:rest', on: true }, '*');
   });
 });

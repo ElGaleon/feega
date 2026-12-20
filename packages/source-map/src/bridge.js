@@ -228,6 +228,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     [REST]: (request) => {
       resting = request.on === true;
       heldFrames.rest(resting);
+      doc.querySelectorAll('iframe').forEach((embedded) => embedded.contentWindow?.postMessage({ type: REST, on: resting }, '*'));
       resting || (refreshTree(), refreshLinks());
     },
     [NAVIGATE]: (request) => {
