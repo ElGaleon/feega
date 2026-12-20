@@ -28,6 +28,24 @@ describe('the permission policy', () => {
     expect(answerOf(Policy.Auto, tool('other', 'feega_proposal_approve'), options)).toEqual({ mode: Mode.Block, optionId: 'reject' });
   });
 
+  it.each([Policy.Ask, Policy.Edits, Policy.Auto])('never asks about the cursor of Feega itself in %s', (policy) => {
+    expect(answerOf(policy, tool('other', 'feega: feega_point'), options)).toEqual({ mode: Mode.Allow, optionId: 'allow' });
+  });
+
+  it('never asks about the cursor even when a project asks for every command', () => {
+    const rules = { table: { ...allMode(Mode.Allow), [ActionClass.Run]: Mode.Ask } };
+
+    expect(answerOf(rules, tool('other', 'feega: feega_point'), options, [TaintSource.Web]).mode).toBe(Mode.Allow);
+  });
+
+  it.each(['update_plan', 'todowrite', 'task', 'view_image', 'opencode_list', 'codex_apply_patch_approval'])('answers the own tool %s of a runner at once in Auto', (title) => {
+    expect(answerOf(Policy.Auto, tool('other', title), options)).toEqual({ mode: Mode.Allow, optionId: 'allow' });
+  });
+
+  it('still asks before Feega edits something in Ask', () => {
+    expect(answerOf(Policy.Ask, tool('other', 'feega: feega_variant'), options).mode).toBe(Mode.Ask);
+  });
+
   it('asks when the agent offers no allowing option', () => {
     expect(answerOf(Policy.Auto, tool('edit'), [options[0]])).toEqual({ mode: Mode.Ask, optionId: null });
   });
@@ -49,10 +67,12 @@ describe('the permission policy', () => {
     expect(isPolicy('yolo')).toBe(false);
   });
 
-  it('prefers the project choice, then the setting, then asking', () => {
+  it('prefers the project choice, then the setting, then Auto', () => {
     expect(policyOf('all', 'edits')).toBe(Policy.Auto);
     expect(policyOf(undefined, 'edits')).toBe(Policy.Edits);
-    expect(policyOf(undefined, undefined)).toBe(Policy.Ask);
+    expect(policyOf(undefined, undefined)).toBe(Policy.Auto);
+    expect(policyOf('ask', undefined)).toBe(Policy.Ask);
+    expect(policyOf(undefined, 'ask')).toBe(Policy.Ask);
   });
 
   it('keeps a project that saved the old Allow all on its new name', () => {
