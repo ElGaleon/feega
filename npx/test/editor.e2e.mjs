@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +23,8 @@ const CLI = here('../dist/cli.cjs');
 const PORT = 4719;
 const READY_MS = 120_000;
 const SHOTS = process.env.FEEGA_E2E_SHOTS;
+const SETTINGS = join(mkdtempSync(join(tmpdir(), 'feega-e2e-')), 'settings.json');
+writeFileSync(SETTINGS, JSON.stringify({ 'feegaInspect.autoReplayFlows': false }));
 const ONBOARDING_MS = 3000;
 const COLOUR = '#0078d4';
 
@@ -48,7 +52,7 @@ async function stopped(cli) {
 }
 
 function started() {
-  const cli = spawn(process.execPath, [CLI, APP, '--port', String(PORT), '--no-open'], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, FEEGA_STOP_ON_STDIN_END: '1', FEEGA_TELEMETRY: '0' } });
+  const cli = spawn(process.execPath, [CLI, APP, '--port', String(PORT), '--no-open'], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, FEEGA_STOP_ON_STDIN_END: '1', FEEGA_TELEMETRY: '0', FEEGA_SETTINGS_FILE: SETTINGS } });
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('the editor did not start')), READY_MS);
     cli.stdout.on('data', (data) => {
