@@ -1,7 +1,6 @@
 import { AiState } from '../../../../../../inspect/src/messages';
 import { ItemKind } from '../../../../../../inspect/src/host/ai/transcript';
 import { ToolStatus } from '../../../../../../inspect/src/host/ai/agent-session';
-import { RunStatus } from '../../../../../../inspect/src/host/agent-runs/run-view';
 import { ChatDetail } from '../../../../../../inspect/src/chat-detail';
 import { ai, chatState, type ChatState } from '../../../../../../inspect/src/webview/ai-state.svelte';
 import { chatDetail } from '../../../../../../inspect/src/webview/chat-detail.svelte';
@@ -12,7 +11,9 @@ export enum Scene {
   Background = 'background'
 }
 
-const RUN_CHAT = 'background-run';
+const STEP_MS = 1300;
+const BACKGROUND_STEPS = ['Read tokens.css', 'Read plans.ts', 'Read Pricing.svelte', 'Edit Pricing.svelte', 'Edit Hero.svelte'];
+const PROMPT = { kind: ItemKind.User as const, text: 'build the pricing grid', context: null };
 const CTA_BEFORE = ['.cta {', '  border-radius: 6px;', '}'].join('\n');
 const CTA_AFTER = ['.cta {', '  border-radius: 999px;', '}'].join('\n');
 
@@ -21,21 +22,6 @@ const tool = (id: string, title: string, status: ToolStatus, diffs: { path: stri
   tool: { id, title, kind: diffs.length ? 'edit' : 'read', status, diffs }
 });
 
-const run = {
-  id: 'a1b2c3d4',
-  chat: RUN_CHAT,
-  agent: 'Claude',
-  branch: 'feega/pricing-grid',
-  prompt: 'build the pricing grid',
-  status: RunStatus.Working,
-  summary: '',
-  plan: [],
-  files: [],
-  conflicts: [],
-  note: null,
-  pr: null
-};
-
 const scenes: Record<Scene, (store: ChatState) => void> = {
   [Scene.Edit]: (store) => {
     store.items = [
@@ -43,7 +29,7 @@ const scenes: Record<Scene, (store: ChatState) => void> = {
       tool('read-hero', 'Read Hero.svelte', ToolStatus.Done),
       tool('read-pricing', 'Read Pricing.svelte', ToolStatus.Done),
       tool('edit-hero', 'Edit Hero.svelte', ToolStatus.Done, [{ path: 'src/lib/Hero.svelte', before: CTA_BEFORE, after: CTA_AFTER }]),
-      { kind: ItemKind.Agent, text: 'The hero button is now a pill, like the one on pricing.' }
+      { kind: ItemKind.Agent, text: 'Done. The hero button is a pill.' }
     ];
   },
   [Scene.Attach]: (store) => {
@@ -51,15 +37,8 @@ const scenes: Record<Scene, (store: ChatState) => void> = {
     store.draft = 'Match the pricing button on the hero';
   },
   [Scene.Background]: (store) => {
-    store.chat = RUN_CHAT;
     store.state = AiState.Busy;
-    store.items = [
-      { kind: ItemKind.User, text: 'build the pricing grid', context: null },
-      tool('read-tokens', 'Read tokens.css', ToolStatus.Done),
-      tool('read-plans', 'Read plans.ts', ToolStatus.Done),
-      tool('edit-grid', 'Edit Pricing.svelte', ToolStatus.Running)
-    ];
-    ai.runs = [run];
+    store.items = [PROMPT, tool('step-0', BACKGROUND_STEPS[0], ToolStatus.Running)];
   }
 };
 
@@ -75,4 +54,18 @@ export function demoChat(scene: Scene): ChatState {
   scenes[scene](store);
 
   return store;
+}
+
+export function keepWorking(store: ChatState): () => void {
+  let done = 0;
+
+  const advance = () => {
+    done = done === BACKGROUND_STEPS.length ? 1 : done + 1;
+    const shown = BACKGROUND_STEPS.slice(0, Math.min(done + 1, BACKGROUND_STEPS.length));
+    store.items = [PROMPT, ...shown.map((title, at) => tool(`step-${at}`, title, at < done ? ToolStatus.Done : ToolStatus.Running))];
+  };
+
+  const timer = setInterval(advance, STEP_MS);
+
+  return () => clearInterval(timer);
 }

@@ -26,12 +26,40 @@
     }
   }
 
-  onMount(async () => {
-    const [{ demoChat }, panel] = await Promise.all([import('./chat-demo.svelte'), import('../../../../../../inspect/src/webview/AiPanel.svelte')]);
-    props = { store: demoChat(scene), context: null, tohost: () => undefined, capture: async () => null };
+  const THREAD = '[data-testid="ai-thread"]';
+
+  let stop: () => void = () => undefined;
+
+  function pinToBottom() {
+    const thread = root?.querySelector<HTMLElement>(THREAD);
+    if (!thread) {
+      return () => undefined;
+    }
+
+    const watch = new MutationObserver(() => (thread.scrollTop = thread.scrollHeight));
+    watch.observe(thread, { childList: true, subtree: true, attributes: true });
+    thread.scrollTop = thread.scrollHeight;
+
+    return () => watch.disconnect();
+  }
+
+  onMount(() => {
+    mountPanel();
+
+    return () => stop();
+  });
+
+  async function mountPanel() {
+    const [{ demoChat, keepWorking }, panel] = await Promise.all([import('./chat-demo.svelte'), import('../../../../../../inspect/src/webview/AiPanel.svelte')]);
+    const store = demoChat(scene);
+    stop = scene === Scene.Background ? keepWorking(store) : () => undefined;
+    props = { store, context: null, tohost: () => undefined, capture: async () => null };
     Panel = panel.default;
     await settle();
-  });
+    const unpin = pinToBottom();
+    const keepWorkingStop = stop;
+    stop = () => (keepWorkingStop(), unpin());
+  }
 </script>
 
 <div class="slot" style:height="{height}px" bind:this={root}>
