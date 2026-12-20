@@ -214,6 +214,11 @@ export const SERVICE_ROLE_USES: readonly ServiceRoleUse[] = [
     tables: ['hosts']
   },
   {
+    path: 'src/lib/server/routines/hook-db.ts — hookDb (routes POST /api/v1/routines/hook/[routineId], POST /api/v1/hosts/[id]/routines/hook and /events)',
+    why: "An inbound routine webhook is sent by GitHub or another service with no Supabase session, and the headless host (npx feega host) that collects the queued events holds no JWT either. The hook route reads the one routine_hooks row named by the unguessable hook id in the URL, refuses the request unless its HMAC verifies against a secret derived from that id and the server's ROUTINE_HOOK_KEY (a replayed signature or delivery id hits a unique key and is refused), and only then inserts one routine_events row whose host_id and org_id are copied from the hook row, never from the request. The two host routes prove the caller with the ed25519 signature of the pairing key, over the host id, the action and a timestamp within a minute, and then touch only that host's routine_hooks and routine_events rows: registering a hook for a routine id, and claiming the host's undelivered events by setting delivered_at. Delivered events older than 30 days are deleted. Nothing is read or written for any other host or org.",
+    tables: ['routine_hooks', 'routine_events', 'hosts']
+  },
+  {
     path: 'src/routes/api/v1/billing/revenuecat — storeSubscriptionPort (route POST /api/v1/billing/revenuecat)',
     why: "RevenueCat calls this webhook from its servers when a store subscription changes: no user and no JWT exist, and billing_store_subscriptions grants the authenticated role select only. The route refuses any request whose Authorization header is not the REVENUECAT_WEBHOOK_SECRET bearer, then reads and writes the one row of the org named in the event's app_user_id (a UUID; anything else is ignored), skips events whose store is Stripe, and moves a row between two orgs only on a TRANSFER event. The org id comes from the secret-authenticated RevenueCat payload, never from a user request.",
     tables: ['billing_store_subscriptions']
