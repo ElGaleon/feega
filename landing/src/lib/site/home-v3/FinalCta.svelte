@@ -4,7 +4,7 @@
 </script>
 
 <section class="closing" aria-labelledby="closing-title">
-  <CityBackdrop />
+  <div class="bg" aria-hidden="true"><CityBackdrop /></div>
   <div class="inner">
     <h2 id="closing-title">your app, getting better every day.</h2>
     <InstallCta id="closing-install" place="closing" />
@@ -14,9 +14,15 @@
 <style>
   .closing {
     position: relative;
+    z-index: 2;
     height: 440px;
-    overflow: hidden;
     background: #000;
+  }
+
+  .bg {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
   }
 
   .closing::before {

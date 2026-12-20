@@ -102,12 +102,13 @@
 
   .panel {
     position: relative;
-    overflow: hidden;
     border-radius: 16px;
     background: #111;
   }
 
   .left {
+    z-index: 2;
+    overflow: visible;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -167,6 +168,7 @@
   }
 
   .art {
+    overflow: hidden;
     aspect-ratio: 4 / 3;
   }
 
