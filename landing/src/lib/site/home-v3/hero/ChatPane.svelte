@@ -15,7 +15,7 @@
 
   ai.agents = [{ id: PROVIDER, label: 'your agent', installed: true, install: '', adapter: true }];
   store.agent = PROVIDER;
-  chatDetail.level = ChatDetail.Steps;
+  chatDetail.level = ChatDetail.Full;
 
   const itemsKey = $derived(JSON.stringify(itemsAt(frame)));
   const working = $derived(isWorking(frame));

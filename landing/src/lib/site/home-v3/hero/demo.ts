@@ -29,35 +29,38 @@ export const boundsOf = (frames: DemoFrame[]) => {
   return { x: 0, y: 0, width: right, height: DESKTOP.height };
 };
 
-const tool = (id: string, title: string, kind: string, status: ToolStatus): Item => ({ kind: ItemKind.Tool, tool: { id, title, kind, status, diffs: [] } });
+  const DIFF_BEFORE = ['.cta {', '  color: #aba496;', '  border-bottom: 1px solid #dcd6ca;', '}'].join('\n');
+  const DIFF_AFTER = ['.cta {', '  background: #2f6bff;', '  color: #fff;', '  border-radius: 999px;', '  padding: 16px 30px;', '}'].join('\n');
 
-const statusOf = (finished: number): ToolStatus => (finished >= DONE ? ToolStatus.Done : ToolStatus.Running);
+  const tool = (id: string, title: string, kind: string, status: ToolStatus, diffs: { path: string; before: string; after: string }[] = []): Item => ({ kind: ItemKind.Tool, tool: { id, title, kind, status, diffs } });
 
-export const itemsAt = (frame: Frame): Item[] => {
-  const items: Item[] = [];
+  const statusOf = (finished: number): ToolStatus => (finished >= DONE ? ToolStatus.Done : ToolStatus.Running);
 
-  if (frame[Channel.Ask] >= SHOWN) {
-    items.push({ kind: ItemKind.User, text: ISSUE, context: null });
-  }
+  export const itemsAt = (frame: Frame): Item[] => {
+    const items: Item[] = [];
 
-  const steps: [Channel, Channel, string, string, string][] = [
-    [Channel.ToolA, Channel.DoneA, 'a', 'Read Hero.svelte', 'read'],
-    [Channel.ToolB, Channel.DoneB, 'b', 'Edit button style', 'edit'],
-    [Channel.ToolC, Channel.DoneC, 'c', 'Edit phone layout', 'edit']
-  ];
-
-  for (const [started, finished, id, title, kind] of steps) {
-    if (frame[started] >= SHOWN) {
-      items.push(tool(id, title, kind, statusOf(frame[finished])));
+    if (frame[Channel.Ask] >= SHOWN) {
+      items.push({ kind: ItemKind.User, text: ISSUE, context: null });
     }
-  }
 
-  if (frame[Channel.Reply] >= SHOWN) {
-    items.push({ kind: ItemKind.Agent, text: 'Done. The start button is now solid blue in the desktop and phone frames.' });
-  }
+    const steps: [Channel, Channel, string, string, string, { path: string; before: string; after: string }[]][] = [
+      [Channel.ToolA, Channel.DoneA, 'a', 'Read Hero.svelte', 'read', []],
+      [Channel.ToolB, Channel.DoneB, 'b', 'Edit button style', 'edit', [{ path: 'src/lib/Hero.svelte', before: DIFF_BEFORE, after: DIFF_AFTER }]],
+      [Channel.ToolC, Channel.DoneC, 'c', 'Edit phone layout', 'edit', []]
+    ];
 
-  return items;
-};
+    for (const [started, finished, id, title, kind, diffs] of steps) {
+      if (frame[started] >= SHOWN) {
+        items.push(tool(id, title, kind, statusOf(frame[finished]), diffs));
+      }
+    }
+
+    if (frame[Channel.Reply] >= SHOWN) {
+      items.push({ kind: ItemKind.Agent, text: 'Done. Upgraded Start free to a high-contrast blue pill across desktop and phone.' });
+    }
+
+    return items;
+  };
 
 export const isWorking = (frame: Frame): boolean => frame[Channel.Ask] >= SHOWN && frame[Channel.Reply] < SHOWN;
 

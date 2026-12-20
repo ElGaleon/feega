@@ -46,7 +46,21 @@
   const FIXED_AT = 0.5;
   const ISSUE_AT = 0.5;
   const NOOP = () => undefined;
-  const NO_AGENTS = { defs: [], chats: [], unread: {}, needsReply: null, current: null };
+  const DEMO_AGENTS = {
+    defs: [
+      { slug: 'feega', name: 'Designer', role: 'designer', provider: 'agent', instructions: '' },
+      { slug: 'ux-agent', name: 'UX', role: 'ux', provider: 'agent', instructions: '' },
+      { slug: 'qa-agent', name: 'QA', role: 'qa', provider: 'agent', instructions: '' }
+    ],
+    chats: [],
+    unread: {},
+    needsReply: null,
+    current: 'feega'
+  };
+  const DEMO_PEERS = [
+    { userId: 'sofia', name: 'Sofia Conti', role: 'editor' as const },
+    { userId: 'marco', name: 'Marco Ferri', role: 'viewer' as const }
+  ];
 
   const bounds = boundsOf(FRAMES_WIDE);
 
@@ -121,7 +135,7 @@
 <div class="{EDITOR_CLASS} editor" bind:this={root}>
   <ModeRail mode={SwitchMode.Design} onmode={NOOP}>
     {#snippet agents()}
-      <AgentRail {...NO_AGENTS} onpick={NOOP} onedit={NOOP} onchat={NOOP} onpin={NOOP} onnew={NOOP} onall={NOOP} />
+      <AgentRail {...DEMO_AGENTS} onpick={NOOP} onedit={NOOP} onchat={NOOP} onpin={NOOP} onnew={NOOP} onall={NOOP} />
     {/snippet}
     {#snippet top()}<img src="/site/favicon.svg" alt="" width="22" height="22" />{/snippet}
     <ConnectorsButton />
@@ -148,7 +162,7 @@
         </form>
       </div>
       <div class="tb-right">
-        <PeerAvatars peers={[]} me={selfAvatar('you@feega.app')} onjump={NOOP} />
+        <PeerAvatars peers={DEMO_PEERS} me={selfAvatar('you@feega.app')} onjump={NOOP} />
         <button type="button" class="tb-play" title="Play the page (P)" aria-label="Play"><Play size={14} /></button>
         <ShareMenu items={[ShareItem.Share]} onpick={NOOP} />
         <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />

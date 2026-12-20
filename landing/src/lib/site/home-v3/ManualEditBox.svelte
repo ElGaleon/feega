@@ -4,6 +4,9 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Redo2 from '@lucide/svelte/icons/redo-2';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import PanelRight from '@lucide/svelte/icons/panel-right';
+  import Share2 from '@lucide/svelte/icons/share-2';
   import ModeSwitch from '../../../../../inspect/src/webview/ModeSwitch.svelte';
   import { Mode, type Palette, type Pick } from '../../../../../inspect/src/messages';
   import { ElementTab } from '../../../../../inspect/src/webview/tabs';
@@ -19,20 +22,20 @@
     'align-items': 'center',
     'justify-content': 'center',
     gap: '8px',
-    width: '188px',
-    height: '44px',
-    'padding-top': '12px',
-    'padding-right': '22px',
-    'padding-bottom': '12px',
-    'padding-left': '22px',
+    width: '176px',
+    height: '40px',
+    'padding-top': '10px',
+    'padding-right': '18px',
+    'padding-bottom': '10px',
+    'padding-left': '18px',
     'margin-top': '0px',
     'margin-right': '0px',
     'margin-bottom': '0px',
     'margin-left': '0px',
     'font-family': 'BDO Grotesk, sans-serif',
-    'font-size': '15px',
+    'font-size': '12.5px',
     'font-weight': '600',
-    'line-height': '18px',
+    'line-height': '16px',
     'letter-spacing': '-0.02em',
     'text-align': 'center',
     color: 'rgb(255, 255, 255)',
@@ -49,13 +52,13 @@
   };
 
   const PALETTE: Palette = {
-    document: ['#2f6bff', '#ff5100', '#111111', '#f5f3ee', '#ffffff'],
+    document: ['#2f6bff', '#ff5100', '#181411', '#f7f4ee', '#ffffff'],
     tokens: [
       { name: '--accent', value: '#2f6bff' },
       { name: '--brand', value: '#ff5100' },
-      { name: '--ink', value: '#111111' }
+      { name: '--ink', value: '#181411' }
     ],
-    fonts: ['BDO Grotesk', 'Inter', 'Fragment Mono'],
+    fonts: ['BDO Grotesk', 'Instrument Serif', 'Fragment Mono'],
     missing: []
   };
 
@@ -75,7 +78,7 @@
     source: { file: 'src/lib/Hero.svelte', line: 24, col: 4 },
     component: { file: 'src/lib/Hero.svelte', line: 1, col: 1 },
     tag: 'button',
-    rect: { x: 420, y: 310, width: 188, height: 44 },
+    rect: { x: 420, y: 310, width: 176, height: 40 },
     styles,
     classes: 'cta primary',
     rem: 16,
@@ -93,8 +96,8 @@
       { source: { file: 'src/routes/+page.svelte', line: 4, col: 2 }, name: 'main' },
       { source: { file: 'src/lib/Hero.svelte', line: 8, col: 2 }, name: 'Hero' }
     ],
-    inner: 'shop the collection',
-    rendered: 'shop the collection'
+    inner: 'shop edition 04',
+    rendered: 'shop edition 04'
   });
 
   const applyRow = (row: Row, value: string): void => {
@@ -142,71 +145,138 @@
   </header>
 
   <div class="editor rui">
-    <div class="canvas">
-      <div class="page">
-        <span class="kicker">aurel · small batch</span>
-        <h4>scent, made for you.</h4>
-        <p class="sub">Blended by hand in small runs and refilled for life.</p>
-        <div class="cta-row">
-          <div class="selected">
-            <span class="tag">button.cta <em>188×44</em></span>
-            <span class="cta-btn" style={buttonStyle}>shop the collection</span>
-            <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
+    <header class="topbar" aria-hidden="true">
+      <div class="tb-left">
+        <img class="tb-logo" src="/site/favicon.svg" alt="" width="15" height="15" />
+        <span class="tb-url">
+          <i class="live-dot"></i>
+          <span>/atelier</span>
+          <RotateCw size={10} />
+        </span>
+      </div>
+      <div class="tb-right">
+        <span class="tb-peers"><i class="pa p1">A</i><i class="pa p2">S</i></span>
+        <span class="tb-btn"><Share2 size={10} />Share</span>
+        <span class="tb-btn primary">Publish</span>
+        <span class="tb-side on"><PanelRight size={12} /></span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="canvas">
+        <div class="artboard">
+          <div class="art-meta" aria-hidden="true">
+            <span class="art-label">Desktop 1440</span>
+            <span class="art-dim">1440 × 900</span>
           </div>
-          <span class="ghost-btn">our story</span>
+
+          <div class="page">
+            <div class="page-nav" aria-hidden="true">
+              <span class="wordmark">AUREL</span>
+              <span class="nav-items">
+                <span>Fragrances</span>
+                <span>Atelier</span>
+                <span>Journal</span>
+              </span>
+              <span class="bag">Bag (2)</span>
+            </div>
+
+            <div class="page-hero">
+              <div class="page-copy">
+                <span class="kicker">EDITION 04 · GRASSE</span>
+                <h4>Botanical scent, distilled by hand.</h4>
+                <p class="sub">Cold-pressed bergamot, smoked vetiver, and cedarwood — numbered runs refilled for life.</p>
+
+                <div class="cta-row">
+                  <div class="selected">
+                    <span class="tag">button.cta <em>176×40</em></span>
+                    <span class="cta-btn" style={buttonStyle}>shop edition 04</span>
+                    <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
+                  </div>
+                  <span class="ghost-btn">notes</span>
+                </div>
+
+                <div class="provenance" aria-hidden="true">
+                  <span><b>4.9 ★</b> 418 reviews</span>
+                  <span>·</span>
+                  <span>100% organic</span>
+                </div>
+              </div>
+
+              <div class="bottle-card" aria-hidden="true">
+                <div class="bottle">
+                  <div class="cap"></div>
+                  <div class="neck"></div>
+                  <div class="glass">
+                    <div class="glint"></div>
+                    <div class="label">
+                      <span class="lbl-brand">AUREL</span>
+                      <span class="lbl-num">N° 04</span>
+                      <span class="lbl-notes">Cedar · Vetiver</span>
+                      <span class="lbl-vol">50 ML · EDP</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="bottle-foot">
+                  <span>N° 04 Eau de Parfum</span>
+                  <b>$94</b>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+
+        <footer class="strip" aria-hidden="true">
+          <span class="pill accent"><Mic size={11} />Talk</span>
+          <span class="pill"><Sparkles size={11} />Ask</span>
+          <span class="sep"></span>
+          <ModeSwitch mode={Mode.Design} onmode={NOOP} />
+          <span class="sep"></span>
+          <span class="ico"><Undo2 size={11} /></span>
+          <span class="ico"><Redo2 size={11} /></span>
+        </footer>
       </div>
 
-      <footer class="strip" aria-hidden="true">
-        <span class="pill accent"><Mic size={12} />Talk</span>
-        <span class="pill"><Sparkles size={12} />Ask</span>
-        <span class="sep"></span>
-        <ModeSwitch mode={Mode.Design} onmode={NOOP} />
-        <span class="sep"></span>
-        <span class="ico"><Undo2 size={12} /></span>
-        <span class="ico"><Redo2 size={12} /></span>
-      </footer>
+      <aside class="sidebar" aria-label="Feega manual design properties sidebar">
+        {#if RealTabs}
+          <RealTabs value={ElementTab.Style} issues={0} changes={2} onPage={true} onpick={NOOP} />
+        {/if}
+
+        <div class="what">
+          {#if RealCrumbs}
+            <RealCrumbs {pick} onselect={NOOP} />
+          {/if}
+          <span class="where">in Hero.svelte · <u>Hero.svelte:24</u> · Copy for agent</span>
+        </div>
+
+        {#if RealBp}
+          <RealBp badge="editing: auto · 1440px" items={BREAKPOINT_ITEMS} choice="auto" onchoose={NOOP} />
+        {/if}
+
+        <div class="scope" aria-hidden="true">
+          <span class="on">This element</span>
+          <span>All .cta (2)</span>
+        </div>
+
+        <div class="props-scroll">
+          {#if RealProps}
+            <RealProps
+              {pick}
+              palette={PALETTE}
+              device="Desktop"
+              onpreview={applyRow}
+              onchange={applyRow}
+              onsavevar={NOOP}
+              onhint={NOOP}
+              onfont={NOOP}
+              onfontreplace={NOOP}
+              onfontload={NOOP}
+              onnotice={NOOP}
+            />
+          {/if}
+        </div>
+      </aside>
     </div>
-
-    <aside class="sidebar" aria-label="Feega manual design properties sidebar">
-      {#if RealTabs}
-        <RealTabs value={ElementTab.Style} issues={0} changes={2} onPage={true} onpick={NOOP} />
-      {/if}
-
-      <div class="what">
-        {#if RealCrumbs}
-          <RealCrumbs {pick} onselect={NOOP} />
-        {/if}
-        <span class="where">in Hero.svelte · <u>Hero.svelte:24</u> · Copy for agent</span>
-      </div>
-
-      {#if RealBp}
-        <RealBp badge="editing: auto · 1440px" items={BREAKPOINT_ITEMS} choice="auto" onchoose={NOOP} />
-      {/if}
-
-      <div class="scope" aria-hidden="true">
-        <span class="on">This element</span>
-        <span>All .cta (2)</span>
-      </div>
-
-      <div class="props-scroll">
-        {#if RealProps}
-          <RealProps
-            {pick}
-            palette={PALETTE}
-            device="Desktop"
-            onpreview={applyRow}
-            onchange={applyRow}
-            onsavevar={NOOP}
-            onhint={NOOP}
-            onfont={NOOP}
-            onfontreplace={NOOP}
-            onfontload={NOOP}
-            onnotice={NOOP}
-          />
-        {/if}
-      </div>
-    </aside>
   </div>
 </article>
 
@@ -247,68 +317,246 @@
 
   .editor {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 196px minmax(0, 1fr);
+    grid-template-rows: 38px minmax(0, 1fr);
     height: 540px;
     overflow: hidden;
     border-radius: 12px;
     background: var(--ui-canvas-bg, #19191b);
   }
 
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
+  }
+
+  .tb-left,
+  .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .tb-logo {
+    flex: none;
+    border-radius: 4px;
+  }
+
+  .tb-url {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: var(--ui-input);
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    color: var(--ui-text-2);
+    white-space: nowrap;
+  }
+
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #30d158;
+  }
+
+  .tb-peers {
+    display: none;
+    align-items: center;
+  }
+
+  .pa {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--ui-panel);
+    border-radius: 50%;
+    font-style: normal;
+    font-size: 9px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .pa + .pa {
+    margin-left: -6px;
+  }
+
+  .p1 {
+    background: #2f6bff;
+  }
+
+  .p2 {
+    background: #ff5100;
+  }
+
+  .tb-btn {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 6px;
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font-size: 10.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .tb-btn.primary {
+    display: inline-flex;
+    background: #2f6bff;
+    color: #fff;
+  }
+
+  .tb-side {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--ui-text-2);
+  }
+
+  .tb-side.on {
+    background: var(--ui-input);
+    color: var(--ui-text);
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 224px minmax(0, 1fr);
+    min-height: 0;
+  }
+
   .canvas {
     position: relative;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: flex-end;
-    padding: 16px 14px 52px 12px;
+    padding: 16px 14px 54px 14px;
     overflow: hidden;
     background-color: var(--ui-canvas-bg, #1c1c1e);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 
-  .page {
+  .artboard {
     display: grid;
-    gap: 10px;
-    width: 280px;
-    padding: 20px 18px 22px;
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    gap: 6px;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .art-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    color: rgba(255, 255, 255, 0.48);
+  }
+
+  .art-label {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .page {
+    overflow: hidden;
     border-radius: 12px;
-    background: #f7f5f0;
-    color: #111;
+    background: #f7f4ee;
+    color: #181411;
     font-family: var(--sx-font);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.52);
+  }
+
+  .page-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(24, 20, 17, 0.08);
+    font-size: 9.5px;
+    color: rgba(24, 20, 17, 0.62);
+  }
+
+  .wordmark {
+    font-family: 'Instrument Serif', serif;
+    font-size: 14px;
+    letter-spacing: 0.14em;
+    color: #181411;
+  }
+
+  .nav-items {
+    display: flex;
+    gap: 10px;
+  }
+
+  .bag {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(24, 20, 17, 0.06);
+    color: #181411;
+    font-weight: 500;
+  }
+
+  .page-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 118px;
+    gap: 12px;
+    align-items: stretch;
+    padding: 16px 14px 18px;
+  }
+
+  .page-copy {
+    display: grid;
+    align-content: center;
+    gap: 8px;
+    min-width: 0;
   }
 
   .kicker {
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 9.5px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #ff5100;
+    font-size: 8px;
+    letter-spacing: 0.07em;
+    color: #c84a14;
   }
 
   .page h4 {
     margin: 0;
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: -0.04em;
-    line-height: 1.04;
-    color: #111;
+    font-family: 'Instrument Serif', serif;
+    font-variation-settings: normal;
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 0.98;
+    color: #181411;
   }
 
   .sub {
     margin: 0;
-    font-size: 12px;
+    font-size: 10.5px;
     line-height: 1.4;
-    color: rgba(17, 17, 17, 0.62);
+    color: rgba(24, 20, 17, 0.64);
   }
 
   .cta-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin-top: 20px;
+    gap: 7px;
+    margin-top: 16px;
   }
 
   .selected {
@@ -331,7 +579,7 @@
     background: #2f6bff;
     color: #fff;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: 9.5px;
     white-space: nowrap;
   }
 
@@ -352,13 +600,132 @@
   .ghost-btn {
     display: inline-flex;
     align-items: center;
-    height: 40px;
-    padding: 0 14px;
-    border: 1px solid rgba(17, 17, 17, 0.16);
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid rgba(24, 20, 17, 0.16);
     border-radius: 999px;
-    font-size: 13px;
-    color: rgba(17, 17, 17, 0.7);
+    font-size: 11.5px;
+    color: rgba(24, 20, 17, 0.72);
     white-space: nowrap;
+  }
+
+  .provenance {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 10px;
+    color: rgba(24, 20, 17, 0.56);
+  }
+
+  .provenance b {
+    color: #181411;
+    font-weight: 600;
+  }
+
+  .bottle-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 8px 8px;
+    border-radius: 9px;
+    background: radial-gradient(circle at 50% 35%, #463223 0%, #1d1510 78%);
+    color: #f7f4ee;
+  }
+
+  .bottle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .cap {
+    width: 22px;
+    height: 18px;
+    border-radius: 3px 3px 1px 1px;
+    background: linear-gradient(90deg, #12100e 0%, #342f2a 45%, #110f0d 100%);
+  }
+
+  .neck {
+    width: 14px;
+    height: 6px;
+    background: linear-gradient(90deg, #8b6a48, #d2ae82, #6f5234);
+  }
+
+  .glass {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 88px;
+    border-radius: 11px 11px 6px 6px;
+    background: linear-gradient(125deg, #b86c2f 0%, #6d3411 52%, #3a1a07 100%);
+    box-shadow: inset 0 2px 6px rgba(255, 226, 188, 0.35), 0 12px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .glint {
+    position: absolute;
+    top: 8px;
+    left: 7px;
+    bottom: 8px;
+    width: 5px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 240, 214, 0.45), rgba(255, 240, 214, 0.04));
+  }
+
+  .label {
+    display: grid;
+    gap: 1.5px;
+    width: 46px;
+    padding: 6px 4px;
+    border-radius: 2px;
+    background: #f5efe4;
+    color: #181411;
+    text-align: center;
+  }
+
+  .lbl-brand {
+    font-family: 'Instrument Serif', serif;
+    font-size: 7.5px;
+    letter-spacing: 0.14em;
+  }
+
+  .lbl-num {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .lbl-notes {
+    font-size: 5.5px;
+    color: #6b5f52;
+  }
+
+  .lbl-vol {
+    margin-top: 1px;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 4.8px;
+    color: #8a7f72;
+  }
+
+  .bottle-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 5px 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 8px;
+    color: rgba(247, 244, 238, 0.85);
+  }
+
+  .bottle-foot b {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 8.5px;
+    color: #fff;
   }
 
   .h {
@@ -513,15 +880,22 @@
   }
 
   @media (min-width: 560px) {
-    .editor {
+    .tb-peers,
+    .tb-btn {
+      display: inline-flex;
+    }
+
+    .workspace {
       grid-template-columns: minmax(0, 1fr) 264px;
       grid-template-rows: 1fr;
-      height: 480px;
+    }
+
+    .editor {
+      height: 500px;
     }
 
     .canvas {
-      align-items: flex-end;
-      padding: 20px 14px 58px 14px;
+      padding: 18px 14px 56px 14px;
     }
 
     .sidebar {
@@ -532,9 +906,12 @@
 
   @media (min-width: 1100px) {
     .editor {
-      grid-template-columns: minmax(0, 1fr) 280px;
       min-height: 0;
       height: 100%;
+    }
+
+    .workspace {
+      grid-template-columns: minmax(0, 1fr) 280px;
     }
   }
 </style>
