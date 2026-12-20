@@ -1,7 +1,5 @@
 <script lang="ts">
   import Scene from './Scene.svelte';
-  import Backdrop from './Backdrop.svelte';
-  import { Scene as PixelScene } from '../home/dither';
   import { ramp, reveal } from './ramps';
   import UxSwipeStack from './UxSwipeStack.svelte';
   import Cursor from './Cursor.svelte';
@@ -43,8 +41,6 @@
 
 <Scene id="ux" label="ux" height={460}>
   <div class="canvas" style="--track: {TRACK_W}px; --flow: {FLOW_P}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}">
-    <div class="pixel-bg" aria-hidden="true"><Backdrop scene={PixelScene.Trail} /></div>
-
     <header class="head flow-head">
       <h2>see where users get stuck, and where the app breaks.</h2>
       <p>ai agents walk your real flows like customers, flag friction, and queue ready-to-apply fixes.</p>
@@ -105,14 +101,6 @@
     background-color: #121215;
     background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1.25px, transparent 1.25px);
     background-size: 28px 28px;
-  }
-
-  .pixel-bg {
-    position: absolute;
-    inset: 0;
-    opacity: 0.22;
-    pointer-events: none;
-    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 35%, rgba(0, 0, 0, 0.6) 70%, transparent 100%);
   }
 
   .head {
