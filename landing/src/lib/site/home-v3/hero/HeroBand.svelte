@@ -3,7 +3,6 @@
   import HeroTitle from '../../home/HeroTitle.svelte';
   import InstallCta from '../../InstallCta.svelte';
   import { EDITOR_ICONS } from '../../editor-icons';
-  import { Scene } from '../../home/dither';
   import PixelCover from './PixelCover.svelte';
   import Scaled from './Scaled.svelte';
   import { Fit } from './fit';
@@ -11,7 +10,7 @@
   import { LOOP_MS, STILL_FRAME, frameAt, type Frame } from './timeline';
 
   const LEAD = 'change any screen in a click, see where users get stuck, and let your agent handle the rest.';
-  const EDITOR = { width: 980, height: 700 };
+  const EDITOR = { width: 1100, height: 688 };
 
   let frame = $state<Frame>(frameAt(0));
   let Editor = $state<Component<{ frame: Frame }>>();
@@ -77,7 +76,7 @@
   </div>
 
   <div class="panel art" data-hides-ask-ai>
-    <PixelCover scene={Scene.Dusk} />
+    <PixelCover />
     <div class="window">
       <div class="titlebar" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
       <div class="content">
@@ -166,12 +165,9 @@
 
   .window {
     position: absolute;
-    top: 24%;
-    right: -34%;
-    bottom: -12%;
+    top: 26%;
     left: 6%;
-    display: flex;
-    flex-direction: column;
+    width: 190%;
     overflow: hidden;
     border-radius: 12px;
     background: #181818;
@@ -208,8 +204,7 @@
 
   .content {
     position: relative;
-    flex: 1;
-    min-height: 0;
+    aspect-ratio: 16 / 10;
   }
 
   @media (min-width: 1100px) {
@@ -232,10 +227,9 @@
     }
 
     .window {
-      top: 30%;
-      right: 4%;
-      bottom: -10%;
-      left: 7%;
+      top: 38%;
+      left: 2%;
+      width: 106%;
     }
   }
 </style>

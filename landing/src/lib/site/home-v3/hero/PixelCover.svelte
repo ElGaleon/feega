@@ -1,42 +1,62 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { COLS, ROWS, sceneCell, type Scene } from '../../home/dither';
+  import { COLS, duskCell } from '../../home/dither';
 
-  let { scene }: { scene: Scene } = $props();
+  const CARD_WIDTH_PX = 550;
+  const CELL_PX = CARD_WIDTH_PX / COLS;
+  const HORIZON = 0.22;
+  const SUN = 0.64;
 
+  let host: HTMLElement;
   let canvas: HTMLCanvasElement;
 
-  const floor = sceneCell(scene, Math.floor(COLS / 2), ROWS - 1);
-
-  onMount(() => {
+  const paint = (width: number, height: number): void => {
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
+    if (!ctx || width === 0 || height === 0) {
       return;
     }
 
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        ctx.fillStyle = sceneCell(scene, x, y);
-        ctx.fillRect(x, y, 1, 1);
+    const dpr = window.devicePixelRatio || 1;
+    const cols = Math.ceil(width / CELL_PX);
+    const rows = Math.ceil(height / CELL_PX);
+    const cell = duskCell({ cols, rows, scale: cols / COLS, horizon: HORIZON, sun: SUN });
+    const step = CELL_PX * dpr;
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        ctx.fillStyle = cell(x, y);
+        const left = Math.round(x * step);
+        const top = Math.round(y * step);
+        ctx.fillRect(left, top, Math.round((x + 1) * step) - left, Math.round((y + 1) * step) - top);
       }
     }
+  };
+
+  onMount(() => {
+    const watch = new ResizeObserver(([entry]) => paint(entry.contentRect.width, entry.contentRect.height));
+    watch.observe(host);
+
+    return () => watch.disconnect();
   });
 </script>
 
-<div class="cover" style="background: {floor}" aria-hidden="true">
-  <canvas bind:this={canvas} width={COLS} height={ROWS}></canvas>
+<div class="cover" bind:this={host} aria-hidden="true">
+  <canvas bind:this={canvas}></canvas>
 </div>
 
 <style>
   .cover {
     position: absolute;
     inset: 0;
+    background: #7a2500;
   }
 
   canvas {
     display: block;
     width: 100%;
-    aspect-ratio: 150 / 71;
-    image-rendering: pixelated;
+    height: 100%;
   }
 </style>
