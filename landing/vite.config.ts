@@ -87,6 +87,7 @@ export default defineConfig(async () => ({
   define: { __FEEGA_VERSION__: JSON.stringify(await latestVersion()), __OG_IMAGE_VERSION__: JSON.stringify(ogImageVersion()) },
   esbuild: { tsconfigRaw: '{}' },
   plugins: [landingHost(), sveltekit(), changelogEntries()],
+  resolve: { dedupe: ['svelte', '@lucide/svelte', 'bits-ui', 'simple-icons'] },
   server: { fs: { allow: [CHANGELOG_DIR, LIBRARY_DIR, PLUGIN_REGISTRY_DIR, PRICING_DIR, INSPECT_WEBVIEW_DIR] } },
   test: { exclude: ['e2e/**', 'node_modules/**'], css: { include: [/packages\/library\/.+\.css/] } }
 }));
