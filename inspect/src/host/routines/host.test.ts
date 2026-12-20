@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -33,6 +33,18 @@ function host(root: string, clock: { now: number }) {
 }
 
 describe('routine host', () => {
+  it('lists a routine file it cannot read, with the reason, next to the good ones', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'routines-'));
+    await saveRoutine(root, daily);
+    mkdirSync(join(root, ROUTINES_DIR), { recursive: true });
+    writeFileSync(join(root, ROUTINES_DIR, 'broken.json'), JSON.stringify({ name: 'Broken', trigger: { kind: 'cron', schedule: 'soon' }, agent: 'growth', prompt: 'p' }));
+
+    const { routines } = host(root, { now: at(5, 12) });
+
+    expect((await routines.list()).map((one) => one.routine.id)).toEqual(['daily']);
+    expect(await routines.problems()).toEqual([{ id: 'broken', problem: expect.stringMatching(/trigger/) }]);
+  });
+
   it('writes nothing into a project that has no routines', async () => {
     const root = mkdtempSync(join(tmpdir(), 'routines-'));
 

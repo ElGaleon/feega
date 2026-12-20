@@ -84,32 +84,59 @@ const count = (value: unknown, fallback: number): number => (Number.isInteger(va
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
-export function parseRoutine(id: string, text: string): Routine | null {
-  try {
-    const raw = JSON.parse(text) as Raw | null;
-    const trigger = raw?.trigger as Raw | undefined;
-    const row = trigger && TRIGGERS[trigger.kind as TriggerKind];
-    const parsed = row?.parse(trigger);
-    const scope = raw?.scope === undefined ? [HOME] : raw.scope;
-    const limits = (raw?.limits ?? {}) as Raw;
-    const scoped = Array.isArray(scope) && scope.length > 0 && scope.every((route) => typeof route === 'string' && route.startsWith(HOME));
-    if (!raw || (raw.id !== undefined && raw.id !== id) || !ID.test(id) || !parsed || !isText(raw.agent) || !isText(raw.name) || typeof raw.prompt !== 'string' || !scoped) {
-      return null;
-    }
+type Checked = { routine: Routine } | { problem: string };
 
-    return {
+function check(id: string, text: string): Checked {
+  let raw: Raw | null;
+  try {
+    raw = JSON.parse(text) as Raw | null;
+  } catch {
+    return { problem: 'The file is not valid JSON.' };
+  }
+  if (!raw || typeof raw !== 'object') {
+    return { problem: 'The file is not a JSON object.' };
+  }
+  const trigger = raw.trigger as Raw | undefined;
+  const parsed = trigger && TRIGGERS[trigger.kind as TriggerKind]?.parse(trigger);
+  const scope = raw.scope === undefined ? [HOME] : raw.scope;
+  const limits = (raw.limits ?? {}) as Raw;
+  const scoped = Array.isArray(scope) && scope.length > 0 && scope.every((route) => typeof route === 'string' && route.startsWith(HOME));
+  const problem =
+    (raw.id !== undefined && raw.id !== id ? `The id "${String(raw.id)}" does not match the file name ${id}.` : null) ??
+    (!ID.test(id) ? `The file name ${id} is not a valid id: use lowercase letters, digits, - and _.` : null) ??
+    (!parsed ? 'The trigger is missing, unknown or unreadable (a cron needs a five field schedule).' : null) ??
+    (!isText(raw.name) ? 'The name is missing.' : null) ??
+    (!isText(raw.agent) ? 'The agent is missing.' : null) ??
+    (typeof raw.prompt !== 'string' ? 'The prompt is missing.' : null) ??
+    (!scoped ? 'The scope must be a list of routes that start with /.' : null);
+  if (problem !== null || !parsed) {
+    return { problem: problem ?? 'The routine cannot be read.' };
+  }
+
+  return {
+    routine: {
       id,
-      name: raw.name,
+      name: raw.name as string,
       enabled: raw.enabled === true,
       trigger: parsed,
-      agent: raw.agent,
-      prompt: raw.prompt,
+      agent: raw.agent as string,
+      prompt: raw.prompt as string,
       scope: scope as string[],
       limits: { runsPerDay: count(limits.runsPerDay, DEFAULT_LIMITS.runsPerDay), tokensPerDay: count(limits.tokensPerDay, DEFAULT_LIMITS.tokensPerDay) }
-    };
-  } catch {
-    return null;
-  }
+    }
+  };
 }
+
+export const parseRoutine = (id: string, text: string): Routine | null => {
+  const checked = check(id, text);
+
+  return 'routine' in checked ? checked.routine : null;
+};
+
+export const routineProblem = (id: string, text: string): string | null => {
+  const checked = check(id, text);
+
+  return 'problem' in checked ? checked.problem : null;
+};
 
 export const serializeRoutine = (routine: Routine): string => `${JSON.stringify(routine, null, 2)}\n`;

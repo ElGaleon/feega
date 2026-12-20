@@ -5,7 +5,7 @@ sidebar:
   order: 61
 ---
 
-A routine is a JSON file in `.feega/routines/<id>.json`. The file name is the routine id.
+A routine is a JSON file in `.feega/routines/<id>.json`. The file name is the routine id, so the file needs no `id` field. A file Feega cannot read is listed at the top of the Routines panel with the reason.
 
 ```json
 {
