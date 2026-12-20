@@ -7,6 +7,9 @@
   import UxSection from '$lib/site/home-v3/UxSection.svelte';
   import BentoSection from '$lib/site/home-v3/BentoSection.svelte';
   import PricingSection from '$lib/site/home-v3/PricingSection.svelte';
+  import FreeSection from '$lib/site/home/FreeSection.svelte';
+  import CompareGrid from '$lib/site/home/CompareGrid.svelte';
+  import DownloadGrid from '$lib/site/home/DownloadGrid.svelte';
   import FaqSection from '$lib/site/home-v3/FaqSection.svelte';
   import FinalCta from '$lib/site/home-v3/FinalCta.svelte';
   import Stage from '$lib/site/home-v3/Stage.svelte';
@@ -52,6 +55,9 @@
   </div>
   <div class="band grey" data-hides-ask-ai>
     <div class="wrap stacked">
+      <FreeSection currency={data.currency} />
+      <CompareGrid />
+      <DownloadGrid />
       <PricingSection currency={data.currency} />
       <FaqSection />
     </div>
@@ -80,6 +86,23 @@
 
   .v3 :global(.hero) {
     padding-bottom: var(--rhythm);
+  }
+
+  .v3 :global(:is(.free, .compare-grid, .downloads).site-wide) {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .site-home.v3 :global(section:is(.compare-grid, .downloads) h2) {
+    margin: 0 0 32px;
+    font-family: var(--sx-font);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    font-size: 34px;
+    color: #fff;
   }
 
   .black {
@@ -116,6 +139,10 @@
 
     .wrap {
       width: min(100% - 48px, var(--site-max));
+    }
+
+    .site-home.v3 :global(section:is(.compare-grid, .downloads) h2) {
+      font-size: 46px;
     }
   }
 
