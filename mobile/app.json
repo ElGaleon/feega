@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Feega",
+    "slug": "feega-mobile",
+    "scheme": "feega",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "app.feega.mobile",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "app.feega.mobile"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
