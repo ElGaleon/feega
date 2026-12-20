@@ -8,39 +8,126 @@
 
   type Screen = { name: string; size: number; x: number; y: number };
 
-  const SCREENS: readonly Screen[] = [
-    { name: '/agencies', size: 505.3, x: 21.1, y: 20.1 },
-    { name: '/pricing', size: 504.2, x: 51.9, y: 20.1 },
-    { name: '/download', size: 504.2, x: 51.9, y: 52.6 },
-    { name: '/thanks', size: 505.3, x: 21.1, y: 52.6 },
-    { name: '/changelog', size: 505.3, x: 82.8, y: 52.6 },
-    { name: '/templates', size: 504.2, x: 51.9, y: 85.2 }
+  type FlowRow = {
+    id: string;
+    code: string;
+    label: string;
+    status: string;
+    tone: 'orange' | 'blue';
+    color: string;
+    screens: readonly Screen[];
+    stuckIndex?: number;
+    stuckNote?: string;
+    brokenIndex?: number;
+    brokenNote?: string;
+    okIndex?: number;
+    okNote?: string;
+  };
+
+  const SCREEN_BANK: Record<string, Screen> = {
+    agencies: { name: '/agencies', size: 505.3, x: 21.1, y: 20.1 },
+    pricing: { name: '/pricing', size: 504.2, x: 51.9, y: 20.1 },
+    download: { name: '/download', size: 504.2, x: 51.9, y: 52.6 },
+    thanks: { name: '/thanks', size: 505.3, x: 21.1, y: 52.6 },
+    changelog: { name: '/changelog', size: 505.3, x: 82.8, y: 52.6 },
+    templates: { name: '/templates', size: 504.2, x: 51.9, y: 85.2 }
+  };
+
+  const FLOWS: readonly FlowRow[] = [
+    {
+      id: 'download',
+      code: '01',
+      label: 'acquisition & download',
+      status: '2 issues',
+      tone: 'orange',
+      color: '#2f6bff',
+      screens: [
+        SCREEN_BANK.agencies,
+        SCREEN_BANK.pricing,
+        SCREEN_BANK.download,
+        SCREEN_BANK.thanks,
+        SCREEN_BANK.changelog,
+        SCREEN_BANK.templates
+      ],
+      stuckIndex: 2,
+      stuckNote: "stuck. can't find the download button.",
+      brokenIndex: 4,
+      brokenNote: 'broken. the page throws an error.'
+    },
+    {
+      id: 'checkout',
+      code: '02',
+      label: 'team checkout & seats',
+      status: '6 / 6 passing',
+      tone: 'blue',
+      color: '#2f6bff',
+      screens: [
+        SCREEN_BANK.pricing,
+        SCREEN_BANK.templates,
+        SCREEN_BANK.agencies,
+        SCREEN_BANK.thanks,
+        SCREEN_BANK.download,
+        SCREEN_BANK.changelog
+      ],
+      okIndex: 5,
+      okNote: 'verified. checkout completes in 18s.'
+    },
+    {
+      id: 'onboarding',
+      code: '03',
+      label: 'self-host & agent setup',
+      status: '1 drop-off',
+      tone: 'orange',
+      color: '#ff5100',
+      screens: [
+        SCREEN_BANK.templates,
+        SCREEN_BANK.download,
+        SCREEN_BANK.changelog,
+        SCREEN_BANK.pricing,
+        SCREEN_BANK.agencies,
+        SCREEN_BANK.thanks
+      ],
+      brokenIndex: 2,
+      brokenNote: 'drop-off. 41% exit on env setup.'
+    }
   ];
 
-  const STUCK_INDEX = 2;
-  const BROKEN_INDEX = 4;
-  const STEP_X = 380;
   const CARD_W = 320;
-  const CARD_H = 200;
+  const CARD_H = 190;
+  const STEP_X = 380;
   const FIRST_X = 80;
-  const MID_Y = 280;
-  const WOBBLE = 30;
+  const ROW_TOP = 200;
+  const ROW_STEP = 340;
+  const WOBBLE = 22;
+  const SCREEN_COUNT = 6;
+  const TRACK_W = FIRST_X * 2 + CARD_W + (SCREEN_COUNT - 1) * STEP_X;
+  const MAP_H = ROW_TOP + (FLOWS.length - 1) * ROW_STEP + 180;
+  const STUCK_SHARE = `${(2 / (SCREEN_COUNT - 1)) * 100}%`;
 
-  const centre = (i: number) => ({ x: FIRST_X + CARD_W / 2 + i * STEP_X, y: MID_Y + (i % 2 ? WOBBLE : -WOBBLE) });
+  const centre = (rowIndex: number, screenIndex: number) => ({
+    x: FIRST_X + CARD_W / 2 + screenIndex * STEP_X,
+    y: ROW_TOP + rowIndex * ROW_STEP + ((screenIndex + rowIndex) % 2 ? WOBBLE : -WOBBLE)
+  });
 
-  const PATH = SCREENS.map((_, i) => `${i === 0 ? 'M' : 'L'} ${centre(i).x} ${centre(i).y}`).join(' ');
-  const TRACK_W = FIRST_X * 2 + CARD_W + (SCREENS.length - 1) * STEP_X;
-  const STUCK_SHARE = `${(STUCK_INDEX / (SCREENS.length - 1)) * 100}%`;
-  const FLOW_P = reveal(0, 0.52);
-  const STUCK_NOW = ramp(0.18, 16);
-  const BROKEN_NOW = ramp(0.35, 16);
-  const DECK_IN = reveal(0.46, 0.08);
-  const SWIPE_ZERO = reveal(0.61, 0.12);
-  const SWIPE_ONE = reveal(0.77, 0.12);
+  const pathOf = (rowIndex: number) =>
+    FLOWS[rowIndex].screens.map((_, i) => `${i === 0 ? 'M' : 'L'} ${centre(rowIndex, i).x} ${centre(rowIndex, i).y}`).join(' ');
+
+  const PATHS = FLOWS.map((_, rowIndex) => pathOf(rowIndex));
+
+  const FLOW_P = reveal(0, 0.36);
+  const ZOOM_OUT = reveal(0.38, 0.16);
+  const STUCK_NOW = ramp(0.11, 18);
+  const BROKEN_NOW = ramp(0.24, 18);
+  const DECK_IN = reveal(0.58, 0.08);
+  const SWIPE_ZERO = reveal(0.7, 0.1);
+  const SWIPE_ONE = reveal(0.83, 0.1);
 </script>
 
-<Scene id="ux" label="ux" height={460}>
-  <div class="canvas" style="--track: {TRACK_W}px; --flow: {FLOW_P}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}">
+<Scene id="ux" label="ux" height={540}>
+  <div
+    class="canvas"
+    style="--track: {TRACK_W}px; --map-h: {MAP_H}px; --flow: {FLOW_P}; --zoom: {ZOOM_OUT}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}"
+  >
     <header class="head flow-head">
       <h2>map every user and agent flow.</h2>
       <p>see every path through your app, watch where users get stuck, and catch broken flows automatically.</p>
@@ -51,33 +138,72 @@
       <p>every finding lands as a ready card — swipe right to apply, left to skip, or tweak in one click.</p>
     </header>
 
-    <div class="frame">
-      <div class="track">
-        <svg class="lines" viewBox="0 0 {TRACK_W} 560" width={TRACK_W} height="560" aria-hidden="true">
-          <path d={PATH} fill="none" stroke="#2f6bff" stroke-width="2" stroke-dasharray="6 8" />
+    <div class="overview-pill" aria-hidden="true">
+      <i class="ov-dot"></i>
+      <span>3 flows mapped</span>
+      <em>18 screens · 3 findings</em>
+    </div>
+
+    <div class="viewport">
+      <div class="world">
+        <svg class="lines" viewBox="0 0 {TRACK_W} {MAP_H}" width={TRACK_W} height={MAP_H} aria-hidden="true">
+          {#each FLOWS as flow, rowIndex (flow.id)}
+            <path
+              class="flow-path"
+              class:secondary={rowIndex > 0}
+              d={PATHS[rowIndex]}
+              fill="none"
+              stroke={flow.color}
+              stroke-width="2.2"
+              stroke-dasharray="7 8"
+            />
+          {/each}
         </svg>
 
-        {#each SCREENS as screen, i (screen.name)}
-          <figure
-            class="screen"
-            class:stuck={i === STUCK_INDEX}
-            class:broken={i === BROKEN_INDEX}
-            style="left: {FIRST_X + i * STEP_X}px; top: {centre(i).y - CARD_H / 2}px; background-image: url({FLOW_MAP}); background-size: {screen.size}%; background-position: {screen.x}% {screen.y}%"
-            role="img"
-            aria-label="the {screen.name} screen"
-          >
-            <figcaption>{screen.name}</figcaption>
-            {#if i === STUCK_INDEX}
-              <span class="note">stuck. can't find the download button.</span>
-            {/if}
-            {#if i === BROKEN_INDEX}
-              <span class="note broken-note">broken. the page throws an error.</span>
-            {/if}
-          </figure>
-        {/each}
+        {#each FLOWS as flow, rowIndex (flow.id)}
+          <div class="flow-row" class:secondary={rowIndex > 0}>
+            <div class="row-tag" style="left: {FIRST_X}px; top: {ROW_TOP + rowIndex * ROW_STEP - CARD_H / 2 - WOBBLE - 74}px">
+              <span class="row-code">{flow.code}</span>
+              <span class="row-name">{flow.label}</span>
+              <span class="row-status {flow.tone}">{flow.status}</span>
+            </div>
 
-        <span class="walker lost" style="--path: path('{PATH}')"><Cursor name="ux agent" seed="feega" color="#ff5100" /></span>
-        <span class="walker found" style="--path: path('{PATH}')"><Cursor name="qa agent" seed="qa-agent" color="#2f6bff" /></span>
+            {#each flow.screens as screen, i (`${flow.id}-${screen.name}`)}
+              {@const isStuck = i === flow.stuckIndex}
+              {@const isBroken = i === flow.brokenIndex}
+              {@const isOk = i === flow.okIndex}
+              <figure
+                class="screen"
+                class:stuck={isStuck}
+                class:broken={isBroken}
+                class:ok={isOk}
+                style="left: {FIRST_X + i * STEP_X}px; top: {centre(rowIndex, i).y - CARD_H / 2}px; background-image: url({FLOW_MAP}); background-size: {screen.size}%; background-position: {screen.x}% {screen.y}%"
+                role="img"
+                aria-label="the {screen.name} screen in {flow.label}"
+              >
+                <figcaption>{screen.name}</figcaption>
+                {#if isStuck && flow.stuckNote}
+                  <span class="note">{flow.stuckNote}</span>
+                {/if}
+                {#if isBroken && flow.brokenNote}
+                  <span class="note broken-note">{flow.brokenNote}</span>
+                {/if}
+                {#if isOk && flow.okNote}
+                  <span class="note ok-note">{flow.okNote}</span>
+                {/if}
+              </figure>
+            {/each}
+
+            {#if rowIndex === 0}
+              <span class="walker lost" style="--path: path('{PATHS[0]}')"><Cursor name="ux agent" seed="feega" color="#ff5100" /></span>
+              <span class="walker found" style="--path: path('{PATHS[0]}')"><Cursor name="qa agent" seed="qa-agent" color="#2f6bff" /></span>
+            {:else if rowIndex === 1}
+              <span class="walker mid" style="--path: path('{PATHS[1]}')"><Cursor name="growth agent" seed="growth-agent" color="#2f6bff" /></span>
+            {:else}
+              <span class="walker low" style="--path: path('{PATHS[2]}')"><Cursor name="perf agent" seed="perf-agent" color="#ff5100" /></span>
+            {/if}
+          </div>
+        {/each}
       </div>
     </div>
 
@@ -91,11 +217,17 @@
 
 <style>
   .canvas {
-    --s: 0.56;
+    --s-close: 0.54;
+    --s-out: 0.155;
+    --cur-s: calc(var(--s-close) + (var(--s-out) - var(--s-close)) * var(--zoom));
+    --x-pan: calc(var(--flow) * (100vw - var(--track) * var(--s-close)));
+    --x-center: calc((100vw - var(--track) * var(--s-out)) / 2);
+    --tx: calc((1 - var(--zoom)) * var(--x-pan) + var(--zoom) * var(--x-center));
+    --y-close: calc(56svh - 200px * var(--s-close));
+    --y-out: calc(59svh - 530px * var(--s-out));
+    --ty: calc((1 - var(--zoom)) * var(--y-close) + var(--zoom) * var(--y-out));
     position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
     overflow: hidden;
     background-color: #0b0b0b;
     background-image: radial-gradient(rgba(240, 238, 233, 0.1) 1.25px, transparent 1.25px);
@@ -147,36 +279,119 @@
     color: color-mix(in srgb, var(--site-ink) 65%, transparent);
   }
 
-  .frame {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    height: calc(560px * var(--s));
-    margin-top: 24px;
-    overflow: visible;
+  .overview-pill {
+    position: absolute;
+    right: var(--gutter);
+    bottom: 24px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: #161616;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 11px;
+    color: var(--site-ink);
+    opacity: calc(var(--zoom) * (1 - var(--deck)));
+    transform: translateY(calc((1 - var(--zoom)) * 12px));
+    pointer-events: none;
   }
 
-  .track {
+  .ov-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background: #ff5100;
+  }
+
+  .overview-pill em {
+    font-style: normal;
+    color: color-mix(in srgb, var(--site-ink) 56%, transparent);
+  }
+
+  .viewport {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+  }
+
+  .world {
     position: relative;
     width: var(--track);
-    height: 560px;
+    height: var(--map-h);
     transform-origin: 0 0;
-    transform: translateX(calc(var(--flow) * (100vw - var(--track) * var(--s)))) scale(var(--s));
+    transform: translate3d(var(--tx), var(--ty), 0) scale(var(--cur-s));
+    will-change: transform;
   }
 
   .lines {
     position: absolute;
     inset: 0;
+    overflow: visible;
+  }
+
+  .flow-path {
     opacity: 0.72;
+  }
+
+  .flow-path.secondary,
+  .flow-row.secondary {
+    opacity: calc(0.18 + 0.82 * var(--zoom));
+  }
+
+  .row-tag {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px 5px 8px;
+    border-radius: 999px;
+    background: #161616;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--site-ink);
+    white-space: nowrap;
+  }
+
+  .row-code {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #242424;
+    color: color-mix(in srgb, var(--site-ink) 72%, transparent);
+    font-size: 11px;
+  }
+
+  .row-name {
+    font-family: var(--sx-font);
+    font-size: 13.5px;
+    letter-spacing: -0.02em;
+  }
+
+  .row-status {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+
+  .row-status.orange {
+    background: rgba(255, 81, 0, 0.18);
+    color: #ff7a45;
+  }
+
+  .row-status.blue {
+    background: rgba(47, 107, 255, 0.2);
+    color: #8ab0ff;
   }
 
   .screen {
     position: absolute;
     width: 320px;
-    height: 200px;
+    height: 190px;
     margin: 0;
     border-radius: 12px;
-    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    border: 2px solid transparent;
     background-repeat: no-repeat;
     background-color: #141416;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
@@ -185,39 +400,43 @@
   figcaption {
     position: absolute;
     left: 0;
-    top: -30px;
+    top: -28px;
     font-family: 'Fragment Mono', monospace;
-    font-size: 13.5px;
+    font-size: 13px;
     letter-spacing: 0.01em;
-    color: rgba(255, 255, 255, 0.62);
+    color: color-mix(in srgb, var(--site-ink) 64%, transparent);
   }
 
   .broken {
-    border-color: color-mix(in srgb, #ff4000 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.14));
+    border-color: color-mix(in srgb, #ff5100 calc(var(--broken) * 100%), transparent);
   }
 
   .broken figcaption {
-    color: color-mix(in srgb, #ff5100 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.62));
+    color: color-mix(in srgb, #ff5100 calc(var(--broken) * 100%), color-mix(in srgb, var(--site-ink) 64%, transparent));
   }
 
   .stuck {
-    border-color: color-mix(in srgb, #ff4000 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.14));
+    border-color: color-mix(in srgb, #ff5100 calc(var(--stuck) * 100%), transparent);
   }
 
   .stuck figcaption {
-    color: color-mix(in srgb, #ff5100 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.62));
+    color: color-mix(in srgb, #ff5100 calc(var(--stuck) * 100%), color-mix(in srgb, var(--site-ink) 64%, transparent));
+  }
+
+  .ok {
+    border-color: color-mix(in srgb, #2f6bff calc(var(--zoom) * 100%), transparent);
   }
 
   .note {
     position: absolute;
     left: 0;
-    top: calc(100% + 14px);
-    padding: 7px 14px;
+    top: calc(100% + 12px);
+    padding: 6px 13px;
     border-radius: 999px;
-    background: #ff4000;
+    background: #ff5100;
     color: #fff;
     font-family: var(--sx-font);
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 500;
     letter-spacing: -0.01em;
     white-space: nowrap;
@@ -231,11 +450,17 @@
     transform: translateY(calc((1 - var(--broken)) * 10px));
   }
 
+  .ok-note {
+    background: #2f6bff;
+    opacity: var(--zoom);
+    transform: translateY(calc((1 - var(--zoom)) * 10px));
+  }
+
   .scrim {
     position: absolute;
     inset: 0;
     z-index: 2;
-    background: rgba(10, 10, 12, 0.76);
+    background: rgba(10, 10, 12, 0.78);
     opacity: var(--deck);
     pointer-events: none;
   }
@@ -270,9 +495,20 @@
     offset-distance: clamp(0%, calc(var(--flow) * 110% - 8%), var(--stop));
   }
 
+  .mid {
+    offset-distance: clamp(0%, calc(var(--flow) * 78% + var(--zoom) * 20%), 96%);
+  }
+
+  .low {
+    offset-distance: clamp(0%, calc(var(--flow) * 35% + var(--zoom) * 12%), 42%);
+  }
+
   @media (min-width: 900px) {
     .canvas {
-      --s: 0.84;
+      --s-close: 0.82;
+      --s-out: 0.38;
+      --y-close: calc(58svh - 200px * var(--s-close));
+      --y-out: calc(59svh - 530px * var(--s-out));
     }
 
     .head {
@@ -288,18 +524,20 @@
       font-size: 17px;
     }
 
-    .frame {
-      margin-top: 32px;
-    }
-
     .swipe-stage {
       inset: 196px 0 32px;
     }
   }
 
+  @media (min-width: 1360px) {
+    .canvas {
+      --s-out: 0.46;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .canvas {
-      --p: 0.56;
+      --p: 0.55;
     }
   }
 </style>
