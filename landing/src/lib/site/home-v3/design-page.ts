@@ -5,6 +5,8 @@ import heroHtml from '../../../../../packages/library/items/hero-centered/html/i
 import heroCss from '../../../../../packages/library/items/hero-centered/html/style.css?raw';
 import featuresHtml from '../../../../../packages/library/items/features-grid/html/index.html?raw';
 import featuresCss from '../../../../../packages/library/items/features-grid/html/style.css?raw';
+import ctaHtml from '../../../../../packages/library/items/cta-band/html/index.html?raw';
+import ctaCss from '../../../../../packages/library/items/cta-band/html/style.css?raw';
 
 export const TITLE_BEFORE = 'scent, slowly made.';
 export const TITLE_AFTER = 'scent, made for you.';
@@ -12,9 +14,9 @@ export const TITLE_AFTER = 'scent, made for you.';
 export type Frame = { label: string; width: number; height: number };
 
 export const FRAMES: readonly Frame[] = [
-  { label: 'Desktop 1440', width: 1440, height: 820 },
-  { label: 'Tablet 768', width: 768, height: 1024 },
-  { label: 'Phone 390', width: 390, height: 844 }
+  { label: 'Desktop 1440', width: 1440, height: 2050 },
+  { label: 'Tablet 768', width: 768, height: 2050 },
+  { label: 'Phone 390', width: 390, height: 2050 }
 ];
 
 const COPY: ReadonlyArray<readonly [string, string]> = [
@@ -33,7 +35,24 @@ const COPY: ReadonlyArray<readonly [string, string]> = [
   ['docs', 'journal'],
   ['blog', 'story'],
   ['changelog', 'stockists'],
-  ['get started', 'shop']
+  ['get started', 'shop'],
+  ['everything you need, nothing you don\'t', 'made slowly, kept for years'],
+  ['>features<', '>the house<'],
+  ['fast by default', 'small batch'],
+  ['Pages load in a blink and stay quick as the project grows.', 'Forty bottles per blend, poured by hand.'],
+  ['edit in place', 'refill for life'],
+  ['Click what you see and change it. No hunting through files.', 'Send the empty bottle back, get it filled.'],
+  ['built on your stack', 'real ingredients'],
+  ['Works with the framework and the styles you already use.', 'Ambrette, vetiver and oud from named growers.'],
+  ['private by design', 'no animal testing'],
+  ['Your data stays yours. Nothing leaves without you asking.', 'Never tested, never will be.'],
+  ['made for teams', 'made to gift'],
+  ['Comments, reviews and roles, right where the work happens.', 'Wrapped in linen, with a handwritten note.'],
+  ['clear numbers', 'honest pricing'],
+  ['See what changed and what it did, without a separate tool.', 'One price per size. No launch markups.'],
+  ['ready when you are', 'find your signature'],
+  ['Set up in two minutes. Free until your team grows.', 'Try the discovery set. Three scents, free returns.'],
+  ['talk to us', 'find a boutique']
 ];
 
 const FONT = `@font-face{font-family:'BDO Grotesk';src:url('/site/fonts/bdo-grotesk-variable.woff2') format('woff2');font-weight:300 900;font-display:swap}`;
@@ -46,12 +65,16 @@ html[data-btn] .fl-hero-centered .cta .fl-btn--primary{background:#2f6bff;border
 html[data-layout] .fl-hero-centered .inner{align-items:flex-start;text-align:left}
 html[data-layout] .fl-hero-centered .cta{flex-direction:column;align-items:stretch;width:min(100%,17rem)}
 html[data-layout] .fl-hero-centered .points{justify-content:flex-start}
+html[data-layout] .fl-features-grid .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-layout] .fl-features-grid li{padding:var(--feega-space-4)}
+html[data-layout] .fl-features-grid li .fl-px{margin-bottom:var(--feega-space-3)}
+html[data-layout] .fl-features-grid h3{font-size:.9rem}
 html[data-sel="heading"] .fl-hero-centered .title,html[data-sel="button"] .fl-hero-centered .cta .fl-btn--primary,html[data-sel="layout"] .fl-hero-centered .inner{outline:calc(1.5px * var(--k,3)) solid #2f6bff;outline-offset:calc(3px * var(--k,3))}
 `;
 
 const bodyOf = (html: string): string => COPY.reduce((acc, [from, to]) => acc.split(from).join(to), html);
 
-export const PAGE_HTML = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${FONT}${tokens}${THEME}${navbarCss}${heroCss}${featuresCss}${EDITS}</style></head><body>${bodyOf(navbarHtml)}${bodyOf(heroHtml)}${bodyOf(featuresHtml)}</body></html>`;
+export const PAGE_HTML = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${FONT}${tokens}${THEME}${navbarCss}${heroCss}${featuresCss}${ctaCss}${EDITS}</style></head><body>${bodyOf(navbarHtml)}${bodyOf(heroHtml)}${bodyOf(featuresHtml)}${bodyOf(ctaHtml)}</body></html>`;
 
 export enum Pick {
   None = '',
