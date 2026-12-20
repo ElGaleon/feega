@@ -3,7 +3,10 @@
   import { FRAMES, PAGE_HTML, TITLE_AFTER, TITLE_BEFORE, editsAt, FINAL_EDITS, Pick, type Edits } from './design-page';
 
   const FRAME_GAP = 32;
-  const CANVAS_PAD = 48;
+  const CANVAS_PAD = 24;
+  const MOBILE_SCALE = 0.55;
+  const PAN_START = 0.2;
+  const PAN_END = 0.9;
   const CAPTION_ROOM = 64;
   const MOBILE_QUERY = '(max-width: 899px)';
 
@@ -11,6 +14,7 @@
   let pick = $state(Pick.None);
   let canvas: HTMLDivElement;
   let scale = $state(0.35);
+  let visible = $state(600);
 
   const apply = (doc: Document, edits: Edits, k: number): void => {
     const root = doc.documentElement;
@@ -38,7 +42,8 @@
     const fit = () => {
       const byHeight = (canvas.clientHeight - CAPTION_ROOM - CANVAS_PAD) / tallest;
       const byWidth = (canvas.clientWidth - CANVAS_PAD * 2 - FRAME_GAP * (FRAMES.length - 1)) / widest;
-      scale = mobile.matches ? byHeight : Math.min(byHeight, byWidth);
+      scale = mobile.matches ? MOBILE_SCALE : Math.min(byHeight, byWidth);
+      visible = canvas.clientHeight - CAPTION_ROOM;
     };
 
     const pan = (p: number) => {
@@ -46,7 +51,8 @@
         return;
       }
 
-      canvas.scrollLeft = p * (canvas.scrollWidth - canvas.clientWidth);
+      const t = Math.min(Math.max((p - PAN_START) / (PAN_END - PAN_START), 0), 1);
+      canvas.scrollLeft = t * (canvas.scrollWidth - canvas.clientWidth);
     };
 
     const watch = new ResizeObserver(fit);
@@ -86,7 +92,7 @@
   });
 </script>
 
-<div class="canvas" bind:this={canvas} style="--s: {scale}">
+<div class="canvas" bind:this={canvas} style="--s: {scale}; --vis: {visible}px">
   <div class="row">
     {#each FRAMES as frame, i (frame.label)}
       <figure class="frame f{i}" style="--w: {frame.width}; --h: {frame.height}">
@@ -117,9 +123,9 @@
     display: flex;
     align-items: flex-start;
     gap: 32px;
-    padding: 0 48px;
-    transform: scale(calc(1 + var(--p) * 0.06));
-    transform-origin: 40% 50%;
+    padding: 0 24px;
+    transform: scale(calc(1 + var(--p) * 0.025));
+    transform-origin: 50% 50%;
   }
 
   .frame {
@@ -149,7 +155,7 @@
 
   .screen {
     width: calc(var(--w) * var(--s) * 1px);
-    height: calc(var(--h) * var(--s) * 1px);
+    height: min(calc(var(--h) * var(--s) * 1px), var(--vis));
     overflow: hidden;
     border-radius: 8px;
     background: #fff;
