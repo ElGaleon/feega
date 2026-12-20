@@ -126,13 +126,13 @@ export function wakePorts({ root, launcher, env, now = Date.now }: WakeHost): Wa
       discard: (id) => discardVariant(root, id)
     },
     tree: async () => `${(await git.run(root, ['rev-parse', 'HEAD'])).out.toString('utf8')}${(await git.run(root, ['status', '--porcelain'])).out.toString('utf8')}`,
-    spend: { admit: async (role) => budget.admit({ agent: (await agentOf(root, role)).provider, routine: ROUTINE_WAKE }) },
+    spend: { admit: async (role, routine = ROUTINE_WAKE) => budget.admit({ agent: (await agentOf(root, role)).provider, routine }) },
     agent: {
       run: async (job) => {
         const def = await agentOf(root, job.request.agent);
         const launch = await launchFor(def.provider as AcpId, env);
 
-        return runAgent({ open: openAcpAgent, launch, mcp: [editorMcp(launcher, root, 'wake')], root, timeoutMs: RUN_LIMIT_MS, tokenCap: job.tokenCap, spent: (tokens) => budget.spent({ agent: def.provider, routine: ROUTINE_WAKE }, tokens) }, promptOf(def.instructions, job, await memoryFor(root, def.slug)));
+        return runAgent({ open: openAcpAgent, launch, mcp: [editorMcp(launcher, root, 'wake')], root, timeoutMs: RUN_LIMIT_MS, tokenCap: job.tokenCap, spent: (tokens) => budget.spent({ agent: def.provider, routine: job.routine ?? ROUTINE_WAKE }, tokens), onUsage: job.onUsage }, promptOf(def.instructions, job, await memoryFor(root, def.slug)));
       }
     },
     save: (proposal) => saveProposal(root, proposal),

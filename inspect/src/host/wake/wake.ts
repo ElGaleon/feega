@@ -15,7 +15,13 @@ export const MAX_RUNS = 1;
 const LINE_MAX = 120;
 const TOUCHED_BASE = 'The agent changed project files, so nothing was offered.';
 
-export type Job = { request: ProposalRequest; variant: string; tokenCap: number };
+export type WorkRequest = { agent: string; signal: { kind: string; route: string; fingerprint: string } };
+
+export type Brief = { task: string; context: string; untrusted?: string; scope: string[] };
+
+export type Extra = { brief?: Brief; routine?: string; onUsage?: (tokens: number) => void };
+
+export type Job = Extra & { request: WorkRequest; variant: string; tokenCap: number };
 
 export type WakePorts = {
   project: string;
@@ -30,7 +36,7 @@ export type WakePorts = {
   variants: { create: (name: string, route: string) => Promise<string>; changed: (id: string) => Promise<boolean>; discard: (id: string) => Promise<void> };
   tree: () => Promise<string>;
   agent: { run: (job: Job) => Promise<string> };
-  spend?: { admit: (role: string) => Promise<string | null> };
+  spend?: { admit: (role: string, routine?: string) => Promise<string | null> };
   save: (proposal: Proposal) => Promise<void>;
   now: () => string;
   newId: () => string;
@@ -52,9 +58,9 @@ const recordOf = (ports: WakePorts, { request }: Job, variant: string, line: str
   at: ports.now()
 });
 
-async function work(ports: WakePorts, request: ProposalRequest, tokenCap: number): Promise<Proposal | null> {
+export async function work(ports: WakePorts, request: WorkRequest, tokenCap: number, extra: Extra = {}): Promise<Proposal | null> {
   const variant = await ports.variants.create(`${request.agent} ${request.signal.kind}`, request.signal.route);
-  const job = { request, variant, tokenCap };
+  const job = { request, variant, tokenCap, ...extra };
   let before = '';
   let stop: () => void = () => undefined;
   let reply = '';
@@ -74,9 +80,10 @@ async function work(ports: WakePorts, request: ProposalRequest, tokenCap: number
 
   if (failure || (await ports.tree()) !== before) {
     await ports.variants.discard(variant);
-    await ports.save(recordOf(ports, job, variant, failure || TOUCHED_BASE, ProposalState.Failed));
+    const failed = recordOf(ports, job, variant, failure || TOUCHED_BASE, ProposalState.Failed);
+    await ports.save(failed);
 
-    return null;
+    return failed;
   }
   if (!(await ports.variants.changed(variant))) {
     await ports.variants.discard(variant);
@@ -125,7 +132,7 @@ export async function wake(ports: WakePorts): Promise<WakeResult> {
       settings = spend(settings, now);
       await ports.settings.save(settings);
       const offered = await work(ports, request, settings.tokenCap);
-      if (offered) {
+      if (offered?.state === ProposalState.Ready) {
         await ports.announce(offered, settings.autoOpen ? Delivery.Open : Delivery.Notify);
       }
       await ports.settle(request);
