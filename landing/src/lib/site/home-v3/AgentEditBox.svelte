@@ -233,6 +233,13 @@
                     </div>
                   </div>
 
+                  <div class="kd-stats">
+                    <div><b>$4.2B+</b><span>Annual treasury volume</span></div>
+                    <div><b>18,400+</b><span>High-growth companies</span></div>
+                    <div><b>5.15%</b><span>Automated T-Bill yield</span></div>
+                    <div><b>99.99%</b><span>Settlement uptime</span></div>
+                  </div>
+
                   <div class="kd-section">
                     <div class="ks-head">
                       <h5>Built for multi-entity finance</h5>
@@ -250,6 +257,30 @@
                       <div class="ks-item">
                         <b>Real-time NetSuite Sync</b>
                         <span>Reconcile invoices, receipts, and payroll journals automatically.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="kd-plans">
+                    <div class="ks-head">
+                      <h5>Transparent pricing</h5>
+                      <span>No hidden FX spreads or wire fees</span>
+                    </div>
+                    <div class="kp-grid">
+                      <div class="kp-tier">
+                        <em>Startup</em>
+                        <strong>$0 <small>/ mo</small></strong>
+                        <span>Up to 10 virtual cards &amp; ACH</span>
+                      </div>
+                      <div class="kp-tier dark">
+                        <em>Growth</em>
+                        <strong>$49 <small>/ mo</small></strong>
+                        <span>Multi-currency treasury &amp; ERP sync</span>
+                      </div>
+                      <div class="kp-tier">
+                        <em>Enterprise</em>
+                        <strong>Custom</strong>
+                        <span>Dedicated entities &amp; SLA support</span>
                       </div>
                     </div>
                   </div>
@@ -311,6 +342,23 @@
                         <span>FDIC insured up to $25M.</span>
                       </div>
                     </div>
+
+                    <div class="kp-tier dark">
+                      <em>Growth plan</em>
+                      <strong>$49 <small>/ mo</small></strong>
+                      <span>Multi-currency treasury &amp; ERP sync</span>
+                    </div>
+
+                    <div class="kp-tier">
+                      <em>Startup plan</em>
+                      <strong>$0 <small>/ mo</small></strong>
+                      <span>Up to 10 virtual cards &amp; ACH</span>
+                    </div>
+                  </div>
+
+                  <div class="kd-foot phone-foot">
+                    <strong>Move off legacy banking.</strong>
+                    <span class="kd-cta full">Start free →</span>
                   </div>
                 </div>
               </Scaled>
@@ -617,11 +665,11 @@
 
   .kd-hero {
     display: grid;
-    flex: 1;
+    flex: none;
     grid-template-columns: 1.05fr 0.95fr;
     gap: 36px;
     align-items: center;
-    padding: 28px 36px 32px;
+    padding: 36px 36px 40px;
   }
 
   .kd-copy {
@@ -944,6 +992,92 @@
     color: #555c69;
   }
 
+  .kd-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    padding: 24px 36px;
+    border-top: 1px solid rgba(17, 19, 24, 0.08);
+    background: #fff;
+  }
+
+  .kd-stats b {
+    display: block;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: #111318;
+  }
+
+  .kd-stats span {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: #5b6170;
+  }
+
+  .kd-plans {
+    display: grid;
+    gap: 18px;
+    padding: 36px;
+    border-top: 1px solid rgba(17, 19, 24, 0.08);
+    background: #fbfbfd;
+  }
+
+  .kp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .kp-tier {
+    display: grid;
+    gap: 6px;
+    padding: 20px;
+    border: 1px solid rgba(17, 19, 24, 0.08);
+    border-radius: 14px;
+    background: #fff;
+    color: #111318;
+  }
+
+  .kp-tier.dark {
+    border-color: #181818;
+    background: #181818;
+    color: #fff;
+  }
+
+  .kp-tier em {
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2f6bff;
+  }
+
+  .kp-tier.dark em {
+    color: #8ab0ff;
+  }
+
+  .kp-tier strong {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+
+  .kp-tier strong small {
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.6;
+  }
+
+  .kp-tier span {
+    font-size: 12.5px;
+    color: #5b6170;
+  }
+
+  .kp-tier.dark span {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
   .kd-foot {
     display: flex;
     align-items: center;
@@ -951,6 +1085,14 @@
     padding: 32px 36px;
     background: #181818;
     color: #fff;
+  }
+
+  .kd-foot.phone-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 24px 22px;
+    text-align: center;
   }
 
   .kd-foot strong {
