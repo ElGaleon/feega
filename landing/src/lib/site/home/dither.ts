@@ -264,9 +264,11 @@ export const nightCell =
 
 const CITY_SEED = 67;
 const CITY_BLOCK = 6;
-const CITY_MIN_ROWS = 6;
-const CITY_SIDE_ROWS = 24;
-const CITY_CENTRE_ROWS = 7;
+const CITY_MIN_SHARE = 0.12;
+const CITY_SIDE_SHARE = 0.3;
+const CITY_CENTRE_SHARE = 0.17;
+const CITY_FLOOR_ROWS = 4;
+const CITY_WINDOW_COLS = 3;
 const CITY_CLEAR_WIDTH = 0.28;
 const BLUE_BAND_SHARE = 0.9;
 const BLUE_BAND_LEVEL = 0.66;
@@ -288,12 +290,14 @@ export const cityCell =
   (x, y) => {
     const side = smooth((Math.abs(x - cols / 2) / (cols / 2) - CITY_CLEAR_WIDTH) / (1 - CITY_CLEAR_WIDTH));
     const block = Math.floor(x / CITY_BLOCK);
-    const reach = CITY_CENTRE_ROWS + (CITY_SIDE_ROWS - CITY_CENTRE_ROWS) * side;
-    const height = CITY_MIN_ROWS + hash(block, 0, CITY_SEED) * (reach - CITY_MIN_ROWS);
+    const reach = (CITY_CENTRE_SHARE + (CITY_SIDE_SHARE - CITY_CENTRE_SHARE) * side) * rows;
+    const floor = CITY_MIN_SHARE * rows;
+    const height = floor + hash(block, 0, CITY_SEED) * (reach - floor);
     const above = rows - y;
 
     if (above <= height) {
-      const lit = hash(x, y, CITY_SEED) > CITY_WINDOW_ODDS && x % CITY_BLOCK > 0 && y % 3 === 0 && above < height - 2;
+      const pane = x % CITY_WINDOW_COLS !== 0 && above % CITY_FLOOR_ROWS > 1 && above < height - 2;
+      const lit = pane && hash(Math.floor(x / CITY_WINDOW_COLS), Math.floor(above / CITY_FLOOR_ROWS), CITY_SEED) > CITY_WINDOW_ODDS;
       return lit ? (hash(x, y, CITY_SEED + 1) > 0.5 ? AMBER : ORANGE) : CHAR;
     }
 
