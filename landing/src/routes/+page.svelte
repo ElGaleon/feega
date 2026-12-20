@@ -6,11 +6,12 @@
   import DesignSection from '$lib/site/home-v3/DesignSection.svelte';
   import UxSection from '$lib/site/home-v3/UxSection.svelte';
   import BentoSection from '$lib/site/home-v3/BentoSection.svelte';
-  import PricingSection from '$lib/site/home-v3/PricingSection.svelte';
+  import Pricing from '$lib/site/pricing/Pricing.svelte';
+  import { PLAN } from '$lib/site/pricing/plan';
+  import type { Currency } from '../../../packages/pricing/src/currency';
   import FreeSection from '$lib/site/home/FreeSection.svelte';
   import CompareGrid from '$lib/site/home/CompareGrid.svelte';
   import DownloadGrid from '$lib/site/home/DownloadGrid.svelte';
-  import FaqSection from '$lib/site/home-v3/FaqSection.svelte';
   import FinalCta from '$lib/site/home-v3/FinalCta.svelte';
   import Stage from '$lib/site/home-v3/Stage.svelte';
   import Layers from '$lib/site/home-v3/Layers.svelte';
@@ -22,6 +23,10 @@
   const HERO_FRONT = { src: '/site/hero/personas.webp', alt: 'Simulated users with their goals, patience and device', width: 2560, height: 1680 };
 
   let { data } = $props();
+
+  let chosen = $state<Currency | null>(null);
+
+  const currency = $derived(chosen ?? data.currency);
 </script>
 
 <svelte:head>
@@ -55,11 +60,10 @@
   </div>
   <div class="band grey" data-hides-ask-ai>
     <div class="wrap stacked">
-      <FreeSection currency={data.currency} />
+      <FreeSection {currency} />
+      <Pricing plan={PLAN} {currency} onchoose={(next) => (chosen = next)} />
       <CompareGrid />
       <DownloadGrid />
-      <PricingSection currency={data.currency} />
-      <FaqSection />
     </div>
   </div>
   <div data-hides-ask-ai><FinalCta /></div>
@@ -88,7 +92,7 @@
     padding-bottom: var(--rhythm);
   }
 
-  .v3 :global(:is(.free, .compare-grid, .downloads).site-wide) {
+  .v3 :global(:is(.free, .pricing, .compare-grid, .downloads).site-wide) {
     width: auto;
     max-width: none;
     margin: 0;
