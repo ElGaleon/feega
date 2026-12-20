@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Backdrop from './Backdrop.svelte';
+  import type { Scene } from '../home/dither';
 
-  let { tone = 'blue', children }: { tone?: 'blue' | 'orange'; children: Snippet } = $props();
+  let { scene, children }: { scene: Scene; children: Snippet } = $props();
 </script>
 
-<div class="stage {tone}">
-  {@render children()}
+<div class="stage">
+  <Backdrop {scene} />
+  <div class="content">{@render children()}</div>
 </div>
 
 <style>
@@ -13,27 +16,22 @@
     position: relative;
     display: grid;
     place-items: center;
-    padding: 20px;
     border-radius: 16px;
     overflow: hidden;
-    background-color: #101010;
+    background: #101010;
   }
 
-  .blue {
-    background-image:
-      radial-gradient(70% 90% at 15% 10%, rgba(47, 107, 255, 0.45), transparent 70%),
-      radial-gradient(60% 80% at 90% 100%, rgba(255, 64, 0, 0.3), transparent 70%);
-  }
-
-  .orange {
-    background-image:
-      radial-gradient(70% 90% at 85% 10%, rgba(255, 64, 0, 0.45), transparent 70%),
-      radial-gradient(60% 80% at 10% 100%, rgba(47, 107, 255, 0.3), transparent 70%);
+  .content {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    padding: 20px;
   }
 
   @media (min-width: 900px) {
-    .stage {
-      padding: 64px;
+    .content {
+      padding: 48px;
     }
   }
 </style>

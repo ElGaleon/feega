@@ -11,8 +11,8 @@
   .head {
     display: grid;
     gap: 16px;
-    max-width: 640px;
-    margin-bottom: 48px;
+    max-width: 60ch;
+    margin-bottom: 32px;
   }
 
   .head.center {
@@ -27,13 +27,13 @@
     letter-spacing: -0.05em;
     line-height: 1;
     color: #fff;
-    font-size: 40px;
+    font-size: 34px;
     text-wrap: balance;
   }
 
   p {
     margin: 0;
-    font-size: 20px;
+    font-size: 17px;
     line-height: 1.3;
     letter-spacing: -0.02em;
     color: rgba(255, 255, 255, 0.55);
@@ -41,11 +41,11 @@
 
   @media (min-width: 900px) {
     h2 {
-      font-size: 56px;
+      font-size: 46px;
     }
 
     p {
-      font-size: 22px;
+      font-size: 18px;
     }
   }
 </style>

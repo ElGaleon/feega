@@ -1,51 +1,48 @@
 <script lang="ts">
   import InstallCta from '../InstallCta.svelte';
+  import Stage from './Stage.svelte';
+  import { Scene } from '../home/dither';
 </script>
 
 <section class="closing" aria-labelledby="closing-title">
-  <div class="box">
+  <Stage scene={Scene.Dusk}>
     <div class="inner">
       <h2 id="closing-title">your app, getting better every day.</h2>
       <InstallCta id="closing-install" place="closing" />
     </div>
-  </div>
+  </Stage>
 </section>
 
 <style>
-  .box {
-    padding: 24px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    background: radial-gradient(60% 120% at 50% 120%, rgba(255, 64, 0, 0.28), transparent 70%), #101010;
-  }
-
   .inner {
     display: grid;
     justify-items: center;
-    gap: 32px;
-    padding: 48px 0;
+    gap: 24px;
+    padding: 32px 24px;
+    border-radius: 16px;
+    background: #101010;
     text-align: center;
   }
 
   h2 {
     margin: 0;
-    max-width: 800px;
+    max-width: 16ch;
     font-family: var(--sx-font);
     font-weight: 600;
     letter-spacing: -0.05em;
     line-height: 1;
     color: #fff;
-    font-size: 44px;
+    font-size: 34px;
     text-wrap: balance;
   }
 
   @media (min-width: 900px) {
     h2 {
-      font-size: 72px;
+      font-size: 56px;
     }
 
     .inner {
-      padding: 80px 0;
+      padding: 48px 64px;
     }
   }
 </style>

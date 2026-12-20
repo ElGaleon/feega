@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  export type Span = 'one' | 'wide' | 'big';
+  export type Span = 'one' | 'wide' | 'big' | 'full';
 
   let { title, copy, span = 'one', children }: { title: string; copy: string; span?: Span; children: Snippet } = $props();
 </script>
@@ -18,12 +18,12 @@
   .cell {
     display: grid;
     grid-template-rows: auto 1fr;
-    gap: 20px;
-    min-height: 280px;
-    padding: 24px;
+    gap: 16px;
+    min-height: 220px;
+    padding: 20px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 16px;
-    background: #101010;
+    background: var(--surface, #101010);
     overflow: hidden;
   }
 
@@ -31,7 +31,7 @@
     margin: 0 0 6px;
     font-family: var(--sx-font);
     font-weight: 600;
-    font-size: 22px;
+    font-size: 19px;
     letter-spacing: -0.04em;
     line-height: 1.1;
     color: #fff;
@@ -54,6 +54,10 @@
   @media (min-width: 900px) {
     .wide {
       grid-column: span 2;
+    }
+
+    .full {
+      grid-column: 1 / -1;
     }
 
     .big {
