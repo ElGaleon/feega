@@ -1,40 +1,52 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { CITY_COLS, CITY_ROWS, cityCell } from '../home/dither';
+  import { cityCell } from '../home/dither';
+
+  const PIXEL_DESKTOP = 6;
+  const PIXEL_MOBILE = 5;
+  const DESKTOP_MIN_WIDTH = 900;
 
   let canvas: HTMLCanvasElement;
 
-  onMount(() => {
+  function paint(width: number, height: number): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       return;
     }
 
-    for (let y = 0; y < CITY_ROWS; y++) {
-      for (let x = 0; x < CITY_COLS; x++) {
-        ctx.fillStyle = cityCell(x, y);
+    const pixel = width >= DESKTOP_MIN_WIDTH ? PIXEL_DESKTOP : PIXEL_MOBILE;
+    const cols = Math.ceil(width / pixel);
+    const rows = Math.ceil(height / pixel);
+    const cell = cityCell({ cols, rows });
+
+    canvas.width = cols;
+    canvas.height = rows;
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        ctx.fillStyle = cell(x, y);
         ctx.fillRect(x, y, 1, 1);
       }
     }
+  }
+
+  onMount(() => {
+    const parent = canvas.parentElement!;
+    const observer = new ResizeObserver(() => paint(parent.clientWidth, parent.clientHeight));
+    observer.observe(parent);
+
+    return () => observer.disconnect();
   });
 </script>
 
-<canvas bind:this={canvas} width={CITY_COLS} height={CITY_ROWS} aria-hidden="true"></canvas>
+<canvas bind:this={canvas} aria-hidden="true"></canvas>
 
 <style>
   canvas {
     position: absolute;
-    left: 0;
-    bottom: 0;
+    inset: 0;
     width: 100%;
-    height: 52%;
-    object-fit: fill;
+    height: 100%;
     image-rendering: pixelated;
-  }
-
-  @media (min-width: 900px) {
-    canvas {
-      height: 70%;
-    }
   }
 </style>

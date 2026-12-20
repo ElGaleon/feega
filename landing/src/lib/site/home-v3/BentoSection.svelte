@@ -1,5 +1,6 @@
 <script lang="ts">
   import Cell from './Cell.svelte';
+  import Head from './Head.svelte';
   import Crop from './Crop.svelte';
   import AgentLoop from './AgentLoop.svelte';
   import Visual from './Visual.svelte';
@@ -31,7 +32,9 @@
   const STUDIO_BAR = { x: 1000, y: 86, w: 700, h: 330 };
 </script>
 
-<section class="bento" id="bento" aria-label="more of feega">
+<section class="bento" id="bento" aria-labelledby="bento-title">
+  <Head id="bento" title="everything else you need." lead="agents, your team, your stack. all in the same place." />
+
   <Cell span="big" title="your agent fixes it. you approve." copy="it edits the page. you swipe to approve.">
     <AgentLoop />
   </Cell>
@@ -89,6 +92,10 @@
   .bento {
     display: grid;
     gap: 12px;
+  }
+
+  .bento :global(.head) {
+    grid-column: 1 / -1;
   }
 
   .logos {
