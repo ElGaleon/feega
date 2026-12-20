@@ -1,12 +1,11 @@
 import { HostAction, PROOF_HEADER, proofHeader } from '../../../packages/share-protocol/src/host-proof';
 import { loadHooks, saveHook, type Hook } from '../../../inspect/src/host/routines/hooks';
-import { TriggerKind, type RoutineEvent } from '../../../inspect/src/host/routines/routine';
+import { TRIGGERS, TriggerKind, type RoutineEvent } from '../../../inspect/src/host/routines/routine';
 import { loadRoutines } from '../../../inspect/src/host/routines/store';
 
 export const FEED_INTERVAL_MS = 30_000;
 
 const JSON_HEADERS = { 'content-type': 'application/json' };
-const FED_TRIGGERS = new Set([TriggerKind.Webhook, TriggerKind.Github]);
 
 export type Incoming = { id: string; routine: string; kind: 'webhook' | 'github'; event: string | null; action: string | null; payload: unknown; receivedAt: string };
 
@@ -57,7 +56,7 @@ export function routineFeed({ id, privateKey, root, api, fire, now }: RoutineFee
     const known = await loadHooks(root);
 
     for (const routine of await loadRoutines(root)) {
-      if (!FED_TRIGGERS.has(routine.trigger.kind) || known[routine.id]) {
+      if (!TRIGGERS[routine.trigger.kind].fed || known[routine.id]) {
         continue;
       }
       const hook = await api.hook(id, await proof(), routine.id);

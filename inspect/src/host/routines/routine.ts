@@ -36,6 +36,8 @@ const SIGNAL_KINDS = new Set<string>(Object.values(SignalKind));
 type Raw = Record<string, unknown>;
 
 type Row = {
+  fed: boolean;
+  label: (trigger: Trigger) => string;
   parse: (raw: Raw) => Trigger | null;
   fires: (trigger: Trigger, routineId: string, event: RoutineEvent) => boolean;
 };
@@ -44,22 +46,32 @@ const forRoutine = (_trigger: Trigger, routineId: string, event: RoutineEvent): 
 
 export const TRIGGERS: Record<TriggerKind, Row> = {
   [TriggerKind.Cron]: {
+    fed: false,
+    label: (trigger) => `Schedule ${(trigger as Extract<Trigger, { kind: TriggerKind.Cron }>).schedule}`,
     parse: (raw) => (typeof raw.schedule === 'string' && parseCron(raw.schedule) ? { kind: TriggerKind.Cron, schedule: raw.schedule } : null),
     fires: forRoutine
   },
   [TriggerKind.Signal]: {
+    fed: false,
+    label: (trigger) => `Signal ${(trigger as Extract<Trigger, { kind: TriggerKind.Signal }>).signal}`,
     parse: (raw) => (typeof raw.signal === 'string' && SIGNAL_KINDS.has(raw.signal) ? { kind: TriggerKind.Signal, signal: raw.signal as SignalKind } : null),
     fires: (trigger, _id, event) => trigger.kind === TriggerKind.Signal && event.kind === TriggerKind.Signal && event.signal.kind === trigger.signal
   },
   [TriggerKind.Webhook]: {
+    fed: true,
+    label: () => 'Webhook',
     parse: () => ({ kind: TriggerKind.Webhook }),
     fires: forRoutine
   },
   [TriggerKind.Github]: {
+    fed: true,
+    label: (trigger) => `GitHub ${(trigger as Extract<Trigger, { kind: TriggerKind.Github }>).event}`,
     parse: (raw) => (typeof raw.event === 'string' && raw.event !== '' ? { kind: TriggerKind.Github, event: raw.event } : null),
     fires: (trigger, id, event) => trigger.kind === TriggerKind.Github && event.kind === TriggerKind.Github && forRoutine(trigger, id, event) && [event.event, `${event.event}.${event.action}`].includes(trigger.event)
   },
   [TriggerKind.Manual]: {
+    fed: false,
+    label: () => 'Manual',
     parse: () => ({ kind: TriggerKind.Manual }),
     fires: forRoutine
   }
