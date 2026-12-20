@@ -195,6 +195,7 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.SkillProposals]: Show.Nobody,
   [ToView.AiState]: Show.Nobody,
   [ToView.Dictation]: Show.Nobody,
+  [ToView.VoiceOffer]: Show.Nobody,
   [ToView.Talk]: Show.Nobody,
   [ToView.TalkDone]: Show.Nobody,
   [ToView.Partial]: Show.Nobody,

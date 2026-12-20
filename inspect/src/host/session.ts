@@ -178,7 +178,7 @@ import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
 import { talkHost } from './talk/talk-host';
 import { partialOf, transcriberOf, type WhisperPort } from './dictation/whisper';
-import { machineBinding, machineSetup, twoClickConsent, machineSpawn, pcmOfRecording, recordingExtOf } from './dictation/voice-machine';
+import { machineBinding, machineSetup, machineSpawn, pcmOfRecording, recordingExtOf } from './dictation/voice-machine';
 import { recognizerOf } from './dictation/recognizer';
 import { streamerOf } from './dictation/streamer';
 import { dictation } from './dictation/dictation';
@@ -697,7 +697,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const stream = streamerOf({ partial: recognizer.partial, every: (run) => { const timer = setInterval(run, STREAM_EVERY_MS); return () => clearInterval(timer); }, clock: () => Date.now() });
   const recordingPath = () => join(dictationPort.dir, `take-${Date.now()}.${recordingExtOf(dictationPort.platform)}`);
   const captureOf = machineSpawn(dictationPort, whisperPort, liveTakes, speechLocale);
-  const voiceSetupNow = machineSetup(whisperPort, dictationPort, post, binding, appleWorks, twoClickConsent(post));
+  const voiceSetupNow = machineSetup(whisperPort, dictationPort, post, binding, appleWorks);
   void binding.ready().then((installed) => installed && binding.transcribe(new Int16Array(WARM_UP_SAMPLES)));
   const voice = dictation({ readiness: voiceSetupNow.readiness, recordingPath, spawn: captureOf, transcribe, stream, post });
   const talk = talkHost({ root: () => root, audioFile: `audio.${recordingExtOf(dictationPort.platform)}`, clock: () => new Date(), spawn: captureOf, transcribe, stream, files: { ensure: (dir) => mkdir(dir, { recursive: true }), write: (path, text) => writeFile(path, text), remove: (path) => rm(path, { recursive: true, force: true }) }, post });
@@ -2649,6 +2649,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     },
     [ToHost.AiCancel]: (m) => (aiStats?.cancelled(), ai.cancel(m.chat)),
     [ToHost.DictateProbe]: () => void voice.probe(),
+    [ToHost.VoiceAccept]: () => void voiceSetupNow.accept(),
     [ToHost.DictateStart]: () => void voiceSetupNow.ready().then((ready) => ready && voice.start()),
     [ToHost.DictateStop]: voice.stop,
     [ToHost.TalkStart]: () => void voiceSetupNow.ready().then((ready) => ready && talk.start()),
