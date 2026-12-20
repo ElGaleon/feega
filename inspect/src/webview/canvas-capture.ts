@@ -46,7 +46,7 @@ const targetOf = (job: SnapJob) => (job.state?.way === StateWay.Visit ? NOT_FOUN
 
 const tellFrame = (frame: HTMLIFrameElement, message: object) => {
   const origin = originOfFrame(frame);
-  if (frame.contentWindow && origin && !stillBlank(frame.contentWindow, origin)) {
+  if (frame.contentWindow && origin && !stillBlank(frame.contentWindow)) {
     frame.contentWindow.postMessage(message, origin);
   }
 };

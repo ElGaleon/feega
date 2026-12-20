@@ -245,7 +245,7 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
   function deliver(target: HTMLIFrameElement | null, message: Record<string, unknown>) {
     const heard = target?.contentWindow ? originsOf.get(target.contentWindow) : undefined;
     const origin = (target === frame() ? heardFrom : null) ?? heard ?? (target?.src ? new URL(target.src).origin : null);
-    if (target?.contentWindow && origin && !stillBlank(target.contentWindow, origin)) {
+    if (target?.contentWindow && origin && !stillBlank(target.contentWindow)) {
       target.contentWindow.postMessage(message, origin);
     }
   }

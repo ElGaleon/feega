@@ -32,9 +32,11 @@ if (typeof window !== 'undefined') {
 
 export const originOfFrame = (frame: HTMLIFrameElement): string | null => (frame.contentWindow ? originsHeard.get(frame.contentWindow) : undefined) ?? (frame.src ? new URL(frame.src).origin : null);
 
-export function stillBlank(win: Window, origin: string): boolean {
+const BLANK_PROTOCOL = 'about:';
+
+export function stillBlank(win: Window): boolean {
   try {
-    return win.location.origin === window.location.origin && origin !== window.location.origin;
+    return win.location.protocol === BLANK_PROTOCOL;
   } catch {
     return false;
   }
@@ -59,7 +61,7 @@ function ask(frame: HTMLIFrameElement, extra: object, timeoutMs: number, type = 
     const timer = setTimeout(() => finish({ error: NO_ANSWER }), timeoutMs);
 
     window.addEventListener('message', heard);
-    stillBlank(win, origin) || win.postMessage({ type, id, ...extra }, origin);
+    stillBlank(win) || win.postMessage({ type, id, ...extra }, origin);
   });
 }
 

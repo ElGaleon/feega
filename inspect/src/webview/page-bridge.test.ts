@@ -347,10 +347,9 @@ describe('a message to a frame whose page lives on another origin', () => {
 describe('a frame that has not loaded its page yet', () => {
   it('is not sent a message, so the browser has no origin to refuse', () => {
     pageWindow();
-    Object.assign(window, { location: { origin: ORIGIN } });
     const OTHER = 'http://127.0.0.1:4800';
     const sent: unknown[] = [];
-    const blank = { location: { origin: ORIGIN }, postMessage: (message: unknown) => sent.push(message) };
+    const blank = { location: { protocol: 'about:' }, postMessage: (message: unknown) => sent.push(message) };
     const frame = { src: `${OTHER}/`, contentWindow: blank } as unknown as HTMLIFrameElement;
     const bridge = pageBridge(() => frame, {} as never);
     const source = { file: 'src/routes/+page.svelte', line: 3, col: 2 };

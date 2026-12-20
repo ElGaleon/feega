@@ -9,7 +9,7 @@
   import { labelMetrics, tagScale } from './canvas-labels';
   import { Freezing, LOAD_TIMEOUT_MS, MAX_LOADING, PAINT_FALLBACK_MS, POOL_CAP, SETTLE_MS, keyOfWindow, planPool, settler } from './canvas-pool';
   import { CardState, statusOf, type MountStatus } from './canvas-card';
-  import { originOfFrame, shotOf } from './canvas-shot';
+  import { originOfFrame, shotOf, stillBlank } from './canvas-shot';
   import { BRIDGE_READY, FREEZE, NAVIGATE, NAVIGATED, PAGE_HEIGHT, PAINTED, PREFETCH, THAW } from '../messages';
   import { Opening, openingOf, pathOf } from './frame-opening';
   import { PATIENCE_MS, Reveal, revealOf, type Geometry } from './canvas-geometry';
@@ -333,7 +333,7 @@
   function post(key: string, message: Record<string, unknown>) {
     const win = frameEls[key]?.contentWindow;
     const origin = frameEls[key] && originOfFrame(frameEls[key]!);
-    if (win && origin) {
+    if (win && origin && !stillBlank(win)) {
       win.postMessage(message, origin);
     }
   }
