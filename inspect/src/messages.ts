@@ -606,6 +606,7 @@ export enum ToHost {
   AiImageGet = 'ai-image-get',
   AiCancel = 'ai-cancel',
   DictateProbe = 'dictate-probe',
+  VoiceAccept = 'voice-accept',
   DictateStart = 'dictate-start',
   DictateStop = 'dictate-stop',
   TalkStart = 'talk-start',
@@ -821,6 +822,8 @@ export const TALK_NOTICES: Partial<Record<TalkState, string>> = {
   [TalkState.Unheard]: 'Could not read your words. Your recording is kept in .feega/talks'
 };
 
+export type VoiceDownload = { what: string; source: string; bytes: number };
+
 export enum DictationState {
   Unavailable = 'unavailable',
   NeedsSetup = 'needs-setup',
@@ -932,6 +935,7 @@ export enum ToView {
   AgentPause = 'agent-pause',
   AiState = 'ai-state',
   Dictation = 'dictation',
+  VoiceOffer = 'voice-offer',
   Talk = 'talk',
   TalkDone = 'talk-done',
   Partial = 'partial',
@@ -1290,6 +1294,7 @@ export type HostMessage =
   | { kind: ToHost.AiImageGet; image: ImageRef }
   | { kind: ToHost.AiCancel; chat?: string }
   | { kind: ToHost.DictateProbe }
+  | { kind: ToHost.VoiceAccept }
   | { kind: ToHost.DictateStart }
   | { kind: ToHost.DictateStop }
   | { kind: ToHost.TalkStart }
@@ -1461,6 +1466,7 @@ export type ViewMessage =
   | { kind: ToView.Talk; state: TalkState; detail?: string }
   | { kind: ToView.TalkDone; id: string; text: string }
   | { kind: ToView.Partial; text: string }
+  | { kind: ToView.VoiceOffer; downloads: VoiceDownload[] }
   | { kind: ToView.Dictation; state: DictationState; text?: string; final?: boolean; level?: number; notice?: string; percent?: number }
   | { kind: ToView.AiState; state: AiState; agent?: AcpId; chat?: string; images?: boolean }
   | { kind: ToView.AiEvent; event: AgentEvent; chat?: string }
