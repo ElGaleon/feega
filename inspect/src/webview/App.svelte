@@ -5461,6 +5461,12 @@ import { canvasSurface } from './canvas-surface';
     visibility: hidden;
   }
 
+  main.bare .backdrop .notices {
+    visibility: visible;
+    z-index: 30;
+    bottom: 96px;
+  }
+
   .view {
     position: relative;
     display: flex;
