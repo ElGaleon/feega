@@ -20,7 +20,7 @@
       </div>
     </div>
 
-    <p>runs locally on your machine, or self-host it on your own infra. zero vendor lock-in.</p>
+    <p>design in your codebase. manual visual editor, flows, and proactive agents.</p>
 
     <div class="tags">
       <span>local-first</span>

@@ -3,15 +3,10 @@
   import Head from './Head.svelte';
   import Backdrop from './Backdrop.svelte';
   import { Scene as PixelScene } from '../home/dither';
-  import PanelCell from './real/PanelCell.svelte';
-  import DeckCell from './real/DeckCell.svelte';
-  import PresenceCell from './real/PresenceCell.svelte';
-  import StudioCell from './real/StudioCell.svelte';
   import TalkCell from './real/TalkCell.svelte';
   import ConnectorsUi from './ConnectorsUi.svelte';
-  import MachinesUi from './MachinesUi.svelte';
+  import TeamRelayUi from './TeamRelayUi.svelte';
   import RepoUi from './RepoUi.svelte';
-  import { Scene } from './real/chat-demo.svelte';
   import { LOGOS } from '../surface/logos';
   import { EDITORS, FRAMEWORKS, LEAD_AGENTS, WORKS_WITH_CLOSING } from '../home/works-with';
   import { lower } from '../lower';
@@ -30,16 +25,9 @@
 </script>
 
 <section class="bento" id="bento" aria-labelledby="bento-title">
-  <Head id="bento" title="everything else you need." lead="agents, your team, your stack. all in the same place." />
+  <Head id="bento" title="built for your team, your tools, and your stack." lead="bring your own provider, connect your apps, collaborate over a secure relay, and keep full control of your code." />
 
-  <Cell span="big" title="your agent fixes it. you approve." copy="it edits the page. you swipe to approve.">
-    <div class="pair">
-      <PanelCell scene={Scene.Edit} title="Designer" seed="feega" height={456} />
-      <DeckCell />
-    </div>
-  </Cell>
-
-  <Cell span="wide" title="works with any provider." copy="bring claude, codex, gemini, opencode, antigravity — whichever you use.">
+  <Cell span="three" title="works with any provider." copy="bring claude, codex, gemini, opencode, or antigravity — no Feega credits or markup.">
     <div class="agent-box">
       <div class="agent-pixel" aria-hidden="true"><Backdrop scene={PixelScene.Tiles} /></div>
       <ul class="logos">
@@ -50,38 +38,31 @@
           </li>
         {/each}
       </ul>
+      <div class="agent-foot">
+        <span>your keys</span>
+        <span>your subscription</span>
+        <span>0 markup</span>
+      </div>
     </div>
   </Cell>
 
-  <Cell title="live presence." copy="real-time cursors and edits on the same codebase.">
-    <PresenceCell />
-  </Cell>
-
-  <Cell title="talk." copy="say it out loud.">
-    <TalkCell />
-  </Cell>
-
-  <Cell span="wide" title="connected to your apps." copy="agents read analytics, issues, and designs — and push changes back.">
+  <Cell span="three" title="connected to your apps." copy="proactive agents read analytics, issues, and designs — and push changes straight back.">
     <ConnectorsUi />
   </Cell>
 
-  <Cell span="wide" title="secure remote relay." copy="share local projects safely over an encrypted relay for real-time team collab.">
-    <MachinesUi />
+  <Cell span="four" title="built for teams. remote &amp; real-time." copy="share local projects over an encrypted E2E relay, edit together live, and let clients update copy in studios.">
+    <TeamRelayUi />
   </Cell>
 
-  <Cell span="wide" title="studios." copy="clients edit copy and review changes. you publish.">
-    <StudioCell />
+  <Cell span="two" title="talk to your canvas." copy="speak edits out loud while you inspect.">
+    <TalkCell />
   </Cell>
 
-  <Cell span="wide" title="agents keep working." copy="proactive loops keep running, even when the editor is closed.">
-    <PanelCell scene={Scene.Background} title="Growth Agent" seed="growth-agent" height={310} />
-  </Cell>
-
-  <Cell span="wide" title="open source. local-first." copy="runs on your repo locally — or self-host it wherever you want.">
+  <Cell span="three" title="open source. local-first." copy="runs directly on your machine with zero lock-in — or self-host it wherever you want.">
     <RepoUi />
   </Cell>
 
-  <Cell span="wide" title="runs on your stack." copy="your editor, your framework, your styles.">
+  <Cell span="three" title="runs on your stack." copy="your editor, your framework, your styles — no migration required.">
     <ul class="stack">
       {#each STACK as item (item.name)}
         <li><span class="icon">{@html item.icon}</span>{lower(item.name)}</li>
@@ -94,7 +75,7 @@
 <style>
   .bento {
     display: grid;
-    gap: 12px;
+    gap: 14px;
   }
 
   .bento :global(.head) {
@@ -104,18 +85,19 @@
   .agent-box {
     position: relative;
     display: grid;
-    align-items: center;
-    padding: 12px 10px;
+    grid-template-rows: 1fr auto;
+    gap: 14px;
+    padding: 16px 14px 14px;
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    background: #0d0d10;
+    border-radius: 14px;
+    background: #111115;
   }
 
   .agent-pixel {
     position: absolute;
     inset: 0;
-    opacity: 0.28;
+    opacity: 0.26;
     pointer-events: none;
   }
 
@@ -123,7 +105,7 @@
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     align-self: center;
     gap: 8px;
     margin: 0;
@@ -131,7 +113,7 @@
     list-style: none;
   }
 
-  @media (min-width: 600px) {
+  @media (min-width: 560px) {
     .logos {
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
@@ -143,53 +125,52 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    padding: 15px 4px;
+    padding: 16px 4px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 12px;
-    background: rgba(16, 16, 20, 0.88);
+    background: rgba(16, 16, 20, 0.9);
     color: #fff;
     transition: border-color 0.2s ease, background 0.2s ease;
   }
 
   .logos li:hover {
-    border-color: rgba(255, 255, 255, 0.24);
-    background: rgba(24, 24, 30, 0.94);
+    border-color: rgba(255, 255, 255, 0.26);
+    background: rgba(24, 24, 30, 0.95);
   }
 
   .logos .icon,
   .logos .icon :global(svg) {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
 
   .agent-name {
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     letter-spacing: 0;
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 255, 255, 0.65);
     text-align: center;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
   }
 
-  .pair {
-    display: grid;
-    gap: 12px;
-    align-content: stretch;
-  }
-
-  @media (min-width: 900px) {
-    .pair {
-      grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-      align-items: stretch;
-    }
+  .agent-foot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.54);
   }
 
   .stack {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    align-content: space-between;
     gap: 8px;
     margin: 0;
     padding: 0;
@@ -236,8 +217,7 @@
 
   @media (min-width: 900px) {
     .bento {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-auto-rows: auto;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 16px;
     }
   }
