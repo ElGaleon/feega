@@ -218,14 +218,14 @@
 
       <header class="head swipe-head">
         <h2>swipe through fixes in seconds.</h2>
-        <p>every finding lands as a ready card — swipe right to apply, left to skip, or tweak in one click.</p>
+        <p>every finding lands as a ready card. swipe right to apply, left to skip, or tweak in one click.</p>
       </header>
     </div>
 
     <div class="window">
       <div class="titlebar" aria-hidden="true">
         <i class="r"></i><i class="y"></i><i class="g"></i>
-        <span class="win-title">feega — flows</span>
+        <span class="win-title">feega / flows</span>
       </div>
 
       <div class="{EDITOR_CLASS} editor">

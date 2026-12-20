@@ -112,7 +112,7 @@
   <div class="inner">
     <header class="head">
       <h2>agents that get better every day.</h2>
-      <p>powered by any provider you use — they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
+      <p>powered by any provider you use. they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
     </header>
 
     <div class="cards">

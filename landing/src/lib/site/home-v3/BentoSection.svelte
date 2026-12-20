@@ -25,7 +25,7 @@
 <section class="bento" id="bento" aria-labelledby="bento-title">
   <Head id="bento" title="built for your team, your tools, and your stack." lead="bring your own provider, connect your apps, collaborate over a secure relay, and keep full control of your code." />
 
-  <Cell span="three" title="works with any provider." copy="bring claude, codex, gemini, opencode, or antigravity — no Feega credits or markup.">
+  <Cell span="three" title="works with any provider." copy="bring claude, codex, gemini, opencode, or antigravity. no Feega credits or markup.">
     <div class="agent-box">
       <div class="agent-pixel" aria-hidden="true"><Backdrop scene={PixelScene.Tiles} /></div>
       <ul class="logos">
@@ -44,7 +44,7 @@
     </div>
   </Cell>
 
-  <Cell span="three" title="connected to your apps." copy="proactive agents read analytics, issues, and designs — and push changes straight back.">
+  <Cell span="three" title="connected to your apps." copy="proactive agents read analytics, issues, and designs, and push changes straight back.">
     <ConnectorsUi />
   </Cell>
 
@@ -56,11 +56,11 @@
     <TalkCell />
   </Cell>
 
-  <Cell span="three" title="open source. local-first." copy="runs directly on your machine with zero lock-in — or self-host it wherever you want.">
+  <Cell span="three" title="open source. local-first." copy="runs directly on your machine with zero lock-in, or self-host it wherever you want.">
     <RepoUi />
   </Cell>
 
-  <Cell span="three" title="runs on your stack." copy="your editor, your framework, your styles — no migration required.">
+  <Cell span="three" title="runs on your stack." copy="your editor, your framework, your styles. no migration required.">
     <div class="stack-wrap">
       <WorksWith />
     </div>
