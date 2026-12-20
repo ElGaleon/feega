@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -76,6 +77,7 @@ describe('classes in the session', () => {
     await session.edit(edit('card'));
 
     await session.edit(edit('card'), Gate.Apply);
+    await quiet(sent);
 
     expect(css()).toContain('padding: 24px;');
     expect(sent.filter((m) => m.kind === ToView.History).pop()).toMatchObject({ changes: [{ scope: 'class .card', files: ['src/app.css'] }] });

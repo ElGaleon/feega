@@ -33,6 +33,7 @@ afterEach(() => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SAVE_WAIT_MS = 450;
 const SETTLE_WAIT_MS = 700;
+const INVALIDATE_WAIT_MS = 500;
 const PICTURE = 'data:image/png;base64,CACHED';
 
 const rows: PageRow[] = [
@@ -57,7 +58,7 @@ describe('the Flows canvas when it is opened again', () => {
     await wait(50);
     flushSync();
 
-    expect(world()).toBe('translate(-812px,144px) scale(0.37)');
+    expect(world()).toBe('translate3d(-812px,144px,0) scale(0.37)');
     expect(canvas().getAttribute('data-scale')).toBe('0.37');
   });
 });
@@ -83,6 +84,8 @@ describe('a picture that may be out of date', () => {
     const before = captures();
 
     document.querySelector<HTMLElement>('[data-testid=edit]')!.click();
+    flushSync();
+    await wait(INVALIDATE_WAIT_MS);
     flushSync();
 
     expect(frame('/::desktop').querySelector('img.shot.refreshing')).not.toBeNull();

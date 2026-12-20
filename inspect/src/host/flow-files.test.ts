@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { newNote } from './flow-record';
-import { StepKind, type Flow } from './flow-record';
+import { FlowAudience, StepKind, type Flow } from './flow-record';
 import { loadFlows, loadNotes, saveFlow, saveNotes } from './flow-files';
 
 const PNG = PICTURE_DATA.replace('data:image/webp;base64,', '');
@@ -31,7 +31,7 @@ describe('saveFlow and loadFlows', () => {
 
     const [loaded] = await loadFlows(root);
 
-    expect(loaded.flow).toEqual(flow());
+    expect(loaded.flow).toEqual({ ...flow(), audience: FlowAudience.Human });
     expect(loaded.images).toEqual({ 'onboarding/01.webp': `data:image/webp;base64,${PNG}` });
   });
 

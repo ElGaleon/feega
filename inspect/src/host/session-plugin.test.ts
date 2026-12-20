@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OpKind } from '@feega/plugin-api/protocol';
 import { PluginCall, ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
 import { memoryAccountStore } from './account';
@@ -42,7 +42,7 @@ describe('plugin calls in the session', () => {
     await t.until(() => t.sent.some((m) => m.kind === ToView.Plugin));
     expect(t.sent.find((m) => m.kind === ToView.Plugin)).toEqual({ kind: ToView.Plugin, id: 7, result: { ok: true, value: { ok: true } } });
     expect(JSON.parse(readFileSync(join(t.root, 'package.json'), 'utf8')).dependencies.three).toBe('^0.180.0');
-    expect(t.sent.find((m) => m.kind === ToView.History)).toMatchObject({ changes: [{ prop: 'plugin', value: '3D object' }], canUndo: true });
+    await vi.waitFor(() => expect(t.sent.find((m) => m.kind === ToView.History)).toMatchObject({ changes: [{ prop: 'plugin', value: '3D object' }], canUndo: true }));
   });
 
   it('answers a refused proposal without writing', async () => {
