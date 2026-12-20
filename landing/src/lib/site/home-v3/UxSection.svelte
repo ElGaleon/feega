@@ -45,9 +45,14 @@
   <div class="canvas" style="--track: {TRACK_W}px; --flow: {FLOW_P}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}">
     <div class="pixel-bg" aria-hidden="true"><Backdrop scene={PixelScene.Trail} /></div>
 
-    <header class="head">
+    <header class="head flow-head">
       <h2>see where users get stuck, and where the app breaks.</h2>
       <p>ai agents walk your real flows like customers, flag friction, and queue ready-to-apply fixes.</p>
+    </header>
+
+    <header class="head swipe-head">
+      <h2>swipe through fixes in seconds.</h2>
+      <p>every finding lands as a ready card — swipe right to apply, left to skip, or tweak in one click.</p>
     </header>
 
     <div class="frame">
@@ -112,13 +117,28 @@
 
   .head {
     position: absolute;
-    top: 76px;
+    top: 72px;
     left: var(--gutter);
     right: var(--gutter);
     z-index: 4;
     display: grid;
     gap: 8px;
     max-width: 56ch;
+  }
+
+  .flow-head {
+    opacity: calc(1 - var(--deck));
+    transform: translateY(calc(var(--deck) * -14px));
+  }
+
+  .swipe-head {
+    margin-inline: auto;
+    justify-items: center;
+    text-align: center;
+    max-width: 48ch;
+    opacity: var(--deck);
+    transform: translateY(calc((1 - var(--deck)) * 16px));
+    pointer-events: none;
   }
 
   .head h2 {
@@ -235,7 +255,7 @@
 
   .swipe-stage {
     position: absolute;
-    inset: 170px 0 24px;
+    inset: 180px 0 24px;
     z-index: 3;
     display: grid;
     place-items: center;
@@ -286,7 +306,7 @@
     }
 
     .swipe-stage {
-      inset: 190px 0 36px;
+      inset: 196px 0 32px;
     }
   }
 
