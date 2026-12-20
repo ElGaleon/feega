@@ -80,6 +80,8 @@ import { chatProposals } from './proposals/chat-route';
 import { overviewOf } from './proposals/overview';
 import { projectFacts } from './signals/signal-facts';
 import { auditRecorded, recordAnalytics, replayRecorded } from './signals/record-sources';
+import { routineHost } from './routines/host';
+import { wakePorts } from './wake/wake-host';
 import { externalOffers } from './external-offers';
 import { externalPages } from './external-pages';
 import { externalFront } from './external-front';
@@ -1063,10 +1065,23 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     analyticsTriedAt = Date.now();
     await recordAnalytics(root, (await routesNow()).map((r) => r.route), run, Date.now());
   };
-  const signalsScanned = () => void analyticsRead().catch(() => undefined).then(() => scan(root, (baseline) => projectFacts({ root, routes: async () => (await routesNow()).map((r) => r.route), git: runnerOf('git'), now: Date.now }, baseline))).catch(() => undefined);
+  const routinesNow = routineHost({ root: () => root, wake: () => wakePorts({ root, launcher: platform.launcher, env: process.env }) });
+  let signalsScanning = false;
+  const signalsScanned = () => {
+    if (signalsScanning) {
+      return;
+    }
+    signalsScanning = true;
+    void analyticsRead()
+      .catch(() => undefined)
+      .then(() => scan(root, (baseline) => projectFacts({ root, routes: async () => (await routesNow()).map((r) => r.route), git: runnerOf('git'), now: Date.now }, baseline), routinesNow.signals))
+      .catch(() => undefined)
+      .finally(() => (signalsScanning = false));
+  };
   signalsScanned();
   const signalsTimer = setInterval(signalsScanned, SIGNAL_SCAN_MS);
   signalsTimer.unref();
+  const routinesStop = routinesNow.start();
   let proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
   const pageVariantsMoved = async () => {
     const before = pageVariantsNow.active();
@@ -2714,6 +2729,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       proposalsWatching.dispose();
       agentSourcesWatching.dispose();
       clearInterval(signalsTimer);
+      routinesStop();
       personasWatching.dispose();
       flowsWatching.dispose();
       externalsNow.stop();
@@ -2725,6 +2741,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       aiStats?.ended();
       await usage?.end();
     },
+    routines: routinesNow,
     usageChanged: () => usage?.recheck(),
     away: () => usage?.away(),
     back: () => usage?.back(),
