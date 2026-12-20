@@ -40,7 +40,7 @@ import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
 import { starPromptAllowed } from './star-prompt';
-import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, MessageOrigin, type Author, type Authored, type Sender, type TaskCard, type Blast, type ChangeRow, type TextChange, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
+import { AccountState, AgentAsk, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, MessageOrigin, type Author, type Authored, type Sender, type TaskCard, type Blast, type ChangeRow, type TextChange, type Look, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
 import type { AppFilter } from './apps-view';
@@ -108,6 +108,7 @@ import { userAsk } from './edit-destination/user-ask';
 import { DEFAULT_DESTINATION, EditOutcome, type EditReply, isDestination } from './edit-destination/destination';
 import { appliedText } from './git-session/view';
 import { Direction, nextOf, noteOf, type Reach } from './history-order';
+import { lookOf, patchOf } from './look';
 import { fileEdits, type Change, type Snapshot, type Written } from './file-edits';
 import { editQueue } from './edit-queue';
 import { classOf, classesAt, classIndex } from './classes';
@@ -167,7 +168,8 @@ import { machineBinding, machineSetup, machineSpawn, pcmOfRecording, recordingEx
 import { recognizerOf } from './dictation/recognizer';
 import { streamerOf } from './dictation/streamer';
 import { dictation } from './dictation/dictation';
-import { machinePort, macTranscribe } from './dictation/dictation-macos';
+import { machinePort, macTranscribe, macWorks } from './dictation/dictation-macos';
+import { rememberedCheck } from './dictation/remembered';
 import { cloudOf, cloudProviderOf } from './dictation/cloud';
 import { Engine, enginesFor, transcribeIn } from './dictation/engine-order';
 import type { LiveTakes } from './dictation/capture';
@@ -177,6 +179,7 @@ import { agentImportHost, NO_STATE, type ImportState } from './agent-import/host
 import { watchAgentSources } from './agent-import/watching';
 import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
+import { placeFiles } from './ai/attachment-files';
 import { alerts } from './ai/agent-alert';
 import { reportNudge, type NudgeRecord } from './report-nudge';
 import { policyOf } from './ai/permission-policy';
@@ -239,6 +242,7 @@ const CHAT_IMAGES_DIR = 'feega-chat-images';
 const VISUAL_DIR = '.feega/visual';
 const DICTATION_DIR = 'feega-dictation';
 const STREAM_EVERY_MS = 400;
+const APPLE_RETRY_MS = 30_000;
 const WARM_UP_SAMPLES = 16_000;
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
@@ -594,6 +598,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     adapters: platform.ai?.adapters ?? adapters({ dir: platform.adapterDir ?? join(tmpdir(), ADAPTER_DIR), node: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } }, npm: runNpm }),
     post: (message) => (message.kind === ToView.AiEvent && aiStats?.heard(message.event), platform.send(message)),
     store: { load: () => platform.stored<ChatRecord[]>(Stored.AiChats) ?? [], save: (records) => void platform.store(Stored.AiChats, records) },
+    attachments: (dir, chat, files) => placeFiles({ root: dir, chat, files }),
     images: imageStore({ dir: platform.chatImagesDir ?? join(tmpdir(), CHAT_IMAGES_DIR), maxBytes: CHAT_IMAGES_MAX_BYTES }),
     now: Date.now,
     newId: randomUUID,
@@ -642,7 +647,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   };
   const showServer = () => (running || !lastServer ? undefined : post(lastServer));
   const viewAsks = viewAsker(post);
-  const dictationPort = machinePort(platform.dictationDir ?? join(tmpdir(), DICTATION_DIR));
+  const dictationPort = machinePort(platform.dictationDir ?? join(tmpdir(), DICTATION_DIR), platform.dictationApp);
+  const speechLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+  const appleWorks = rememberedCheck(() => macWorks(dictationPort, speechLocale), () => Date.now(), APPLE_RETRY_MS);
   const whisperPort: WhisperPort = { home: homedir(), env: process.env, exists: (path) => access(path).then(() => true, () => false), list: (dir) => readdir(dir).catch(() => []), exec: (command, args) => dictationPort.exec(command, args), read: (path) => readFile(path, 'utf8'), remove: (path) => rm(path, { force: true }) };
   const liveTakes: LiveTakes = new Map();
   const binding = machineBinding(whisperPort);
@@ -650,15 +657,15 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const cloudProvider = cloudProviderOf(process.env);
   const engines = enginesFor({ platform: process.platform, cloud: cloudProvider !== null });
   const runners = {
-    [Engine.Apple]: macTranscribe(dictationPort, Intl.DateTimeFormat().resolvedOptions().locale),
+    [Engine.Apple]: macTranscribe(dictationPort, speechLocale),
     [Engine.Cloud]: cloudProvider ? cloudOf({ provider: cloudProvider, readPcm: (audio) => pcmOfRecording(dictationPort, liveTakes, audio), fetch }) : async () => null,
     [Engine.Whisper]: recognizer.transcribe
   };
   const transcribe = (audio: string) => transcribeIn(engines, runners, audio);
   const stream = streamerOf({ partial: recognizer.partial, every: (run) => { const timer = setInterval(run, STREAM_EVERY_MS); return () => clearInterval(timer); }, clock: () => Date.now() });
   const recordingPath = () => join(dictationPort.dir, `take-${Date.now()}.${recordingExtOf(dictationPort.platform)}`);
-  const captureOf = machineSpawn(dictationPort, whisperPort, liveTakes);
-  const voiceSetupNow = machineSetup(whisperPort, dictationPort, post, binding);
+  const captureOf = machineSpawn(dictationPort, whisperPort, liveTakes, speechLocale);
+  const voiceSetupNow = machineSetup(whisperPort, dictationPort, post, binding, appleWorks);
   void voiceSetupNow.auto().then(() => binding.transcribe(new Int16Array(WARM_UP_SAMPLES)));
   const voice = dictation({ readiness: voiceSetupNow.readiness, recordingPath, spawn: captureOf, transcribe, stream, post });
   const talk = talkHost({ root: () => root, audioFile: `audio.${recordingExtOf(dictationPort.platform)}`, clock: () => new Date(), spawn: captureOf, transcribe, stream, files: { ensure: (dir) => mkdir(dir, { recursive: true }), write: (path, text) => writeFile(path, text), remove: (path) => rm(path, { recursive: true, force: true }) }, post });
@@ -740,7 +747,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   let blastNext: Blast | null = null;
   let lastRows: ChangeRow[] = [];
-  type Ledger = { authors: Map<number, string>; reviews: Map<number, { summary: string; diffs: FileDiff[] }>; blasts: Map<number, Blast>; texts: Map<number, TextChange>; shots: ReturnType<typeof captureRegistry>; shotsLoaded: Promise<unknown>; reviewing: ReturnType<typeof reviewHost> };
+  type Ledger = { authors: Map<number, string>; reviews: Map<number, { summary: string; diffs: FileDiff[] }>; blasts: Map<number, Blast>; texts: Map<number, TextChange>; looks: Map<number, Look>; shots: ReturnType<typeof captureRegistry>; shotsLoaded: Promise<unknown>; reviewing: ReturnType<typeof reviewHost> };
   const ledgers = new Map<string, Ledger>();
 
   function ledgerAt(dir: string): Ledger {
@@ -751,6 +758,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       reviews: new Map<number, { summary: string; diffs: FileDiff[] }>(),
       blasts: new Map<number, Blast>(),
       texts: new Map<number, TextChange>(),
+      looks: new Map<number, Look>(),
       shots,
       shotsLoaded: shots.load(),
       reviewing: reviewHost({
@@ -856,7 +864,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     const asked = m.run && !m.chat ? m.run : null;
     const isolate = asked !== null && checkoutNow() === AgentCheckout.Worktree;
     const role = asked ? await roleOf(m.slug) : null;
-    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images, role, authored(m)) : false;
+    const started = asked && isolate ? await ai.sendRun(asked, m.text, m.context, m.images, role, authored(m), m.files) : false;
     if (isolate && !started) {
       void platform.notify(NOT_ISOLATED);
     }
@@ -868,7 +876,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       void platform.notify(NOT_ISOLATED);
     }
     if (!started) {
-      await ai.send(m.text, m.context, m.images, m.chat, authored(m));
+      await ai.send(m.text, m.context, m.images, m.chat, authored(m), m.files);
     }
   }
 
@@ -925,6 +933,10 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
     if (out.ok && replay === Replay.Fresh && written !== null && ask?.prop === LiveProp.Text && ask.was !== undefined && ask.value !== undefined) {
       ledger.texts.set(written, { was: ask.was, now: ask.value });
+    }
+    const look = ask ? lookOf(ask) : null;
+    if (out.ok && replay === Replay.Fresh && written !== null && look) {
+      ledger.looks.set(written, look);
     }
     blastNext = null;
     if (out.ok && replay === Replay.Fresh && written !== null) {
@@ -1722,6 +1734,10 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await pickApp(target.app).catch(() => undefined);
     }
     const place = { route: change?.page, viewport: change?.viewport, selector: change?.selector };
+    const look = change && target.app === app ? ledger.looks.get(change.id) : undefined;
+    if (look) {
+      void post(patchOf(look, undoing ? look.before : look.after));
+    }
     if (change) {
       void post({ kind: ToView.Located, ...place });
     }

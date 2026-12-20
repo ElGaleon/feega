@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,7 +38,7 @@ function setup(settings: Record<string, unknown> = {}) {
   const session = inspectSession(platform, root);
   const text = (file: string) => readFileSync(join(root, file), 'utf8');
   const write = (file: string, content: string) => writeFileSync(join(root, file), content);
-  return { session, sent, text, write, changed: () => watchers.forEach((w) => w()), deliver: (m: HostMessage) => deliver(m) };
+  return { session, sent, text, write, changed: () => watchers.forEach((w) => w()), deliver: async (m: HostMessage) => ((await deliver(m)), await quiet(sent)) };
 }
 
 const heroAsk: EditAsk = { at: 'src/components/Hero.tsx:4:10', prop: LiveProp.Color, value: 'blue', css: { color: 'blue' } };
@@ -120,6 +121,7 @@ describe('impact in the session', () => {
     const { session, sent } = setup();
 
     await session.edit({ ...cardAsk, at: 'src/components/Button.tsx:4:10' });
+    await quiet(sent);
 
     const history = sent.filter((m) => m.kind === ToView.History).at(-1) as Extract<ViewMessage, { kind: ToView.History }>;
     const [row] = history.changes;
@@ -134,6 +136,7 @@ describe('impact in the session', () => {
     const { session, sent } = setup();
 
     await session.edit(cardAsk);
+    await quiet(sent);
 
     const history = sent.filter((m) => m.kind === ToView.History).at(-1) as Extract<ViewMessage, { kind: ToView.History }>;
     expect(history.changes[0].blast).toBeUndefined();

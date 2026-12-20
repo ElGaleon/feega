@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ function setup() {
   } as unknown as Platform;
   inspectSession(platform, dir);
   const history = () => (sent.filter((m) => m.kind === ToView.History).at(-1) as Extract<ViewMessage, { kind: ToView.History }>).changes;
-  return { sent, send: (m: HostMessage) => handle(m), history, page: () => readFileSync(join(dir, 'src/Page.svelte'), 'utf8') };
+  return { sent, send: async (m: HostMessage) => ((await handle(m)), await quiet(sent)), history, page: () => readFileSync(join(dir, 'src/Page.svelte'), 'utf8') };
 }
 
 const needs = (sent: ViewMessage[]) => sent.filter((m) => m.kind === ToView.RevertNeeds);

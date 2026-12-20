@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,7 +74,7 @@ function open({ dir = project(), kept = [], confirm = true, destination, env = E
   inspectSession(platform, dir);
   const view = () => (sent.filter((m) => m.kind === ToView.EditDestination).at(-1) as Extract<ViewMessage, { kind: ToView.EditDestination }> | undefined)?.view as EditView;
   const bar = () => (sent.filter((m) => m.kind === ToView.Session).at(-1) as Extract<ViewMessage, { kind: ToView.Session }> | undefined)?.view;
-  const send = (m: HostMessage) => handle(m);
+  const send = async (m: HostMessage) => ((await handle(m)), await quiet(sent));
   const ready = async () => (await send({ kind: ToHost.Ready }), vi.waitFor(() => expect(view()).toBeDefined()));
   const choose = async (next: EditDestination) => (await send({ kind: ToHost.EditDestination, destination: next }), vi.waitFor(() => expect(view().choice).toBe(next)));
 

@@ -63,6 +63,7 @@ import type { SavedComponents } from './webview/component-props';
 import type { LastSession } from './webview/last-session';
 import type { AcpAgent, AcpId } from './host/ai/acp-agents';
 import type { AgentEvent, ChatUsage, ConfigView, ImageRef, ModeView, Picture } from './host/ai/agent-session';
+import type { Attached } from './attachments';
 import type { Alert } from './host/ai/agent-alert';
 import type { ConnectAction, Item } from './host/ai/transcript';
 import type { AgentEntry } from './agent-steps';
@@ -199,7 +200,7 @@ export enum Styling {
   Css = 'css'
 }
 
-export type EditAsk = LiveEditAsk & { locale?: LocaleAsk; format?: FormatEdit; css?: Record<string, string>; scope?: Scope; inner?: string; page?: PageTarget; state?: ElementState; breakpoint?: string; theme?: string; cls?: ClassTarget; selector?: string; route?: string };
+export type EditAsk = LiveEditAsk & { locale?: LocaleAsk; format?: FormatEdit; css?: Record<string, string>; undoCss?: Record<string, string>; scope?: Scope; inner?: string; page?: PageTarget; state?: ElementState; breakpoint?: string; theme?: string; cls?: ClassTarget; selector?: string; route?: string };
 
 export enum ServerState {
   Detecting = 'detecting',
@@ -730,6 +731,10 @@ export type ReviewRow = { state: ReviewState.Running } | { state: ReviewState.Do
 
 export type TextChange = { was: string; now: string };
 
+export type Appearance = { css?: Record<string, string>; text?: string };
+
+export type Look = { at: string; route?: string; state?: ElementState; before: Appearance; after: Appearance };
+
 export type { SettingsSnapshot };
 
 export type ChangeRow = { project?: string; id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow; was?: string; selector?: string; page?: string; viewport?: number };
@@ -894,6 +899,7 @@ export enum ToView {
   AgentTools = 'agent-tools',
   Located = 'located',
   Undone = 'undone',
+  Patch = 'patch',
   AiPolicy = 'ai-policy',
   AiChats = 'ai-chats',
   AiChat = 'ai-chat',
@@ -1213,7 +1219,7 @@ export type HostMessage =
   | { kind: ToHost.Where; where: ViewContext }
   | { kind: ToHost.AgentTasks; tasks: { slug: string; text: string; connect?: ConnectAction[] }[] }
   | { kind: ToHost.ConnectApp; toolkit: string }
-  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; chat?: string; run?: AcpId; slug?: string; origin?: MessageOrigin; task?: TaskCard }
+  | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; files?: Attached[]; chat?: string; run?: AcpId; slug?: string; origin?: MessageOrigin; task?: TaskCard }
   | { kind: ToHost.AiPickImage }
   | { kind: ToHost.AiImageGet; image: ImageRef }
   | { kind: ToHost.AiCancel; chat?: string }
@@ -1383,6 +1389,7 @@ export type ViewMessage =
   | { kind: ToView.SkillProposals; skills: ProposedSkill[] }
   | { kind: ToView.AgentTools; tools: AgentTools }
   | { kind: ToView.Located; route?: string; viewport?: number; selector?: string }
+  | { kind: ToView.Patch; at: string; css?: Record<string, string>; text?: string; state?: ElementState; route?: string }
   | { kind: ToView.Undone; redo: boolean; label: string; project?: string; route?: string; viewport?: number; selector?: string }
   | { kind: ToView.AiImagePicked; name: string; data: string }
   | ({ kind: ToView.AiImageData; data: string } & ImageRef)
@@ -1476,6 +1483,7 @@ export const THAW = 'feega:thaw';
 export const REST = 'feega:rest';
 export const NAVIGATE = 'feega:navigate';
 export const NAVIGATED = 'feega:navigated';
+export const PREFETCH = 'feega:prefetch';
 export const PAINTED = 'feega:painted';
 export const PAGE_HEIGHT = 'feega:height';
 export const THEME = 'feega:theme';

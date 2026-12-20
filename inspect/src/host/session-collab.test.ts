@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,7 +40,7 @@ function setup(live = false, startFails = '', failTimes = Infinity) {
   const session = inspectSession(platform, root);
   const text = (file: string) => readFileSync(join(root, file), 'utf8');
   const history = () => [...sent].reverse().find((m) => m.kind === ToView.History) as Extract<ViewMessage, { kind: ToView.History }>;
-  return { sent, text, history, session, failures: () => failed, send: (m: Authored) => deliver(m), present: (visitors: Present[]) => present(visitors) };
+  return { sent, text, history, session, failures: () => failed, send: async (m: Authored) => ((await deliver(m)), await quiet(sent)), present: (visitors: Present[]) => present(visitors) };
 }
 
 const colour = (at: string): EditAsk => ({ at, prop: LiveProp.Color, value: 'blue', css: { color: 'blue' } });

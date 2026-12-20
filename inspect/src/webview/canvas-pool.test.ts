@@ -51,13 +51,15 @@ describe('planPool', () => {
 
   const names = ['a', 'b', 'c', 'd', 'e', 'f'];
 
-  it('starts a wave of four loads at once, in the given order', () => {
-    expect(plan([], names).pool).toEqual(['a', 'b', 'c', 'd']);
+  it('starts one load at a time, in the given order', () => {
+    expect(MAX_LOADING).toBe(1);
+    expect(plan([], names).pool).toEqual(['a']);
   });
 
-  it('starts the next one as soon as one of the wave finishes', () => {
-    expect(plan(['a', 'b', 'c', 'd'], names, new Set(['a'])).pool).toEqual(['a', 'b', 'c', 'd', 'e']);
-    expect(plan(['a', 'b', 'c', 'd', 'e'], names, new Set(['a', 'c'])).pool).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+  it('starts the next one as soon as the one loading finishes', () => {
+    expect(plan(['a'], names).pool).toEqual(['a']);
+    expect(plan(['a'], names, new Set(['a'])).pool).toEqual(['a', 'b']);
+    expect(plan(['a', 'b'], names, new Set(['a', 'b'])).pool).toEqual(['a', 'b', 'c']);
   });
 
   it('holds twelve live frames without evicting any', () => {

@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +33,7 @@ function setup() {
     onboarding: memoryOnboardingStore()
   } as unknown as Platform;
   inspectSession(platform, dir);
-  return { sent, send: (m: HostMessage) => handle(m) };
+  return { sent, send: async (m: HostMessage) => ((await handle(m)), await quiet(sent)) };
 }
 
 const edited = (sent: ViewMessage[]) => sent.filter((m) => m.kind === ToView.Edited);

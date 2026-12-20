@@ -105,7 +105,7 @@ try {
     const facts = await page.evaluate((point) => {
       const top = point ? document.elementFromPoint(point.x, point.y) : null;
       const outer = (el) => (el ? el.outerHTML.slice(0, 400) : null);
-      const iframe = document.querySelector('[data-testid=pages-canvas] [data-key$="::desktop"] iframe');
+      const iframe = document.querySelector('[data-testid=pages-canvas] [data-key$="::desktop"] iframe:not([src*="feega-not-found"])');
       const rect = iframe?.getBoundingClientRect();
       const inner = point && rect && iframe.contentDocument ? iframe.contentDocument.elementFromPoint(point.x - rect.left, point.y - rect.top) : null;
       return {
