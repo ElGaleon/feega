@@ -1,0 +1,150 @@
+import { Look, pageUrl } from './fixture-pages';
+import {
+  EventKind,
+  ItemKind,
+  ProposalState,
+  Route,
+  ToolState,
+  Verdict,
+  type Item,
+  type Proposal,
+  type Thread,
+  type ThreadEvent,
+  type Transport,
+  type Unsubscribe
+} from './types';
+
+const MINUTE_MS = 60_000;
+const REPLY_STEP_MS = 450;
+
+const NOW = Date.UTC(2026, 11, 20, 10, 0, 0);
+
+const THREADS: Thread[] = [
+  { id: 'pricing', agent: 'Claude Code', title: 'Cut the pricing clicks', last: 'One slider replaces three steps. Take a look.', updatedAt: NOW - 3 * MINUTE_MS, running: false, project: 'feega-site' },
+  { id: 'hero', agent: 'Codex', title: 'Rewrite the hero', last: 'Editing Hero.tsx', updatedAt: NOW - MINUTE_MS, running: true, project: 'feega-site' },
+  { id: 'checkout', agent: 'Claude Code', title: 'Checkout in one step', last: 'Two proposals are waiting for you.', updatedAt: NOW - 42 * MINUTE_MS, running: false, project: 'shop' },
+  { id: 'a11y', agent: 'Gemini', title: 'Contrast pass', last: 'Fixed 9 low contrast labels.', updatedAt: NOW - 26 * 60 * MINUTE_MS, running: false, project: 'shop' }
+];
+
+const PRICING_PREVIEW = { id: 'pv-pricing', title: 'Pricing', route: '/pricing', url: pageUrl(Look.PricingAfter) };
+
+const PROPOSALS: Proposal[] = [
+  {
+    id: 'p-pricing',
+    agent: 'Claude Code',
+    title: 'Why not cut the clicks from 3 to 1?',
+    route: '/pricing',
+    summary: 'Replaces the plan, period and seat steps with one slider and a single call to action.',
+    files: 3,
+    state: ProposalState.Ready,
+    beforeUrl: pageUrl(Look.PricingBefore),
+    afterUrl: pageUrl(Look.PricingAfter)
+  },
+  {
+    id: 'p-hero',
+    agent: 'Codex',
+    title: 'Say what it does in the first line',
+    route: '/',
+    summary: 'Swaps the generic headline for "Design in your codebase" and points the button at the install.',
+    files: 2,
+    state: ProposalState.Ready,
+    beforeUrl: pageUrl(Look.HeroBefore),
+    afterUrl: pageUrl(Look.HeroAfter)
+  },
+  {
+    id: 'p-checkout',
+    agent: 'Claude Code',
+    title: 'Offer Apple Pay first',
+    route: '/checkout',
+    summary: 'Collapses four steps into one sheet and puts Apple Pay above the card form.',
+    files: 5,
+    state: ProposalState.Ready,
+    beforeUrl: pageUrl(Look.CheckoutBefore),
+    afterUrl: pageUrl(Look.CheckoutAfter)
+  }
+];
+
+const HISTORY: Record<string, Item[]> = {
+  pricing: [
+    { kind: ItemKind.User, text: 'People drop off on pricing. Can you make it simpler?' },
+    { kind: ItemKind.Agent, text: 'The page asks for a plan, a period and a seat count in three separate steps. I will merge them.' },
+    { kind: ItemKind.Tool, tool: { id: 't1', title: 'Read src/routes/pricing.tsx', state: ToolState.Done } },
+    { kind: ItemKind.Tool, tool: { id: 't2', title: 'Edit PriceSlider.tsx', state: ToolState.Done } },
+    { kind: ItemKind.Tool, tool: { id: 't3', title: 'Edit pricing.tsx', state: ToolState.Done } },
+    { kind: ItemKind.Agent, text: 'One slider replaces three steps. Take a look.' },
+    { kind: ItemKind.Preview, preview: PRICING_PREVIEW },
+    { kind: ItemKind.Proposal, proposal: PROPOSALS[0] }
+  ],
+  hero: [
+    { kind: ItemKind.User, text: 'The hero says nothing. Rewrite it.' },
+    { kind: ItemKind.Agent, text: 'On it. I am changing the headline and the call to action.' },
+    { kind: ItemKind.Tool, tool: { id: 't4', title: 'Edit Hero.tsx', state: ToolState.Running } }
+  ],
+  checkout: [
+    { kind: ItemKind.User, text: 'Checkout feels long.' },
+    { kind: ItemKind.Agent, text: 'It has four steps. I made two versions.' },
+    { kind: ItemKind.Proposal, proposal: PROPOSALS[2] }
+  ],
+  a11y: [
+    { kind: ItemKind.User, text: 'Check contrast on the shop.' },
+    { kind: ItemKind.Tool, tool: { id: 't5', title: 'Audit 14 routes', state: ToolState.Done } },
+    { kind: ItemKind.Agent, text: 'Fixed 9 low contrast labels.' }
+  ]
+};
+
+const REPLY_STEPS: ThreadEvent[] = [
+  { kind: EventKind.Delta, text: 'On it. ' },
+  { kind: EventKind.Tool, tool: { id: 'live', title: 'Edit components', state: ToolState.Running } },
+  { kind: EventKind.Tool, tool: { id: 'live', title: 'Edit components', state: ToolState.Done } },
+  { kind: EventKind.Delta, text: 'Done, here is the page.' },
+  { kind: EventKind.Preview, preview: PRICING_PREVIEW },
+  { kind: EventKind.Finished }
+];
+
+export class FixtureTransport implements Transport {
+  readonly route = Route.Cloud;
+  private readonly listeners = new Map<string, Set<(event: ThreadEvent) => void>>();
+  private proposalStates = new Map<string, ProposalState>();
+
+  async listThreads(): Promise<Thread[]> {
+    return THREADS;
+  }
+
+  async history(threadId: string): Promise<Item[]> {
+    return HISTORY[threadId] ?? [];
+  }
+
+  watch(threadId: string, onEvent: (event: ThreadEvent) => void): Unsubscribe {
+    const set = this.listeners.get(threadId) ?? new Set();
+    set.add(onEvent);
+    this.listeners.set(threadId, set);
+
+    return () => {
+      set.delete(onEvent);
+    };
+  }
+
+  async send(threadId: string, text: string): Promise<void> {
+    this.emit(threadId, { kind: EventKind.Said, text });
+    REPLY_STEPS.forEach((step, index) => {
+      setTimeout(() => this.emit(threadId, step), (index + 1) * REPLY_STEP_MS);
+    });
+  }
+
+  async proposals(): Promise<Proposal[]> {
+    return PROPOSALS.map((proposal) => ({ ...proposal, state: this.proposalStates.get(proposal.id) ?? proposal.state }));
+  }
+
+  async decide(proposalId: string, verdict: Verdict): Promise<void> {
+    const next: Record<Verdict, ProposalState> = {
+      [Verdict.Accept]: ProposalState.Accepted,
+      [Verdict.Discard]: ProposalState.Discarded,
+      [Verdict.Redo]: ProposalState.Redoing
+    };
+    this.proposalStates.set(proposalId, next[verdict]);
+  }
+
+  private emit(threadId: string, event: ThreadEvent): void {
+    this.listeners.get(threadId)?.forEach((listener) => listener(event));
+  }
+}
