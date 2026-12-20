@@ -20,13 +20,6 @@
     display: block;
   }
 
-  .meet {
-    --hero-gutters: 40px;
-    --meet-line-ems: 6.4;
-    font-size: min(1em, calc((100vw - var(--hero-gutters)) / var(--meet-line-ems)));
-    white-space: nowrap;
-  }
-
   .avatar {
     display: inline-block;
     width: 0.7em;
