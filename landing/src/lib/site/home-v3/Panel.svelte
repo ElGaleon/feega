@@ -11,8 +11,9 @@
 <style>
   .panel {
     padding: 40px 20px;
-    border-radius: 14px;
-    background: #0e0e0e;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    background: #101010;
     color: var(--site-ink);
   }
 

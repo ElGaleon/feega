@@ -3,9 +3,7 @@
   import HeroTitle from '$lib/site/home/HeroTitle.svelte';
   import DesignSection from '$lib/site/home-v3/DesignSection.svelte';
   import UxSection from '$lib/site/home-v3/UxSection.svelte';
-  import AgentsSection from '$lib/site/home-v3/AgentsSection.svelte';
-  import TeamsSection from '$lib/site/home-v3/TeamsSection.svelte';
-  import OpenSourceSection from '$lib/site/home-v3/OpenSourceSection.svelte';
+  import BentoSection from '$lib/site/home-v3/BentoSection.svelte';
   import PricingSection from '$lib/site/home-v3/PricingSection.svelte';
   import FaqSection from '$lib/site/home-v3/FaqSection.svelte';
   import FinalCta from '$lib/site/home-v3/FinalCta.svelte';
@@ -46,10 +44,8 @@
   </Hero>
   <DesignSection />
   <UxSection />
-  <AgentsSection />
-  <TeamsSection />
+  <BentoSection />
   <div class="panels">
-    <OpenSourceSection />
     <PricingSection currency={data.currency} />
     <FaqSection />
     <FinalCta />
