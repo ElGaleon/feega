@@ -116,7 +116,7 @@
     justify-content: center;
     gap: 24px;
     padding: 40px 26px;
-    background: radial-gradient(circle at 12% 10%, rgba(255, 81, 0, 0.07), transparent 46%), #0b0b0d;
+    background: #0b0b0d;
     color: #fff;
     text-align: left;
   }

@@ -205,6 +205,5 @@
     font-style: normal;
     font-weight: 500;
     letter-spacing: 0.01em;
-    box-shadow: 0 2px 10px rgba(47, 107, 255, 0.35);
   }
 </style>

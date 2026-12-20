@@ -1,6 +1,8 @@
 <script lang="ts">
   import Cell from './Cell.svelte';
   import Head from './Head.svelte';
+  import Backdrop from './Backdrop.svelte';
+  import { Scene as PixelScene } from '../home/dither';
   import PanelCell from './real/PanelCell.svelte';
   import DeckCell from './real/DeckCell.svelte';
   import PresenceCell from './real/PresenceCell.svelte';
@@ -37,14 +39,17 @@
   </Cell>
 
   <Cell span="wide" title="works with your agent." copy="bring the one you already use.">
-    <ul class="logos">
-      {#each AGENTS as agent (agent.name)}
-        <li aria-label={agent.name}>
-          <span class="icon">{@html agent.icon}</span>
-          <span class="agent-name">{agent.name}</span>
-        </li>
-      {/each}
-    </ul>
+    <div class="agent-box">
+      <div class="agent-pixel" aria-hidden="true"><Backdrop scene={PixelScene.Tiles} /></div>
+      <ul class="logos">
+        {#each AGENTS as agent (agent.name)}
+          <li aria-label={agent.name}>
+            <span class="icon">{@html agent.icon}</span>
+            <span class="agent-name">{agent.name}</span>
+          </li>
+        {/each}
+      </ul>
+    </div>
   </Cell>
 
   <Cell title="live presence." copy="see who is on the app.">
@@ -95,11 +100,31 @@
     grid-column: 1 / -1;
   }
 
+  .agent-box {
+    position: relative;
+    display: grid;
+    align-items: center;
+    padding: 12px 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    background: #0d0d10;
+  }
+
+  .agent-pixel {
+    position: absolute;
+    inset: 0;
+    opacity: 0.28;
+    pointer-events: none;
+  }
+
   .logos {
+    position: relative;
+    z-index: 1;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
     align-self: center;
-    gap: 10px;
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -117,17 +142,17 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    padding: 18px 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    background: #141417;
+    padding: 15px 4px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: rgba(16, 16, 20, 0.88);
     color: #fff;
     transition: border-color 0.2s ease, background 0.2s ease;
   }
 
   .logos li:hover {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: #18181c;
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(24, 24, 30, 0.94);
   }
 
   .logos .icon,
@@ -138,9 +163,9 @@
 
   .agent-name {
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10.5px;
-    letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.56);
+    font-size: 10px;
+    letter-spacing: 0;
+    color: rgba(255, 255, 255, 0.62);
     text-align: center;
     white-space: nowrap;
     overflow: hidden;

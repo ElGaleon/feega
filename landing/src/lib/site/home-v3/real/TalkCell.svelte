@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte';
   import Ui from './Ui.svelte';
+  import Backdrop from '../Backdrop.svelte';
+  import { Scene } from '../../home/dither';
 
   const SENTENCE = 'make the button bigger and blue'.split(' ');
   const WORD_MS = 520;
@@ -51,9 +53,12 @@
 <div class="slot">
   <Ui>
     <div class="bar">
-      {#if Talk}
-        <Talk tohost={() => undefined} ask={async () => undefined} />
-      {/if}
+      <div class="pixel" aria-hidden="true"><Backdrop scene={Scene.Rings} /></div>
+      <div class="inner">
+        {#if Talk}
+          <Talk tohost={() => undefined} ask={async () => undefined} />
+        {/if}
+      </div>
     </div>
   </Ui>
 </div>
@@ -65,12 +70,35 @@
   }
 
   .bar {
+    position: relative;
     display: grid;
     place-items: center;
     height: 100%;
     min-height: 184px;
     padding: 20px 14px;
+    overflow: hidden;
     box-sizing: border-box;
-    background: radial-gradient(circle at 50% 58%, rgba(255, 64, 0, 0.12), transparent 62%);
+    background: #0d0d10;
+  }
+
+  .pixel {
+    position: absolute;
+    inset: 0;
+    opacity: 0.34;
+    pointer-events: none;
+  }
+
+  .pixel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(13, 13, 16, 0.25), rgba(13, 13, 16, 0.85) 80%);
+  }
+
+  .inner {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
   }
 </style>

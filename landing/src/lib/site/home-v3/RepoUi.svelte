@@ -3,38 +3,55 @@
   import { GITHUB_URL } from '../links';
   import { starCta } from '../install';
   import { eventAttrs } from '../analytics/attrs';
+  import Backdrop from './Backdrop.svelte';
+  import { Scene } from '../home/dither';
   import Icon from './Icon.svelte';
 </script>
 
 <div class="repo">
-  <div class="top">
-    <span class="gh">{@html LOGOS.GitHub}</span>
-    <div class="name">
-      <span class="owner">andreabuttarelli /</span>
-      <a href={GITHUB_URL} {...eventAttrs('github_click', { place: 'bento_open_source' })}>feega</a>
-      <span class="public">public</span>
+  <div class="banner" aria-hidden="true"><Backdrop scene={Scene.Terminal} /></div>
+  <div class="body">
+    <div class="top">
+      <span class="gh">{@html LOGOS.GitHub}</span>
+      <div class="name">
+        <span class="owner">andreabuttarelli /</span>
+        <a href={GITHUB_URL} {...eventAttrs('github_click', { place: 'bento_open_source' })}>feega</a>
+        <span class="public">public</span>
+      </div>
     </div>
-  </div>
 
-  <p>design in your codebase.</p>
+    <p>design in your codebase.</p>
 
-  <div class="foot">
-    <span class="license">Apache-2.0 license</span>
-    <a class="star" href={starCta.href} {...eventAttrs('github_click', { place: 'bento_open_source_star' })}><Icon name="star" size={14} />star</a>
+    <div class="foot">
+      <span class="license">Apache-2.0 license</span>
+      <a class="star" href={starCta.href} {...eventAttrs('github_click', { place: 'bento_open_source_star' })}><Icon name="star" size={14} />star</a>
+    </div>
   </div>
 </div>
 
 <style>
   .repo {
     display: grid;
-    align-content: space-between;
-    gap: 18px;
-    padding: 20px;
+    grid-template-rows: 52px 1fr;
+    overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 14px;
     background: #141417;
     color: #e6edf3;
     font-family: var(--sx-font);
+  }
+
+  .banner {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .body {
+    display: grid;
+    align-content: space-between;
+    gap: 16px;
+    padding: 18px 20px 20px;
   }
 
   .top {

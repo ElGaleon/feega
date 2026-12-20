@@ -1,5 +1,7 @@
 <script lang="ts">
   import Scene from './Scene.svelte';
+  import Backdrop from './Backdrop.svelte';
+  import { Scene as PixelScene } from '../home/dither';
   import { ramp, reveal } from './ramps';
   import { scopedTheme } from './real/scope-theme';
 
@@ -58,6 +60,7 @@
 
 <Scene id="loop" label="loop" height={300}>
   <div class="stage rui">
+    <div class="pixel-sky" aria-hidden="true"><Backdrop scene={PixelScene.Rain} /></div>
     <header class="head">
       <h2>agents that get better every day.</h2>
       <p>they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
@@ -114,14 +117,22 @@
     --orange: #ff4000;
     position: absolute;
     inset: 0;
+    overflow: hidden;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     background-color: #08080a;
-    background-image:
-      radial-gradient(ellipse 70% 50% at 50% 0%, rgba(47, 107, 255, 0.05), transparent 65%),
-      radial-gradient(rgba(255, 255, 255, 0.06) 1.25px, transparent 1.25px);
-    background-size: 100% 100%, 28px 28px;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1.25px, transparent 1.25px);
+    background-size: 28px 28px;
     color: var(--ui-text);
     font-family: var(--sx-font);
+  }
+
+  .pixel-sky {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 46%;
+    opacity: 0.24;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.45) 55%, transparent 100%);
   }
 
   .head {
@@ -129,6 +140,7 @@
     top: 76px;
     left: var(--gutter);
     right: var(--gutter);
+    z-index: 1;
     display: grid;
     gap: 8px;
     max-width: 58ch;
@@ -155,6 +167,7 @@
   .cards {
     position: absolute;
     inset: 164px var(--gutter) 20px;
+    z-index: 1;
     display: grid;
     align-content: center;
     gap: 10px;
@@ -370,7 +383,6 @@
     left: calc(var(--marker) * 100%);
     width: 2px;
     background: var(--orange);
-    box-shadow: 0 0 12px rgba(255, 64, 0, 0.55);
   }
 
   .marker em {

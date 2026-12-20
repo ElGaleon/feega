@@ -11,15 +11,21 @@
     { userId: 'luca', name: 'Luca Bianchi', role: 'viewer' as const }
   ];
 
-  const ROUTE = [
-    { x: 14, y: 16 },
-    { x: 108, y: 82 },
-    { x: 158, y: 20 }
+  const CLAUDE_ROUTE = [
+    { x: 12, y: 18 },
+    { x: 54, y: 78 },
+    { x: 26, y: 46 }
+  ];
+
+  const CODEX_ROUTE = [
+    { x: 126, y: 74 },
+    { x: 132, y: 18 },
+    { x: 118, y: 84 }
   ];
 
   const cursorsAt = (step: number): AgentCursorView[] => [
-    { id: 'claude', name: 'claude', seed: 'claude', provider: 'claude', color: '#0a84ff', label: 'editing Hero', at: Date.now(), point: ROUTE[step % ROUTE.length] },
-    { id: 'codex', name: 'codex', seed: 'codex', provider: 'codex', color: '#ff5a14', label: '', at: Date.now(), point: ROUTE[(step + 1) % ROUTE.length] }
+    { id: 'claude', name: 'claude', seed: 'claude', provider: 'claude', color: '#0a84ff', label: 'editing Hero', at: Date.now(), point: CLAUDE_ROUTE[step % CLAUDE_ROUTE.length] },
+    { id: 'codex', name: 'codex', seed: 'codex', provider: 'codex', color: '#ff5a14', label: '', at: Date.now(), point: CODEX_ROUTE[step % CODEX_ROUTE.length] }
   ];
 
   let Avatars = $state.raw<Component<any> | null>(null);

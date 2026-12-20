@@ -1,7 +1,9 @@
 <script lang="ts">
   import Scene from './Scene.svelte';
-  import { ramp, window_ } from './ramps';
-  import ClicksCard from './real/ClicksCard.svelte';
+  import Backdrop from './Backdrop.svelte';
+  import { Scene as PixelScene } from '../home/dither';
+  import { ramp, reveal } from './ramps';
+  import UxSwipeStack from './UxSwipeStack.svelte';
   import Cursor from './Cursor.svelte';
 
   const FLOW_MAP = '/site/hero/flows.webp';
@@ -31,16 +33,21 @@
   const PATH = SCREENS.map((_, i) => `${i === 0 ? 'M' : 'L'} ${centre(i).x} ${centre(i).y}`).join(' ');
   const TRACK_W = FIRST_X * 2 + CARD_W + (SCREENS.length - 1) * STEP_X;
   const STUCK_SHARE = `${(STUCK_INDEX / (SCREENS.length - 1)) * 100}%`;
-  const STUCK_NOW = ramp(0.38, 14);
-  const BROKEN_NOW = ramp(0.66, 14);
-  const CARD_NOW = window_(0.44, 0.8);
+  const FLOW_P = reveal(0, 0.52);
+  const STUCK_NOW = ramp(0.18, 16);
+  const BROKEN_NOW = ramp(0.35, 16);
+  const DECK_IN = reveal(0.46, 0.08);
+  const SWIPE_ZERO = reveal(0.61, 0.12);
+  const SWIPE_ONE = reveal(0.77, 0.12);
 </script>
 
-<Scene id="ux" label="ux" height={340}>
-  <div class="canvas" style="--track: {TRACK_W}px; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --card: {CARD_NOW}; --stop: {STUCK_SHARE}">
+<Scene id="ux" label="ux" height={460}>
+  <div class="canvas" style="--track: {TRACK_W}px; --flow: {FLOW_P}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}">
+    <div class="pixel-bg" aria-hidden="true"><Backdrop scene={PixelScene.Trail} /></div>
+
     <header class="head">
       <h2>see where users get stuck, and where the app breaks.</h2>
-      <p>ai agents walk your real flows like customers, flag friction, and propose the fix.</p>
+      <p>ai agents walk your real flows like customers, flag friction, and queue ready-to-apply fixes.</p>
     </header>
 
     <div class="frame">
@@ -73,8 +80,10 @@
       </div>
     </div>
 
-    <div class="swipe">
-      <ClicksCard />
+    <div class="scrim" aria-hidden="true"></div>
+
+    <div class="swipe-stage">
+      <UxSwipeStack />
     </div>
   </div>
 </Scene>
@@ -82,17 +91,23 @@
 <style>
   .canvas {
     --s: 0.56;
-    --swipe-s: 0.78;
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
+    overflow: hidden;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
-    background-color: #151518;
-    background-image:
-      radial-gradient(ellipse 80% 60% at 50% 45%, rgba(47, 107, 255, 0.06), transparent 70%),
-      radial-gradient(rgba(255, 255, 255, 0.1) 1.25px, transparent 1.25px);
-    background-size: 100% 100%, 28px 28px;
+    background-color: #121215;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1.25px, transparent 1.25px);
+    background-size: 28px 28px;
+  }
+
+  .pixel-bg {
+    position: absolute;
+    inset: 0;
+    opacity: 0.22;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 35%, rgba(0, 0, 0, 0.6) 70%, transparent 100%);
   }
 
   .head {
@@ -100,7 +115,7 @@
     top: 76px;
     left: var(--gutter);
     right: var(--gutter);
-    z-index: 2;
+    z-index: 4;
     display: grid;
     gap: 8px;
     max-width: 56ch;
@@ -126,9 +141,11 @@
   }
 
   .frame {
+    position: relative;
+    z-index: 1;
     width: 100%;
     height: calc(560px * var(--s));
-    margin-top: -12px;
+    margin-top: 24px;
     overflow: visible;
   }
 
@@ -137,13 +154,13 @@
     width: var(--track);
     height: 560px;
     transform-origin: 0 0;
-    transform: translateX(calc(var(--p) * (100vw - var(--track) * var(--s)))) scale(var(--s));
+    transform: translateX(calc(var(--flow) * (100vw - var(--track) * var(--s)))) scale(var(--s));
   }
 
   .lines {
     position: absolute;
     inset: 0;
-    opacity: 0.7;
+    opacity: 0.72;
   }
 
   .screen {
@@ -155,7 +172,7 @@
     border: 1.5px solid rgba(255, 255, 255, 0.14);
     background-repeat: no-repeat;
     background-color: #141416;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   }
 
   figcaption {
@@ -170,9 +187,6 @@
 
   .broken {
     border-color: color-mix(in srgb, #ff4000 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.14));
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, #ff4000 calc(var(--broken) * 45%), transparent),
-      0 24px 64px rgba(0, 0, 0, 0.55);
   }
 
   .broken figcaption {
@@ -181,9 +195,6 @@
 
   .stuck {
     border-color: color-mix(in srgb, #ff4000 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.14));
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, #ff4000 calc(var(--stuck) * 45%), transparent),
-      0 24px 64px rgba(0, 0, 0, 0.55);
   }
 
   .stuck figcaption {
@@ -203,7 +214,7 @@
     font-weight: 500;
     letter-spacing: -0.01em;
     white-space: nowrap;
-    box-shadow: 0 12px 30px rgba(255, 64, 0, 0.35);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
     opacity: var(--stuck);
     transform: translateY(calc((1 - var(--stuck)) * 10px));
   }
@@ -213,25 +224,24 @@
     transform: translateY(calc((1 - var(--broken)) * 10px));
   }
 
-  .swipe {
+  .scrim {
     position: absolute;
-    right: 16px;
-    bottom: 20px;
-    z-index: 3;
-    width: 340px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 14px;
-    overflow: hidden;
-    opacity: var(--card);
-    transform-origin: 100% 100%;
-    transform: scale(calc(var(--swipe-s) - 0.08 + var(--card) * 0.08));
+    inset: 0;
+    z-index: 2;
+    background: rgba(10, 10, 12, 0.76);
+    opacity: var(--deck);
     pointer-events: none;
-    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
   }
 
-  .swipe :global(.rui) {
-    background: #141416;
-    border-radius: 14px;
+  .swipe-stage {
+    position: absolute;
+    inset: 170px 0 24px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    opacity: var(--deck);
+    transform: translateY(calc((1 - var(--deck)) * 48px)) scale(calc(0.94 + var(--deck) * 0.06));
+    pointer-events: none;
   }
 
   .walker {
@@ -246,17 +256,16 @@
   }
 
   .found {
-    offset-distance: clamp(0%, calc(var(--p) * 125% - 5%), 100%);
+    offset-distance: clamp(0%, calc(var(--flow) * 110% - 4%), 100%);
   }
 
   .lost {
-    offset-distance: clamp(0%, calc(var(--p) * 125% - 9%), var(--stop));
+    offset-distance: clamp(0%, calc(var(--flow) * 110% - 8%), var(--stop));
   }
 
   @media (min-width: 900px) {
     .canvas {
       --s: 0.84;
-      --swipe-s: 0.86;
     }
 
     .head {
@@ -273,12 +282,17 @@
     }
 
     .frame {
-      margin-top: -28px;
+      margin-top: 32px;
     }
 
-    .swipe {
-      right: var(--gutter);
-      bottom: 28px;
+    .swipe-stage {
+      inset: 190px 0 36px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .canvas {
+      --p: 0.56;
     }
   }
 </style>
