@@ -51,7 +51,8 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 76px 16px 16px;
+    padding: 68px 14px 12px;
+    font-size: 13px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     background: #171717;
     color: #fff;
@@ -71,7 +72,18 @@
   }
 
   .body {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0 6px;
+  }
+
+  .body ul {
+    display: contents;
+  }
+
+  .body .row:first-child {
+    flex-basis: 100%;
   }
 
   .row {
@@ -137,6 +149,7 @@
 
   @media (min-width: 900px) {
     .chat {
+      font-size: 15px;
       padding: 88px 18px 18px;
       border-right: 1px solid rgba(255, 255, 255, 0.1);
       border-bottom: 0;
@@ -144,6 +157,14 @@
 
     .composer {
       display: block;
+    }
+
+    .body {
+      display: grid;
+    }
+
+    .body ul {
+      display: grid;
     }
   }
 </style>
