@@ -1,3 +1,4 @@
+import { quiet } from './quiet';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,7 +55,7 @@ function setup(flags: string[] = []) {
     ai: { env: () => env, open }
   } as unknown as Platform;
   const session = inspectSession(platform, dir);
-  const send = (m: HostMessage) => handle(m);
+  const send = async (m: HostMessage) => ((await handle(m)), await quiet(sent));
   const rows = (): ChangeRow[] => (sent.filter((m) => m.kind === ToView.History).at(-1) as Extract<ViewMessage, { kind: ToView.History }> | undefined)?.changes ?? [];
   const edited = () => sent.filter((m): m is Extract<ViewMessage, { kind: ToView.Edited }> => m.kind === ToView.Edited).at(-1);
   const edit = async () => {

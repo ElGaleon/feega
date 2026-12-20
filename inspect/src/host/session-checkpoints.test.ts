@@ -70,7 +70,7 @@ describe('the Feega session from the editor to git', () => {
     const head = sh(dir, 'rev-parse', 'HEAD');
     await send({ kind: ToHost.Edit, ask: PADDING });
 
-    expect(bar()).toMatchObject({ state: SessionState.Active, label: 'On Feega session', branch: 'main', changes: 1, files: 1, canApply: true, canDiscard: true });
+    await vi.waitFor(() => expect(bar()).toMatchObject({ state: SessionState.Active, label: 'On Feega session', branch: 'main', changes: 1, files: 1, canApply: true, canDiscard: true }));
     expect(sh(dir, 'for-each-ref', 'refs/feega/sessions')).toContain('refs/feega/sessions/');
     expect(sh(dir, 'rev-parse', 'HEAD')).toBe(head);
   });
@@ -93,7 +93,7 @@ describe('the Feega session from the editor to git', () => {
 
     expect(page()).toBe(PAGE);
     expect(sh(dir, 'status', '--porcelain')).toBe('');
-    expect(bar()).toMatchObject({ files: 0, canDiscard: false });
+    await vi.waitFor(() => expect(bar()).toMatchObject({ files: 0, canDiscard: false }));
   });
 
   it('says it is not a git repository once and keeps editing', async () => {

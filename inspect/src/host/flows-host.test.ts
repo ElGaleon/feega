@@ -7,7 +7,7 @@ import { ToView, type ViewMessage } from '../messages';
 import { flowsHost } from './flows-host';
 import type { CachedSnap } from './flows-cache';
 import { emptyFlowLayout } from './flow-layout-file';
-import { StepKind, newNote, serializeFlow, type Flow } from './flow-record';
+import { FlowAudience, StepKind, newNote, serializeFlow, type Flow } from './flow-record';
 
 const flow: Flow = { name: 'F', slug: 'f', start: '/', viewport: { w: 1280, h: 800 }, steps: [{ url: '/', kind: StepKind.Click, label: "Click 'a'", src: null, box: null, image: 'f/01.webp' }] };
 let root = '';
@@ -53,7 +53,7 @@ describe('flowsHost', () => {
 
     await h.save(flow, [{ path: 'f/01.webp', data: PICTURE_DATA }]);
 
-    expect(posted).toEqual([{ kind: ToView.Flows, flows: [{ flow, images: { 'f/01.webp': PICTURE_DATA } }], notes: [], layout: emptyFlowLayout(), swarm: null, account: null }]);
+    expect(posted).toEqual([{ kind: ToView.Flows, flows: [{ flow: { ...flow, audience: FlowAudience.Human }, images: { 'f/01.webp': PICTURE_DATA } }], notes: [], layout: emptyFlowLayout(), swarm: null, account: null }]);
   });
 
   it('keeps notes for the next time', async () => {
