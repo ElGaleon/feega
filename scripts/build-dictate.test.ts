@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planOf } from './build-dictate.mjs';
 
@@ -8,7 +9,7 @@ describe('building the dictation helper', () => {
     const plan = planOf(input);
 
     expect(plan.filter(([command]) => command === 'swiftc').map((args) => args[args.indexOf('-target') + 1])).toEqual(['arm64-apple-macos13.0', 'x86_64-apple-macos13.0']);
-    expect(plan.find(([command]) => command === 'lipo')).toEqual(['lipo', '-create', '/w/dictate-arm64', '/w/dictate-x64', '-output', '/o/Feega Dictation.app/Contents/MacOS/dictate']);
+    expect(plan.find(([command]) => command === 'lipo')).toEqual(['lipo', '-create', join('/w', 'dictate-arm64'), join('/w', 'dictate-x64'), '-output', join(input.app, 'Contents', 'MacOS', 'dictate')]);
   });
 
   it('signs the whole app last, ad hoc by default', () => {
