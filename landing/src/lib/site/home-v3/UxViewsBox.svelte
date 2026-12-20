@@ -100,7 +100,7 @@
 
 <article class="views-box">
   <header class="head">
-    <h3>a self-improving harness.</h3>
+    <h3>a self-improving harness</h3>
     <p>agents build custom database views, charts, and dashboards inside your editor.</p>
   </header>
 

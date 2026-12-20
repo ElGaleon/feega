@@ -13,7 +13,7 @@
 <section class="ux" id="ux" data-hides-ask-ai aria-labelledby="ux-title">
   <div class="row top">
     <div class="intro">
-      <h2 id="ux-title">map every user and agent flow.</h2>
+      <h2 id="ux-title">map every user and agent flow</h2>
       <p class="lead">see every path through your app, watch where users get stuck, and catch broken flows automatically.</p>
 
       <ul class="points">

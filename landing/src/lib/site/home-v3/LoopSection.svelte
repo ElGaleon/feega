@@ -111,7 +111,7 @@
   <div class="pixel-sky" aria-hidden="true"><RainBackdrop /></div>
   <div class="inner">
     <header class="head">
-      <h2>a team of agents that proactively improves your app.</h2>
+      <h2>a team of agents that proactively improves your app</h2>
       <p>powered by any provider you use. they watch analytics, user flows, and speed, fix what hurts, and learn from what you keep.</p>
     </header>
 

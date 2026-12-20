@@ -6,7 +6,7 @@
 
 <section class="design" id="design" data-hides-ask-ai aria-labelledby="design-title">
   <div class="inner">
-    <Head id="design" align="center" title="an IDE focused on what matters: your product." lead="design by hand, or with your agents. direct visual control for precision, proactive agents for speed." />
+    <Head id="design" align="center" title="an IDE focused on what matters: your product" lead="design by hand, or with your agents. direct visual control for precision, proactive agents for speed." />
 
     <div class="grid">
       <ManualEditBox />

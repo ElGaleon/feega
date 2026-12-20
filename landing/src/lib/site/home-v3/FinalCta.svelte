@@ -6,7 +6,7 @@
 <section class="closing" aria-labelledby="closing-title">
   <div class="bg" aria-hidden="true"><CityBackdrop /></div>
   <div class="inner">
-    <h2 id="closing-title">your app, getting better every day.</h2>
+    <h2 id="closing-title">your app, getting better every day</h2>
     <InstallCta id="closing-install" place="closing" />
   </div>
 </section>
