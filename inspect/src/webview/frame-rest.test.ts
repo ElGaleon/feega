@@ -6,14 +6,18 @@ const resting = (awake: Parameters<typeof restsNow>[1]) => KEYS.filter((key) => 
 
 describe('device frames that are not in use rest', () => {
   it('only the active frame runs its animations', () => {
-    expect(resting({ active: '/::desktop', hovered: null, waking: false })).toEqual(['/::tablet', '/::phone']);
+    expect(resting({ active: '/::desktop', hovered: null, waking: false, playing: false })).toEqual(['/::tablet', '/::phone']);
   });
 
   it('the frame under the pointer wakes too', () => {
-    expect(resting({ active: '/::desktop', hovered: '/::phone', waking: false })).toEqual(['/::tablet']);
+    expect(resting({ active: '/::desktop', hovered: '/::phone', waking: false, playing: false })).toEqual(['/::tablet']);
   });
 
   it('a file change wakes every frame for a while', () => {
-    expect(resting({ active: '/::desktop', hovered: null, waking: true })).toEqual([]);
+    expect(resting({ active: '/::desktop', hovered: null, waking: true, playing: false })).toEqual([]);
+  });
+
+  it('while the site plays, every frame rests, the active one too', () => {
+    expect(resting({ active: '/::desktop', hovered: '/::phone', waking: true, playing: true })).toEqual(KEYS);
   });
 });
