@@ -31,17 +31,24 @@
     { icon: 'plus', title: 'pick your own loop', label: 'custom metric', body: 'choose a number to watch and let an agent work on it.', agent: 'your agent', seed: 'feega', tint: 'blue', from: 0.42, dashed: true }
   ];
 
-  const BAR_COUNT = 24;
-  const FIRST_BAR_AT = 0.1;
-  const BAR_STEP = 0.03;
-  const FIX_BAR = 13;
-  const DROP_BAR = 15;
-  const MAX_CLICKS = 3;
+  const DAILY_DOWNLOADS = [
+    128, 146, 134, 151, 139, 148, 126, 144, 155, 137, 149, 142,
+    188, 224, 258, 296, 312, 344, 338, 362, 371, 359, 379, 386
+  ] as const;
+  const BAR_COUNT = DAILY_DOWNLOADS.length;
+  const FIRST_BAR_AT = 0.08;
+  const BAR_STEP = 0.028;
+  const FIX_BAR = 12;
+  const MAX_DOWNLOADS = 400;
 
-  const clicksAt = (i: number): number => (i < FIX_BAR ? 3 : i < DROP_BAR ? 2 : 1);
-
-  const BARS = Array.from({ length: BAR_COUNT }, (_, i) => ({ value: clicksAt(i) / MAX_CLICKS, grow: ramp(FIRST_BAR_AT + i * BAR_STEP, 18), at: i }));
+  const BARS = DAILY_DOWNLOADS.map((count, at) => ({
+    value: count / MAX_DOWNLOADS,
+    grow: ramp(FIRST_BAR_AT + at * BAR_STEP, 18),
+    after: at >= FIX_BAR,
+    at
+  }));
   const FIXED_AT = FIRST_BAR_AT + FIX_BAR * BAR_STEP;
+  const FIX_SHARE = `${(FIX_BAR / BAR_COUNT) * 100}%`;
   const MARKER = `clamp(0, calc((var(--p) - ${FIRST_BAR_AT}) / ${(BAR_COUNT - 1) * BAR_STEP}), 1)`;
   const WIDE_RING = reveal(0.06, 0.6);
   const BEFORE = ramp(FIXED_AT, -30);
@@ -87,23 +94,25 @@
           </p>
         </div>
 
-        <div class="metric" style="--marker: {MARKER}; --before: {BEFORE}; --after: {AFTER}; --delta: {DELTA}">
+        <div class="metric" style="--marker: {MARKER}; --before: {BEFORE}; --after: {AFTER}; --delta: {DELTA}; --fix-x: {FIX_SHARE}">
           <div class="figure">
-            <span class="big"><b class="was">3</b><b class="now">1</b></span>
+            <span class="big"><b class="was">142</b><b class="now">386</b></span>
             <span class="unit">
-              <span class="label">clicks to download</span>
-              <span class="delta">▼ -66%</span>
+              <span class="label">daily downloads</span>
+              <span class="delta">▲ +172%</span>
             </span>
           </div>
 
-          <div class="bars" role="img" aria-label="clicks to download falling from 3 to 1">
+          <div class="bars" role="img" aria-label="daily downloads rising from 142 to 386 after agent fix">
+            <span class="gridlines" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="fix-line" aria-hidden="true"><em>PR #143</em></span>
             {#each BARS as bar (bar.at)}
-              <i style="--v: {bar.value}; --g: {bar.grow}"></i>
+              <i class="bar" class:after={bar.after} style="--v: {bar.value}; --g: {bar.grow}"></i>
             {/each}
             <span class="marker"><em>now</em></span>
           </div>
 
-          <div class="axis"><span>3 days ago</span><span>current</span></div>
+          <div class="axis"><span>24 days ago</span><span>fix shipped</span><span>today</span></div>
         </div>
       </article>
 
@@ -386,15 +395,62 @@
     display: flex;
     align-items: flex-end;
     gap: 4px;
-    height: 60px;
+    height: 76px;
     padding-bottom: 2px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   }
 
-  .bars i {
+  .gridlines {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .gridlines i {
+    display: block;
+    width: 100%;
+    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  }
+
+  .fix-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--fix-x);
+    z-index: 2;
+    border-left: 1px dashed rgba(255, 81, 0, 0.75);
+    opacity: var(--after);
+    pointer-events: none;
+  }
+
+  .fix-line em {
+    position: absolute;
+    top: -18px;
+    left: 5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255, 81, 0, 0.18);
+    color: #ff8a57;
+    font-style: normal;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .bars .bar {
+    position: relative;
+    z-index: 1;
     flex: 1;
     height: calc(var(--v) * var(--g) * 100%);
     border-radius: 3px 3px 0 0;
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .bars .bar.after {
     background: linear-gradient(180deg, #4a83ff 0%, #2457d6 100%);
   }
 
@@ -403,17 +459,18 @@
     top: 0;
     bottom: 0;
     left: calc(var(--marker) * 100%);
+    z-index: 3;
     width: 2px;
     background: var(--orange);
   }
 
   .marker em {
     position: absolute;
-    top: -2px;
+    top: -17px;
     right: 6px;
     font-style: normal;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: 9.5px;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: #ff6230;
