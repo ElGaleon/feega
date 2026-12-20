@@ -46,8 +46,8 @@
 
   .visual {
     display: grid;
-    align-items: end;
-    align-content: end;
+    align-items: center;
+    align-content: stretch;
     min-height: 0;
   }
 
