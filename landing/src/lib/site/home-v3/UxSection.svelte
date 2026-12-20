@@ -26,7 +26,9 @@
       </ul>
     </div>
 
-    <UxFlowsBox />
+    <div class="mockup">
+      <UxFlowsBox />
+    </div>
   </div>
 
   <div class="row bottom">
@@ -55,6 +57,11 @@
   .row.bottom {
     margin-top: 52px;
     row-gap: 52px;
+  }
+
+  .mockup {
+    display: grid;
+    min-width: 0;
   }
 
   .intro {
@@ -136,7 +143,12 @@
       row-gap: 12px;
     }
 
+    .mockup {
+      order: 1;
+    }
+
     .intro {
+      order: 2;
       padding: 52px 64px;
       gap: 22px;
     }
