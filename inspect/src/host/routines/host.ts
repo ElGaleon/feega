@@ -4,7 +4,7 @@ import { dispatcher } from './dispatch';
 import { TriggerKind, type Routine, type RoutineEvent } from './routine';
 import { runRoutine } from './run';
 import { loadHooks, type Hook } from './hooks';
-import { appendRun, loadNext, loadRoutines, loadRuns, saveNext, saveRoutine, usedToday, type Run } from './store';
+import { appendRun, loadNext, loadProblems, loadRoutines, loadRuns, saveNext, saveRoutine, usedToday, type Run } from './store';
 import { tick } from './ticker';
 
 export const TICK_MS = 30_000;
@@ -68,6 +68,8 @@ export function routineHost({ root, wake, now = Date.now }: RoutineHostDeps) {
         })
       );
     },
+
+    problems: () => loadProblems(root()),
 
     async runNow(id: string): Promise<Run | null> {
       const routine = (await loadRoutines(root())).find((one) => one.id === id);

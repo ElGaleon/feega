@@ -118,6 +118,7 @@
   import { runMessage } from './run-verdict';
   import type { ProposalOverview } from '../host/proposals/overview';
   import type { RoutineRow } from '../host/routines/rows';
+  import type { RoutineProblem } from '../host/routines/store';
   import RoutinesPanel from './RoutinesPanel.svelte';
   import type { Proposal } from '../host/proposals/proposal';
   import type { VariantsView } from '../host/page-variants';
@@ -2794,7 +2795,7 @@ import { canvasSurface } from './canvas-surface';
     [ToView.PageCreated]: (m) => go(m.route),
     [ToView.PageVariants]: (m) => ((pageVariantView = m.view), (pageVariantRefused = m.refused ?? null)),
     [ToView.Proposals]: (m) => ((proposals = m.proposals), (proposalRefused = m.refused ?? null), (proposalOverview = m.overview ?? null)),
-    [ToView.Routines]: (m) => ((routineRows = m.routines), (routineNote = m.note ?? null)),
+    [ToView.Routines]: (m) => ((routineRows = m.routines), (routineProblems = m.problems ?? []), (routineNote = m.note ?? null)),
     [ToView.Impact]: (m) => (m.id === impactId ? (impact = m.impact) : impact),
     [ToView.Preview]: (m) => (held = heldOf(m)),
     [ToView.PropsPreview]: (m) => (held = heldOf(m)),
@@ -3314,6 +3315,7 @@ import { canvasSurface } from './canvas-surface';
   let proposalRefused = $state<string | null>(null);
   let proposalOverview = $state<ProposalOverview | null>(null);
   let routineRows = $state<RoutineRow[]>([]);
+  let routineProblems = $state<RoutineProblem[]>([]);
   let routineNote = $state<string | null>(null);
   let summaryPeriod = $state(Period.Today);
   let deckFocus = $state<string | null>(null);
@@ -5157,7 +5159,7 @@ import { canvasSurface } from './canvas-surface';
       </section>
     {/snippet}
     {#snippet routinesPanel()}
-      <RoutinesPanel routines={routineRows} note={routineNote} now={Date.now()} onrun={(id) => toHost({ kind: ToHost.RoutineRun, id })} onenable={(id, enabled) => toHost({ kind: ToHost.RoutineEnable, id, enabled })} oncopy={(text) => void navigator.clipboard?.writeText(text)} />
+      <RoutinesPanel routines={routineRows} problems={routineProblems} note={routineNote} now={Date.now()} onrun={(id) => toHost({ kind: ToHost.RoutineRun, id })} onenable={(id, enabled) => toHost({ kind: ToHost.RoutineEnable, id, enabled })} oncopy={(text) => void navigator.clipboard?.writeText(text)} />
     {/snippet}
     {#snippet summary()}
       <AgentSummary rows={agentRows} sources={proposalOverview?.sources ?? []} period={summaryPeriod} now={Date.now()} onperiod={(next) => (summaryPeriod = next)} onopen={summaryOpened} />

@@ -1100,7 +1100,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   signalsScanned();
   const signalsTimer = setInterval(signalsScanned, SIGNAL_SCAN_MS);
   signalsTimer.unref();
-  const routinesShown = async (note?: string) => post({ kind: ToView.Routines, routines: (await routinesNow.list()).map(rowOf), note });
+  const routinesShown = async (note?: string) => post({ kind: ToView.Routines, routines: (await routinesNow.list()).map(rowOf), problems: await routinesNow.problems(), note });
   const routineRan = async (id: string) => {
     const run = await routinesNow.runNow(id);
     await routinesShown(run ? undefined : 'Another agent run is in progress. Try again in a minute.');
