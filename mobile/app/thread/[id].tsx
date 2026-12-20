@@ -4,7 +4,7 @@ import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from 'reac
 import { applyEvent } from '../../src/state/thread';
 import { useTransport } from '../../src/transport/context';
 import type { Item } from '../../src/transport/types';
-import { space } from '../../src/theme';
+import { color, space } from '../../src/theme';
 import { Composer } from '../../src/ui/Composer';
 import { Row } from '../../src/ui/Row';
 
@@ -40,6 +40,6 @@ export default function ThreadScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  screen: { flex: 1, backgroundColor: color.panel },
   list: { padding: space.s4 }
 });

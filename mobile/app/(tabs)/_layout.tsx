@@ -6,12 +6,12 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: color.panel },
+        headerStyle: { backgroundColor: color.panel }, headerShadowVisible: false,
         headerTintColor: color.text,
         tabBarStyle: { backgroundColor: color.panel, borderTopColor: color.divider },
         tabBarActiveTintColor: color.accent,
         tabBarInactiveTintColor: color.text3,
-        sceneStyle: { backgroundColor: color.backdrop }
+        sceneStyle: { backgroundColor: color.panel }
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Chats', tabBarIcon: ({ color: tint, size }) => <Ionicons name="chatbubbles" color={tint as string} size={size} /> }} />

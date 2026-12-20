@@ -132,7 +132,7 @@ export default function Swipes() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.panel },
+  screen: { flex: 1, backgroundColor: color.dialog },
   content: { gap: space.s4, paddingHorizontal: space.s4, paddingTop: space.s1 + space.s3, paddingBottom: space.s6 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   track: { flex: 1, height: 4, overflow: 'hidden', borderRadius: radius.full, backgroundColor: color.divider },

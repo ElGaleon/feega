@@ -9,7 +9,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.backdrop }}>
       <TransportProvider>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerStyle: { backgroundColor: color.panel }, headerTintColor: color.text, contentStyle: { backgroundColor: color.backdrop } }}>
+        <Stack screenOptions={{ headerStyle: { backgroundColor: color.panel }, headerShadowVisible: false, headerTintColor: color.text, contentStyle: { backgroundColor: color.backdrop } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="thread/[id]" options={{ title: '' }} />
           <Stack.Screen name="page" options={{ presentation: 'fullScreenModal', headerShown: false }} />

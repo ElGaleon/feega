@@ -1,14 +1,19 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Check, CircleAlert, LoaderCircle } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { ItemKind, ToolState, type Item } from '../transport/types';
 import { color, font, radius, space } from '../theme';
 import { ProposalCard } from './ProposalCard';
+import { Spin } from './Spin';
 import { Thumb } from './Thumb';
 
-const TOOL_ICON: Record<ToolState, { name: 'sync' | 'checkmark-circle' | 'alert-circle'; tint: string }> = {
-  [ToolState.Running]: { name: 'sync', tint: color.orange },
-  [ToolState.Done]: { name: 'checkmark-circle', tint: color.text3 },
-  [ToolState.Failed]: { name: 'alert-circle', tint: color.orange }
+const TOOL_ICON: Record<ToolState, () => React.ReactNode> = {
+  [ToolState.Running]: () => (
+    <Spin>
+      <LoaderCircle size={13} color={color.text2} />
+    </Spin>
+  ),
+  [ToolState.Done]: () => <Check size={13} color={color.done} />,
+  [ToolState.Failed]: () => <CircleAlert size={13} color={color.orange} />
 };
 
 type Props = { item: Item };
@@ -17,21 +22,19 @@ export function Row({ item }: Props) {
   switch (item.kind) {
     case ItemKind.User:
       return (
-        <View style={[styles.bubble, styles.user]}>
+        <View style={styles.user}>
           <Text style={styles.userText}>{item.text}</Text>
         </View>
       );
     case ItemKind.Agent:
       return <Text style={styles.agent}>{item.text}</Text>;
-    case ItemKind.Tool: {
-      const icon = TOOL_ICON[item.tool.state];
+    case ItemKind.Tool:
       return (
         <View style={styles.tool}>
-          <Ionicons name={icon.name} size={14} color={icon.tint} />
-          <Text style={styles.toolText}>{item.tool.title}</Text>
+          <View style={styles.status}>{TOOL_ICON[item.tool.state]()}</View>
+          <Text style={styles.toolTitle} numberOfLines={1}>{item.tool.title}</Text>
         </View>
       );
-    }
     case ItemKind.Preview:
       return (
         <View style={styles.preview}>
@@ -45,12 +48,12 @@ export function Row({ item }: Props) {
 }
 
 const styles = StyleSheet.create({
-  bubble: { maxWidth: '82%', paddingHorizontal: space.s3, paddingVertical: space.s2, borderRadius: radius.lg },
-  user: { alignSelf: 'flex-end', backgroundColor: color.accent },
-  userText: { color: color.accentInk, fontSize: font.body },
-  agent: { color: color.text, fontSize: font.body, lineHeight: 22 },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.input, borderRadius: radius.md, paddingHorizontal: space.s2, paddingVertical: 6, alignSelf: 'flex-start' },
-  toolText: { color: color.text2, fontSize: font.sm },
-  preview: { backgroundColor: color.panel, borderRadius: radius.lg, padding: space.s2, borderWidth: 1, borderColor: color.divider, gap: 6 },
+  user: { alignSelf: 'flex-end', maxWidth: '90%', paddingVertical: space.s2, paddingHorizontal: space.s3, borderRadius: radius.md, backgroundColor: color.input },
+  userText: { color: color.text, fontSize: font.body, lineHeight: 24 },
+  agent: { color: color.text, fontSize: font.body, lineHeight: 24 },
+  tool: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: space.s2, borderRadius: radius.md, backgroundColor: color.input },
+  status: { width: 14, alignItems: 'center' },
+  toolTitle: { flex: 1, color: color.text2, fontSize: font.md },
+  preview: { gap: 6, padding: space.s2, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, backgroundColor: color.input },
   route: { color: color.text3, fontSize: font.xs }
 });
