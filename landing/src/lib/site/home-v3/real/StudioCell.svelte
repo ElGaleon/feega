@@ -4,9 +4,11 @@
   import { Input } from '../../../../../../inspect/src/host/content/field-types';
   import type { FieldView } from '../../../../../../inspect/src/host/content/content-state';
 
-  const FIELD = { id: 'hero.title', label: 'Headline', group: 'Hero', type: 'text', input: Input.Line, value: 'Scent, made for you.', at: 'src/pages/index.astro:12' } as unknown as FieldView;
 
-  const props = { field: FIELD, draft: FIELD.value, outcome: { ok: true }, active: true, site: 'https://example.com/', onfocus: () => undefined, ondraft: () => undefined, oncommit: () => undefined };
+  const AREA = { id: 'hero.lead', label: 'Hero text', group: 'Hero', type: 'text', input: Input.Area, value: 'A fragrance picked for you, shipped in two days.', at: 'src/pages/index.astro:13' } as unknown as FieldView;
+
+  const fieldProps = (field: FieldView, active: boolean) => ({ field, draft: field.value, outcome: undefined, active, site: 'https://example.com/', onfocus: () => undefined, ondraft: () => undefined, oncommit: () => undefined });
+
 </script>
 
 <div class="studio">
@@ -20,7 +22,7 @@
   </Ui>
 
   <div class="field">
-    <Lazy load={() => import('../../../../../../inspect/src/webview/ContentField.svelte')} {props} height={96} pad={14} />
+    <Lazy load={() => import('../../../../../../inspect/src/webview/ContentField.svelte')} props={{ ...fieldProps(AREA, true), outcome: { ok: true } }} height={150} pad={14} />
   </div>
 </div>
 
@@ -75,5 +77,10 @@
     background: var(--ui-accent);
     color: var(--ui-accent-ink);
     font-size: var(--ui-text-sm);
+  }
+
+  .field {
+    display: grid;
+    gap: 10px;
   }
 </style>

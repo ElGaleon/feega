@@ -67,7 +67,7 @@
 <style>
   .slot {
     display: grid;
-    min-height: 190px;
+    min-height: 110px;
   }
 
   .bar {
@@ -86,7 +86,7 @@
     display: grid;
     align-content: center;
     gap: 8px;
-    height: 150px;
+    height: 110px;
     padding: 0 24px;
   }
 

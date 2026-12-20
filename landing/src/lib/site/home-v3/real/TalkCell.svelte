@@ -61,15 +61,15 @@
 <style>
   .slot {
     display: grid;
-    min-height: 118px;
+    min-height: 150px;
   }
 
   .bar {
     display: grid;
-    place-items: end center;
+    place-items: center;
     height: 100%;
-    min-height: 118px;
-    padding: 0 12px 22px;
+    min-height: 150px;
+    padding: 26px 12px 0;
     box-sizing: border-box;
   }
 </style>

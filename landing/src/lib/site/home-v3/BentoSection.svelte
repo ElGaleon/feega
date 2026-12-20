@@ -31,7 +31,7 @@
 
   <Cell span="big" title="your agent fixes it. you approve." copy="it edits the page. you swipe to approve.">
     <div class="pair">
-      <PanelCell scene={Scene.Edit} height={430} />
+      <PanelCell scene={Scene.Edit} height={480} />
       <DeckCell />
     </div>
   </Cell>
@@ -65,7 +65,7 @@
   </Cell>
 
   <Cell span="wide" title="agents keep working." copy="even when the editor is closed.">
-    <PanelCell scene={Scene.Background} height={300} />
+    <PanelCell scene={Scene.Background} height={350} />
   </Cell>
 
   <Cell span="wide" title="open source." copy="your code stays yours. no lock-in.">
