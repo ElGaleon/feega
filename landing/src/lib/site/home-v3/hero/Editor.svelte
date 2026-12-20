@@ -1,8 +1,25 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import Play from '@lucide/svelte/icons/play';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import Mic from '@lucide/svelte/icons/mic';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
+  import Redo2 from '@lucide/svelte/icons/redo-2';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import CanvasShell from '../../../../../../inspect/src/webview/CanvasShell.svelte';
   import ModeRail from '../../../../../../inspect/src/webview/ModeRail.svelte';
-  import Play from '@lucide/svelte/icons/play';
+  import AgentRail from '../../../../../../inspect/src/webview/AgentRail.svelte';
+  import ConnectorsButton from '../../../../../../inspect/src/webview/ConnectorsButton.svelte';
+  import ServerPopover from '../../../../../../inspect/src/webview/ServerPopover.svelte';
+  import BadgesToggle from '../../../../../../inspect/src/webview/BadgesToggle.svelte';
+  import ChecksMenu from '../../../../../../inspect/src/webview/ChecksMenu.svelte';
+  import PageAddress from '../../../../../../inspect/src/webview/PageAddress.svelte';
+  import PageMenu from '../../../../../../inspect/src/webview/PageMenu.svelte';
+  import ModeSwitch from '../../../../../../inspect/src/webview/ModeSwitch.svelte';
   import PeerAvatars from '../../../../../../inspect/src/webview/PeerAvatars.svelte';
   import ShareMenu from '../../../../../../inspect/src/webview/ShareMenu.svelte';
   import PublishButton from '../../../../../../inspect/src/webview/PublishButton.svelte';
@@ -11,12 +28,13 @@
   import { ShareItem } from '../../../../../../inspect/src/webview/share-menu';
   import { NO_PUBLISH } from '../../../../../../inspect/src/webview/publish-button';
   import { Side } from '../../../../../../inspect/src/webview/side-toggle';
-  import FlowsDeviceSwitch from '../../../../../../inspect/src/webview/FlowsDeviceSwitch.svelte';
-  import { DeviceMode } from '../../../../../../inspect/src/webview/flow-devices.svelte';
   import { SwitchMode } from '../../../../../../inspect/src/webview/editor-mode';
+  import { BadgeVisibility } from '../../../../../../inspect/src/webview/problem-pins';
+  import { PageStateChoice } from '../../../../../../inspect/src/webview/page-states';
   import { ZoomControls, fitView } from '../../../../../../inspect/src/webview/canvas-view';
   import { Freezing } from '../../../../../../inspect/src/webview/canvas-pool';
   import { SIZES } from '../../../../../../inspect/src/webview/sizes';
+  import { Mode, ServerState } from '../../../../../../inspect/src/messages';
   import ChatPane from './ChatPane.svelte';
   import { EDITOR_CLASS, EDITOR_CSS } from './editor-theme';
   import { FRAMES_WIDE, ISSUE, SITE_BEFORE, boundsOf, type DemoFrame } from './demo';
@@ -27,6 +45,8 @@
   const ZOOM_GAIN = 0.9;
   const FIXED_AT = 0.5;
   const ISSUE_AT = 0.5;
+  const NOOP = () => undefined;
+  const NO_AGENTS = { defs: [], chats: [], unread: {}, needsReply: null, current: null };
 
   const bounds = boundsOf(FRAMES_WIDE);
 
@@ -99,44 +119,78 @@
 <svelte:head>{@html `<style>${EDITOR_CSS}</style>`}</svelte:head>
 
 <div class="{EDITOR_CLASS} editor" bind:this={root}>
-  <ModeRail mode={SwitchMode.Flows} onmode={() => undefined}>
+  <ModeRail mode={SwitchMode.Design} onmode={NOOP}>
+    {#snippet agents()}
+      <AgentRail {...NO_AGENTS} onpick={NOOP} onedit={NOOP} onchat={NOOP} onpin={NOOP} onnew={NOOP} onall={NOOP} />
+    {/snippet}
     {#snippet top()}<img src="/site/favicon.svg" alt="" width="22" height="22" />{/snippet}
+    <ConnectorsButton />
   </ModeRail>
 
-  <aside class="chat"><ChatPane {frame} /></aside>
-
-  <section class="main">
-    <header class="bar">
-      <FlowsDeviceSwitch mode={DeviceMode.Desktop} onmode={() => undefined} />
+  <main class="shell">
+    <header class="toolbar">
+      <div class="tb-left">
+        <SideToggle side={Side.Left} on={true} title="Layers" label="Toggle sidebar" testid="left-toggle" onclick={NOOP} />
+      </div>
+      <div class="tb-center">
+        <div class="nav">
+          <button type="button" class="icon" title="Back" aria-label="Back" disabled><ArrowLeft size={15} /></button>
+          <button type="button" class="icon" title="Forward" aria-label="Forward" disabled><ArrowRight size={15} /></button>
+          <button type="button" class="icon" title="Reload" aria-label="Reload"><RotateCw size={14} /></button>
+        </div>
+        <form class="address" onsubmit={(e) => e.preventDefault()}>
+          <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
+          <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
+          <ChecksMenu findings={[]} onshow={NOOP}>{#snippet seo()}{/snippet}</ChecksMenu>
+          <PageAddress bar={null} address="/" path="/" onopen={NOOP} onadd={NOOP} />
+          <PageMenu pageState={PageStateChoice.Default} proposals={[]} variantView={null} onstate={NOOP} onreview={NOOP} onproposalopen={NOOP} onproposalaccept={NOOP} onproposaldiscard={NOOP} onvariantuse={NOOP} onvariantnew={NOOP} onvariantapply={NOOP} onvariantdiscard={NOOP} onvariantshare={NOOP} onvariantsave={NOOP} />
+          <button type="button" class="open-external" title="Open in a browser" aria-label="Open in a browser"><ExternalLink size={13} /></button>
+        </form>
+      </div>
       <div class="tb-right">
-        <PeerAvatars peers={[]} me={selfAvatar('you@feega.app')} onjump={() => undefined} />
-        <button type="button" class="tb-play" aria-label="Play"><Play size={14} /></button>
-        <ShareMenu items={[ShareItem.Share]} onpick={() => undefined} />
-        <PublishButton publish={NO_PUBLISH} oninfo={() => undefined} ondeploy={async () => undefined} onagent={() => undefined} oncopy={() => undefined} onopen={() => undefined} />
-        <SideToggle side={Side.Right} on={true} title="Sidebar" testid="bar-toggle" onclick={() => undefined} />
+        <PeerAvatars peers={[]} me={selfAvatar('you@feega.app')} onjump={NOOP} />
+        <button type="button" class="tb-play" title="Play the page (P)" aria-label="Play"><Play size={14} /></button>
+        <ShareMenu items={[ShareItem.Share]} onpick={NOOP} />
+        <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
+        <SideToggle side={Side.Right} on={false} title="Sidebar" testid="bar-toggle" onclick={NOOP} />
       </div>
     </header>
 
-    <div class="canvas" bind:this={canvas}>
-      <CanvasShell
-        bind:this={shell}
-        frames={FRAMES_WIDE}
-        {bounds}
-        label="Design"
-        testid="hero-canvas"
-        zoomControls={ZoomControls.Hidden}
-        freezing={Freezing.Never}
-        frameLabel={labelOf}
-        frameBadge={badgeOf}
-        srcOf={() => `${SITE_BEFORE}/index.html`}
-        hitOf={(f) => ({ label: labelOf(f), title: labelOf(f), enabled: false })}
-        onopen={() => undefined}
-        onclose={() => undefined}
-      >
-        {#snippet card(f)}<b>{labelOf(f)}</b>{/snippet}
-      </CanvasShell>
+    <div class="body">
+      <aside class="chat"><ChatPane {frame} /></aside>
+
+      <section class="view" bind:this={canvas}>
+        <CanvasShell
+          bind:this={shell}
+          frames={FRAMES_WIDE}
+          {bounds}
+          label="Design"
+          testid="hero-canvas"
+          zoomControls={ZoomControls.Hidden}
+          freezing={Freezing.Never}
+          frameLabel={labelOf}
+          frameBadge={badgeOf}
+          srcOf={() => `${SITE_BEFORE}/index.html`}
+          hitOf={(f) => ({ label: labelOf(f), title: labelOf(f), enabled: false })}
+          onopen={NOOP}
+          onclose={NOOP}
+        >
+          {#snippet card(f)}<b>{labelOf(f)}</b>{/snippet}
+        </CanvasShell>
+
+        <footer class="strip">
+          <span class="talk"><button type="button" class="wide" aria-label="Talk to the Designer"><Mic size={13} /><span>Talk</span></button></span>
+          <button type="button" class="wide" title="Ask your agent"><Sparkles size={13} /><span>Ask</span></button>
+          <span class="sep" aria-hidden="true"></span>
+          <ModeSwitch mode={Mode.Design} onmode={NOOP} />
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" class="icon" title="Undo" disabled><Undo2 size={13} /></button>
+          <button type="button" class="icon" title="Redo" disabled><Redo2 size={13} /></button>
+          <button type="button" class="more-toggle" title="More" aria-label="More"><Ellipsis size={13} /></button>
+        </footer>
+      </section>
     </div>
-  </section>
+  </main>
 </div>
 
 <style>
@@ -149,54 +203,77 @@
     color: var(--ui-text);
     font-family: var(--vscode-font-family);
     font-size: var(--ui-text-md);
-    --rail-top: 52px;
   }
 
-  .editor :global(.rail) {
-    background: #121212;
-  }
-
-  .chat {
-    flex: none;
-    width: 250px;
-    border-right: 1px solid var(--ui-divider);
-    background: var(--ui-panel);
-  }
-
-  .main {
+  .shell {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
+    --top-row: 52px;
   }
 
-  .bar {
+  .body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .chat {
+    flex: none;
+    width: 300px;
+    border-right: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
+  }
+
+  .view {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    --canvas-bg: var(--ui-canvas-bg);
+    --canvas-dot: var(--ui-canvas-dot);
+  }
+
+  .view :global(.canvas) {
+    position: absolute;
+    inset: 0;
+  }
+
+  .toolbar {
+    --toolbar-center-max: 600px;
+    --topbar-control-h: 28px;
+    --topbar-seg-pad: 2px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    height: 52px;
-    padding: 0 12px;
-    background: #121212;
+    gap: 4px;
+    height: var(--top-row);
+    box-sizing: border-box;
+    padding: 0 var(--ui-space-2);
+    border-bottom: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
   }
 
+  .tb-left,
+  .tb-center,
   .tb-right {
     display: flex;
     align-items: center;
     gap: 4px;
-    --topbar-control-h: 28px;
   }
 
-  .tb-right :global(.review-trigger) {
-    height: var(--topbar-control-h);
-    flex: none;
-    padding: 0 12px;
-    border: 0;
-    border-radius: var(--ui-radius-sm);
-    background: var(--ui-accent);
-    color: #fff;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
+  .tb-left {
+    flex: 1 1 0;
+  }
+
+  .tb-center {
+    flex: 0 1 var(--toolbar-center-max);
+    min-width: auto;
+  }
+
+  .tb-right {
+    flex: 1 1 0;
+    min-width: max-content;
+    justify-content: flex-end;
   }
 
   .tb-play {
@@ -212,18 +289,192 @@
     background: var(--ui-input);
     color: var(--ui-text);
     font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
   }
 
-  .canvas {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    --canvas-bg: var(--ui-canvas-bg);
-    --canvas-dot: var(--ui-canvas-dot);
+  .nav {
+    display: flex;
+    flex: none;
   }
 
-  .canvas :global(.canvas) {
+  .nav .icon {
+    width: 24px;
+  }
+
+  .icon,
+  :global(.side-toggle) {
+    display: grid;
+    place-items: center;
+    width: var(--topbar-control-h);
+    height: var(--topbar-control-h);
+    flex: none;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: none;
+    color: var(--ui-text-2);
+    cursor: pointer;
+  }
+
+  :global(.side-toggle.on) {
+    background: var(--ui-input);
+    color: var(--ui-text);
+  }
+
+  .icon:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .address {
+    display: flex;
+    flex: 1 1 360px;
+    align-items: center;
+    gap: 4px;
+    min-width: 96px;
+    height: var(--topbar-control-h);
+    padding: 0 var(--ui-space-2);
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+  }
+
+  .address .open-external {
+    display: grid;
+    margin-left: auto;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: none;
+    color: var(--ui-text-3);
+    cursor: pointer;
+  }
+
+  .tb-right :global(.review-trigger) {
+    height: var(--topbar-control-h);
+    flex: none;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-accent);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .strip {
+    --strip-icon: 28px;
+    --mode-segment: 28px;
+    --mode-height: 28px;
     position: absolute;
-    inset: 0;
+    bottom: var(--ui-space-3);
+    left: 50%;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--ui-space-3));
+    padding: 4px;
+    border: 1px solid var(--ui-divider);
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-panel);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+    transform: translateX(-50%);
+  }
+
+  .sep {
+    flex: none;
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+    background: var(--ui-divider);
+  }
+
+  .talk {
+    display: inline-flex;
+  }
+
+  .talk .wide {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+
+  .strip .talk .wide {
+    height: 28px;
+    padding: 0 14px 0 12px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    font-weight: 500;
+  }
+
+  .strip > :global(*) {
+    flex: none;
+  }
+
+  .strip :global(.track button span) {
+    display: none;
+  }
+
+  .strip :global(.track) {
+    padding: 0;
+    gap: 2px;
+    background: none;
+  }
+
+  .strip :global(.track .thumb) {
+    display: none;
+  }
+
+  .strip :global(.track button) {
+    border-radius: var(--ui-radius-sm);
+  }
+
+  .strip :global(.track button.on) {
+    color: var(--ui-text);
+  }
+
+  .strip > .wide {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+
+  .strip .icon,
+  .strip .more-toggle {
+    width: var(--strip-icon);
+    height: var(--strip-icon);
+  }
+
+  .strip .more-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: none;
+    color: var(--ui-text-2);
+    cursor: pointer;
   }
 </style>
