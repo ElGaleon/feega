@@ -8,7 +8,7 @@ export const ROUTINES_DIR = join('.feega', 'routines');
 
 const NEXT_FILE = '.next.json';
 const IGNORE_FILE = '.gitignore';
-const IGNORED = `${NEXT_FILE}\n*.runs.jsonl\n`;
+const IGNORED = `${NEXT_FILE}\n.hooks.json\n*.runs.jsonl\n`;
 const SUFFIX = '.json';
 const RUNS_SUFFIX = '.runs.jsonl';
 const DAY_CHARS = 10;
@@ -32,7 +32,7 @@ export async function loadRoutines(root: string): Promise<Routine[]> {
   return loaded.filter((routine): routine is Routine => routine !== null);
 }
 
-async function ignoreLocal(root: string): Promise<void> {
+export async function ignoreLocal(root: string): Promise<void> {
   await mkdir(fileOf(root, ''), { recursive: true });
   await writeAtomic(fileOf(root, IGNORE_FILE), IGNORED);
 }
