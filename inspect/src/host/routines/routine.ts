@@ -93,7 +93,7 @@ export function parseRoutine(id: string, text: string): Routine | null {
     const scope = raw?.scope === undefined ? [HOME] : raw.scope;
     const limits = (raw?.limits ?? {}) as Raw;
     const scoped = Array.isArray(scope) && scope.length > 0 && scope.every((route) => typeof route === 'string' && route.startsWith(HOME));
-    if (!raw || raw.id !== id || !ID.test(id) || !parsed || !isText(raw.agent) || !isText(raw.name) || typeof raw.prompt !== 'string' || !scoped) {
+    if (!raw || (raw.id !== undefined && raw.id !== id) || !ID.test(id) || !parsed || !isText(raw.agent) || !isText(raw.name) || typeof raw.prompt !== 'string' || !scoped) {
       return null;
     }
 

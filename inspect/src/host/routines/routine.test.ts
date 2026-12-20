@@ -38,6 +38,12 @@ describe('parseRoutine', () => {
     expect(parseRoutine('weekly', file({}))).toMatchObject({ id: 'weekly', scope: ['/pricing'], limits: { runsPerDay: 3 } });
   });
 
+  it('takes the id from the file name when the file has none', () => {
+    const { id: _id, ...documented } = JSON.parse(file({}));
+
+    expect(parseRoutine('weekly', JSON.stringify(documented))).toMatchObject({ id: 'weekly' });
+  });
+
   it.each([
     ['an id that is not the file name', file({ id: 'other' })],
     ['a cron it cannot read', file({ trigger: { kind: 'cron', schedule: 'soon' } })],
