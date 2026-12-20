@@ -28,10 +28,11 @@
   .closing::before {
     content: '';
     position: absolute;
-    inset: 0 0 auto;
-    height: 110px;
+    inset: 0;
     z-index: 1;
-    background: linear-gradient(to bottom, #000, transparent);
+    background:
+      linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.72) 22%, transparent 56%),
+      radial-gradient(ellipse 68% 54% at 50% 46%, rgba(0, 0, 0, 0.34), transparent 78%);
     pointer-events: none;
   }
 
