@@ -1,0 +1,532 @@
+<script lang="ts">
+  import { onMount, type Component } from 'svelte';
+  import Mic from '@lucide/svelte/icons/mic';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
+  import Redo2 from '@lucide/svelte/icons/redo-2';
+  import ModeSwitch from '../../../../../inspect/src/webview/ModeSwitch.svelte';
+  import { Mode, type Palette, type Pick } from '../../../../../inspect/src/messages';
+  import { ElementTab } from '../../../../../inspect/src/webview/tabs';
+  import type { Row } from '../../../../../inspect/src/webview/controls';
+  import { scopedTheme } from './real/scope-theme';
+
+  const theme = scopedTheme();
+  const NOOP = () => undefined;
+
+  const INITIAL_STYLES: Record<string, string> = {
+    display: 'inline-flex',
+    'flex-direction': 'row',
+    'align-items': 'center',
+    'justify-content': 'center',
+    gap: '8px',
+    width: '188px',
+    height: '44px',
+    'padding-top': '12px',
+    'padding-right': '22px',
+    'padding-bottom': '12px',
+    'padding-left': '22px',
+    'margin-top': '0px',
+    'margin-right': '0px',
+    'margin-bottom': '0px',
+    'margin-left': '0px',
+    'font-family': 'BDO Grotesk, sans-serif',
+    'font-size': '15px',
+    'font-weight': '600',
+    'line-height': '18px',
+    'letter-spacing': '-0.02em',
+    'text-align': 'center',
+    color: 'rgb(255, 255, 255)',
+    'background-color': 'rgb(47, 107, 255)',
+    'border-top-left-radius': '999px',
+    'border-top-right-radius': '999px',
+    'border-bottom-right-radius': '999px',
+    'border-bottom-left-radius': '999px',
+    'border-top-width': '0px',
+    'border-right-width': '0px',
+    'border-bottom-width': '0px',
+    'border-left-width': '0px',
+    opacity: '1'
+  };
+
+  const PALETTE: Palette = {
+    document: ['#2f6bff', '#ff5100', '#111111', '#f5f3ee', '#ffffff'],
+    tokens: [
+      { name: '--accent', value: '#2f6bff' },
+      { name: '--brand', value: '#ff5100' },
+      { name: '--ink', value: '#111111' }
+    ],
+    fonts: ['BDO Grotesk', 'Inter', 'Fragment Mono'],
+    missing: []
+  };
+
+  const BREAKPOINT_ITEMS = [
+    { id: 'auto', label: 'auto · 1440px' },
+    { id: 'md', label: 'tablet · 768px' },
+    { id: 'sm', label: 'phone · 390px' }
+  ];
+
+  let styles = $state<Record<string, string>>({ ...INITIAL_STYLES });
+  let RealProps = $state.raw<Component<any> | null>(null);
+  let RealTabs = $state.raw<Component<any> | null>(null);
+  let RealCrumbs = $state.raw<Component<any> | null>(null);
+  let RealBp = $state.raw<Component<any> | null>(null);
+
+  const pick = $derived<Pick>({
+    source: { file: 'src/lib/Hero.svelte', line: 24, col: 4 },
+    component: { file: 'src/lib/Hero.svelte', line: 1, col: 1 },
+    tag: 'button',
+    rect: { x: 420, y: 310, width: 188, height: 44 },
+    styles,
+    classes: 'cta primary',
+    rem: 16,
+    viewport: 1440,
+    ownText: true,
+    inlineText: true,
+    elements: 1,
+    name: 'button.cta',
+    parentWidth: 720,
+    instances: 2,
+    instanceIndex: 0,
+    usage: { index: 0, count: 2 },
+    classCount: 2,
+    ancestors: [
+      { source: { file: 'src/routes/+page.svelte', line: 4, col: 2 }, name: 'main' },
+      { source: { file: 'src/lib/Hero.svelte', line: 8, col: 2 }, name: 'Hero' }
+    ],
+    inner: 'shop the collection',
+    rendered: 'shop the collection'
+  });
+
+  const applyRow = (row: Row, value: string): void => {
+    const key = row.reads?.[0];
+    if (!key || !value) {
+      return;
+    }
+
+    styles = { ...styles, [key]: value };
+  };
+
+  const buttonStyle = $derived(
+    [
+      `background:${styles['background-color']}`,
+      `color:${styles['color']}`,
+      `border-radius:${styles['border-top-left-radius']}`,
+      `font-size:${styles['font-size']}`,
+      `font-weight:${styles['font-weight']}`,
+      `padding:${styles['padding-top']} ${styles['padding-right']} ${styles['padding-bottom']} ${styles['padding-left']}`
+    ].join(';')
+  );
+
+  onMount(async () => {
+    const [propsMod, tabsMod, crumbsMod, bpMod] = await Promise.all([
+      import('../../../../../inspect/src/webview/Properties.svelte'),
+      import('../../../../../inspect/src/webview/ElementTabs.svelte'),
+      import('../../../../../inspect/src/webview/Breadcrumb.svelte'),
+      import('../../../../../inspect/src/webview/BreakpointBar.svelte')
+    ]);
+    RealProps = propsMod.default;
+    RealTabs = tabsMod.default;
+    RealCrumbs = crumbsMod.default;
+    RealBp = bpMod.default;
+  });
+</script>
+
+<svelte:head>
+  {@html `<style data-real-ui>${theme}</style>`}
+</svelte:head>
+
+<article class="box">
+  <header class="card-head">
+    <h3>design by hand.</h3>
+    <p>click any element on your running app and edit layout, spacing, type, and color — every change writes straight to code.</p>
+  </header>
+
+  <div class="editor rui">
+    <div class="canvas">
+      <div class="page">
+        <span class="kicker">aurel · small batch</span>
+        <h4>scent, made for you.</h4>
+        <p class="sub">Blended by hand in small runs and refilled for life.</p>
+        <div class="cta-row">
+          <div class="selected">
+            <span class="tag">button.cta <em>188×44</em></span>
+            <span class="cta-btn" style={buttonStyle}>shop the collection</span>
+            <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
+          </div>
+          <span class="ghost-btn">our story</span>
+        </div>
+      </div>
+
+      <footer class="strip" aria-hidden="true">
+        <span class="pill accent"><Mic size={12} />Talk</span>
+        <span class="pill"><Sparkles size={12} />Ask</span>
+        <span class="sep"></span>
+        <ModeSwitch mode={Mode.Design} onmode={NOOP} />
+        <span class="sep"></span>
+        <span class="ico"><Undo2 size={12} /></span>
+        <span class="ico"><Redo2 size={12} /></span>
+      </footer>
+    </div>
+
+    <aside class="sidebar" aria-label="Feega manual design properties sidebar">
+      {#if RealTabs}
+        <RealTabs value={ElementTab.Style} issues={0} changes={2} onPage={true} onpick={NOOP} />
+      {/if}
+
+      <div class="what">
+        {#if RealCrumbs}
+          <RealCrumbs {pick} onselect={NOOP} />
+        {/if}
+        <span class="where">in Hero.svelte · <u>Hero.svelte:24</u> · Copy for agent</span>
+      </div>
+
+      {#if RealBp}
+        <RealBp badge="editing: auto · 1440px" items={BREAKPOINT_ITEMS} choice="auto" onchoose={NOOP} />
+      {/if}
+
+      <div class="scope" aria-hidden="true">
+        <span class="on">This element</span>
+        <span>All .cta (2)</span>
+      </div>
+
+      <div class="props-scroll">
+        {#if RealProps}
+          <RealProps
+            {pick}
+            palette={PALETTE}
+            device="Desktop"
+            onpreview={applyRow}
+            onchange={applyRow}
+            onsavevar={NOOP}
+            onhint={NOOP}
+            onfont={NOOP}
+            onfontreplace={NOOP}
+            onfontload={NOOP}
+            onnotice={NOOP}
+          />
+        {/if}
+      </div>
+    </aside>
+  </div>
+</article>
+
+<style>
+  .box {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+    background: #0e0e10;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    font-family: var(--sx-font);
+  }
+
+  .card-head {
+    display: grid;
+    gap: 6px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    color: #fff;
+  }
+
+  .card-head p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.58);
+  }
+
+  .editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 196px minmax(0, 1fr);
+    height: 540px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    background: var(--ui-canvas-bg, #19191b);
+  }
+
+  .canvas {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 16px 14px 52px 12px;
+    overflow: hidden;
+    background-color: var(--ui-canvas-bg, #1c1c1e);
+    background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .page {
+    display: grid;
+    gap: 10px;
+    width: 280px;
+    padding: 20px 18px 22px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 12px;
+    background: #f7f5f0;
+    color: #111;
+    font-family: var(--sx-font);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+
+  .kicker {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ff5100;
+  }
+
+  .page h4 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+    color: #111;
+  }
+
+  .sub {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: rgba(17, 17, 17, 0.62);
+  }
+
+  .cta-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+  }
+
+  .selected {
+    position: relative;
+    display: inline-flex;
+    outline: 1.5px solid #2f6bff;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  .tag {
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: -3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #2f6bff;
+    color: #fff;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .tag em {
+    font-style: normal;
+    opacity: 0.78;
+  }
+
+  .cta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+  }
+
+  .ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid rgba(17, 17, 17, 0.16);
+    border-radius: 999px;
+    font-size: 13px;
+    color: rgba(17, 17, 17, 0.7);
+    white-space: nowrap;
+  }
+
+  .h {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border: 1.5px solid #2f6bff;
+    border-radius: 1.5px;
+    background: #fff;
+  }
+
+  .tl {
+    top: -6px;
+    left: -6px;
+  }
+
+  .tr {
+    top: -6px;
+    right: -6px;
+  }
+
+  .bl {
+    bottom: -6px;
+    left: -6px;
+  }
+
+  .br {
+    right: -6px;
+    bottom: -6px;
+  }
+
+  .strip {
+    --mode-segment: 24px;
+    --mode-height: 24px;
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: calc(100% - 20px);
+    padding: 3px 5px;
+    border: 1px solid var(--ui-divider);
+    border-radius: 999px;
+    background: var(--ui-panel);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+
+  .strip :global(.track button span),
+  .strip :global(.track .thumb) {
+    display: none;
+  }
+
+  .strip :global(.track) {
+    padding: 0;
+    gap: 2px;
+    background: none;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+
+  .pill.accent {
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+  }
+
+  .sep {
+    width: 1px;
+    height: 14px;
+    background: var(--ui-divider);
+  }
+
+  .ico {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    color: var(--ui-text-3);
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-top: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
+  }
+
+  .what {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--ui-divider);
+  }
+
+  .where {
+    font-size: 11px;
+    color: var(--ui-text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .where u {
+    color: var(--ui-text-2);
+    text-decoration-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .scope {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin: 8px 12px 4px;
+    padding: 2px;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-input);
+    font-size: 11px;
+    text-align: center;
+    color: var(--ui-text-2);
+  }
+
+  .scope span {
+    padding: 4px 6px;
+    border-radius: 3px;
+  }
+
+  .scope .on {
+    background: var(--ui-panel);
+    color: var(--ui-text);
+    font-weight: 500;
+  }
+
+  .props-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 12px;
+  }
+
+  @media (min-width: 560px) {
+    .editor {
+      grid-template-columns: minmax(0, 1fr) 264px;
+      grid-template-rows: 1fr;
+      height: 480px;
+    }
+
+    .canvas {
+      align-items: flex-end;
+      padding: 20px 14px 58px 14px;
+    }
+
+    .sidebar {
+      border-top: 0;
+      border-left: 1px solid var(--ui-divider);
+    }
+  }
+</style>
