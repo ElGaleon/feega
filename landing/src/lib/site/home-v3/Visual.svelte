@@ -22,7 +22,7 @@
     display: grid;
     place-content: center;
     gap: 6px;
-    min-height: 260px;
+    min-height: 160px;
     padding: 24px;
     border-radius: var(--ui-radius-lg, 10px);
     border: 1px dashed rgba(255, 255, 255, 0.25);

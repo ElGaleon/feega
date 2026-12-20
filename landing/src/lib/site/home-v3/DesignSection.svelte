@@ -1,52 +1,234 @@
 <script lang="ts">
   import Scene from './Scene.svelte';
-  import Layer from './Layer.svelte';
-  import Caption from './Caption.svelte';
+  import { ramp, window_ } from './ramps';
   import { VISUAL_EDITOR_PATH } from '../visual-editor';
 
-  const SHOTS = [
-    { src: '/img/editor/selected.webp', alt: 'The Feega editor with a page heading selected' },
-    { src: '/img/editor/tablet.webp', alt: 'The same app at tablet width in the Feega editor' },
-    { src: '/img/editor/changes.webp', alt: 'The Changes tab of the Feega editor after one edit' }
-  ];
+  const TEXT_WINDOW = window_(0.04, 0.32);
+  const BUTTON_WINDOW = window_(0.36, 0.64);
+  const CARD_WINDOW = window_(0.68, 0.98);
 
-  const LINES = ['click anything.', 'see every device.', 'see every change.'];
+  const TEXT_K = ramp(0.12);
+  const BUTTON_K = ramp(0.44);
+  const CARD_K = ramp(0.76);
 </script>
 
-<Scene id="design" word="design" tone="blue">
-  {#each SHOTS as shot, i (shot.src)}
-    <Layer index={i} count={SHOTS.length}>
-      <img class="shot" src={shot.src} alt={shot.alt} width="2880" height="1800" loading="lazy" decoding="async" />
-    </Layer>
-  {/each}
-  <Caption lines={LINES} />
-  <a class="more" href={VISUAL_EDITOR_PATH}>see the visual editor →</a>
+<Scene id="design" label="design" height={340}>
+  <div class="site" style="--k1: {TEXT_K}; --k2: {BUTTON_K}; --k3: {CARD_K}">
+    <header>
+      <b>aurel</b>
+      <nav><span>collection</span><span>refills</span><span>journal</span></nav>
+      <span class="bag">bag (0)</span>
+    </header>
+
+    <div class="hero">
+      <p class="tag">new. ambre noir, eau de parfum</p>
+
+      <h1 class="sel" data-label="heading" style="--o: {TEXT_WINDOW}">
+        <span class="was">Scent, slowly made.</span>
+        <span class="now" aria-hidden="true">Scent, made for you.</span>
+        <i class="chip">text. scent, made for you.</i>
+      </h1>
+
+      <p class="lead">small batch perfume, blended by hand and refilled for life.</p>
+
+      <a class="btn sel" data-label="button" href={VISUAL_EDITOR_PATH} style="--o: {BUTTON_WINDOW}">
+        shop the collection
+        <i class="chip">fill. #ff4000. radius. 999</i>
+      </a>
+    </div>
+
+    <div class="cards">
+      <div class="card"><span class="swatch a"></span><b>ambre noir</b></div>
+      <div class="card sel" data-label="card" style="--o: {CARD_WINDOW}">
+        <span class="swatch b"></span><b>vétiver vert</b>
+        <i class="chip">size. 1.12x</i>
+      </div>
+      <div class="card"><span class="swatch c"></span><b>iris poudré</b></div>
+    </div>
+  </div>
 </Scene>
 
 <style>
-  .shot {
-    width: min(94vw, 118svh);
-    height: auto;
-    margin-top: -8svh;
-    border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 40px 120px rgba(47, 107, 255, 0.25);
-    transform: scale(calc(0.84 + var(--p) * 0.16));
-  }
-
-  .more {
+  .site {
     position: absolute;
-    top: 88px;
-    right: 20px;
-    color: #2f6bff;
-    font-size: 16px;
+    inset: 0;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 3svh;
+    padding: 0 6vw 6svh;
+    background: #f4efe7;
+    color: #1d1a16;
+    font-family: var(--sx-font);
   }
 
-  @media (max-width: 899px) {
-    .shot {
-      width: 230vw;
-      max-width: none;
-      transform: translateX(calc((0.5 - var(--p)) * 110vw)) scale(calc(0.9 + var(--p) * 0.1));
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 96px 0 0;
+    font-size: 15px;
+  }
+
+  header b {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+
+  nav {
+    display: none;
+    gap: 28px;
+  }
+
+  .bag {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #1d1a16;
+    color: #f4efe7;
+  }
+
+  .hero {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 2.4svh;
+  }
+
+  .tag {
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(29, 26, 22, 0.08);
+    font-size: 13px;
+  }
+
+  h1 {
+    position: relative;
+    display: grid;
+    margin: 0;
+    font-size: calc(clamp(40px, 8vw, 116px) * (1 + var(--k1) * 0.08));
+    font-weight: 500;
+    letter-spacing: -0.05em;
+    line-height: 0.95;
+  }
+
+  h1 span {
+    grid-area: 1 / 1;
+  }
+
+  .was {
+    opacity: calc(1 - var(--k1));
+  }
+
+  .now {
+    opacity: var(--k1);
+  }
+
+  .lead {
+    margin: 0;
+    max-width: 30ch;
+    font-size: clamp(16px, 1.6vw, 24px);
+    line-height: 1.25;
+    color: rgba(29, 26, 22, 0.7);
+  }
+
+  .btn {
+    position: relative;
+    padding: 16px 28px;
+    border-radius: calc(6px + var(--k2) * 993px);
+    background: color-mix(in srgb, #ff4000 calc(var(--k2) * 100%), #1d1a16);
+    color: #fff;
+    font-size: 18px;
+    text-decoration: none;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3vw;
+  }
+
+  .card {
+    position: relative;
+    display: grid;
+    gap: 8px;
+    font-size: 15px;
+  }
+
+  .card:nth-child(2) {
+    transform: scale(calc(1 + var(--k3) * 0.12));
+    transform-origin: bottom center;
+  }
+
+  .swatch {
+    display: block;
+    height: clamp(70px, 16svh, 200px);
+    border-radius: 10px;
+  }
+
+  .a {
+    background: #e7a57a;
+  }
+
+  .b {
+    background: color-mix(in srgb, #b9c4a7 calc((1 - var(--k3)) * 100%), #2f6bff);
+  }
+
+  .c {
+    background: #b8a6d1;
+  }
+
+  .sel::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border: 2px solid #2f6bff;
+    border-radius: 4px;
+    opacity: var(--o);
+    pointer-events: none;
+  }
+
+  .sel::before {
+    content: attr(data-label);
+    position: absolute;
+    left: -8px;
+    top: -34px;
+    padding: 3px 8px;
+    border-radius: 4px 4px 4px 0;
+    background: #2f6bff;
+    color: #fff;
+    font-size: 12px;
+    letter-spacing: 0;
+    line-height: 1.4;
+    font-weight: 500;
+    opacity: var(--o);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .chip {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 14px);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #101010;
+    color: #fff;
+    font-family: 'Fragment Mono', monospace;
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+    opacity: var(--o);
+    transform: translateY(calc((1 - var(--o)) * 8px));
+    z-index: 2;
+  }
+
+  @media (min-width: 900px) {
+    nav {
+      display: flex;
     }
   }
 </style>
