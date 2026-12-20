@@ -62,6 +62,7 @@
   .mockup {
     display: grid;
     min-width: 0;
+    min-height: 0;
   }
 
   .intro {
@@ -126,7 +127,7 @@
   @media (min-width: 1100px) {
     .ux {
       gap: 12px;
-      padding: 136px 12px 128px;
+      padding: 96px 12px 104px;
     }
 
     .row {
@@ -135,24 +136,26 @@
     }
 
     .row.top {
-      min-height: clamp(580px, 74svh, 700px);
+      grid-template-rows: minmax(0, 1fr);
+      height: clamp(480px, 58svh, 570px);
     }
 
     .row.bottom {
       grid-template-rows: auto minmax(0, 1fr);
-      margin-top: 84px;
+      margin-top: 72px;
       row-gap: 28px;
       column-gap: 12px;
     }
 
     .mockup {
       order: 1;
+      height: 100%;
     }
 
     .intro {
       order: 2;
-      padding: 52px 64px;
-      gap: 22px;
+      padding: 36px 56px;
+      gap: 20px;
     }
 
     h2 {

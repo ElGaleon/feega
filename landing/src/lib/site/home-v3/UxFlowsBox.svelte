@@ -263,8 +263,9 @@
     position: relative;
     box-sizing: border-box;
     display: grid;
-    height: 100%;
-    min-height: 540px;
+    grid-template-rows: minmax(0, 1fr);
+    height: 460px;
+    min-height: 0;
     padding: 20px 0 0 20px;
     overflow: hidden;
     border-radius: 16px;
@@ -932,7 +933,8 @@
 
   @media (min-width: 1100px) {
     .flows-box {
-      padding: 32px 0 0 32px;
+      height: 100%;
+      padding: 28px 0 0 28px;
     }
 
     .window {
