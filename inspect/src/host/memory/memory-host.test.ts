@@ -104,7 +104,7 @@ describe('the taint rule', () => {
     expect(out).toMatchObject({ outcome: Outcome.Applied });
     expect(t.questions).toHaveLength(1);
     expect(t.questions[0]).toContain('the CEO wants red');
-    expect(t.questions[0]).toContain('it read the web');
+    expect(t.questions[0]).toContain('Feega asks first because it read the web.');
     expect(t.log()).toMatchObject([{ type: 'change', status: Status.Pending, taint: 'it read the web' }, { type: 'decision', status: Status.Approved, wrote: 'the CEO wants red' }]);
   });
 
