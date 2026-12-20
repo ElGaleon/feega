@@ -11,7 +11,9 @@
   }
 
   body {
-    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
     overflow: hidden;
     background: #faf8f4;
     color: #151412;
@@ -21,9 +23,10 @@
 
   .nav {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
-    padding: 24px 64px;
+    padding: 20px 64px;
     border-bottom: 1px solid rgba(21, 20, 18, 0.06);
   }
 
@@ -76,10 +79,12 @@
 
   .hero {
     display: grid;
-    grid-template-columns: 0.92fr 1.08fr;
+    flex: 1;
+    grid-template-columns: 0.9fr 1.1fr;
     gap: 48px;
     align-items: center;
-    padding: 46px 64px 40px;
+    padding: 28px 64px 20px;
+    min-height: 0;
   }
 
   .copy {
@@ -113,8 +118,8 @@
   }
 
   h1 {
-    margin-top: 22px;
-    font-size: 72px;
+    margin-top: 20px;
+    font-size: 70px;
     font-weight: 700;
     line-height: 0.96;
     letter-spacing: -0.048em;
@@ -122,10 +127,10 @@
   }
 
   .lead {
-    margin-top: 22px;
+    margin-top: 18px;
     max-width: 34ch;
-    font-size: 20px;
-    line-height: 1.48;
+    font-size: 19px;
+    line-height: 1.46;
     letter-spacing: -0.015em;
     color: #6b655c;
   }
@@ -134,7 +139,7 @@
     display: flex;
     align-items: center;
     gap: 18px;
-    margin-top: 32px;
+    margin-top: 28px;
   }
 
   .cta {
@@ -152,11 +157,10 @@
 
   .cta-arrow {
     font-size: 15px;
-    transition: transform 0.3s ease;
   }
 
   html[data-fixed] .cta {
-    padding: 16px 30px;
+    padding: 15px 28px;
     border: 0;
     border-radius: 999px;
     background: #2f6bff;
@@ -171,7 +175,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 13px 20px;
+    padding: 12px 18px;
     border: 1px solid rgba(21, 20, 18, 0.12);
     border-radius: 999px;
     background: #fff;
@@ -192,12 +196,12 @@
   }
 
   .proof {
-    margin-top: 42px;
-    padding-top: 24px;
+    margin-top: 32px;
+    padding-top: 20px;
     border-top: 1px solid rgba(21, 20, 18, 0.08);
     width: 100%;
     display: grid;
-    gap: 14px;
+    gap: 12px;
   }
 
   .proof-top {
@@ -250,8 +254,8 @@
 
   .stage {
     position: relative;
-    padding: 20px;
-    border-radius: 28px;
+    padding: 18px;
+    border-radius: 26px;
     background: linear-gradient(150deg, #f3e4d1 0%, #e7d1b6 55%, #f0dfd0 100%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
   }
@@ -259,7 +263,7 @@
   .app {
     overflow: hidden;
     border: 1px solid rgba(21, 20, 18, 0.09);
-    border-radius: 18px;
+    border-radius: 16px;
     background: #fff;
     box-shadow: 0 28px 64px rgba(34, 24, 12, 0.16);
   }
@@ -268,7 +272,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 13px 16px;
+    padding: 12px 16px;
     border-bottom: 1px solid #f0ece4;
     background: #fcfbf9;
   }
@@ -338,14 +342,14 @@
   .app-body {
     display: grid;
     grid-template-columns: 186px 1fr;
-    min-height: 454px;
+    min-height: 440px;
   }
 
   .rail {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 16px 14px;
+    gap: 12px;
+    padding: 14px;
     border-right: 1px solid #f0ece4;
     background: #faf9f6;
   }
@@ -377,7 +381,7 @@
 
   .tasks {
     display: grid;
-    gap: 8px;
+    gap: 7px;
   }
 
   .task {
@@ -431,7 +435,7 @@
     background: #151412;
     color: #faf8f4;
     display: grid;
-    gap: 6px;
+    gap: 5px;
   }
 
   .timer-top {
@@ -466,7 +470,7 @@
   .cal {
     display: flex;
     flex-direction: column;
-    padding: 14px 16px 16px;
+    padding: 14px 16px;
     background: #fff;
   }
 
@@ -512,7 +516,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding-bottom: 16px;
+    padding-bottom: 14px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 10px;
     color: #aba498;
@@ -528,7 +532,7 @@
   }
 
   .ev {
-    padding: 10px 10px 11px;
+    padding: 10px;
     border-radius: 10px;
     border-left: 3px solid transparent;
     display: grid;
@@ -549,12 +553,12 @@
   }
 
   .ev.tall {
-    min-height: 118px;
+    min-height: 112px;
     align-content: space-between;
   }
 
   .ev.med {
-    min-height: 82px;
+    min-height: 78px;
     align-content: space-between;
   }
 
@@ -617,7 +621,67 @@
     font-weight: 600;
   }
 
-  .mobile-agenda {
+  .highlights {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    padding: 18px 64px 28px;
+    border-top: 1px solid rgba(21, 20, 18, 0.06);
+    background: #f4f0e8;
+  }
+
+  .hl {
+    display: grid;
+    gap: 8px;
+    padding: 18px 20px;
+    border: 1px solid rgba(21, 20, 18, 0.07);
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .hl-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hl-top strong {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    color: #151412;
+  }
+
+  .hl-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #f4f0e8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #5b554c;
+  }
+
+  .hl-badge.blue {
+    background: #eef3ff;
+    color: #2f6bff;
+  }
+
+  .hl-badge.orange {
+    background: #fff2ea;
+    color: #d9480f;
+  }
+
+  .hl p {
+    font-size: 13.5px;
+    line-height: 1.42;
+    color: #6b655c;
+  }
+
+  .mobile-agenda,
+  .mobile-dock {
     display: none;
   }
 
@@ -630,7 +694,8 @@
     .nav-dl,
     .sec-cta,
     .marks,
-    .stage {
+    .stage,
+    .highlights {
       display: none;
     }
 
@@ -645,8 +710,9 @@
 
     .hero {
       grid-template-columns: 1fr;
-      gap: 24px;
-      padding: 22px 20px 20px;
+      align-content: space-between;
+      gap: 18px;
+      padding: 18px 20px 14px;
     }
 
     .pill {
@@ -655,17 +721,17 @@
     }
 
     h1 {
-      margin-top: 14px;
+      margin-top: 12px;
       font-size: 38px;
     }
 
     .lead {
-      margin-top: 12px;
+      margin-top: 10px;
       font-size: 15px;
     }
 
     .cta-row {
-      margin-top: 20px;
+      margin-top: 18px;
     }
 
     .cta {
@@ -678,8 +744,8 @@
     }
 
     .proof {
-      margin-top: 20px;
-      padding-top: 14px;
+      margin-top: 16px;
+      padding-top: 12px;
     }
 
     .proof-top {
@@ -688,7 +754,7 @@
 
     .mobile-agenda {
       display: grid;
-      gap: 10px;
+      gap: 9px;
       padding: 14px;
       border: 1px solid rgba(21, 20, 18, 0.08);
       border-radius: 18px;
@@ -707,7 +773,7 @@
 
     .ma-head span {
       font-size: 11px;
-      font-weight: 500;
+      font-weight: 600;
       color: #2f6bff;
     }
 
@@ -715,7 +781,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-radius: 10px;
       font-size: 12.5px;
       font-weight: 600;
@@ -738,6 +804,11 @@
       color: #8c340b;
     }
 
+    .ma-row.indigo {
+      background: #eef3ff;
+      color: #1d3a8a;
+    }
+
     .ma-row.slate {
       background: #f5f3ee;
       color: #36322c;
@@ -747,7 +818,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-radius: 10px;
       background: #151412;
       color: #faf8f4;
@@ -764,6 +835,24 @@
     .ma-focus b {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
+    }
+
+    .mobile-dock {
+      display: grid;
+      flex: none;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 10px 16px 14px;
+      border-top: 1px solid rgba(21, 20, 18, 0.08);
+      background: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      color: #8c8579;
+      text-align: center;
+    }
+
+    .mobile-dock .active {
+      color: #2f6bff;
     }
   }
 </style>
@@ -938,6 +1027,7 @@
       <div class="ma-head">Tue, Oct 20 <span>4 / 6 done</span></div>
       <div class="ma-row amber">UX Flow Audit <small>09:00</small></div>
       <div class="ma-row solid">Ship v2.4 Release <small>11:00 · Live</small></div>
+      <div class="ma-row indigo">Design Crit <small>13:00</small></div>
       <div class="ma-row slate">Customer Call #12 <small>14:30</small></div>
       <div class="ma-focus">
         <span><i class="pulse"></i> Deep Work</span>
@@ -945,5 +1035,38 @@
       </div>
     </section>
   </main>
+
+  <section class="highlights" aria-label="Core capabilities">
+    <article class="hl">
+      <div class="hl-top">
+        <strong>Instant keyboard capture</strong>
+        <span class="hl-badge">⌘K · 12ms</span>
+      </div>
+      <p>Turn Slack threads, Linear issues, or notes into scheduled blocks without touching the mouse.</p>
+    </article>
+
+    <article class="hl">
+      <div class="hl-top">
+        <strong>Deep work protection</strong>
+        <span class="hl-badge orange">Auto-hold</span>
+      </div>
+      <p>Reserves uninterrupted maker windows automatically and proposes cleaner slots for syncs.</p>
+    </article>
+
+    <article class="hl">
+      <div class="hl-top">
+        <strong>Real-time two-way sync</strong>
+        <span class="hl-badge blue">GCal · Linear</span>
+      </div>
+      <p>Every sprint ticket, PR review, and meeting stays synchronized across desktop and mobile.</p>
+    </article>
+  </section>
+
+  <footer class="mobile-dock" aria-hidden="true">
+    <span class="active">Today</span>
+    <span>Calendar</span>
+    <span>Inbox</span>
+    <span>Focus</span>
+  </footer>
 </body>
 </html>

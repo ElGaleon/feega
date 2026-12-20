@@ -1,20 +1,67 @@
 <script lang="ts">
   import { onMount, tick, type Component } from 'svelte';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
-  import PanelLeft from '@lucide/svelte/icons/panel-left';
-  import Share2 from '@lucide/svelte/icons/share-2';
-  import Ui from './real/Ui.svelte';
-  import { AiState } from '../../../../../inspect/src/messages';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import ModeRail from '../../../../../inspect/src/webview/ModeRail.svelte';
+  import AgentRail from '../../../../../inspect/src/webview/AgentRail.svelte';
+  import ConnectorsButton from '../../../../../inspect/src/webview/ConnectorsButton.svelte';
+  import ServerPopover from '../../../../../inspect/src/webview/ServerPopover.svelte';
+  import BadgesToggle from '../../../../../inspect/src/webview/BadgesToggle.svelte';
+  import PageAddress from '../../../../../inspect/src/webview/PageAddress.svelte';
+  import ShareMenu from '../../../../../inspect/src/webview/ShareMenu.svelte';
+  import PublishButton from '../../../../../inspect/src/webview/PublishButton.svelte';
+  import SideToggle from '../../../../../inspect/src/webview/SideToggle.svelte';
+  import { SwitchMode } from '../../../../../inspect/src/webview/editor-mode';
+  import { ShareItem } from '../../../../../inspect/src/webview/share-menu';
+  import { NO_PUBLISH } from '../../../../../inspect/src/webview/publish-button';
+  import { Side } from '../../../../../inspect/src/webview/side-toggle';
+  import { BadgeVisibility } from '../../../../../inspect/src/webview/problem-pins';
+  import { AiState, ServerState } from '../../../../../inspect/src/messages';
   import { ItemKind } from '../../../../../inspect/src/host/ai/transcript';
   import { ToolStatus } from '../../../../../inspect/src/host/ai/agent-session';
   import { ChatDetail } from '../../../../../inspect/src/chat-detail';
   import { ai, chatState } from '../../../../../inspect/src/webview/ai-state.svelte';
   import { chatDetail } from '../../../../../inspect/src/webview/chat-detail.svelte';
+  import { EDITOR_CLASS, EDITOR_CSS } from './hero/editor-theme';
+  import Scaled from './hero/Scaled.svelte';
+  import { Fit } from './hero/fit';
+
+  const NOOP = () => undefined;
+
+  const RAIL_AGENTS = {
+    defs: [
+      { slug: 'feega', name: 'Designer', role: 'designer', provider: 'agent', instructions: '' },
+      { slug: 'ux-agent', name: 'UX', role: 'ux', provider: 'agent', instructions: '' },
+      { slug: 'qa-agent', name: 'QA', role: 'qa', provider: 'agent', instructions: '' }
+    ],
+    chats: [],
+    unread: {},
+    needsReply: null,
+    current: 'feega'
+  };
 
   const DIFF_BEFORE = ['.cta {', '  background: #141416;', '  border-radius: 6px;', '}'].join('\n');
   const DIFF_AFTER = ['.cta {', '  background: #2f6bff;', '  border-radius: 999px;', '}'].join('\n');
-  const SPARK_DESKTOP = [38, 52, 46, 68, 62, 84, 96];
-  const SPARK_PHONE = [42, 58, 52, 76, 94];
+
+  const BARS_DESKTOP = [
+    { label: 'Apr', height: 36, hi: false },
+    { label: 'May', height: 48, hi: false },
+    { label: 'Jun', height: 44, hi: false },
+    { label: 'Jul', height: 64, hi: false },
+    { label: 'Aug', height: 58, hi: false },
+    { label: 'Sep', height: 80, hi: true },
+    { label: 'Oct', height: 96, hi: true }
+  ];
+
+  const TRANSFERS = [
+    { name: 'Stripe Payout', meta: 'Settled · 2m ago', amount: '+$38,400', credit: true },
+    { name: 'AWS Europe', meta: 'Auto-debit · 1h ago', amount: '-$4,280', credit: false },
+    { name: 'Linear Team', meta: 'Card · Today', amount: '-$640', credit: false }
+  ];
+
+  const BARS_PHONE = [42, 58, 52, 76, 94];
 
   let Panel = $state.raw<Component<any> | null>(null);
   let props = $state.raw<Record<string, unknown>>({});
@@ -39,7 +86,7 @@
     store.agent = 'codex';
     store.state = AiState.Ready;
     store.items = [
-      { kind: ItemKind.User, text: 'add a live cashflow card to the hero and make the CTA solid blue on desktop & phone', context: null },
+      { kind: ItemKind.User, text: 'add a live treasury card to the hero and make the CTA solid blue on desktop & phone', context: null },
       { kind: ItemKind.Tool, tool: { id: 'r1', title: 'Read Hero.svelte', kind: 'read', status: ToolStatus.Done, diffs: [] } },
       {
         kind: ItemKind.Tool,
@@ -51,16 +98,18 @@
           diffs: [{ path: 'src/lib/Hero.svelte', before: DIFF_BEFORE, after: DIFF_AFTER }]
         }
       },
-      { kind: ItemKind.Agent, text: 'Done. Added the live cashflow card and updated .cta across Desktop 1440 and Phone 390.' }
+      { kind: ItemKind.Agent, text: 'Done. Added the live treasury card and updated .cta across Desktop 1440 and Phone 390.' }
     ];
 
-    props = { store, title: 'Designer', seed: 'feega', slug: 'feega', context: null, tohost: () => undefined, capture: async () => null };
+    props = { store, title: 'Designer', seed: 'feega', slug: 'feega', context: null, tohost: NOOP, capture: async () => null };
     Panel = panelMod.default;
     await tick();
     openDiffs();
-    setTimeout(openDiffs, 120);
+    setTimeout(openDiffs, 140);
   });
 </script>
+
+<svelte:head>{@html `<style data-feega-editor-css>${EDITOR_CSS}</style>`}</svelte:head>
 
 <article class="box">
   <header class="card-head">
@@ -68,106 +117,157 @@
     <p>describe what you want in plain words — your agent reads components, writes clean diffs, and updates every breakpoint.</p>
   </header>
 
-  <div class="editor" bind:this={root}>
-    <header class="topbar" aria-hidden="true">
-      <div class="tb-left">
-        <span class="tb-side on"><PanelLeft size={12} /></span>
-        <img class="tb-logo" src="/site/favicon.svg" alt="" width="15" height="15" />
-        <span class="tb-url">
-          <i class="live-dot"></i>
-          <span>/treasury</span>
-          <RotateCw size={10} />
-        </span>
-      </div>
-      <div class="tb-right">
-        <span class="tb-btn"><Share2 size={10} />Share</span>
-        <span class="tb-btn primary">Publish</span>
-      </div>
-    </header>
+  <div class="{EDITOR_CLASS} editor" bind:this={root}>
+    <div class="rail-wrap" inert aria-hidden="true">
+      <ModeRail mode={SwitchMode.Design} onmode={NOOP}>
+        {#snippet agents()}
+          <AgentRail {...RAIL_AGENTS} onpick={NOOP} onedit={NOOP} onchat={NOOP} onpin={NOOP} onnew={NOOP} onall={NOOP} />
+        {/snippet}
+        {#snippet top()}<img src="/site/favicon.svg" alt="" width="20" height="20" />{/snippet}
+        <ConnectorsButton />
+      </ModeRail>
+    </div>
 
-    <div class="workspace">
-      <div class="chat">
-        <Ui>
-          {#if Panel}
-            <Panel {...props} />
-          {/if}
-        </Ui>
-      </div>
-
-      <div class="preview" aria-hidden="true">
-        <div class="frame desktop">
-          <span class="frame-head"><span>Desktop 1440</span><em class="ok">updated</em></span>
-          <div class="kova">
-            <div class="k-nav">
-              <span class="k-brand">
-                <i class="k-mark"></i>
-                KOVA
-              </span>
-              <span class="k-links">
-                <span>Treasury</span>
-                <span>Cards</span>
-                <span>API</span>
-              </span>
-              <span class="k-login">Log in</span>
-            </div>
-
-            <div class="k-hero">
-              <div class="k-copy">
-                <span class="k-eyebrow">TREASURY OS</span>
-                <h4>Modern finance for fast teams.</h4>
-                <p>Automated yields, global payouts, and live cash visibility in one place.</p>
-                <div class="k-actions">
-                  <span class="k-cta">Open account →</span>
-                  <span class="k-ghost">Sandbox</span>
-                </div>
-              </div>
-
-              <div class="k-metric">
-                <div class="km-top">
-                  <span>Net cashflow</span>
-                  <em class="km-up">+18.4%</em>
-                </div>
-                <strong class="km-val">$248,920</strong>
-                <div class="km-bars">
-                  {#each SPARK_DESKTOP as height, index (index)}
-                    <i class:hi={index >= 5} style:height="{height}%"></i>
-                  {/each}
-                </div>
-                <div class="km-foot">
-                  <span><i class="km-dot"></i>Settled</span>
-                  <span>42ms</span>
-                </div>
-              </div>
-            </div>
+    <div class="shell">
+      <header class="toolbar" inert aria-hidden="true">
+        <div class="tb-left">
+          <SideToggle side={Side.Left} on={true} title="Agents" label="Toggle sidebar" testid="agent-left-toggle" onclick={NOOP} />
+          <div class="nav-btns">
+            <button type="button" class="tb-ico" disabled aria-label="Back"><ArrowLeft size={13} /></button>
+            <button type="button" class="tb-ico" disabled aria-label="Forward"><ArrowRight size={13} /></button>
+            <button type="button" class="tb-ico" aria-label="Reload"><RotateCw size={12} /></button>
+          </div>
+          <div class="address">
+            <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
+            <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
+            <PageAddress bar={null} address="/treasury" path="/treasury" onopen={NOOP} onadd={NOOP} />
+            <button type="button" class="open-ext" aria-label="Open in browser"><ExternalLink size={11} /></button>
           </div>
         </div>
 
-        <div class="frame phone">
-          <span class="frame-head"><span>Phone 390</span><em class="ok">synced</em></span>
-          <div class="kova mini">
-            <div class="k-nav mini-nav">
-              <span class="k-brand"><i class="k-mark"></i>KOVA</span>
-              <span class="k-menu"><i></i><i></i></span>
-            </div>
+        <div class="tb-right">
+          <span class="share-wrap"><ShareMenu items={[ShareItem.Share]} onpick={NOOP} /></span>
+          <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
+        </div>
+      </header>
 
-            <div class="mini-body">
-              <h4>Modern finance for fast teams.</h4>
-              <span class="k-cta full">Open account →</span>
+      <div class="workspace">
+        <div class="chat" inert>
+          {#if Panel}
+            <Panel {...props} />
+          {/if}
+        </div>
 
-              <div class="k-metric compact">
-                <div class="km-top">
-                  <span>Cashflow</span>
-                  <em class="km-up">+18.4%</em>
-                </div>
-                <div class="km-row">
-                  <strong class="km-val sm">$248,920</strong>
-                  <div class="km-bars sm">
-                    {#each SPARK_PHONE as height, index (index)}
-                      <i class:hi={index >= 3} style:height="{height}%"></i>
-                    {/each}
+        <div class="preview" aria-hidden="true">
+          <div class="frame desktop">
+            <span class="frame-head"><span>Desktop 1440</span><em class="ok">updated</em></span>
+            <div class="scaled-slot desktop-slot">
+              <Scaled width={960} height={580} fit={Fit.Contain}>
+                <div class="kova-desktop">
+                  <div class="kd-nav">
+                    <span class="kd-brand"><i class="kd-mark"></i>KOVA</span>
+                    <span class="kd-links">
+                      <span>Treasury</span>
+                      <span>Corporate Cards</span>
+                      <span>Accounting</span>
+                      <span>API</span>
+                    </span>
+                    <span class="kd-actions">
+                      <span class="kd-login">Log in</span>
+                      <span class="kd-start">Open account</span>
+                    </span>
+                  </div>
+
+                  <div class="kd-hero">
+                    <div class="kd-copy">
+                      <span class="kd-pill"><i class="kd-dot"></i>TREASURY OS · 4.9% APY</span>
+                      <h4>Modern finance for fast teams.</h4>
+                      <p>Automated yields, instant global wires, and real-time cashflow visibility in one clean workspace.</p>
+                      <div class="kd-btns">
+                        <span class="kd-cta">Open account →</span>
+                        <span class="kd-ghost">Live sandbox</span>
+                      </div>
+                      <div class="kd-trust">
+                        <span><b>$14.2B</b> volume</span>
+                        <span>·</span>
+                        <span><b>42ms</b> settlement</span>
+                        <span>·</span>
+                        <span>FDIC up to $25M</span>
+                      </div>
+                    </div>
+
+                    <div class="kd-card">
+                      <div class="kc-top">
+                        <div>
+                          <span class="kc-label">Net Cashflow · USD</span>
+                          <strong class="kc-val">$248,920.40</strong>
+                        </div>
+                        <span class="kc-up">▲ +18.4%</span>
+                      </div>
+
+                      <div class="kc-chart">
+                        {#each BARS_DESKTOP as bar (bar.label)}
+                          <div class="kc-col">
+                            <div class="kc-bar-wrap"><i class:hi={bar.hi} style:height="{bar.height}%"></i></div>
+                            <span>{bar.label}</span>
+                          </div>
+                        {/each}
+                      </div>
+
+                      <div class="kc-list">
+                        {#each TRANSFERS as tx (tx.name)}
+                          <div class="kc-tx">
+                            <div>
+                              <b>{tx.name}</b>
+                              <span>{tx.meta}</span>
+                            </div>
+                            <strong class:credit={tx.credit}>{tx.amount}</strong>
+                          </div>
+                        {/each}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Scaled>
+            </div>
+          </div>
+
+          <div class="frame phone">
+            <span class="frame-head"><span>Phone 390</span><em class="ok">synced</em></span>
+            <div class="scaled-slot phone-slot">
+              <Scaled width={390} height={470} fit={Fit.Contain}>
+                <div class="kova-phone">
+                  <div class="kp-nav">
+                    <span class="kd-brand"><i class="kd-mark"></i>KOVA</span>
+                    <span class="kp-menu"><i></i><i></i></span>
+                  </div>
+
+                  <div class="kp-body">
+                    <span class="kd-pill sm"><i class="kd-dot"></i>TREASURY OS</span>
+                    <h4>Modern finance for fast teams.</h4>
+                    <span class="kd-cta full">Open account →</span>
+
+                    <div class="kd-card sm">
+                      <div class="kc-top">
+                        <div>
+                          <span class="kc-label">Net Cashflow</span>
+                          <strong class="kc-val sm">$248,920</strong>
+                        </div>
+                        <span class="kc-up">+18.4%</span>
+                      </div>
+                      <div class="kp-bars">
+                        {#each BARS_PHONE as height, index (index)}
+                          <i class:hi={index >= 3} style:height="{height}%"></i>
+                        {/each}
+                      </div>
+                      <div class="kc-tx sm">
+                        <b>Stripe Payout</b>
+                        <strong class="credit">+$38,400</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Scaled>
             </div>
           </div>
         </div>
@@ -212,90 +312,109 @@
   }
 
   .editor {
-    display: grid;
-    grid-template-rows: 38px minmax(0, 1fr);
+    --topbar-control-h: 26px;
+    --topbar-seg-pad: 2px;
+    display: flex;
     height: 500px;
     overflow: hidden;
     border-radius: 12px;
-    background: #18181a;
+    background: var(--vscode-editor-background);
+    color: var(--ui-text);
+    font-family: var(--vscode-font-family);
+    font-size: var(--ui-text-md);
   }
 
-  .topbar {
+  .rail-wrap {
+    display: none;
+    flex: none;
+  }
+
+  .shell {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    grid-template-rows: 42px minmax(0, 1fr);
+  }
+
+  .toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 0 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: #181818;
+    gap: 6px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
   }
 
   .tb-left,
   .tb-right {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
   }
 
-  .tb-side {
+  .tb-left {
+    flex: 1 1 0;
+  }
+
+  .tb-right {
+    flex: none;
+  }
+
+  .nav-btns {
+    display: none;
+    align-items: center;
+  }
+
+  .tb-ico,
+  .toolbar :global(.side-toggle) {
     display: grid;
     place-items: center;
     width: 24px;
-    height: 24px;
-    border-radius: 6px;
-    color: rgba(255, 255, 255, 0.72);
-  }
-
-  .tb-side.on {
-    background: rgba(255, 255, 255, 0.09);
-    color: #fff;
-  }
-
-  .tb-logo {
+    height: var(--topbar-control-h);
     flex: none;
-    border-radius: 4px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: none;
+    color: var(--ui-text-2);
   }
 
-  .tb-url {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.07);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10.5px;
-    color: rgba(255, 255, 255, 0.68);
-    white-space: nowrap;
+  .toolbar :global(.side-toggle.on) {
+    background: var(--ui-input);
+    color: var(--ui-text);
   }
 
-  .live-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #30d158;
+  .tb-ico:disabled {
+    opacity: 0.35;
   }
 
-  .tb-btn {
-    display: none;
+  .address {
+    display: flex;
+    flex: 1 1 130px;
     align-items: center;
     gap: 4px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.85);
-    font-size: 10.5px;
-    font-weight: 500;
-    white-space: nowrap;
+    min-width: 90px;
+    max-width: 230px;
+    height: var(--topbar-control-h);
+    padding: 0 7px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
   }
 
-  .tb-btn.primary {
-    display: inline-flex;
-    background: #2f6bff;
-    color: #fff;
+  .open-ext {
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    background: none;
+    color: var(--ui-text-3);
+  }
+
+  .share-wrap {
+    display: none;
   }
 
   .workspace {
@@ -308,11 +427,7 @@
     min-width: 0;
     min-height: 0;
     height: 100%;
-  }
-
-  .chat :global(.rui) {
-    border-radius: 0;
-    box-shadow: none;
+    background: var(--ui-panel);
   }
 
   .chat :global([data-testid='ai-panel']) {
@@ -334,9 +449,9 @@
     gap: 14px;
     padding: 16px;
     overflow: hidden;
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    background-color: #1c1c1e;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+    border-left: 1px solid var(--ui-divider);
+    background-color: var(--ui-canvas-bg, #1c1c1e);
+    background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 
@@ -351,7 +466,7 @@
     justify-content: space-between;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
-    color: rgba(255, 255, 255, 0.56);
+    color: rgba(255, 255, 255, 0.58);
   }
 
   .ok {
@@ -362,259 +477,378 @@
     font-style: normal;
   }
 
-  .kova {
+  .scaled-slot {
+    position: relative;
     overflow: hidden;
     border-radius: 10px;
-    background: #fcfcfd;
+    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.5);
+  }
+
+  .desktop-slot {
+    width: 100%;
+    aspect-ratio: 960 / 580;
+  }
+
+  .phone-slot {
+    width: 172px;
+    aspect-ratio: 390 / 470;
+  }
+
+  .kova-desktop,
+  .kova-phone {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #fbfbfd;
     color: #111318;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
     text-align: left;
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
   }
 
-  .kova.mini {
-    width: 198px;
-  }
-
-  .k-nav {
+  .kd-nav,
+  .kp-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
+    padding: 18px 36px;
     border-bottom: 1px solid rgba(17, 19, 24, 0.07);
-    font-size: 8.5px;
-    color: rgba(17, 19, 24, 0.58);
   }
 
-  .k-brand {
+  .kp-nav {
+    padding: 16px 22px;
+  }
+
+  .kd-brand {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 9.5px;
-    font-weight: 700;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 800;
     letter-spacing: 0.08em;
     color: #111318;
   }
 
-  .k-mark {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    background: linear-gradient(135deg, #2f6bff, #0ea5e9);
+  .kd-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #2f6bff 0%, #0ea5e9 100%);
   }
 
-  .k-links {
+  .kd-links {
     display: flex;
-    gap: 10px;
-  }
-
-  .k-login {
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgba(17, 19, 24, 0.06);
-    color: #111318;
+    gap: 28px;
+    font-size: 14px;
     font-weight: 500;
+    color: #5b6170;
   }
 
-  .k-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    gap: 10px;
+  .kd-actions {
+    display: flex;
     align-items: center;
-    padding: 13px 12px 14px;
+    gap: 14px;
+    font-size: 13.5px;
+    font-weight: 600;
   }
 
-  .k-copy {
+  .kd-login {
+    color: #5b6170;
+  }
+
+  .kd-start {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #111318;
+    color: #fff;
+  }
+
+  .kd-hero {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 36px;
+    align-items: center;
+    padding: 28px 36px 32px;
+  }
+
+  .kd-copy {
     display: grid;
     justify-items: start;
-    gap: 6px;
+    gap: 16px;
   }
 
-  .k-eyebrow {
+  .kd-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid rgba(47, 107, 255, 0.22);
+    border-radius: 999px;
+    background: #eef3ff;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 7.5px;
-    letter-spacing: 0.08em;
-    color: #2f6bff;
+    font-size: 11px;
+    font-weight: 600;
+    color: #2457d6;
   }
 
-  .kova h4 {
+  .kd-pill.sm {
+    font-size: 10.5px;
+    padding: 5px 10px;
+  }
+
+  .kd-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2f6bff;
+  }
+
+  .kova-desktop h4 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.04em;
-    line-height: 1.04;
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
     color: #111318;
   }
 
-  .k-copy p {
+  .kova-phone h4 {
     margin: 0;
-    font-size: 9.5px;
-    line-height: 1.35;
-    color: rgba(17, 19, 24, 0.6);
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+    color: #111318;
   }
 
-  .k-actions {
+  .kd-copy p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.48;
+    color: #5b6170;
+    max-width: 34ch;
+  }
+
+  .kd-btns {
     display: flex;
     align-items: center;
-    gap: 5px;
-    margin-top: 3px;
+    gap: 12px;
+    margin-top: 6px;
   }
 
-  .k-cta {
+  .kd-cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 6px 10px;
+    padding: 13px 24px;
     border-radius: 999px;
     background: #2f6bff;
     color: #fff;
-    font-size: 9.5px;
+    font-size: 15px;
     font-weight: 600;
-    white-space: nowrap;
+    box-shadow: 0 12px 28px rgba(47, 107, 255, 0.34);
   }
 
-  .k-cta.full {
+  .kd-cta.full {
     width: 100%;
-    padding: 6px 10px;
+    padding: 13px 20px;
   }
 
-  .k-ghost {
-    padding: 5px 8px;
+  .kd-ghost {
+    padding: 12px 20px;
     border: 1px solid rgba(17, 19, 24, 0.14);
     border-radius: 999px;
-    font-size: 9px;
-    color: rgba(17, 19, 24, 0.68);
+    background: #fff;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #2b303a;
   }
 
-  .k-metric {
-    display: grid;
-    gap: 6px;
-    padding: 10px;
-    border-radius: 9px;
-    background: #12141a;
-    color: #f5f7fb;
-  }
-
-  .k-metric.compact {
-    padding: 8px 9px;
-    gap: 4px;
-  }
-
-  .km-top {
+  .kd-trust {
     display: flex;
     align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(17, 19, 24, 0.08);
+    font-size: 12.5px;
+    color: #6b7280;
+  }
+
+  .kd-trust b {
+    color: #111318;
+    font-weight: 700;
+  }
+
+  .kd-card {
+    display: grid;
+    gap: 18px;
+    padding: 24px;
+    border-radius: 18px;
+    background: #12141a;
+    color: #f4f6fb;
+    box-shadow: 0 24px 56px rgba(17, 19, 24, 0.22);
+  }
+
+  .kd-card.sm {
+    gap: 12px;
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .kc-top {
+    display: flex;
+    align-items: flex-start;
     justify-content: space-between;
-    font-size: 8px;
-    color: rgba(245, 247, 251, 0.58);
+    gap: 12px;
   }
 
-  .km-up {
-    padding: 1px 5px;
-    border-radius: 999px;
-    background: rgba(16, 185, 129, 0.18);
-    color: #34d399;
-    font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 7.5px;
+  .kc-label {
+    display: block;
+    font-size: 12px;
+    color: rgba(244, 246, 251, 0.56);
   }
 
-  .km-val {
-    font-size: 16px;
-    font-weight: 600;
+  .kc-val {
+    display: block;
+    margin-top: 4px;
+    font-size: 32px;
+    font-weight: 700;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
     color: #fff;
   }
 
-  .km-val.sm {
-    font-size: 13px;
+  .kc-val.sm {
+    font-size: 24px;
   }
 
-  .km-bars {
+  .kc-up {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .kc-chart {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    height: 112px;
+  }
+
+  .kc-col {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .kc-col span {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10px;
+    color: rgba(244, 246, 251, 0.44);
+  }
+
+  .kc-bar-wrap {
     display: flex;
     align-items: flex-end;
-    gap: 3px;
-    height: 30px;
+    height: 100%;
   }
 
-  .km-bars.sm {
-    width: 48px;
-    height: 18px;
+  .kc-bar-wrap i,
+  .kp-bars i {
+    display: block;
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    background: rgba(255, 255, 255, 0.16);
   }
 
-  .km-bars i {
-    flex: 1;
-    border-radius: 2px 2px 0 0;
-    background: rgba(255, 255, 255, 0.18);
+  .kc-bar-wrap i.hi,
+  .kp-bars i.hi {
+    background: linear-gradient(180deg, #4b84ff 0%, #2457d6 100%);
   }
 
-  .km-bars i.hi {
-    background: #2f6bff;
+  .kc-list {
+    display: grid;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
-  .km-foot {
+  .kc-tx {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-top: 5px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 7.5px;
-    color: rgba(245, 247, 251, 0.5);
+    gap: 10px;
+    font-size: 12.5px;
   }
 
-  .km-foot span {
-    display: inline-flex;
-    align-items: center;
+  .kc-tx b {
+    display: block;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .kc-tx span {
+    font-size: 11px;
+    color: rgba(244, 246, 251, 0.46);
+  }
+
+  .kc-tx strong {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 12.5px;
+    color: rgba(244, 246, 251, 0.78);
+  }
+
+  .kc-tx strong.credit {
+    color: #34d399;
+  }
+
+  .kc-tx.sm {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+  }
+
+  .kp-menu {
+    display: grid;
     gap: 4px;
   }
 
-  .km-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #34d399;
-  }
-
-  .mini-nav {
-    padding: 7px 10px;
-  }
-
-  .k-menu {
-    display: grid;
-    gap: 2.5px;
-  }
-
-  .k-menu i {
-    width: 11px;
-    height: 1.5px;
+  .kp-menu i {
+    width: 18px;
+    height: 2px;
     border-radius: 999px;
-    background: rgba(17, 19, 24, 0.55);
+    background: #111318;
   }
 
-  .mini-body {
+  .kp-body {
     display: grid;
-    gap: 8px;
-    padding: 10px;
+    gap: 14px;
+    padding: 20px 22px;
   }
 
-  .mini-body h4 {
-    font-size: 13px;
-  }
-
-  .km-row {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+  .kp-bars {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: end;
     gap: 8px;
+    height: 52px;
   }
 
   @media (min-width: 560px) {
-    .tb-btn {
+    .nav-btns,
+    .share-wrap {
       display: inline-flex;
     }
 
     .workspace {
-      grid-template-columns: 276px minmax(0, 1fr);
+      grid-template-columns: 268px minmax(0, 1fr);
     }
 
     .preview {
@@ -623,13 +857,17 @@
   }
 
   @media (min-width: 1100px) {
+    .rail-wrap {
+      display: flex;
+    }
+
     .editor {
       min-height: 0;
       height: 100%;
     }
 
     .workspace {
-      grid-template-columns: 310px minmax(0, 1fr);
+      grid-template-columns: 276px minmax(0, 1fr);
     }
   }
 </style>

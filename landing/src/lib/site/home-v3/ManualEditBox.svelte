@@ -5,16 +5,38 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
-  import PanelRight from '@lucide/svelte/icons/panel-right';
-  import Share2 from '@lucide/svelte/icons/share-2';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Play from '@lucide/svelte/icons/play';
+  import GitBranch from '@lucide/svelte/icons/git-branch';
+  import Globe from '@lucide/svelte/icons/globe';
+  import Zap from '@lucide/svelte/icons/zap';
+  import ServerPopover from '../../../../../inspect/src/webview/ServerPopover.svelte';
+  import BadgesToggle from '../../../../../inspect/src/webview/BadgesToggle.svelte';
+  import PageAddress from '../../../../../inspect/src/webview/PageAddress.svelte';
+  import PeerAvatars from '../../../../../inspect/src/webview/PeerAvatars.svelte';
+  import ShareMenu from '../../../../../inspect/src/webview/ShareMenu.svelte';
+  import PublishButton from '../../../../../inspect/src/webview/PublishButton.svelte';
+  import SideToggle from '../../../../../inspect/src/webview/SideToggle.svelte';
   import ModeSwitch from '../../../../../inspect/src/webview/ModeSwitch.svelte';
-  import { Mode, type Palette, type Pick } from '../../../../../inspect/src/messages';
+  import { selfAvatar } from '../../../../../inspect/src/webview/avatars';
+  import { ShareItem } from '../../../../../inspect/src/webview/share-menu';
+  import { NO_PUBLISH } from '../../../../../inspect/src/webview/publish-button';
+  import { Side } from '../../../../../inspect/src/webview/side-toggle';
+  import { BadgeVisibility } from '../../../../../inspect/src/webview/problem-pins';
+  import { Mode, ServerState, type Palette, type Pick } from '../../../../../inspect/src/messages';
   import { ElementTab } from '../../../../../inspect/src/webview/tabs';
   import type { Row } from '../../../../../inspect/src/webview/controls';
-  import { scopedTheme } from './real/scope-theme';
+  import { EDITOR_CLASS, EDITOR_CSS } from './hero/editor-theme';
 
-  const theme = scopedTheme();
   const NOOP = () => undefined;
+
+  const PEERS = [
+    { userId: 'sofia', name: 'Sofia Conti', role: 'editor' as const },
+    { userId: 'marco', name: 'Marco Ferri', role: 'viewer' as const }
+  ];
 
   const INITIAL_STYLES: Record<string, string> = {
     display: 'inline-flex',
@@ -22,7 +44,7 @@
     'align-items': 'center',
     'justify-content': 'center',
     gap: '8px',
-    width: '176px',
+    width: '164px',
     height: '40px',
     'padding-top': '10px',
     'padding-right': '18px',
@@ -33,7 +55,7 @@
     'margin-bottom': '0px',
     'margin-left': '0px',
     'font-family': 'BDO Grotesk, sans-serif',
-    'font-size': '12.5px',
+    'font-size': '13px',
     'font-weight': '600',
     'line-height': '16px',
     'letter-spacing': '-0.02em',
@@ -52,13 +74,13 @@
   };
 
   const PALETTE: Palette = {
-    document: ['#2f6bff', '#ff5100', '#181411', '#f7f4ee', '#ffffff'],
+    document: ['#2f6bff', '#ff5100', '#111214', '#fafaf8', '#ffffff'],
     tokens: [
       { name: '--accent', value: '#2f6bff' },
       { name: '--brand', value: '#ff5100' },
-      { name: '--ink', value: '#181411' }
+      { name: '--ink', value: '#111214' }
     ],
-    fonts: ['BDO Grotesk', 'Instrument Serif', 'Fragment Mono'],
+    fonts: ['BDO Grotesk', 'Inter', 'Fragment Mono'],
     missing: []
   };
 
@@ -75,10 +97,10 @@
   let RealBp = $state.raw<Component<any> | null>(null);
 
   const pick = $derived<Pick>({
-    source: { file: 'src/lib/Hero.svelte', line: 24, col: 4 },
+    source: { file: 'src/lib/Hero.svelte', line: 28, col: 6 },
     component: { file: 'src/lib/Hero.svelte', line: 1, col: 1 },
     tag: 'button',
-    rect: { x: 420, y: 310, width: 176, height: 40 },
+    rect: { x: 420, y: 310, width: 164, height: 40 },
     styles,
     classes: 'cta primary',
     rem: 16,
@@ -94,10 +116,10 @@
     classCount: 2,
     ancestors: [
       { source: { file: 'src/routes/+page.svelte', line: 4, col: 2 }, name: 'main' },
-      { source: { file: 'src/lib/Hero.svelte', line: 8, col: 2 }, name: 'Hero' }
+      { source: { file: 'src/lib/Hero.svelte', line: 10, col: 2 }, name: 'Hero' }
     ],
-    inner: 'shop edition 04',
-    rendered: 'shop edition 04'
+    inner: 'Deploy now →',
+    rendered: 'Deploy now →'
   });
 
   const applyRow = (row: Row, value: string): void => {
@@ -134,9 +156,7 @@
   });
 </script>
 
-<svelte:head>
-  {@html `<style data-real-ui>${theme}</style>`}
-</svelte:head>
+<svelte:head>{@html `<style data-feega-editor-css>${EDITOR_CSS}</style>`}</svelte:head>
 
 <article class="box">
   <header class="card-head">
@@ -144,21 +164,28 @@
     <p>click any element on your running app and edit layout, spacing, type, and color — every change writes straight to code.</p>
   </header>
 
-  <div class="editor rui">
-    <header class="topbar" aria-hidden="true">
+  <div class="{EDITOR_CLASS} editor">
+    <header class="toolbar" inert aria-hidden="true">
       <div class="tb-left">
-        <img class="tb-logo" src="/site/favicon.svg" alt="" width="15" height="15" />
-        <span class="tb-url">
-          <i class="live-dot"></i>
-          <span>/atelier</span>
-          <RotateCw size={10} />
-        </span>
+        <div class="nav-btns">
+          <button type="button" class="tb-ico" disabled aria-label="Back"><ArrowLeft size={13} /></button>
+          <button type="button" class="tb-ico" disabled aria-label="Forward"><ArrowRight size={13} /></button>
+          <button type="button" class="tb-ico" aria-label="Reload"><RotateCw size={12} /></button>
+        </div>
+        <div class="address">
+          <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
+          <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
+          <PageAddress bar={null} address="/deploy" path="/deploy" onopen={NOOP} onadd={NOOP} />
+          <button type="button" class="open-ext" aria-label="Open in browser"><ExternalLink size={11} /></button>
+        </div>
       </div>
+
       <div class="tb-right">
-        <span class="tb-peers"><i class="pa p1">A</i><i class="pa p2">S</i></span>
-        <span class="tb-btn"><Share2 size={10} />Share</span>
-        <span class="tb-btn primary">Publish</span>
-        <span class="tb-side on"><PanelRight size={12} /></span>
+        <span class="peers-wrap"><PeerAvatars peers={PEERS} me={selfAvatar('you@vela.sh')} onjump={NOOP} /></span>
+        <button type="button" class="tb-play" aria-label="Play"><Play size={12} /></button>
+        <span class="share-wrap"><ShareMenu items={[ShareItem.Share]} onpick={NOOP} /></span>
+        <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
+        <SideToggle side={Side.Right} on={true} title="Sidebar" testid="manual-bar-toggle" onclick={NOOP} />
       </div>
     </header>
 
@@ -170,63 +197,65 @@
             <span class="art-dim">1440 × 900</span>
           </div>
 
-          <div class="page">
-            <div class="page-nav" aria-hidden="true">
-              <span class="wordmark">AUREL</span>
-              <span class="nav-items">
-                <span>Fragrances</span>
-                <span>Atelier</span>
-                <span>Journal</span>
+          <div class="vela">
+            <div class="v-nav" aria-hidden="true">
+              <span class="v-brand">
+                <i class="v-mark"></i>
+                Vela
               </span>
-              <span class="bag">Bag (2)</span>
+              <span class="v-links">
+                <span>Platform</span>
+                <span>Edge</span>
+                <span>Pricing</span>
+                <span>Docs</span>
+              </span>
+              <span class="v-login">Sign in</span>
             </div>
 
-            <div class="page-hero">
-              <div class="page-copy">
-                <span class="kicker">EDITION 04 · GRASSE</span>
-                <h4>Botanical scent, distilled by hand.</h4>
-                <p class="sub">Cold-pressed bergamot, smoked vetiver, and cedarwood — numbered runs refilled for life.</p>
+            <div class="v-body">
+              <span class="v-pill">
+                <i class="v-dot"></i>
+                99.99% uptime · 38 edge regions
+              </span>
 
-                <div class="cta-row">
-                  <div class="selected">
-                    <span class="tag">button.cta <em>176×40</em></span>
-                    <span class="cta-btn" style={buttonStyle}>shop edition 04</span>
-                    <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
-                  </div>
-                  <span class="ghost-btn">notes</span>
-                </div>
+              <h4>Deploy edge apps in under two seconds.</h4>
+              <p class="v-lead">Zero-config previews, instant rollbacks, and live edge telemetry wired straight to Git.</p>
 
-                <div class="provenance" aria-hidden="true">
-                  <span><b>4.9 ★</b> 418 reviews</span>
-                  <span>·</span>
-                  <span>100% organic</span>
+              <div class="cta-row">
+                <div class="selected">
+                  <span class="tag">button.cta <em>164×40</em></span>
+                  <span class="cta-btn" style={buttonStyle}>Deploy now →</span>
+                  <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
                 </div>
+                <span class="gap-guide" aria-hidden="true"><em>12</em></span>
+                <span class="ghost-btn">Read docs</span>
               </div>
 
-              <div class="bottle-card" aria-hidden="true">
-                <div class="bottle">
-                  <div class="cap"></div>
-                  <div class="neck"></div>
-                  <div class="glass">
-                    <div class="glint"></div>
-                    <div class="label">
-                      <span class="lbl-brand">AUREL</span>
-                      <span class="lbl-num">N° 04</span>
-                      <span class="lbl-notes">Cedar · Vetiver</span>
-                      <span class="lbl-vol">50 ML · EDP</span>
-                    </div>
-                  </div>
+              <div class="deploy-card" aria-hidden="true">
+                <div class="dc-top">
+                  <span class="dc-repo"><GitBranch size={11} /><b>vela-web</b> <em>main · 4e8f2a1</em></span>
+                  <span class="dc-live"><i class="dc-dot"></i>Ready · 1.8s</span>
                 </div>
-                <div class="bottle-foot">
-                  <span>N° 04 Eau de Parfum</span>
-                  <b>$94</b>
+                <div class="dc-grid">
+                  <div class="dc-stat">
+                    <span><Zap size={10} />p95 Latency</span>
+                    <strong>14ms</strong>
+                  </div>
+                  <div class="dc-stat">
+                    <span>Throughput</span>
+                    <strong>42.8k/s</strong>
+                  </div>
+                  <div class="dc-stat">
+                    <span><Globe size={10} />Edge</span>
+                    <strong>fra1 · iad1</strong>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <footer class="strip" aria-hidden="true">
+        <footer class="strip" inert aria-hidden="true">
           <span class="pill accent"><Mic size={11} />Talk</span>
           <span class="pill"><Sparkles size={11} />Ask</span>
           <span class="sep"></span>
@@ -234,6 +263,7 @@
           <span class="sep"></span>
           <span class="ico"><Undo2 size={11} /></span>
           <span class="ico"><Redo2 size={11} /></span>
+          <span class="ico"><Ellipsis size={11} /></span>
         </footer>
       </div>
 
@@ -246,7 +276,7 @@
           {#if RealCrumbs}
             <RealCrumbs {pick} onselect={NOOP} />
           {/if}
-          <span class="where">in Hero.svelte · <u>Hero.svelte:24</u> · Copy for agent</span>
+          <span class="where">in Hero.svelte · <u>Hero.svelte:28</u> · Copy for agent</span>
         </div>
 
         {#if RealBp}
@@ -316,20 +346,25 @@
   }
 
   .editor {
+    --topbar-control-h: 26px;
+    --topbar-seg-pad: 2px;
     display: grid;
-    grid-template-rows: 38px minmax(0, 1fr);
+    grid-template-rows: 42px minmax(0, 1fr);
     height: 540px;
     overflow: hidden;
     border-radius: 12px;
-    background: var(--ui-canvas-bg, #19191b);
+    background: var(--vscode-editor-background);
+    color: var(--ui-text);
+    font-family: var(--vscode-font-family);
+    font-size: var(--ui-text-md);
   }
 
-  .topbar {
+  .toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 0 10px;
+    gap: 6px;
+    padding: 0 8px;
     border-bottom: 1px solid var(--ui-divider);
     background: var(--ui-panel);
   }
@@ -338,104 +373,90 @@
   .tb-right {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
   }
 
-  .tb-logo {
+  .tb-left {
+    flex: 1 1 0;
+  }
+
+  .tb-right {
     flex: none;
-    border-radius: 4px;
   }
 
-  .tb-url {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 999px;
-    background: var(--ui-input);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10.5px;
-    color: var(--ui-text-2);
-    white-space: nowrap;
-  }
-
-  .live-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #30d158;
-  }
-
-  .tb-peers {
+  .nav-btns {
     display: none;
     align-items: center;
   }
 
-  .pa {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border: 1.5px solid var(--ui-panel);
-    border-radius: 50%;
-    font-style: normal;
-    font-size: 9px;
-    font-weight: 600;
-    color: #fff;
-  }
-
-  .pa + .pa {
-    margin-left: -6px;
-  }
-
-  .p1 {
-    background: #2f6bff;
-  }
-
-  .p2 {
-    background: #ff5100;
-  }
-
-  .tb-btn {
-    display: none;
-    align-items: center;
-    gap: 4px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 6px;
-    background: var(--ui-input);
-    color: var(--ui-text);
-    font-size: 10.5px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-
-  .tb-btn.primary {
-    display: inline-flex;
-    background: #2f6bff;
-    color: #fff;
-  }
-
-  .tb-side {
+  .tb-ico,
+  .toolbar :global(.side-toggle) {
     display: grid;
     place-items: center;
     width: 24px;
-    height: 24px;
-    border-radius: 6px;
+    height: var(--topbar-control-h);
+    flex: none;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: none;
     color: var(--ui-text-2);
   }
 
-  .tb-side.on {
+  .toolbar :global(.side-toggle.on) {
     background: var(--ui-input);
     color: var(--ui-text);
+  }
+
+  .tb-ico:disabled {
+    opacity: 0.35;
+  }
+
+  .address {
+    display: flex;
+    flex: 1 1 140px;
+    align-items: center;
+    gap: 4px;
+    min-width: 96px;
+    max-width: 240px;
+    height: var(--topbar-control-h);
+    padding: 0 7px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+  }
+
+  .open-ext {
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    background: none;
+    color: var(--ui-text-3);
+  }
+
+  .tb-play {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--topbar-control-h);
+    height: var(--topbar-control-h);
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-input);
+    color: var(--ui-text);
+  }
+
+  .peers-wrap,
+  .share-wrap {
+    display: none;
   }
 
   .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 224px minmax(0, 1fr);
+    grid-template-rows: 248px minmax(0, 1fr);
     min-height: 0;
   }
 
@@ -444,7 +465,7 @@
     display: flex;
     align-items: flex-end;
     justify-content: flex-end;
-    padding: 16px 14px 54px 14px;
+    padding: 14px 14px 54px 14px;
     overflow: hidden;
     background-color: var(--ui-canvas-bg, #1c1c1e);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
@@ -455,7 +476,7 @@
     display: grid;
     gap: 6px;
     width: 100%;
-    max-width: 420px;
+    max-width: 410px;
   }
 
   .art-meta {
@@ -469,94 +490,106 @@
   }
 
   .art-label {
-    color: rgba(255, 255, 255, 0.72);
+    color: rgba(255, 255, 255, 0.74);
   }
 
-  .page {
+  .vela {
     overflow: hidden;
     border-radius: 12px;
-    background: #f7f4ee;
-    color: #181411;
+    background: #fafaf8;
+    color: #111214;
     font-family: var(--sx-font);
-    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.52);
+    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.54);
   }
 
-  .page-nav {
+  .v-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
-    border-bottom: 1px solid rgba(24, 20, 17, 0.08);
-    font-size: 9.5px;
-    color: rgba(24, 20, 17, 0.62);
+    padding: 11px 16px;
+    border-bottom: 1px solid rgba(17, 18, 20, 0.08);
+    font-size: 10.5px;
+    color: rgba(17, 18, 20, 0.6);
   }
 
-  .wordmark {
-    font-family: 'Instrument Serif', serif;
-    font-size: 14px;
-    letter-spacing: 0.14em;
-    color: #181411;
+  .v-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #111214;
   }
 
-  .nav-items {
+  .v-mark {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #111214 0%, #2f6bff 100%);
+  }
+
+  .v-links {
     display: flex;
-    gap: 10px;
+    gap: 12px;
   }
 
-  .bag {
-    padding: 2px 7px;
+  .v-login {
+    padding: 3px 9px;
     border-radius: 999px;
-    background: rgba(24, 20, 17, 0.06);
-    color: #181411;
+    background: rgba(17, 18, 20, 0.06);
+    color: #111214;
     font-weight: 500;
   }
 
-  .page-hero {
+  .v-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 118px;
-    gap: 12px;
-    align-items: stretch;
-    padding: 16px 14px 18px;
+    justify-items: start;
+    gap: 10px;
+    padding: 16px 16px 18px;
   }
 
-  .page-copy {
-    display: grid;
-    align-content: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .kicker {
+  .v-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid rgba(17, 18, 20, 0.09);
+    border-radius: 999px;
+    background: #fff;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 8px;
-    letter-spacing: 0.07em;
-    color: #c84a14;
+    font-size: 9px;
+    color: #4f545e;
   }
 
-  .page h4 {
-    margin: 0;
-    font-family: 'Instrument Serif', serif;
-    font-variation-settings: normal;
-    font-size: 26px;
-    font-weight: 400;
-    letter-spacing: -0.02em;
-    line-height: 0.98;
-    color: #181411;
+  .v-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #16a34a;
   }
 
-  .sub {
+  .vela h4 {
     margin: 0;
-    font-size: 10.5px;
-    line-height: 1.4;
-    color: rgba(24, 20, 17, 0.64);
+    font-size: 25px;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    color: #111214;
+  }
+
+  .v-lead {
+    margin: 0;
+    max-width: 38ch;
+    font-size: 11.5px;
+    line-height: 1.42;
+    color: rgba(17, 18, 20, 0.62);
   }
 
   .cta-row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
   .selected {
@@ -597,134 +630,119 @@
     transition: all 0.2s ease;
   }
 
-  .ghost-btn {
-    display: inline-flex;
-    align-items: center;
-    height: 36px;
-    padding: 0 12px;
-    border: 1px solid rgba(24, 20, 17, 0.16);
-    border-radius: 999px;
-    font-size: 11.5px;
-    color: rgba(24, 20, 17, 0.72);
-    white-space: nowrap;
-  }
-
-  .provenance {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    font-size: 10px;
-    color: rgba(24, 20, 17, 0.56);
-  }
-
-  .provenance b {
-    color: #181411;
-    font-weight: 600;
-  }
-
-  .bottle-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 14px 8px 8px;
-    border-radius: 9px;
-    background: radial-gradient(circle at 50% 35%, #463223 0%, #1d1510 78%);
-    color: #f7f4ee;
-  }
-
-  .bottle {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .cap {
-    width: 22px;
-    height: 18px;
-    border-radius: 3px 3px 1px 1px;
-    background: linear-gradient(90deg, #12100e 0%, #342f2a 45%, #110f0d 100%);
-  }
-
-  .neck {
-    width: 14px;
-    height: 6px;
-    background: linear-gradient(90deg, #8b6a48, #d2ae82, #6f5234);
-  }
-
-  .glass {
+  .gap-guide {
     position: relative;
     display: grid;
     place-items: center;
-    width: 64px;
-    height: 88px;
-    border-radius: 11px 11px 6px 6px;
-    background: linear-gradient(125deg, #b86c2f 0%, #6d3411 52%, #3a1a07 100%);
-    box-shadow: inset 0 2px 6px rgba(255, 226, 188, 0.35), 0 12px 24px rgba(0, 0, 0, 0.5);
+    width: 14px;
+    height: 36px;
+    margin: 0 2px;
+    background: rgba(255, 81, 0, 0.14);
+    border-inline: 1px dashed rgba(255, 81, 0, 0.65);
   }
 
-  .glint {
-    position: absolute;
-    top: 8px;
-    left: 7px;
-    bottom: 8px;
-    width: 5px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 240, 214, 0.45), rgba(255, 240, 214, 0.04));
-  }
-
-  .label {
-    display: grid;
-    gap: 1.5px;
-    width: 46px;
-    padding: 6px 4px;
-    border-radius: 2px;
-    background: #f5efe4;
-    color: #181411;
-    text-align: center;
-  }
-
-  .lbl-brand {
-    font-family: 'Instrument Serif', serif;
-    font-size: 7.5px;
-    letter-spacing: 0.14em;
-  }
-
-  .lbl-num {
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-
-  .lbl-notes {
-    font-size: 5.5px;
-    color: #6b5f52;
-  }
-
-  .lbl-vol {
-    margin-top: 1px;
+  .gap-guide em {
+    padding: 1px 3px;
+    border-radius: 3px;
+    background: #ff5100;
+    color: #fff;
+    font-style: normal;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 4.8px;
-    color: #8a7f72;
+    font-size: 8px;
   }
 
-  .bottle-foot {
+  .ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 38px;
+    padding: 0 13px;
+    border: 1px solid rgba(17, 18, 20, 0.14);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(17, 18, 20, 0.78);
+    white-space: nowrap;
+  }
+
+  .deploy-card {
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #13151a;
+    color: #f4f6fa;
+    display: grid;
+    gap: 9px;
+  }
+
+  .dc-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 100%;
-    padding: 5px 6px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.08);
-    font-size: 8px;
-    color: rgba(247, 244, 238, 0.85);
+    gap: 8px;
+    font-size: 10.5px;
   }
 
-  .bottle-foot b {
+  .dc-repo {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #fff;
+  }
+
+  .dc-repo em {
+    font-style: normal;
     font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    color: rgba(244, 246, 250, 0.5);
+  }
+
+  .dc-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.18);
+    color: #4ade80;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9px;
+  }
+
+  .dc-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .dc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .dc-stat {
+    display: grid;
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .dc-stat span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     font-size: 8.5px;
+    color: rgba(244, 246, 250, 0.54);
+  }
+
+  .dc-stat strong {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 11px;
+    font-weight: 600;
     color: #fff;
   }
 
@@ -880,8 +898,10 @@
   }
 
   @media (min-width: 560px) {
-    .tb-peers,
-    .tb-btn {
+    .nav-btns,
+    .peers-wrap,
+    .share-wrap,
+    .tb-play {
       display: inline-flex;
     }
 
