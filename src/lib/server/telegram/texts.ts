@@ -4,6 +4,8 @@ export const Text = {
   BadToken: 'That link expired or was already used. Make a new one in Feega settings.',
   Linked: 'Connected. Send /projects to pick a project, or just write to your agent.',
   Disconnected: 'Disconnected. Your agents will not message you here anymore.',
+  AlreadyLinked: 'Already connected.',
+  OldHost: 'Your computer did not answer. If it runs an older Feega, update it with npx feega@latest host, then try again.',
   Offline: 'Your computer is offline. Start it with `npx feega host`, or use Feega Cloud.',
   Failed: 'Something went wrong. Try again in a moment.',
   NoProjects: 'No projects on that computer yet.',

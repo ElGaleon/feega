@@ -14,12 +14,12 @@ const LINK: Link = { orgId: 'org', userId: 'ada', telegramUserId: 9, chatId: 5, 
 const APPROVAL = { id: 'c1:2', chat: 'c1', permission: '2', agent: 'claude', project: 'site', line: 'run a command', allowId: 'allow', denyId: 'reject', expiresAt: Date.parse('2026-12-20T10:30:00Z') };
 const PROPOSAL = { id: 'prop-1', agent: 'claude', project: 'site', route: '/', line: 'Tighten the hero', state: 'ready' };
 
-function setup({ linked = true, offline = false }: { linked?: boolean; offline?: boolean } = {}) {
+function setup({ linked = true, offline = false, oldHost = false }: { linked?: boolean; offline?: boolean; oldHost?: boolean } = {}) {
   const sent: Wire[] = [];
   const link: HostLink = {
     send: (message) => {
       sent.push(message);
-      if (message.kind === 'approvals-list') {
+      if (message.kind === 'approvals-list' && !oldHost) {
         queueMicrotask(() => listeners.forEach((listen) => listen({ kind: 'approvals', approvals: [APPROVAL] })));
       }
       if (message.kind === 'proposals-list') {
@@ -40,7 +40,7 @@ function setup({ linked = true, offline = false }: { linked?: boolean; offline?:
     remove: async () => undefined,
     all: async () => []
   };
-  const hosts: HostOpener = { open: async () => (offline ? Promise.reject(new HostOffline()) : { client: new HostClient(link), hostId: 'h1' }) };
+  const hosts: HostOpener = { open: async () => (offline ? Promise.reject(new HostOffline()) : { client: new HostClient(link, oldHost ? 5 : undefined), hostId: 'h1' }) };
   const tokens = memoryTokens();
   const bot = createBot({ api, links, tokens, hosts, now: () => NOW });
 
@@ -137,5 +137,29 @@ describe('bot', () => {
 
     expect(saved).toEqual([{ orgId: 'org', userId: 'ada', telegramUserId: 9, chatId: 5, state: {} }]);
     expect(api.send).toHaveBeenLastCalledWith(5, Text.BadToken, undefined);
+  });
+
+  it('answers a bare /start from a linked chat with already connected and the help', async () => {
+    const { bot, api } = setup();
+
+    await bot(text('/start'));
+
+    expect(api.send).toHaveBeenCalledWith(5, `${Text.AlreadyLinked}\n\n${Text.Help}`, undefined);
+  });
+
+  it('still says expired for a bare /start from an unlinked chat', async () => {
+    const { bot, api } = setup({ linked: false });
+
+    await bot(text('/start'));
+
+    expect(api.send).toHaveBeenCalledWith(5, Text.BadToken, undefined);
+  });
+
+  it('tells the user to update their computer when it does not understand /approvals', async () => {
+    const { bot, api } = setup({ oldHost: true });
+
+    await bot(text('/approvals'));
+
+    expect(api.send).toHaveBeenCalledWith(5, Text.OldHost, undefined);
   });
 });
