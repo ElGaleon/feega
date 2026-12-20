@@ -1,144 +1,219 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import PersonaAvatar from '../../../../../inspect/src/webview/PersonaAvatar.svelte';
-  import { Idle } from '../../../../../inspect/src/webview/avatar-motion';
-  import { LOGOS } from '../surface/logos';
+  import Search from '@lucide/svelte/icons/search';
+  import { COLOR_ICONS } from './brand-icons';
 
-  const APPS = [
-    { name: 'posthog', role: 'analytics', icon: LOGOS.PostHog },
-    { name: 'github', role: 'prs & repo', icon: LOGOS.GitHub },
-    { name: 'linear', role: 'issues', icon: LOGOS.Linear },
-    { name: 'slack', role: 'alerts', icon: LOGOS.Slack },
-    { name: 'figma', role: 'designs', icon: LOGOS.Figma },
-    { name: 'notion', role: 'docs', icon: LOGOS.Notion }
-  ] as const;
+  type AppRow = {
+    name: string;
+    category: string;
+    tools: string;
+    icon: string;
+    connected: boolean;
+  };
 
-  let mounted = $state(false);
+  const APPS: readonly AppRow[] = [
+    { name: 'PostHog', category: 'Analytics', tools: '14 MCP tools', icon: COLOR_ICONS.PostHog, connected: true },
+    { name: 'Figma', category: 'Design', tools: '9 MCP tools', icon: COLOR_ICONS.Figma, connected: true },
+    { name: 'Linear', category: 'Issues', tools: '11 MCP tools', icon: COLOR_ICONS.Linear, connected: true },
+    { name: 'Slack', category: 'Alerts', tools: '8 MCP tools', icon: COLOR_ICONS.Slack, connected: true },
+    { name: 'GitHub', category: 'Repo & PRs', tools: '18 MCP tools', icon: COLOR_ICONS.GitHub, connected: true },
+    { name: 'Google Analytics', category: 'Traffic', tools: '6 MCP tools', icon: COLOR_ICONS.GoogleAnalytics, connected: true }
+  ];
 
-  onMount(() => (mounted = true));
+  const CHIPS = ['All', 'Analytics', 'Design', 'Code'] as const;
 </script>
 
-<div class="connectors">
-  <div class="hub">
-    <span class="agent">
-      {#if mounted}
-        <PersonaAvatar seed="feega" color="#ff5100" label="Feega agents" size={22} idle={Idle.Alive} />
-      {/if}
-      <span>proactive agents</span>
-    </span>
-    <span class="status"><i class="dot" aria-hidden="true"></i>{APPS.length} connected</span>
-  </div>
+<div class="bleed">
+  <div class="dialog" aria-label="Feega Connect apps dialog">
+    <div class="top">
+      <div class="title-row">
+        <strong>Connect apps</strong>
+        <span class="count">{APPS.length} connected</span>
+      </div>
+      <div class="search" aria-hidden="true">
+        <Search size={11} />
+        <span>Search 40+ integrations...</span>
+      </div>
+      <div class="chips" aria-hidden="true">
+        {#each CHIPS as chip, i (chip)}
+          <span class:on={i === 0}>{chip}</span>
+        {/each}
+      </div>
+    </div>
 
-  <ul class="apps">
-    {#each APPS as app (app.name)}
-      <li>
-        <span class="icon">{@html app.icon}</span>
-        <span class="meta">
-          <strong>{app.name}</strong>
-          <em>{app.role}</em>
-        </span>
-      </li>
-    {/each}
-  </ul>
+    <ul class="rows">
+      {#each APPS as app (app.name)}
+        <li>
+          <span class="ico">{@html app.icon}</span>
+          <span class="meta">
+            <b>{app.name}</b>
+            <em>{app.category} · {app.tools}</em>
+          </span>
+          <span class="toggle" aria-hidden="true"><i></i></span>
+        </li>
+      {/each}
+    </ul>
+  </div>
 </div>
 
 <style>
-  .connectors {
+  .bleed {
     display: grid;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 12px;
-    background: #0b0b0b;
+    padding: 4px 0 0 22px;
+    overflow: hidden;
+  }
+
+  .dialog {
+    display: grid;
+    align-content: start;
+    width: calc(100% + 52px);
+    min-height: calc(100% + 20px);
+    overflow: hidden;
+    border-radius: 12px 0 0 0;
+    background: #17171a;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     color: var(--site-ink);
     font-family: var(--sx-font);
   }
 
-  .hub {
+  .top {
+    display: grid;
+    gap: 8px;
+    padding: 12px 64px 10px 14px;
+    background: #1d1d22;
+  }
+
+  .title-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 6px;
-  }
-
-  .agent {
-    display: inline-flex;
-    align-items: center;
     gap: 8px;
-    font-size: 14px;
-    font-weight: 400;
   }
 
-  .status {
-    display: inline-flex;
+  .title-row strong {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--site-ink);
+  }
+
+  .count {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    color: #4ade80;
+  }
+
+  .search {
+    display: flex;
     align-items: center;
     gap: 6px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 7px;
+    background: #121215;
     font-size: 11px;
-    color: #ff5100;
+    color: rgba(240, 238, 233, 0.38);
   }
 
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 2px;
-    background: currentColor;
+  .chips {
+    display: flex;
+    gap: 5px;
   }
 
-  .apps {
+  .chips span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    font-size: 10px;
+    color: rgba(240, 238, 233, 0.56);
+  }
+
+  .chips span.on {
+    background: var(--site-ink);
+    color: #111;
+    font-weight: 600;
+  }
+
+  .rows {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
     margin: 0;
-    padding: 0;
+    padding: 10px 14px 14px;
     list-style: none;
-  }
-
-  @media (min-width: 520px) {
-    .apps {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
 
   li {
     display: flex;
     align-items: center;
     gap: 9px;
-    padding: 9px 10px;
-    border-radius: 10px;
-    background: #161616;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #1f1f24;
   }
 
-  .icon {
-    display: inline-flex;
+  .ico {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
     flex: none;
-    width: 18px;
-    height: 18px;
-    color: var(--site-ink);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
   }
 
-  .icon :global(svg) {
-    width: 18px;
-    height: 18px;
+  .ico :global(svg) {
+    width: 16px;
+    height: 16px;
   }
 
   .meta {
     display: grid;
+    flex: 1;
     min-width: 0;
     gap: 1px;
   }
 
-  strong {
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 1.1;
+  b {
+    font-size: 12px;
+    font-weight: 500;
     color: var(--site-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   em {
     font-style: normal;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10px;
-    color: color-mix(in srgb, var(--site-ink) 52%, transparent);
+    font-size: 9px;
+    color: rgba(240, 238, 233, 0.46);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 24px;
+    height: 14px;
+    flex: none;
+    padding: 2px;
+    border-radius: 999px;
+    background: #30a46c;
+    box-sizing: border-box;
+  }
+
+  .toggle i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  @media (min-width: 900px) {
+    .bleed {
+      padding: 4px 0 0 26px;
+    }
   }
 </style>

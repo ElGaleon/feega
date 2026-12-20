@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte';
+  import Lock from '@lucide/svelte/icons/lock';
+  import Copy from '@lucide/svelte/icons/copy';
   import Ui from './real/Ui.svelte';
   import type { AgentCursorView } from '../../../../../inspect/src/webview/agent-place';
 
@@ -12,22 +14,16 @@
   ];
 
   const DESIGNER_ROUTE = [
-    { x: 18, y: 24 },
-    { x: 96, y: 82 },
-    { x: 44, y: 52 }
+    { x: 34, y: 42 },
+    { x: 148, y: 108 },
+    { x: 76, y: 74 }
   ];
 
   const QA_ROUTE = [
-    { x: 182, y: 78 },
-    { x: 192, y: 24 },
-    { x: 158, y: 86 }
+    { x: 210, y: 92 },
+    { x: 180, y: 36 },
+    { x: 226, y: 124 }
   ];
-
-  const MACHINES = [
-    { name: 'studio-mac', badge: 'E2E relay', meta: 'local repo · live link', state: 'encrypted' },
-    { name: 'team-cloud', badge: 'self-hosted', meta: 'Linux · 4 vCPU', state: 'realtime' },
-    { name: 'client studio', badge: '1 change', meta: 'Hero copy · ready', state: 'publish' }
-  ] as const;
 
   const cursorsAt = (step: number): AgentCursorView[] => [
     { id: 'designer', name: 'designer', seed: 'feega', provider: '', color: '#2f6bff', label: 'editing Hero', at: Date.now(), point: DESIGNER_ROUTE[step % DESIGNER_ROUTE.length] },
@@ -59,8 +55,8 @@
   });
 </script>
 
-<div class="team-relay">
-  <div class="collab">
+<div class="bleed">
+  <div class="window">
     <Ui>
       <div class="bar">
         <span class="route"><i class="live" aria-hidden="true"></i>/ · Hero.svelte</span>
@@ -68,60 +64,79 @@
           {#if Avatars}
             <Avatars peers={PEERS} me={ME} onjump={() => undefined} />
           {/if}
+          <span class="share-btn">Share · Live</span>
           <span class="pub">Publish</span>
         </div>
       </div>
 
       <div class="stage">
-        <div class="wire">
-          <span class="kicker"></span>
-          <span class="h1"></span>
-          <span class="h1 short"></span>
-          <div class="btns">
-            <span class="cta"></span>
-            <span class="ghost"></span>
+        <div class="site-frame" aria-hidden="true">
+          <div class="sf-nav">
+            <i class="sf-mark"></i>
+            <b>Vela</b>
+            <span>Docs</span>
+            <span>Pricing</span>
+          </div>
+          <div class="sf-body">
+            <span class="sf-pill">v2.4 · Edge runtime</span>
+            <h4>Deploy web apps in two seconds.</h4>
+            <p>Instant previews and live team editing straight on your repo.</p>
+            <div class="sf-btns">
+              <span class="sf-cta">Deploy now →</span>
+              <span class="sf-ghost">Read docs</span>
+            </div>
+            <div class="sf-grid">
+              <div><b>14ms</b><span>p95 edge</span></div>
+              <div><b>38</b><span>regions</span></div>
+            </div>
           </div>
         </div>
+
+        <aside class="relay-popover" aria-label="Encrypted live share link">
+          <div class="rp-head">
+            <strong>Live link</strong>
+            <span class="rp-on">E2E encrypted</span>
+          </div>
+          <div class="rp-url">
+            <Lock size={10} />
+            <code>relay.feega.app/s/k9x2</code>
+            <Copy size={10} />
+          </div>
+          <div class="rp-peers">
+            <span><b>studio-mac</b> · local repo</span>
+            <span>3 peers connected · 1 studio edit</span>
+          </div>
+        </aside>
+
         {#if Cursors}
           <Cursors {cursors} {clock} />
         {/if}
       </div>
     </Ui>
   </div>
-
-  <ul class="nodes">
-    {#each MACHINES as item (item.name)}
-      <li>
-        <div class="top">
-          <span class="name">{item.name}</span>
-          <span class="tag">{item.badge}</span>
-        </div>
-        <div class="bottom">
-          <span class="meta">{item.meta}</span>
-          <span class="state"><i class="dot" aria-hidden="true"></i>{item.state}</span>
-        </div>
-      </li>
-    {/each}
-  </ul>
 </div>
 
 <style>
-  .team-relay {
+  .bleed {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    align-items: stretch;
+    padding: 4px 0 0 22px;
+    overflow: hidden;
   }
 
-  .collab {
-    min-width: 0;
+  .window {
+    width: calc(100% + 52px);
+    min-height: calc(100% + 18px);
+    overflow: hidden;
+    border-radius: 12px 0 0 0;
+    box-shadow: 0 20px 54px rgba(0, 0, 0, 0.56);
   }
 
-  .collab :global(.rui) {
+  .window :global(.rui) {
     display: flex;
     flex-direction: column;
-    border-radius: 12px;
-    background: #0b0b0b;
+    height: 100%;
+    border-radius: 0;
+    background: #17171a;
     box-shadow: none;
   }
 
@@ -130,9 +145,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    height: 44px;
-    padding: 0 12px 0 14px;
-    background: #141414;
+    height: 40px;
+    padding: 0 64px 0 14px;
+    background: #1d1d22;
   }
 
   .route {
@@ -144,8 +159,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    font-size: 10.5px;
+    color: rgba(240, 238, 233, 0.72);
   }
 
   .live {
@@ -159,142 +174,230 @@
   .right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     flex: none;
+  }
+
+  .share-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: #2f6bff;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
   }
 
   .pub {
     display: inline-flex;
     align-items: center;
     height: 24px;
-    padding: 0 11px;
-    border-radius: 999px;
-    background: #2f6bff;
-    color: #fff;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: #26262c;
+    color: rgba(240, 238, 233, 0.75);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .stage {
     position: relative;
     display: grid;
-    align-content: center;
+    grid-template-columns: minmax(0, 1.15fr) minmax(210px, 0.85fr);
+    align-items: start;
+    gap: 14px;
     flex: 1;
-    min-height: 168px;
-    padding: 20px 24px;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    min-height: 214px;
+    padding: 16px 14px 0;
+    overflow: hidden;
+    background-color: #161619;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 
-  .wire {
+  .site-frame {
+    min-height: 236px;
+    overflow: hidden;
+    border-radius: 9px 9px 0 0;
+    background: #faf9f5;
+    color: #141416;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    font-family: var(--sx-font);
+  }
+
+  .sf-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(20, 20, 22, 0.08);
+    font-size: 9px;
+    color: rgba(20, 20, 22, 0.55);
+  }
+
+  .sf-mark {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background: #141416;
+  }
+
+  .sf-nav b {
+    font-size: 10px;
+    color: #141416;
+    margin-right: auto;
+  }
+
+  .sf-body {
+    display: grid;
+    gap: 7px;
+    padding: 12px;
+  }
+
+  .sf-pill {
+    width: max-content;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #eceae2;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 8px;
+    color: #4b4740;
+  }
+
+  .sf-body h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+
+  .sf-body p {
+    margin: 0;
+    font-size: 9.5px;
+    line-height: 1.38;
+    color: rgba(20, 20, 22, 0.62);
+  }
+
+  .sf-btns {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .sf-cta {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #ff5100;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 600;
+  }
+
+  .sf-ghost {
+    padding: 5px 9px;
+    border: 1px solid rgba(20, 20, 22, 0.15);
+    border-radius: 999px;
+    font-size: 9px;
+    color: #141416;
+  }
+
+  .sf-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .sf-grid div {
+    padding: 7px 8px;
+    border-radius: 7px;
+    background: #141416;
+    color: #fff;
+  }
+
+  .sf-grid b {
+    display: block;
+    font-size: 11px;
+  }
+
+  .sf-grid span {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 8px;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .relay-popover {
     display: grid;
     gap: 9px;
-    max-width: 240px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #1f1f25;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
+    font-family: var(--sx-font);
   }
 
-  .kicker {
-    width: 54px;
-    height: 6px;
-    border-radius: 999px;
-    background: rgba(255, 81, 0, 0.6);
-  }
-
-  .h1 {
-    height: 12px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  .h1.short {
-    width: 64%;
-  }
-
-  .btns {
-    display: flex;
-    gap: 8px;
-    margin-top: 4px;
-  }
-
-  .cta {
-    width: 82px;
-    height: 24px;
-    border-radius: 999px;
-    background: #2f6bff;
-  }
-
-  .ghost {
-    width: 60px;
-    height: 24px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-  }
-
-  .nodes {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .nodes li {
-    display: grid;
-    gap: 6px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: #0b0b0b;
-  }
-
-  .top,
-  .bottom {
+  .rp-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
   }
 
-  .name {
-    font-size: 14px;
-    font-weight: 400;
-    letter-spacing: -0.02em;
+  .rp-head strong {
+    font-size: 12px;
+    font-weight: 500;
     color: var(--site-ink);
   }
 
-  .tag {
-    padding: 2px 8px;
+  .rp-on {
+    padding: 2px 7px;
     border-radius: 999px;
-    background: #181818;
+    background: rgba(48, 164, 108, 0.18);
     font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10px;
-    color: color-mix(in srgb, var(--site-ink) 74%, transparent);
-    white-space: nowrap;
+    font-size: 8.5px;
+    color: #4ade80;
   }
 
-  .meta {
-    font-size: 12px;
-    color: color-mix(in srgb, var(--site-ink) 52%, transparent);
-  }
-
-  .state {
-    display: inline-flex;
+  .rp-url {
+    display: flex;
     align-items: center;
-    gap: 5px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10.5px;
-    color: #ff5100;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    background: #121216;
+    color: rgba(240, 238, 233, 0.65);
+  }
+
+  .rp-url code {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    color: var(--site-ink);
   }
 
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 2px;
-    background: currentColor;
+  .rp-peers {
+    display: grid;
+    gap: 3px;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    color: rgba(240, 238, 233, 0.52);
   }
 
-  @media (min-width: 720px) {
-    .team-relay {
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  .rp-peers b {
+    color: #ff8a57;
+    font-weight: 500;
+  }
+
+  @media (min-width: 900px) {
+    .bleed {
+      padding: 4px 0 0 26px;
     }
   }
 </style>

@@ -17,9 +17,8 @@
 <style>
   .cell {
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(220px, 1fr);
     gap: 18px;
-    padding: 22px;
     border-radius: 16px;
     background: var(--surface, #111);
     overflow: hidden;
@@ -29,6 +28,7 @@
     display: grid;
     align-content: center;
     gap: 6px;
+    padding: 22px 22px 0;
   }
 
   h3 {
@@ -50,20 +50,22 @@
   }
 
   .visual {
+    position: relative;
     display: grid;
     align-items: stretch;
-    align-content: stretch;
     min-height: 0;
+    overflow: hidden;
   }
 
   @media (min-width: 900px) {
     .cell {
+      grid-template-rows: auto minmax(248px, 1fr);
       gap: 20px;
-      padding: 26px;
     }
 
     header {
-      min-height: 76px;
+      min-height: 82px;
+      padding: 26px 26px 0;
     }
 
     h3 {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
   import Ui from './Ui.svelte';
   import Backdrop from '../Backdrop.svelte';
   import { Scene } from '../../home/dither';
@@ -50,47 +52,39 @@
   });
 </script>
 
-<div class="slot">
-  <Ui>
-    <div class="bar">
-      <div class="pixel" aria-hidden="true"><Backdrop scene={Scene.Rings} /></div>
-      <div class="inner">
+<div class="talk-stage">
+  <div class="pixel" aria-hidden="true"><Backdrop scene={Scene.Rings} /></div>
+
+  <div class="zoom-bar">
+    <Ui>
+      <div class="strip">
         {#if Talk}
           <Talk tohost={() => undefined} ask={async () => undefined} />
         {/if}
+        <span class="ask"><Sparkles size={12} />Ask</span>
+        <span class="sep" aria-hidden="true"></span>
+        <span class="ico" aria-hidden="true"><Undo2 size={12} /></span>
       </div>
-    </div>
-  </Ui>
+    </Ui>
+  </div>
 </div>
 
 <style>
-  .slot {
-    display: grid;
-    min-height: 184px;
-  }
-
-  .slot :global(.rui) {
-    border-radius: 12px;
-    background: #0b0b0b;
-    box-shadow: none;
-  }
-
-  .bar {
+  .talk-stage {
     position: relative;
-    display: grid;
-    place-items: center;
-    height: 100%;
-    min-height: 184px;
-    padding: 20px 14px;
+    display: flex;
+    align-items: flex-end;
+    min-height: 224px;
+    padding: 0 0 34px 22px;
     overflow: hidden;
-    box-sizing: border-box;
-    background: #0b0b0b;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size: 18px 18px;
   }
 
   .pixel {
     position: absolute;
     inset: 0;
-    opacity: 0.62;
+    opacity: 0.48;
     pointer-events: none;
   }
 
@@ -98,13 +92,63 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 50%, rgba(11, 11, 11, 0.15), rgba(11, 11, 11, 0.65) 85%);
+    background: linear-gradient(to bottom, #111 0%, rgba(17, 17, 17, 0.25) 55%, rgba(17, 17, 17, 0.72) 100%);
   }
 
-  .inner {
+  .zoom-bar {
     position: relative;
     z-index: 1;
+    transform: scale(1.34);
+    transform-origin: left bottom;
+  }
+
+  .zoom-bar :global(.rui) {
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px 6px 7px;
+    border-radius: 999px;
+    background: #1d1d22;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
+    white-space: nowrap;
+  }
+
+  .ask {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--site-ink);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .sep {
+    width: 1px;
+    height: 15px;
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .ico {
     display: grid;
     place-items: center;
+    width: 24px;
+    height: 24px;
+    color: rgba(240, 238, 233, 0.45);
+  }
+
+  @media (min-width: 900px) {
+    .talk-stage {
+      padding: 0 0 38px 26px;
+    }
   }
 </style>
