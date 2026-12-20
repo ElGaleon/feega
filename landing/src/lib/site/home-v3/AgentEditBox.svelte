@@ -167,7 +167,7 @@
           <div class="frame desktop">
             <span class="frame-head"><span>Desktop 1440</span><em class="ok">updated</em></span>
             <div class="scaled-slot desktop-slot">
-              <Scaled width={960} height={580} fit={Fit.Contain}>
+              <Scaled width={960} height={1480} fit={Fit.Width}>
                 <div class="kova-desktop">
                   <div class="kd-nav">
                     <span class="kd-brand"><i class="kd-mark"></i>KOVA</span>
@@ -232,6 +232,32 @@
                       </div>
                     </div>
                   </div>
+
+                  <div class="kd-section">
+                    <div class="ks-head">
+                      <h5>Built for multi-entity finance</h5>
+                      <span>Automated treasury rules across 40+ currencies</span>
+                    </div>
+                    <div class="ks-grid">
+                      <div class="ks-item">
+                        <b>5.15% Treasury Yield</b>
+                        <span>Idle USD sweeps automatically into T-Bills with daily liquidity.</span>
+                      </div>
+                      <div class="ks-item">
+                        <b>Virtual Corporate Cards</b>
+                        <span>Issue vendor-locked cards with per-seat budgets in one click.</span>
+                      </div>
+                      <div class="ks-item">
+                        <b>Real-time NetSuite Sync</b>
+                        <span>Reconcile invoices, receipts, and payroll journals automatically.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="kd-foot">
+                    <strong>Ready to move off legacy banking?</strong>
+                    <span class="kd-cta">Start free →</span>
+                  </div>
                 </div>
               </Scaled>
             </div>
@@ -240,7 +266,7 @@
           <div class="frame phone">
             <span class="frame-head"><span>Phone 390</span><em class="ok">synced</em></span>
             <div class="scaled-slot phone-slot">
-              <Scaled width={390} height={470} fit={Fit.Contain}>
+              <Scaled width={390} height={1480} fit={Fit.Width}>
                 <div class="kova-phone">
                   <div class="kp-nav">
                     <span class="kd-brand"><i class="kd-mark"></i>KOVA</span>
@@ -268,6 +294,21 @@
                       <div class="kc-tx sm">
                         <b>Stripe Payout</b>
                         <strong class="credit">+$38,400</strong>
+                      </div>
+                    </div>
+
+                    <div class="kp-stack">
+                      <div class="ks-item">
+                        <b>5.15% Treasury Yield</b>
+                        <span>Daily liquidity in US T-Bills.</span>
+                      </div>
+                      <div class="ks-item">
+                        <b>Virtual Team Cards</b>
+                        <span>Per-vendor spend limits built in.</span>
+                      </div>
+                      <div class="ks-item">
+                        <b>SOC2 Type II</b>
+                        <span>FDIC insured up to $25M.</span>
                       </div>
                     </div>
                   </div>
@@ -455,9 +496,10 @@
 
   .preview {
     display: none;
-    align-content: center;
+    grid-template-columns: minmax(0, 1fr) 124px;
+    align-items: start;
     gap: 14px;
-    padding: 16px;
+    padding: 18px 14px 0;
     overflow: hidden;
     border-left: 1px solid var(--ui-divider);
     background-color: var(--ui-canvas-bg, #1c1c1e);
@@ -468,6 +510,7 @@
   .frame {
     display: grid;
     gap: 6px;
+    min-width: 0;
   }
 
   .frame-head {
@@ -490,24 +533,24 @@
   .scaled-slot {
     position: relative;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 10px 10px 0 0;
     box-shadow: 0 22px 52px rgba(0, 0, 0, 0.5);
   }
 
   .desktop-slot {
     width: 100%;
-    aspect-ratio: 960 / 580;
+    height: 620px;
   }
 
   .phone-slot {
-    width: 172px;
-    aspect-ratio: 390 / 470;
+    width: 100%;
+    height: 620px;
   }
 
   .kova-desktop,
   .kova-phone {
     width: 100%;
-    height: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: column;
     background: #fbfbfd;
@@ -849,6 +892,81 @@
     align-items: end;
     gap: 8px;
     height: 52px;
+  }
+
+  .kd-section {
+    display: grid;
+    gap: 18px;
+    padding: 36px;
+    border-top: 1px solid rgba(17, 19, 24, 0.08);
+    background: #f4f5f8;
+  }
+
+  .ks-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ks-head h5 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: #111318;
+  }
+
+  .ks-head span {
+    font-size: 13px;
+    color: #555c69;
+  }
+
+  .ks-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .ks-item {
+    display: grid;
+    gap: 6px;
+    padding: 18px;
+    border: 1px solid rgba(17, 19, 24, 0.07);
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .ks-item b {
+    font-size: 15px;
+    font-weight: 600;
+    color: #111318;
+  }
+
+  .ks-item span {
+    font-size: 13px;
+    line-height: 1.45;
+    color: #555c69;
+  }
+
+  .kd-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32px 36px;
+    background: #12141a;
+    color: #fff;
+  }
+
+  .kd-foot strong {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+
+  .kp-stack {
+    display: grid;
+    gap: 12px;
   }
 
   @media (min-width: 560px) {

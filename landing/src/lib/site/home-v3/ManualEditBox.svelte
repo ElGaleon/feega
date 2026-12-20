@@ -197,7 +197,7 @@
         <div class="artboard">
           <div class="art-meta" aria-hidden="true">
             <span class="art-label">Desktop 1440</span>
-            <span class="art-dim">1440 × 900</span>
+            <span class="art-dim">1440 × 2480</span>
           </div>
 
           <div class="vela">
@@ -253,6 +253,25 @@
                     <strong>fra1 · iad1</strong>
                   </div>
                 </div>
+              </div>
+
+              <div class="v-features" aria-hidden="true">
+                <div class="vf-card">
+                  <b>Instant rollbacks</b>
+                  <span>Pin any prior SHA in 40ms across every region.</span>
+                </div>
+                <div class="vf-card">
+                  <b>Preview URLs</b>
+                  <span>Every branch boots an isolated edge environment.</span>
+                </div>
+              </div>
+
+              <div class="v-band" aria-hidden="true">
+                <div>
+                  <strong>Simple usage pricing</strong>
+                  <span>Start free on Hobby, scale to Pro at $20 / seat.</span>
+                </div>
+                <span class="v-band-pill">View plans</span>
               </div>
             </div>
           </div>
@@ -471,9 +490,9 @@
   .canvas {
     position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: flex-end;
-    padding: 14px 14px 54px 14px;
+    padding: 16px 14px 0 14px;
     overflow: hidden;
     background-color: var(--ui-canvas-bg, #1c1c1e);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.14)) 1px, transparent 1px);
@@ -484,7 +503,7 @@
     display: grid;
     gap: 6px;
     width: 100%;
-    max-width: 410px;
+    max-width: 420px;
   }
 
   .art-meta {
@@ -502,8 +521,9 @@
   }
 
   .vela {
+    min-height: 540px;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: 12px 12px 0 0;
     background: #fafaf8;
     color: #111214;
     font-family: var(--sx-font);
@@ -754,6 +774,65 @@
     color: #fff;
   }
 
+  .v-features {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .vf-card {
+    display: grid;
+    gap: 3px;
+    padding: 10px 11px;
+    border: 1px solid rgba(17, 18, 20, 0.08);
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .vf-card b {
+    font-size: 11px;
+    font-weight: 600;
+    color: #111214;
+  }
+
+  .vf-card span {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: rgba(17, 18, 20, 0.62);
+  }
+
+  .v-band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 13px;
+    border-radius: 9px;
+    background: #f0eee9;
+  }
+
+  .v-band strong {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #111214;
+  }
+
+  .v-band span {
+    font-size: 9.5px;
+    color: rgba(17, 18, 20, 0.62);
+  }
+
+  .v-band-pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #111214;
+    color: #fff !important;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
   .h {
     position: absolute;
     width: 6px;
@@ -923,7 +1002,7 @@
     }
 
     .canvas {
-      padding: 18px 14px 56px 14px;
+      padding: 20px 16px 0 16px;
     }
 
     .sidebar {

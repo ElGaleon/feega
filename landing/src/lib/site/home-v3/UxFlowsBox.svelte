@@ -115,6 +115,12 @@
                       <div class="s-card hi"><span>Pro</span><b>$15</b></div>
                     </div>
                   </div>
+                  <div class="s-page-block">
+                    <div class="s-row"><span>Unlimited seats</span><b>✓</b></div>
+                    <div class="s-row"><span>Custom SSO</span><b>✓</b></div>
+                    <div class="s-row"><span>Audit logs</span><b>✓</b></div>
+                  </div>
+                  <div class="s-page-foot">FAQ · Security · Terms</div>
                 </div>
               </figure>
 
@@ -133,6 +139,12 @@
                     <div class="s-sub">macOS, Windows, Linux</div>
                     <div class="s-warn-box">42% exit · fold cut</div>
                   </div>
+                  <div class="s-page-block">
+                    <div class="s-row"><span>Release notes</span><b>v2.4</b></div>
+                    <div class="s-row"><span>Apple Silicon</span><b>.dmg</b></div>
+                    <div class="s-row"><span>Linux AppImage</span><b>x64</b></div>
+                  </div>
+                  <div class="s-page-foot">CLI · Checksums</div>
                 </div>
                 <div class="finding-bar">
                   <span class="f-badge">1 finding</span>
@@ -155,6 +167,11 @@
                     <div class="s-check">✓</div>
                     <div class="s-title sm">Download ready</div>
                   </div>
+                  <div class="s-page-block">
+                    <div class="s-row"><span>1. Open .dmg</span><b>macOS</b></div>
+                    <div class="s-row"><span>2. Connect repo</span><b>Git</b></div>
+                  </div>
+                  <div class="s-page-foot">Docs · Discord</div>
                 </div>
               </figure>
             </div>
@@ -214,6 +231,11 @@
                     <div class="s-title sm">Team workspace live</div>
                     <div class="s-cta blue">Open studio</div>
                   </div>
+                  <div class="s-page-block">
+                    <div class="s-row"><span>Active peers</span><b>3</b></div>
+                    <div class="s-row"><span>Relay status</span><b>Online</b></div>
+                  </div>
+                  <div class="s-page-foot">Settings · Billing</div>
                 </div>
               </figure>
             </div>
@@ -464,13 +486,14 @@
   .steps {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     gap: 4px;
   }
 
   .arrow {
     width: 24px;
     height: 18px;
+    margin-top: 64px;
     flex: none;
   }
 
@@ -521,7 +544,7 @@
   .shot {
     display: flex;
     flex-direction: column;
-    height: 104px;
+    height: 186px;
     overflow: hidden;
     border-radius: 8px;
     background: #fbfaf7;
@@ -531,10 +554,10 @@
   }
 
   .canvas.phone .shot {
-    width: 78px;
-    height: 122px;
+    width: 82px;
+    height: 204px;
     margin-inline: auto;
-    border-radius: 14px;
+    border-radius: 12px;
   }
 
   .snap.passed .shot {
@@ -685,6 +708,38 @@
     color: #fff;
     font-size: 7.5px;
     font-weight: 600;
+  }
+
+  .s-page-block {
+    display: grid;
+    gap: 4px;
+    padding: 6px 8px;
+    border-top: 1px solid rgba(21, 20, 18, 0.07);
+    background: #f3f0e8;
+  }
+
+  .s-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 6.5px;
+    color: rgba(21, 20, 18, 0.68);
+  }
+
+  .s-row b {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 6.5px;
+    color: #151412;
+  }
+
+  .s-page-foot {
+    margin-top: auto;
+    padding: 5px 8px;
+    background: #151412;
+    color: rgba(250, 248, 244, 0.58);
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 6px;
   }
 
   .finding-bar {

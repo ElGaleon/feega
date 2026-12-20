@@ -12,8 +12,9 @@ const SHOWN = 0.5;
 
 export const AGENT: AgentDef = { slug: 'feega', name: 'Designer', role: 'designer', provider: 'agent', instructions: '' };
 
-export const DESKTOP = { width: 1440, height: 900 };
-export const PHONE = { width: 390, height: 844 };
+export const DESKTOP = { width: 1440, height: 2140 };
+export const PHONE = { width: 390, height: 2140 };
+const START_VIEW_HEIGHT = 1520;
 const GAP = 90;
 
 export type DemoFrame = { key: string; route: string; size: Size; dynamic: boolean; target: string; x: number; y: number; width: number; height: number; pageHeight: number };
@@ -27,6 +28,12 @@ export const boundsOf = (frames: DemoFrame[]) => {
   const right = Math.max(...frames.map((f) => f.x + f.width));
 
   return { x: 0, y: 0, width: right, height: DESKTOP.height };
+};
+
+export const startBoundsOf = (frames: DemoFrame[]) => {
+  const right = Math.max(...frames.map((f) => f.x + f.width));
+
+  return { x: 0, y: 0, width: right, height: START_VIEW_HEIGHT };
 };
 
   const DIFF_BEFORE = ['.cta {', '  color: #aba496;', '  border-bottom: 1px solid #dcd6ca;', '}'].join('\n');

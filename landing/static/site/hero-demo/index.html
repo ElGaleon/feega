@@ -13,8 +13,7 @@
   body {
     display: flex;
     flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
+    min-height: 100vh;
     background: #faf8f4;
     color: #151412;
     font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
@@ -79,12 +78,12 @@
 
   .hero {
     display: grid;
-    flex: 1;
+    flex: none;
     grid-template-columns: 0.9fr 1.1fr;
     gap: 48px;
     align-items: center;
-    padding: 28px 64px 20px;
-    min-height: 0;
+    padding: 44px 64px 36px;
+    min-height: 620px;
   }
 
   .copy {
@@ -854,6 +853,181 @@
     .mobile-dock .active {
       color: #2f6bff;
     }
+
+    .metrics {
+      grid-template-columns: 1fr;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .pricing {
+      padding: 28px 20px;
+    }
+
+    .price-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .site-footer {
+      padding: 28px 20px 36px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+    }
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    padding: 36px 64px;
+    border-top: 1px solid rgba(21, 20, 18, 0.06);
+    background: #f5f2ec;
+  }
+
+  .metric {
+    padding: 22px 24px;
+    border-radius: 16px;
+    background: #fff;
+    border: 1px solid rgba(21, 20, 18, 0.06);
+  }
+
+  .metric strong {
+    display: block;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: #151412;
+  }
+
+  .metric span {
+    display: block;
+    margin-top: 6px;
+    font-size: 14px;
+    color: #6b655c;
+  }
+
+  .pricing {
+    padding: 56px 64px;
+    border-top: 1px solid rgba(21, 20, 18, 0.06);
+    background: #faf8f4;
+  }
+
+  .pricing-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .pricing-head h2 {
+    font-size: 36px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+
+  .pricing-head span {
+    font-size: 15px;
+    color: #6b655c;
+  }
+
+  .price-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  .tier {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px;
+    border-radius: 18px;
+    background: #fff;
+    border: 1px solid rgba(21, 20, 18, 0.08);
+  }
+
+  .tier.featured {
+    background: #151412;
+    color: #faf8f4;
+    border-color: #151412;
+  }
+
+  .tier-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #6b655c;
+  }
+
+  .tier.featured .tier-name {
+    color: #ff8a57;
+  }
+
+  .tier-price {
+    font-size: 38px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+
+  .tier-price small {
+    font-size: 14px;
+    font-weight: 500;
+    opacity: 0.6;
+  }
+
+  .tier-list {
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+    color: #5b554c;
+  }
+
+  .tier.featured .tier-list {
+    color: rgba(250, 248, 244, 0.78);
+  }
+
+  .tier-btn {
+    margin-top: auto;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: #f3efe8;
+    color: #151412;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .tier.featured .tier-btn {
+    background: #2f6bff;
+    color: #fff;
+  }
+
+  .site-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 40px 64px 52px;
+    background: #151412;
+    color: #faf8f4;
+  }
+
+  .sf-copy h3 {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+
+  .sf-copy p {
+    margin-top: 6px;
+    font-size: 14px;
+    color: rgba(250, 248, 244, 0.62);
+  }
+
+  .sf-links {
+    display: flex;
+    gap: 24px;
+    font-size: 13.5px;
+    color: rgba(250, 248, 244, 0.65);
   }
 </style>
 </head>
@@ -1061,6 +1235,73 @@
       <p>Every sprint ticket, PR review, and meeting stays synchronized across desktop and mobile.</p>
     </article>
   </section>
+
+  <section class="metrics" aria-label="Team impact">
+    <div class="metric">
+      <strong>3.4 hrs</strong>
+      <span>Uninterrupted maker time protected per person daily</span>
+    </div>
+    <div class="metric">
+      <strong>-42%</strong>
+      <span>Fewer recurring status meetings after week one</span>
+    </div>
+    <div class="metric">
+      <strong>12 ms</strong>
+      <span>Keyboard command palette across tasks and calendar</span>
+    </div>
+  </section>
+
+  <section class="pricing" aria-label="Pricing">
+    <div class="pricing-head">
+      <h2>Simple plans for calm teams.</h2>
+      <span>Start free, upgrade when your whole team moves in.</span>
+    </div>
+    <div class="price-grid">
+      <div class="tier">
+        <span class="tier-name">Personal</span>
+        <div class="tier-price">$0 <small>/ month</small></div>
+        <div class="tier-list">
+          <span>Unlimited tasks &amp; focus blocks</span>
+          <span>Google &amp; Apple Calendar sync</span>
+          <span>macOS, Windows, iOS apps</span>
+        </div>
+        <span class="tier-btn">Get started</span>
+      </div>
+      <div class="tier featured">
+        <span class="tier-name">Pro</span>
+        <div class="tier-price">$12 <small>/ seat</small></div>
+        <div class="tier-list">
+          <span>Auto-hold deep work windows</span>
+          <span>Two-way Linear, GitHub, Slack sync</span>
+          <span>Weekly triage &amp; analytics</span>
+        </div>
+        <span class="tier-btn">Start 14-day trial</span>
+      </div>
+      <div class="tier">
+        <span class="tier-name">Team</span>
+        <div class="tier-price">$24 <small>/ seat</small></div>
+        <div class="tier-list">
+          <span>Shared team rituals &amp; timelines</span>
+          <span>SAML SSO &amp; audit logs</span>
+          <span>Dedicated onboarding</span>
+        </div>
+        <span class="tier-btn">Talk to sales</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="sf-copy">
+      <h3>Protect your week.</h3>
+      <p>Lumen Inc. · Built for teams who ship.</p>
+    </div>
+    <div class="sf-links">
+      <span>Product</span>
+      <span>Security</span>
+      <span>Changelog</span>
+      <span>Privacy</span>
+    </div>
+  </footer>
 
   <footer class="mobile-dock" aria-hidden="true">
     <span class="active">Today</span>

@@ -37,7 +37,7 @@
   import { Mode, ServerState } from '../../../../../../inspect/src/messages';
   import ChatPane from './ChatPane.svelte';
   import { EDITOR_CLASS, EDITOR_CSS } from './editor-theme';
-  import { FRAMES_WIDE, ISSUE, SITE_BEFORE, boundsOf, type DemoFrame } from './demo';
+  import { FRAMES_WIDE, ISSUE, SITE_BEFORE, boundsOf, startBoundsOf, type DemoFrame } from './demo';
   import { Channel, type Frame } from './timeline';
 
   let { frame }: { frame: Frame } = $props();
@@ -63,6 +63,7 @@
   ];
 
   const bounds = boundsOf(FRAMES_WIDE);
+  const startBounds = startBoundsOf(FRAMES_WIDE);
 
   let root: HTMLElement;
   let canvas = $state<HTMLElement>();
@@ -116,8 +117,8 @@
 
     wasZoomed = true;
     const viewport = { w: canvas.clientWidth, h: canvas.clientHeight };
-    const fit = fitView(bounds, viewport);
-    const centre = { x: bounds.width / 2, y: bounds.height / 2 };
+    const fit = fitView(startBounds, viewport);
+    const centre = { x: startBounds.width / 2, y: startBounds.height / 2 };
     const aim = { x: centre.x + (cta.x - centre.x) * zoom, y: centre.y + (cta.y - centre.y) * zoom };
     untrack(() => shell?.track(aim, fit.scale * (1 + ZOOM_GAIN * zoom)));
   });
@@ -178,6 +179,7 @@
           bind:this={shell}
           frames={FRAMES_WIDE}
           {bounds}
+          {startBounds}
           label="Design"
           testid="hero-canvas"
           zoomControls={ZoomControls.Hidden}
