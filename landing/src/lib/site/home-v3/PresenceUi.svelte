@@ -50,7 +50,7 @@
     position: relative;
     display: grid;
     gap: 10px;
-    padding: 14px;
+    padding: 14px 14px 64px;
   }
 
   h3 {
@@ -72,6 +72,7 @@
 
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     font-size: var(--ui-text-sm);
@@ -89,7 +90,7 @@
   }
 
   .name {
-    flex: 1;
+    flex: 1 1 70px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -122,13 +123,13 @@
   }
 
   .one {
-    right: 30%;
-    top: 18%;
+    right: 40%;
+    bottom: 22px;
   }
 
   .two {
     right: 6%;
-    top: 62%;
+    bottom: 4px;
     animation-delay: -3.5s;
   }
 
@@ -139,8 +140,8 @@
 
   .tag {
     position: absolute;
-    top: 22px;
-    left: 14px;
+    top: 0;
+    left: 16px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -166,7 +167,7 @@
     }
 
     50% {
-      translate: -34px 16px;
+      translate: -12px -4px;
     }
   }
 </style>

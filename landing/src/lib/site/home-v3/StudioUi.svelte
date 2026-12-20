@@ -24,9 +24,9 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     height: 44px;
-    padding: 0 14px 0 20px;
+    padding: 0 8px;
     border-bottom: 1px solid var(--ui-divider);
   }
 
@@ -39,7 +39,7 @@
     align-items: center;
     gap: 6px;
     height: 26px;
-    padding: 0 12px;
+    padding: 0 7px;
     border-radius: var(--ui-radius-full);
     background: var(--ui-input);
     color: var(--ui-text-2);
