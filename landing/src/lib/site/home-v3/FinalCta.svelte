@@ -14,19 +14,21 @@
 <style>
   .closing {
     position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 420px;
-    padding: 40px 20px 150px;
+    height: 420px;
     overflow: hidden;
     background: #000;
   }
 
   .inner {
-    position: relative;
-    display: grid;
-    justify-items: center;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     gap: 24px;
+    padding: 0 20px;
     text-align: center;
   }
 
@@ -44,8 +46,7 @@
 
   @media (min-width: 900px) {
     .closing {
-      min-height: 540px;
-      padding: 60px 40px 190px;
+      height: 540px;
     }
 
     h2 {
