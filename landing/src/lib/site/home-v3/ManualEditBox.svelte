@@ -30,6 +30,8 @@
   import { ElementTab } from '../../../../../inspect/src/webview/tabs';
   import type { Row } from '../../../../../inspect/src/webview/controls';
   import { EDITOR_CLASS, EDITOR_CSS } from './hero/editor-theme';
+  import Backdrop from './Backdrop.svelte';
+  import { Scene } from '../home/dither';
 
   const NOOP = () => undefined;
 
@@ -158,11 +160,8 @@
 
 <svelte:head>{@html `<style data-feega-editor-css>${EDITOR_CSS}</style>`}</svelte:head>
 
-<article class="box">
-  <header class="card-head">
-    <h3>design by hand.</h3>
-    <p>click any element on your running app and edit layout, spacing, type, and color — every change writes straight to code.</p>
-  </header>
+<article class="box" aria-label="Manual visual editing in Feega">
+  <div class="pixel-bg" aria-hidden="true"><Backdrop scene={Scene.Dusk} /></div>
 
   <div class="{EDITOR_CLASS} editor">
     <header class="toolbar" inert aria-hidden="true">
@@ -312,42 +311,29 @@
 
 <style>
   .box {
+    position: relative;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 18px;
+    grid-template-rows: minmax(0, 1fr);
     min-height: 0;
     height: 100%;
-    padding: 22px;
+    padding: 18px;
+    overflow: hidden;
     border-radius: 16px;
-    background: #111;
+    background: #0b0b0b;
     font-family: var(--sx-font);
   }
 
-  .card-head {
-    display: grid;
-    gap: 6px;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 400;
-    font-variation-settings: 'wght' 400;
-    letter-spacing: -0.04em;
-    line-height: 1.08;
-    color: var(--site-ink);
-  }
-
-  .card-head p {
-    margin: 0;
-    font-size: 14.5px;
-    line-height: 1.45;
-    color: color-mix(in srgb, var(--site-ink) 65%, transparent);
+  .pixel-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
   }
 
   .editor {
     --topbar-control-h: 26px;
     --topbar-seg-pad: 2px;
+    position: relative;
+    z-index: 1;
     display: grid;
     grid-template-rows: 42px minmax(0, 1fr);
     height: 540px;
@@ -357,6 +343,7 @@
     color: var(--ui-text);
     font-family: var(--vscode-font-family);
     font-size: var(--ui-text-md);
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
   }
 
   .toolbar {
@@ -925,6 +912,10 @@
   }
 
   @media (min-width: 1100px) {
+    .box {
+      padding: 28px;
+    }
+
     .editor {
       min-height: 0;
       height: 100%;
