@@ -17,36 +17,49 @@
 
 <style>
   .design {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 56px 10px 12px;
     background: #000;
-    padding: var(--rhythm, 80px) 0;
   }
 
   .inner {
-    width: min(100% - 40px, var(--site-max));
-    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .inner :global(.head) {
+    padding-inline: 12px;
+    margin-bottom: 28px;
   }
 
   .grid {
     display: grid;
+    flex: 1;
+    min-height: 0;
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 10px;
   }
 
-  @media (min-width: 810px) {
-    .inner {
-      width: min(100% - 48px, var(--site-max));
+  @media (min-width: 1100px) {
+    .design {
+      height: clamp(740px, 100svh, 960px);
+      padding: 64px 12px 12px;
     }
-  }
 
-  @media (min-width: 1080px) {
+    .inner :global(.head) {
+      padding-inline: 24px;
+      margin-bottom: 28px;
+    }
+
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1200px) {
-    .inner {
-      width: min(100% - 64px, var(--site-max));
+      gap: 12px;
     }
   }
 </style>

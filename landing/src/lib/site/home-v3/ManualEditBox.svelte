@@ -213,8 +213,10 @@
 <style>
   .box {
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 18px;
+    min-height: 0;
+    height: 100%;
     padding: 22px;
     border-radius: 16px;
     background: #111;
@@ -525,6 +527,14 @@
     .sidebar {
       border-top: 0;
       border-left: 1px solid var(--ui-divider);
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .editor {
+      grid-template-columns: minmax(0, 1fr) 280px;
+      min-height: 0;
+      height: 100%;
     }
   }
 </style>
