@@ -160,18 +160,19 @@
   }
 
   .art {
-    aspect-ratio: 5 / 4;
+    aspect-ratio: 1;
   }
 
   .window {
     position: absolute;
-    top: 26%;
-    left: 6%;
-    width: 190%;
+    top: 50%;
+    left: 8%;
+    width: 130%;
     overflow: hidden;
     border-radius: 12px;
     background: #181818;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 40px 100px rgba(0, 0, 0, 0.6);
+    transform: translateY(-50%);
   }
 
   .titlebar {
@@ -210,8 +211,8 @@
   @media (min-width: 1100px) {
     .hero-band {
       grid-template-columns: 1fr 1fr;
-      height: min(100svh, 900px);
-      min-height: 640px;
+      height: min(72vh, 680px);
+      min-height: 540px;
     }
 
     .left {
@@ -227,9 +228,8 @@
     }
 
     .window {
-      top: 38%;
-      left: 2%;
-      width: 106%;
+      left: 10%;
+      width: 92%;
     }
   }
 </style>

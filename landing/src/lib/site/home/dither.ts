@@ -386,27 +386,3 @@ export const cityCell = ({ cols, rows }: { cols: number; rows: number }): Cell =
     return ramp(CITY_SKY, blue + sunset, x, y);
   };
 };
-
-type DuskSpec = { cols: number; rows: number; scale: number; horizon: number; sun: number };
-
-export const duskCell = ({ cols, rows, scale, horizon: horizonShare, sun }: DuskSpec): Cell => {
-  const horizon = rows * horizonShare;
-  const sunX = cols * sun;
-  const sunRadius = 10 * scale;
-
-  return (x, y) => {
-    if (Math.hypot(x - sunX, (y - horizon + 2 * scale) * 1.1) < sunRadius && y < horizon + 4 * scale) {
-      return AMBER;
-    }
-
-    for (let layer = 0; layer < MOUNTAINS.length; layer++) {
-      const wave = ridge(x / scale, layer * 2.1 + 3, 7 - layer, 0.05 + layer * 0.012) * scale;
-      const top = horizon + (layer * 5 - 4) * scale + wave;
-      if (y >= top) {
-        return MOUNTAINS[layer];
-      }
-    }
-
-    return ramp([DEEP, NAVY, BLUE, ORANGE, AMBER], y / horizon, x, y);
-  };
-};

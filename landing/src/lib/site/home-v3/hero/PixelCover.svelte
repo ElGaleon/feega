@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { COLS, duskCell } from '../../home/dither';
+  import { COLS } from '../../home/dither';
+  import { heroCell } from './hero-scene';
 
   const CARD_WIDTH_PX = 550;
   const CELL_PX = CARD_WIDTH_PX / COLS;
-  const HORIZON = 0.22;
-  const SUN = 0.64;
 
   let host: HTMLElement;
   let canvas: HTMLCanvasElement;
@@ -19,7 +18,7 @@
     const dpr = window.devicePixelRatio || 1;
     const cols = Math.ceil(width / CELL_PX);
     const rows = Math.ceil(height / CELL_PX);
-    const cell = duskCell({ cols, rows, scale: cols / COLS, horizon: HORIZON, sun: SUN });
+    const cell = heroCell({ cols, rows });
     const step = CELL_PX * dpr;
 
     canvas.width = Math.round(width * dpr);
