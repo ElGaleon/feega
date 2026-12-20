@@ -58,6 +58,7 @@
 
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
       height: clamp(580px, 76svh, 760px);
       gap: 12px;
     }

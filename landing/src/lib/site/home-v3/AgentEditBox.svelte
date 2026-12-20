@@ -65,6 +65,7 @@
 
   const BARS_PHONE = [42, 58, 52, 76, 94];
 
+  let mounted = $state(false);
   let Panel = $state.raw<Component<any> | null>(null);
   let props = $state.raw<Record<string, unknown>>({});
   let root: HTMLElement | undefined = $state();
@@ -78,6 +79,7 @@
   };
 
   onMount(async () => {
+    mounted = true;
     const panelMod = await import('../../../../../inspect/src/webview/AiPanel.svelte');
     const store = chatState();
 
@@ -118,36 +120,40 @@
 
   <div class="{EDITOR_CLASS} editor" bind:this={root}>
     <div class="rail-wrap" inert aria-hidden="true">
-      <ModeRail mode={SwitchMode.Design} onmode={NOOP}>
-        {#snippet agents()}
-          <AgentRail {...RAIL_AGENTS} onpick={NOOP} onedit={NOOP} onchat={NOOP} onpin={NOOP} onnew={NOOP} onall={NOOP} />
-        {/snippet}
-        {#snippet top()}<img src="/site/favicon.svg" alt="" width="20" height="20" />{/snippet}
-        <ConnectorsButton />
-      </ModeRail>
+      {#if mounted}
+        <ModeRail mode={SwitchMode.Design} onmode={NOOP}>
+          {#snippet agents()}
+            <AgentRail {...RAIL_AGENTS} onpick={NOOP} onedit={NOOP} onchat={NOOP} onpin={NOOP} onnew={NOOP} onall={NOOP} />
+          {/snippet}
+          {#snippet top()}<img src="/site/favicon.svg" alt="" width="20" height="20" />{/snippet}
+          <ConnectorsButton />
+        </ModeRail>
+      {/if}
     </div>
 
     <div class="shell">
       <header class="toolbar" inert aria-hidden="true">
-        <div class="tb-left">
-          <SideToggle side={Side.Left} on={true} title="Agents" label="Toggle sidebar" testid="agent-left-toggle" onclick={NOOP} />
-          <div class="nav-btns">
-            <button type="button" class="tb-ico" disabled aria-label="Back"><ArrowLeft size={13} /></button>
-            <button type="button" class="tb-ico" disabled aria-label="Forward"><ArrowRight size={13} /></button>
-            <button type="button" class="tb-ico" aria-label="Reload"><RotateCw size={12} /></button>
+        {#if mounted}
+          <div class="tb-left">
+            <SideToggle side={Side.Left} on={true} title="Agents" label="Toggle sidebar" testid="agent-left-toggle" onclick={NOOP} />
+            <div class="nav-btns">
+              <button type="button" class="tb-ico" disabled aria-label="Back"><ArrowLeft size={13} /></button>
+              <button type="button" class="tb-ico" disabled aria-label="Forward"><ArrowRight size={13} /></button>
+              <button type="button" class="tb-ico" aria-label="Reload"><RotateCw size={12} /></button>
+            </div>
+            <div class="address">
+              <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
+              <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
+              <PageAddress bar={null} address="/treasury" path="/treasury" onopen={NOOP} onadd={NOOP} />
+              <button type="button" class="open-ext" aria-label="Open in browser"><ExternalLink size={11} /></button>
+            </div>
           </div>
-          <div class="address">
-            <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
-            <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
-            <PageAddress bar={null} address="/treasury" path="/treasury" onopen={NOOP} onadd={NOOP} />
-            <button type="button" class="open-ext" aria-label="Open in browser"><ExternalLink size={11} /></button>
-          </div>
-        </div>
 
-        <div class="tb-right">
-          <span class="share-wrap"><ShareMenu items={[ShareItem.Share]} onpick={NOOP} /></span>
-          <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
-        </div>
+          <div class="tb-right">
+            <span class="share-wrap"><ShareMenu items={[ShareItem.Share]} onpick={NOOP} /></span>
+            <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
+          </div>
+        {/if}
       </header>
 
       <div class="workspace">

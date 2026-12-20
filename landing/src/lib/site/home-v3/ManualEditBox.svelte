@@ -92,6 +92,7 @@
     { id: 'sm', label: 'phone · 390px' }
   ];
 
+  let mounted = $state(false);
   let styles = $state<Record<string, string>>({ ...INITIAL_STYLES });
   let RealProps = $state.raw<Component<any> | null>(null);
   let RealTabs = $state.raw<Component<any> | null>(null);
@@ -145,6 +146,7 @@
   );
 
   onMount(async () => {
+    mounted = true;
     const [propsMod, tabsMod, crumbsMod, bpMod] = await Promise.all([
       import('../../../../../inspect/src/webview/Properties.svelte'),
       import('../../../../../inspect/src/webview/ElementTabs.svelte'),
@@ -165,27 +167,29 @@
 
   <div class="{EDITOR_CLASS} editor">
     <header class="toolbar" inert aria-hidden="true">
-      <div class="tb-left">
-        <div class="nav-btns">
-          <button type="button" class="tb-ico" disabled aria-label="Back"><ArrowLeft size={13} /></button>
-          <button type="button" class="tb-ico" disabled aria-label="Forward"><ArrowRight size={13} /></button>
-          <button type="button" class="tb-ico" aria-label="Reload"><RotateCw size={12} /></button>
+      {#if mounted}
+        <div class="tb-left">
+          <div class="nav-btns">
+            <button type="button" class="tb-ico" disabled aria-label="Back"><ArrowLeft size={13} /></button>
+            <button type="button" class="tb-ico" disabled aria-label="Forward"><ArrowRight size={13} /></button>
+            <button type="button" class="tb-ico" aria-label="Reload"><RotateCw size={12} /></button>
+          </div>
+          <div class="address">
+            <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
+            <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
+            <PageAddress bar={null} address="/deploy" path="/deploy" onopen={NOOP} onadd={NOOP} />
+            <button type="button" class="open-ext" aria-label="Open in browser"><ExternalLink size={11} /></button>
+          </div>
         </div>
-        <div class="address">
-          <ServerPopover state={ServerState.Running} reason="" info={null} onaction={NOOP} onopen={NOOP} />
-          <BadgesToggle visibility={BadgeVisibility.Shown} ontoggle={NOOP} />
-          <PageAddress bar={null} address="/deploy" path="/deploy" onopen={NOOP} onadd={NOOP} />
-          <button type="button" class="open-ext" aria-label="Open in browser"><ExternalLink size={11} /></button>
-        </div>
-      </div>
 
-      <div class="tb-right">
-        <span class="peers-wrap"><PeerAvatars peers={PEERS} me={selfAvatar('you@vela.sh')} onjump={NOOP} /></span>
-        <button type="button" class="tb-play" aria-label="Play"><Play size={12} /></button>
-        <span class="share-wrap"><ShareMenu items={[ShareItem.Share]} onpick={NOOP} /></span>
-        <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
-        <SideToggle side={Side.Right} on={true} title="Sidebar" testid="manual-bar-toggle" onclick={NOOP} />
-      </div>
+        <div class="tb-right">
+          <span class="peers-wrap"><PeerAvatars peers={PEERS} me={selfAvatar('you@vela.sh')} onjump={NOOP} /></span>
+          <button type="button" class="tb-play" aria-label="Play"><Play size={12} /></button>
+          <span class="share-wrap"><ShareMenu items={[ShareItem.Share]} onpick={NOOP} /></span>
+          <PublishButton publish={NO_PUBLISH} oninfo={NOOP} ondeploy={async () => undefined} onagent={NOOP} oncopy={NOOP} onopen={NOOP} />
+          <SideToggle side={Side.Right} on={true} title="Sidebar" testid="manual-bar-toggle" onclick={NOOP} />
+        </div>
+      {/if}
     </header>
 
     <div class="workspace">
@@ -258,7 +262,9 @@
           <span class="pill accent"><Mic size={11} />Talk</span>
           <span class="pill"><Sparkles size={11} />Ask</span>
           <span class="sep"></span>
-          <ModeSwitch mode={Mode.Design} onmode={NOOP} />
+          {#if mounted}
+            <ModeSwitch mode={Mode.Design} onmode={NOOP} />
+          {/if}
           <span class="sep"></span>
           <span class="ico"><Undo2 size={11} /></span>
           <span class="ico"><Redo2 size={11} /></span>
