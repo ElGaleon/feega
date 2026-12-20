@@ -51,4 +51,22 @@ describe('handleWebhook', () => {
     expect(response.status).toBe(200);
     expect(handle).not.toHaveBeenCalled();
   });
+
+  it('answers 200 to an update whose message has no chat, without running the bot', async () => {
+    const handle = vi.fn();
+
+    const response = await handleWebhook(post({ [SECRET_HEADER]: SECRET }, { update_id: 2, message: { from: { id: 9 }, text: 'hi' } }), { secret: SECRET, handle });
+
+    expect(response.status).toBe(200);
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it('passes on only the fields the bot reads', async () => {
+    const handle = vi.fn().mockResolvedValue(undefined);
+    const noisy = { update_id: 3, org_id: 'victim', message: { chat: { id: 5, type: 'private' }, from: { id: 9, is_bot: false }, text: 'hi', org_id: 'victim' } };
+
+    await handleWebhook(post({ [SECRET_HEADER]: SECRET }, noisy), { secret: SECRET, handle });
+
+    expect(handle).toHaveBeenCalledWith({ update_id: 3, message: { chat: { id: 5 }, from: { id: 9 }, text: 'hi' } });
+  });
 });
