@@ -8,6 +8,6 @@ describe('UxSection SSR', () => {
 
     expect(body).toContain('map every user and agent flow.');
     expect(body).toContain('swipe through fixes in seconds.');
-    expect(body).toContain('custom views, built by your agents.');
+    expect(body).toContain('a self-improving harness.');
   });
 });

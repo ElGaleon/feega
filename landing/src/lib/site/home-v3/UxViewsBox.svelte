@@ -100,8 +100,8 @@
 
 <article class="views-box">
   <header class="head">
-    <h3>custom views, built by your agents.</h3>
-    <p>live database tables, charts, and dashboards inside your editor.</p>
+    <h3>a self-improving harness.</h3>
+    <p>agents build custom database views, charts, and dashboards inside your editor.</p>
   </header>
 
   <div class="stage">
