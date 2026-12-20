@@ -15,7 +15,7 @@
     { at: 0.68, text: 'edit card size' }
   ];
 
-  const DONE_AT = 0.9;
+  const DONE_AT = 0.82;
 
   let mounted = $state(false);
 
@@ -31,15 +31,15 @@
   </header>
 
   <div class="body">
-    <p class="ask" style="--o: {reveal(ASK.at, STEP_SPAN)}">{ASK.text}</p>
+    <div class="row" style="--o: {reveal(ASK.at, STEP_SPAN)}"><p class="ask">{ASK.text}</p></div>
 
     <ul>
       {#each STEPS as step (step.text)}
-        <li style="--o: {reveal(step.at, STEP_SPAN)}"><i></i>{step.text}</li>
+        <li class="row" style="--o: {reveal(step.at, STEP_SPAN)}"><span><i></i>{step.text}</span></li>
       {/each}
     </ul>
 
-    <p class="done" style="--o: {reveal(DONE_AT, STEP_SPAN)}">done. 3 edits on the page.</p>
+    <div class="row" style="--o: {reveal(DONE_AT, STEP_SPAN)}"><p class="done">done. 3 edits on the page.</p></div>
   </div>
 
   <div class="composer">ask claude...</div>
@@ -77,17 +77,21 @@
 
   .body {
     display: grid;
-    gap: 6px;
+  }
+
+  .row {
+    max-height: calc(var(--o) * 64px);
+    overflow: hidden;
+    opacity: var(--o);
   }
 
   p {
     margin: 0;
-    opacity: var(--o);
-    transform: translateY(calc((1 - var(--o)) * 8px));
   }
 
   .ask {
-    justify-self: end;
+    margin-left: auto;
+    width: fit-content;
     max-width: 92%;
     padding: 8px 12px;
     border-radius: 10px;
@@ -96,23 +100,21 @@
 
   ul {
     display: grid;
-    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  li {
+  li span {
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-top: 4px;
     padding: 6px 10px;
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.06);
     font-family: 'Fragment Mono', monospace;
     font-size: 13px;
-    opacity: var(--o);
-    transform: translateY(calc((1 - var(--o)) * 8px));
   }
 
   li i {

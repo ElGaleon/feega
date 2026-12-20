@@ -265,13 +265,18 @@ export const nightCell =
 const CITY_SEED = 67;
 const CITY_BLOCK = 6;
 const CITY_MIN_ROWS = 6;
-const CITY_SIDE_ROWS = 34;
-const CITY_CENTRE_ROWS = 9;
+const CITY_SIDE_ROWS = 24;
+const CITY_CENTRE_ROWS = 7;
 const CITY_CLEAR_WIDTH = 0.28;
-const CITY_SKY_SHARE = 1;
-const NIGHT = '#000b2e';
+const BLUE_BAND_SHARE = 0.9;
+const BLUE_BAND_LEVEL = 0.66;
+const BLUE_BAND_CURVE = 1.7;
+const SUNSET_SHARE = 0.42;
+const SUNSET_WIDTH = 0.45;
+const SUNSET_LEVEL = 0.4;
+const NIGHT = '#00071c';
 const CITY_WINDOW_ODDS = 0.55;
-const CITY_SKY = [NIGHT, DEEP, NAVY, BLUE, ORANGE, AMBER];
+const CITY_SKY = ['#000', NIGHT, DEEP, NAVY, BLUE, ORANGE, AMBER];
 
 const smooth = (t: number): number => {
   const clamped = Math.min(Math.max(t, 0), 1);
@@ -292,6 +297,10 @@ export const cityCell =
       return lit ? (hash(x, y, CITY_SEED + 1) > 0.5 ? AMBER : ORANGE) : CHAR;
     }
 
-    const glow = Math.max(0, 1 - above / (rows * CITY_SKY_SHARE)) * (0.25 + 0.75 * side);
-    return ramp(CITY_SKY, Math.pow(glow, 1.15) * 1.6, x, y);
+    const rise = above / rows;
+    const blue = Math.pow(Math.max(0, 1 - rise / BLUE_BAND_SHARE), BLUE_BAND_CURVE) * BLUE_BAND_LEVEL;
+    const centre = Math.exp(-Math.pow((x - cols / 2) / (cols * SUNSET_WIDTH), 2));
+    const sunset = Math.max(0, 1 - rise / SUNSET_SHARE) * centre * SUNSET_LEVEL;
+
+    return ramp(CITY_SKY, blue + sunset, x, y);
   };
