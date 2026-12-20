@@ -39,7 +39,7 @@ export async function openDesign(page) {
   }
 }
 
-const PAGE_FRAME = '[data-testid=pages-canvas] [data-key$="::desktop"] iframe';
+const PAGE_FRAME = '[data-testid=pages-canvas] [data-key$="::desktop"] iframe:not([src*="feega-not-found"])';
 
 const POINTER_ACTIONS = ['click', 'dblclick', 'hover'];
 

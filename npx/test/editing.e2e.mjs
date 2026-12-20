@@ -187,7 +187,7 @@ try {
     await page.locator('.outline.picked').first().waitFor({ timeout: OPEN_WAIT_MS });
     await page.waitForTimeout(800);
     const outline = await page.locator('.outline.picked').first().boundingBox();
-    const stage = await page.locator('[data-testid=pages-canvas] [data-key$="::desktop"] iframe').boundingBox();
+    const stage = await page.locator('[data-testid=pages-canvas] [data-key$="::desktop"] iframe:not([src*="feega-not-found"])').boundingBox();
     assert.ok(outline.y >= stage.y && outline.y + outline.height <= stage.y + stage.height, `selection box ${outline.y} is inside the frame ${stage.y}..${stage.y + stage.height}`);
     sameBox(outline, await frame.locator('#topics > *').first().boundingBox(), 'picked outline');
     await frame.locator('body').evaluate(() => window.scrollTo(0, 0));
