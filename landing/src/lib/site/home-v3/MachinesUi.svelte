@@ -1,7 +1,7 @@
 <script lang="ts">
   const MACHINES = [
-    { name: 'studio-mac', kind: 'desktop', meta: 'macOS · Feega 0.7', online: true, seen: 'now', people: [{ name: 'Andrea', role: 'Owner' }, { name: 'Sara', role: 'Editor' }] },
-    { name: 'team-cloud', kind: 'cloud', meta: 'Linux · 4 vCPU', online: true, seen: 'now', people: [{ name: 'Luca', role: 'Editor' }] }
+    { name: 'studio-mac', kind: 'E2E relay', meta: 'macOS · local repo · live link', online: true, seen: 'encrypted', people: [{ name: 'Andrea', role: 'Owner' }, { name: 'Sara', role: 'Editor' }] },
+    { name: 'team-cloud', kind: 'self-hosted', meta: 'Linux · 4 vCPU · remote collab', online: true, seen: 'realtime', people: [{ name: 'Luca', role: 'Editor' }, { name: 'Elena', role: 'Reviewer' }] }
   ];
 </script>
 
@@ -15,7 +15,7 @@
         </div>
         <div class="state">
           <span class="status" class:live={machine.online}><i class="live-dot" aria-hidden="true"></i>online</span>
-          <span class="seen">last seen {machine.seen}</span>
+          <span class="seen">{machine.seen}</span>
         </div>
       </div>
 
@@ -67,11 +67,13 @@
 
   .name {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     font-size: 15.5px;
     font-weight: 500;
     letter-spacing: -0.02em;
+    white-space: nowrap;
   }
 
   .kind {
@@ -83,6 +85,7 @@
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     font-weight: 400;
+    white-space: nowrap;
   }
 
   .meta,

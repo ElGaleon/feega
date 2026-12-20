@@ -8,6 +8,7 @@
   import PresenceCell from './real/PresenceCell.svelte';
   import StudioCell from './real/StudioCell.svelte';
   import TalkCell from './real/TalkCell.svelte';
+  import ConnectorsUi from './ConnectorsUi.svelte';
   import MachinesUi from './MachinesUi.svelte';
   import RepoUi from './RepoUi.svelte';
   import { Scene } from './real/chat-demo.svelte';
@@ -52,7 +53,7 @@
     </div>
   </Cell>
 
-  <Cell title="live presence." copy="see who is on the app.">
+  <Cell title="live presence." copy="real-time cursors and edits on the same codebase.">
     <PresenceCell />
   </Cell>
 
@@ -60,23 +61,23 @@
     <TalkCell />
   </Cell>
 
-  <Cell span="wide" title="studios." copy="clients edit. you publish.">
-    <StudioCell />
+  <Cell span="wide" title="connected to your apps." copy="agents read analytics, issues, and designs — and push changes back.">
+    <ConnectorsUi />
   </Cell>
 
-  <Cell span="wide" title="team machines." copy="one machine for the whole team.">
+  <Cell span="wide" title="secure remote relay." copy="share local projects safely over an encrypted relay for real-time team collab.">
     <MachinesUi />
   </Cell>
 
-  <Cell span="wide" title="attach files in chat." copy="drop in a screenshot or a brief.">
-    <PanelCell scene={Scene.Attach} title="UX Agent" seed="ux-agent" height={368} />
+  <Cell span="wide" title="studios." copy="clients edit copy and review changes. you publish.">
+    <StudioCell />
   </Cell>
 
-  <Cell span="wide" title="agents keep working." copy="even when the editor is closed.">
-    <PanelCell scene={Scene.Background} title="Growth Agent" seed="growth-agent" height={368} />
+  <Cell span="wide" title="agents keep working." copy="proactive loops keep running, even when the editor is closed.">
+    <PanelCell scene={Scene.Background} title="Growth Agent" seed="growth-agent" height={310} />
   </Cell>
 
-  <Cell span="wide" title="open source." copy="your code stays yours. no lock-in.">
+  <Cell span="wide" title="open source. local-first." copy="runs on your repo locally — or self-host it wherever you want.">
     <RepoUi />
   </Cell>
 

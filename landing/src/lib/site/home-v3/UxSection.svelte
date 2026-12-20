@@ -42,8 +42,8 @@
 <Scene id="ux" label="ux" height={460}>
   <div class="canvas" style="--track: {TRACK_W}px; --flow: {FLOW_P}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}">
     <header class="head flow-head">
-      <h2>see where users get stuck, and where the app breaks.</h2>
-      <p>ai agents walk your real flows like customers, flag friction, and queue ready-to-apply fixes.</p>
+      <h2>map every user and agent flow.</h2>
+      <p>see every path through your app, watch where users get stuck, and catch broken flows automatically.</p>
     </header>
 
     <header class="head swipe-head">

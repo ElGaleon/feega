@@ -9,7 +9,7 @@
   import PlatformIcons from './PlatformIcons.svelte';
   import { LOOP_MS, STILL_FRAME, frameAt, type Frame } from './timeline';
 
-  const LEAD = 'change any screen in a click, see where users get stuck, and let your agent handle the rest.';
+  const LEAD = 'design your app visually in code, map every user and agent flow, and let proactive agents handle the rest.';
   const EDITOR = { width: 1100, height: 688 };
 
   let frame = $state<Frame>(frameAt(0));

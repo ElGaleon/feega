@@ -20,10 +20,16 @@
       </div>
     </div>
 
-    <p>design in your codebase.</p>
+    <p>runs locally on your machine, or self-host it on your own infra. zero vendor lock-in.</p>
+
+    <div class="tags">
+      <span>local-first</span>
+      <span>self-hostable</span>
+      <span>Apache-2.0</span>
+    </div>
 
     <div class="foot">
-      <span class="license">Apache-2.0 license</span>
+      <span class="license">100% open source</span>
       <a class="star" href={starCta.href} {...eventAttrs('github_click', { place: 'bento_open_source_star' })}><Icon name="star" size={14} />star</a>
     </div>
   </div>
@@ -106,8 +112,24 @@
   p {
     margin: 0;
     color: rgba(255, 255, 255, 0.76);
-    font-size: 15.5px;
+    font-size: 14.5px;
     line-height: 1.45;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tags span {
+    padding: 3px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.74);
   }
 
   .foot {

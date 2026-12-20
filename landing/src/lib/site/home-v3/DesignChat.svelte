@@ -4,7 +4,7 @@
   import { EDITOR_CLASS, EDITOR_THEME_CSS } from './design/editor-theme';
   import { itemsAt, signatureAt, stateAt } from './design/chat-script';
 
-  const CHAT_WIDTH_PX = 420;
+  const CHAT_WIDTH_PX = 340;
   const REDUCED_PROGRESS = 1;
   const AGENT = { id: 'codex', label: 'your agent', installed: true, install: '', adapter: true };
 
@@ -121,7 +121,7 @@
 
   @media (min-width: 900px) {
     .dock {
-      width: 420px;
+      width: 340px;
       height: auto;
       padding-top: var(--site-bar-top, 56px);
       border-right: 1px solid rgba(255, 255, 255, 0.08);
