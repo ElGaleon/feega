@@ -6,17 +6,18 @@
   type Provider = {
     id: string;
     name: string;
-    model: string;
+    detail: string;
     badge: string;
     icon: string;
   };
 
   const PROVIDERS: readonly Provider[] = [
-    { id: 'claude', name: 'Claude Code', model: 'opus-4.6 · your subscription', badge: 'Connected', icon: COLOR_ICONS.Claude },
-    { id: 'codex', name: 'Codex CLI', model: 'gpt-5.4 · your API key', badge: 'Connected', icon: COLOR_ICONS.Codex },
-    { id: 'gemini', name: 'Gemini CLI', model: 'gemini-3.1-pro · your key', badge: 'Connected', icon: COLOR_ICONS.Gemini },
-    { id: 'opencode', name: 'OpenCode', model: 'local & custom models', badge: 'Installed', icon: COLOR_ICONS.OpenCode },
-    { id: 'antigravity', name: 'Antigravity', model: 'multi-model workspace', badge: 'Connected', icon: COLOR_ICONS.Antigravity }
+    { id: 'claude', name: 'Claude Code', detail: 'your subscription', badge: 'Connected', icon: COLOR_ICONS.Claude },
+    { id: 'codex', name: 'Codex', detail: 'your subscription', badge: 'Connected', icon: COLOR_ICONS.Codex },
+    { id: 'antigravity', name: 'Antigravity', detail: 'local agent', badge: 'Connected', icon: COLOR_ICONS.Antigravity },
+    { id: 'opencode', name: 'OpenCode', detail: 'open source', badge: 'Installed', icon: COLOR_ICONS.OpenCode },
+    { id: 'pi', name: 'Pi', detail: 'terminal agent', badge: 'Installed', icon: COLOR_ICONS.Pi },
+    { id: 'kiro', name: 'Kiro', detail: 'ACP provider', badge: 'Installed', icon: COLOR_ICONS.Kiro }
   ];
 
   let selected = $state('claude');
@@ -37,7 +38,7 @@
             <span class="ico">{@html item.icon}</span>
             <span class="info">
               <strong>{item.name}</strong>
-              <em>{item.model}</em>
+              <em>{item.detail}</em>
             </span>
             <span class="state" class:on={active}>
               {#if active}

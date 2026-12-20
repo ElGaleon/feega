@@ -12,7 +12,7 @@
 <section class="bento" id="bento" aria-labelledby="bento-title">
   <Head id="bento" title="built for your team, your tools, and your stack." lead="bring your own provider, connect your apps, collaborate over a secure relay, and keep full control of your code." />
 
-  <Cell span="three" title="works with any provider." copy="bring claude, codex, gemini, opencode, or antigravity.">
+  <Cell span="three" title="works with any provider." copy="bring claude, codex, antigravity, opencode, pi, and more.">
     <ProvidersUi />
   </Cell>
 

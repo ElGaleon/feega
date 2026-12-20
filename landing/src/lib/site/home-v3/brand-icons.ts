@@ -1,5 +1,5 @@
 import { LOGOS } from '../surface/logos';
-import { EDITORS, FRAMEWORKS, LEAD_AGENTS } from '../home/works-with';
+import { EDITORS, FRAMEWORKS } from '../home/works-with';
 
 const tint = (svg: string, color: string): string => svg.replace(/fill="currentColor"/g, `fill="${color}"`).replace(/stroke="currentColor"/g, `stroke="${color}"`);
 
@@ -8,9 +8,22 @@ const find = (list: readonly { name: string; icon: string }[], name: string): st
 export const COLOR_ICONS = {
   Claude: tint(LOGOS.Claude, '#D97757'),
   Codex: tint(LOGOS.Codex, '#10A37F'),
-  Gemini: find(LEAD_AGENTS, 'Gemini'),
   OpenCode: tint(LOGOS.OpenCode, '#F0EEE9'),
-  Antigravity: tint(LOGOS.Antigravity, '#FF5100'),
+  Antigravity:
+    '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' +
+    '<defs><linearGradient id="ag-grad" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#4285F4"/>' +
+    '<stop offset="0.38" stop-color="#34A853"/>' +
+    '<stop offset="0.7" stop-color="#FBBC05"/>' +
+    '<stop offset="1" stop-color="#EA4335"/>' +
+    '</linearGradient></defs>' +
+    '<path fill="url(#ag-grad)" fill-rule="evenodd" d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"/>' +
+    '</svg>',
+  Pi:
+    '<svg viewBox="1 1 22 22" width="20" height="20" aria-hidden="true">' +
+    '<path fill="#38BDF8" fill-rule="evenodd" d="M1 1h16.5v11H12v5.5H6.5V23H1V1zm5.5 5.5V12H12V6.5H6.5z M17.5 12H23v11h-5.5V12z"/>' +
+    '</svg>',
+  Kiro: tint(LOGOS.Kiro, '#9046FF'),
 
   Figma:
     '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' +
