@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Scene from './Scene.svelte';
   import RainBackdrop from './RainBackdrop.svelte';
   import { ramp, reveal } from './ramps';
   import { scopedTheme } from './real/scope-theme';
@@ -8,9 +7,45 @@
   import { Idle } from '../../../../../inspect/src/webview/avatar-motion';
 
   const theme = scopedTheme();
+  const ENTER_SPAN = 0.85;
   let mounted = $state(false);
+  let section: HTMLElement;
 
-  onMount(() => (mounted = true));
+  onMount(() => {
+    mounted = true;
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      section.style.setProperty('--p', '1');
+      return;
+    }
+
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const viewport = window.innerHeight;
+      const top = section.getBoundingClientRect().top;
+      const p = Math.min(1, Math.max(0, (viewport - top) / (viewport * ENTER_SPAN)));
+      section.style.setProperty('--p', String(p));
+    };
+
+    const schedule = () => {
+      if (!frame) {
+        frame = requestAnimationFrame(update);
+      }
+    };
+
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      cancelAnimationFrame(frame);
+    };
+  });
 
   const PATHS = {
     click: 'm9 9 5 12 1.774-5.226L21 14ZM7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2',
@@ -72,9 +107,9 @@
   </span>
 {/snippet}
 
-<Scene id="loop" label="loop" height={300}>
-  <div class="stage rui">
-    <div class="pixel-sky" aria-hidden="true"><RainBackdrop /></div>
+<section class="stage rui" id="loop" data-hides-ask-ai aria-label="loop" bind:this={section}>
+  <div class="pixel-sky" aria-hidden="true"><RainBackdrop /></div>
+  <div class="inner">
     <header class="head">
       <h2>agents that get better every day.</h2>
       <p>powered by any provider you use — they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
@@ -130,18 +165,16 @@
       </div>
     </div>
   </div>
-</Scene>
+</section>
 
 <style>
   .stage {
+    --p: 0;
     --blue: #2f6bff;
     --orange: #ff4000;
-    position: absolute;
-    inset: 0;
-    display: grid;
-    grid-template-rows: auto 1fr;
-    gap: 12px;
-    padding: 112px var(--gutter) 16px;
+    position: relative;
+    height: auto;
+    padding: 136px 0 72px;
     box-sizing: border-box;
     overflow: hidden;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -155,16 +188,23 @@
   .pixel-sky {
     position: absolute;
     inset: 0 0 auto;
-    height: 108px;
+    height: 124px;
     overflow: hidden;
     pointer-events: none;
   }
 
-  .head {
+  .inner {
     position: relative;
     z-index: 1;
     display: grid;
-    gap: 6px;
+    gap: 28px;
+    width: min(100% - 40px, var(--site-max));
+    margin: 0 auto;
+  }
+
+  .head {
+    display: grid;
+    gap: 10px;
     max-width: 64ch;
     text-shadow: 0 2px 18px rgba(8, 8, 10, 0.95);
   }
@@ -188,20 +228,16 @@
   }
 
   .cards {
-    position: relative;
-    z-index: 1;
     display: grid;
-    align-content: start;
-    min-height: 0;
-    gap: 8px;
+    gap: 12px;
   }
 
   .card {
     display: grid;
-    gap: 6px;
-    padding: 14px;
+    gap: 10px;
+    padding: 18px;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 18px;
+    border-radius: 20px;
     background: #121215;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
@@ -215,14 +251,14 @@
 
   .row {
     display: grid;
-    gap: 8px;
+    gap: 12px;
   }
 
   .row .card {
     grid-template-columns: auto 1fr;
     align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
+    gap: 14px;
+    padding: 14px 16px;
   }
 
   .text {
@@ -486,36 +522,44 @@
     color: rgba(255, 255, 255, 0.4);
   }
 
+  @media (min-width: 810px) {
+    .inner {
+      width: min(100% - 48px, var(--site-max));
+    }
+  }
+
   @media (min-width: 900px) {
     .stage {
-      gap: 24px;
-      padding: 188px var(--gutter) 32px;
+      padding: 204px 0 112px;
     }
 
     .pixel-sky {
-      height: 180px;
+      height: 184px;
+    }
+
+    .inner {
+      gap: 40px;
     }
 
     .head {
-      gap: 10px;
+      gap: 12px;
     }
 
     h2 {
-      font-size: clamp(28px, 3vw, 38px);
+      font-size: clamp(32px, 3.6vw, 44px);
     }
 
     .head p {
-      font-size: 17px;
+      font-size: 18px;
     }
 
     .cards {
-      align-content: center;
       gap: 16px;
     }
 
     .card {
-      gap: 10px;
-      padding: 26px;
+      gap: 12px;
+      padding: 30px;
       border-radius: 24px;
     }
 
@@ -567,7 +611,13 @@
     }
 
     .bars {
-      height: 124px;
+      height: 128px;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .inner {
+      width: min(100% - 64px, var(--site-max));
     }
   }
 
