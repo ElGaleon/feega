@@ -63,6 +63,7 @@
 
 <style>
   .site-home {
+    --rhythm: 80px;
     background: #000;
     overflow-x: clip;
   }
@@ -79,7 +80,7 @@
   }
 
   .v3 :global(.hero) {
-    padding-bottom: 64px;
+    padding-bottom: var(--rhythm);
   }
 
   .black {
@@ -97,10 +98,14 @@
     gap: 12px;
     width: min(100% - 40px, var(--site-max, 1320px));
     margin: 0 auto;
-    padding: 48px 0;
+    padding: var(--rhythm) 0;
   }
 
   @media (min-width: 810px) {
+    .site-home {
+      --rhythm: 120px;
+    }
+
     .wrap {
       width: min(100% - 48px, var(--site-max, 1320px));
     }
