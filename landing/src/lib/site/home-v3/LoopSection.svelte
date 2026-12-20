@@ -177,8 +177,8 @@
     padding: 136px 0 72px;
     box-sizing: border-box;
     overflow: hidden;
-    background-color: #000;
-    background-image: radial-gradient(rgba(240, 238, 233, 0.08) 1.25px, transparent 1.25px);
+    background-color: #202020;
+    background-image: radial-gradient(rgba(240, 238, 233, 0.09) 1.25px, transparent 1.25px);
     background-size: 28px 28px;
     color: var(--site-ink);
     font-family: var(--sx-font);
@@ -205,7 +205,6 @@
     display: grid;
     gap: 10px;
     max-width: 64ch;
-    text-shadow: 0 2px 18px rgba(8, 8, 10, 0.95);
   }
 
   h2 {
@@ -241,7 +240,7 @@
   }
 
   .dashed-card {
-    background: #0c0c0c;
+    background: #171717;
   }
 
   .row {
