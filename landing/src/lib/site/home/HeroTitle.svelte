@@ -11,8 +11,8 @@
   onMount(() => (mounted = true));
 </script>
 
-<span class="meet">meet <span class="avatar">{#if mounted}<PersonaAvatar seed={AVATAR_SEED} face="happy" color={AVATAR_COLOR} idle={Idle.Alive} label="Feega" />{/if}</span> feega</span>
-<span class="tagline">the open-source Framer alternative</span>
+<span class="meet">meet <span class="avatar">{#if mounted}<PersonaAvatar seed={AVATAR_SEED} face="happy" color={AVATAR_COLOR} idle={Idle.Alive} label="Feega" />{/if}</span> feega.</span>
+<span class="tagline">the open-source framer alternative</span>
 
 <style>
   .meet,
