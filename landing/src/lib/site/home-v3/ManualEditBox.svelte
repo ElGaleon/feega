@@ -934,12 +934,15 @@
 
   @media (min-width: 1100px) {
     .box {
-      padding: 28px;
+      padding: 28px 28px 28px 0;
     }
 
     .editor {
+      width: calc(100% + 120px);
+      margin-left: -120px;
       min-height: 0;
       height: 100%;
+      border-radius: 0 12px 12px 0;
     }
 
     .workspace {

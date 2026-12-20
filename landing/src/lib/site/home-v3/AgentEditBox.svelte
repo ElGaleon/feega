@@ -868,7 +868,7 @@
 
   @media (min-width: 1100px) {
     .box {
-      padding: 28px;
+      padding: 28px 0 28px 28px;
     }
 
     .rail-wrap {
@@ -876,12 +876,14 @@
     }
 
     .editor {
+      width: calc(100% + 120px);
       min-height: 0;
       height: 100%;
+      border-radius: 12px 0 0 12px;
     }
 
     .workspace {
-      grid-template-columns: 276px minmax(0, 1fr);
+      grid-template-columns: 296px minmax(0, 1fr);
     }
   }
 </style>
