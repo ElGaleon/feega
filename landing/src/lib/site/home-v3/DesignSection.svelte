@@ -1,5 +1,6 @@
 <script lang="ts">
   import Scene from './Scene.svelte';
+  import DesignChat from './DesignChat.svelte';
   import { ramp, window_ } from './ramps';
   import { VISUAL_EDITOR_PATH } from '../visual-editor';
 
@@ -45,6 +46,8 @@
       </div>
       <div class="card"><span class="swatch c"></span><b>iris poudré</b></div>
     </div>
+
+    <DesignChat />
   </div>
 </Scene>
 
@@ -106,7 +109,7 @@
     position: relative;
     display: grid;
     margin: 0;
-    font-size: calc(clamp(34px, 6.6vw, 96px) * (1 + var(--k1) * 0.08));
+    font-size: calc(clamp(34px, 5.2vw, 76px) * (1 + var(--k1) * 0.08));
     font-weight: 500;
     letter-spacing: -0.05em;
     line-height: 0.95;
@@ -224,6 +227,12 @@
     opacity: var(--o);
     transform: none;
     z-index: 2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site {
+      --p: 1;
+    }
   }
 
   @media (min-width: 900px) {
