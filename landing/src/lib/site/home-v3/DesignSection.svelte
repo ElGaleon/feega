@@ -16,7 +16,7 @@
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     background: #101010;
   }
 

@@ -12,7 +12,7 @@ export const TITLE_AFTER = 'scent, made for you.';
 export type Frame = { label: string; width: number; height: number };
 
 export const FRAMES: readonly Frame[] = [
-  { label: 'Desktop 1440', width: 1440, height: 900 },
+  { label: 'Desktop 1440', width: 1440, height: 820 },
   { label: 'Tablet 768', width: 768, height: 1024 },
   { label: 'Phone 390', width: 390, height: 844 }
 ];

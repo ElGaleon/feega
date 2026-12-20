@@ -2,8 +2,15 @@
   import { onMount } from 'svelte';
   import { FRAMES, PAGE_HTML, TITLE_AFTER, TITLE_BEFORE, editsAt, FINAL_EDITS, Pick, type Edits } from './design-page';
 
+  const FRAME_GAP = 32;
+  const CANVAS_PAD = 48;
+  const CAPTION_ROOM = 64;
+  const MOBILE_QUERY = '(max-width: 899px)';
+
   let frames: HTMLIFrameElement[] = $state([]);
   let pick = $state(Pick.None);
+  let canvas: HTMLDivElement;
+  let scale = $state(0.35);
 
   const apply = (doc: Document, edits: Edits, k: number): void => {
     const root = doc.documentElement;
@@ -21,13 +28,37 @@
   onMount(() => {
     const scene = document.getElementById('design')!;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mobile = window.matchMedia(MOBILE_QUERY);
+    const tallest = Math.max(...FRAMES.map((f) => f.height));
+    const widest = FRAMES.reduce((sum, f) => sum + f.width, 0);
     let frame = 0;
     let last = '';
+    let touched = false;
+
+    const fit = () => {
+      const byHeight = (canvas.clientHeight - CAPTION_ROOM - CANVAS_PAD) / tallest;
+      const byWidth = (canvas.clientWidth - CANVAS_PAD * 2 - FRAME_GAP * (FRAMES.length - 1)) / widest;
+      scale = mobile.matches ? byHeight : Math.min(byHeight, byWidth);
+    };
+
+    const pan = (p: number) => {
+      if (!mobile.matches || touched) {
+        return;
+      }
+
+      canvas.scrollLeft = p * (canvas.scrollWidth - canvas.clientWidth);
+    };
+
+    const watch = new ResizeObserver(fit);
+    watch.observe(canvas);
+    fit();
+    canvas.addEventListener('pointerdown', () => (touched = true), { once: true });
 
     const tick = () => {
       frame = requestAnimationFrame(tick);
 
       const p = reduced ? 1 : parseFloat(getComputedStyle(scene).getPropertyValue('--p')) || 0;
+      pan(p);
       const edits = reduced ? FINAL_EDITS : editsAt(p);
       const key = `${edits.pick}${edits.text}${edits.button}${edits.layout}${frames.length}${frames.map((f) => f?.contentDocument?.readyState).join()}`;
       if (key === last) {
@@ -48,11 +79,14 @@
 
     tick();
 
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
   });
 </script>
 
-<div class="canvas">
+<div class="canvas" bind:this={canvas} style="--s: {scale}">
   <div class="row">
     {#each FRAMES as frame, i (frame.label)}
       <figure class="frame f{i}" style="--w: {frame.width}; --h: {frame.height}">
@@ -70,7 +104,6 @@
 
 <style>
   .canvas {
-    --s: calc(0.35 + var(--p) * 0.04);
     display: grid;
     place-items: center;
     min-width: 0;
@@ -84,7 +117,9 @@
     display: flex;
     align-items: flex-start;
     gap: 32px;
-    padding-top: 40px;
+    padding: 0 48px;
+    transform: scale(calc(1 + var(--p) * 0.06));
+    transform-origin: 40% 50%;
   }
 
   .frame {
@@ -133,12 +168,22 @@
 
   @media (max-width: 899px) {
     .canvas {
-      --s: 0.7;
+      place-items: center start;
+      overflow-x: auto;
+      overflow-y: hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
     }
 
-    .f0,
-    .f1 {
-      display: none;
+    .row {
+      transform: none;
+      padding: 0 24px;
+    }
+
+    .row::after {
+      content: '';
+      flex: none;
+      width: 1px;
     }
   }
 </style>
