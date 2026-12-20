@@ -48,17 +48,15 @@
   <DesignSection />
   <UxSection />
   <div class="band black" data-hides-ask-ai>
-    <div class="wrap"><BentoSection /></div>
+    <div class="wrap roomy"><BentoSection /></div>
   </div>
   <div class="band grey" data-hides-ask-ai>
-    <div class="wrap">
+    <div class="wrap stacked">
       <PricingSection currency={data.currency} />
       <FaqSection />
     </div>
   </div>
-  <div class="band black" data-hides-ask-ai>
-    <div class="wrap"><FinalCta /></div>
-  </div>
+  <div data-hides-ask-ai><FinalCta /></div>
 </div>
 
 <style>
@@ -99,6 +97,14 @@
     width: min(100% - 40px, var(--site-max, 1320px));
     margin: 0 auto;
     padding: var(--rhythm) 0;
+  }
+
+  .stacked {
+    gap: var(--rhythm);
+  }
+
+  .roomy {
+    padding-block: calc(var(--rhythm) * 1.5);
   }
 
   @media (min-width: 810px) {

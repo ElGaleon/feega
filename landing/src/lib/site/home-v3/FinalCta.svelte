@@ -16,9 +16,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    min-height: 560px;
-    padding: 72px 20px 280px;
-    border-radius: 16px;
+    min-height: 640px;
+    padding: var(--rhythm, 80px) 20px 300px;
     overflow: hidden;
     background: #000;
   }
@@ -45,8 +44,8 @@
 
   @media (min-width: 900px) {
     .closing {
-      min-height: 680px;
-      padding: 96px 40px 300px;
+      min-height: 780px;
+      padding: var(--rhythm, 120px) 40px 340px;
     }
 
     h2 {

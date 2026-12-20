@@ -262,17 +262,15 @@ export const nightCell =
     return ramp(NIGHT_SKY, Math.pow(depth, NIGHT_SKY_CURVE), x, y);
   };
 
-export const CITY_COLS = 240;
-export const CITY_ROWS = 80;
 export const CLEAR = 'transparent';
 
 const CITY_SEED = 67;
 const CITY_BLOCK = 6;
 const CITY_MIN_ROWS = 6;
-const CITY_SIDE_ROWS = 38;
+const CITY_SIDE_ROWS = 34;
 const CITY_CENTRE_ROWS = 9;
 const CITY_CLEAR_WIDTH = 0.28;
-const CITY_SKY_ROWS = 52;
+const CITY_SKY_SHARE = 0.6;
 const CITY_WINDOW_ODDS = 0.55;
 const CITY_SKY = [CLEAR, DEEP, NAVY, BLUE, ORANGE, AMBER];
 
@@ -281,18 +279,20 @@ const smooth = (t: number): number => {
   return clamped * clamped * (3 - 2 * clamped);
 };
 
-export const cityCell: Cell = (x, y) => {
-  const side = smooth((Math.abs(x - CITY_COLS / 2) / (CITY_COLS / 2) - CITY_CLEAR_WIDTH) / (1 - CITY_CLEAR_WIDTH));
-  const block = Math.floor(x / CITY_BLOCK);
-  const reach = CITY_CENTRE_ROWS + (CITY_SIDE_ROWS - CITY_CENTRE_ROWS) * side;
-  const height = CITY_MIN_ROWS + hash(block, 0, CITY_SEED) * (reach - CITY_MIN_ROWS);
-  const above = CITY_ROWS - y;
+export const cityCell =
+  ({ cols, rows }: { cols: number; rows: number }): Cell =>
+  (x, y) => {
+    const side = smooth((Math.abs(x - cols / 2) / (cols / 2) - CITY_CLEAR_WIDTH) / (1 - CITY_CLEAR_WIDTH));
+    const block = Math.floor(x / CITY_BLOCK);
+    const reach = CITY_CENTRE_ROWS + (CITY_SIDE_ROWS - CITY_CENTRE_ROWS) * side;
+    const height = CITY_MIN_ROWS + hash(block, 0, CITY_SEED) * (reach - CITY_MIN_ROWS);
+    const above = rows - y;
 
-  if (above <= height) {
-    const lit = hash(x, y, CITY_SEED) > CITY_WINDOW_ODDS && x % CITY_BLOCK > 0 && y % 3 === 0 && above < height - 2;
-    return lit ? (hash(x, y, CITY_SEED + 1) > 0.5 ? AMBER : ORANGE) : CHAR;
-  }
+    if (above <= height) {
+      const lit = hash(x, y, CITY_SEED) > CITY_WINDOW_ODDS && x % CITY_BLOCK > 0 && y % 3 === 0 && above < height - 2;
+      return lit ? (hash(x, y, CITY_SEED + 1) > 0.5 ? AMBER : ORANGE) : CHAR;
+    }
 
-  const glow = Math.max(0, 1 - above / CITY_SKY_ROWS) * (0.25 + 0.75 * side);
-  return ramp(CITY_SKY, Math.pow(glow, 0.7) * 1.5, x, y);
-};
+    const glow = Math.max(0, 1 - above / (rows * CITY_SKY_SHARE)) * (0.25 + 0.75 * side);
+    return ramp(CITY_SKY, Math.pow(glow, 1.15) * 1.6, x, y);
+  };

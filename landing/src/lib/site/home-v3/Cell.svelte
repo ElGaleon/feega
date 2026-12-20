@@ -18,9 +18,9 @@
   .cell {
     display: grid;
     grid-template-rows: auto 1fr;
-    gap: 16px;
-    min-height: 220px;
-    padding: 20px;
+    gap: 10px;
+    min-height: 140px;
+    padding: 16px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 16px;
     background: var(--surface, #101010);
@@ -28,7 +28,7 @@
   }
 
   h3 {
-    margin: 0 0 6px;
+    margin: 0 0 3px;
     font-family: var(--sx-font);
     font-weight: 600;
     font-size: 19px;
@@ -40,7 +40,7 @@
   p {
     margin: 0;
     font-size: 15px;
-    line-height: 1.3;
+    line-height: 1.25;
     color: rgba(255, 255, 255, 0.55);
   }
 
