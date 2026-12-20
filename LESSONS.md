@@ -253,6 +253,13 @@ rosso quando la suite gira in parallelo (la gara con il timer la perde la promes
 lunga (secondi) dove la promessa deve risolversi, attesa corta solo nel test della promessa che non
 si risolve mai.
 
+### Una pagina alta quanto il viewport non smette mai di crescere in un frame a tutta altezza
+Segnale: in focus il frame Desktop si allunga a ogni report di altezza e mostra solo l'header;
+in un browser normale la pagina è stabile. Una sezione `min-h-[100svh]` segue l'iframe, e
+l'iframe segue lo `scrollHeight`. Mossa: misurare con `heightMeter` (`paint-signal.js`), che
+scarta la crescita uguale a quella del viewport; per riprodurre, Playwright che ridimensiona il
+viewport allo `scrollHeight` misurato, sul dev server del progetto (il build può differire).
+
 ## Test: distinguere il tuo difetto dal rumore
 
 ### Un test "lento a intermittenza" può non essere lento affatto
