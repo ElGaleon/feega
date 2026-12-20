@@ -1,26 +1,19 @@
 <script lang="ts">
   import Hero from '$lib/site/home/Hero.svelte';
   import HeroTitle from '$lib/site/home/HeroTitle.svelte';
-  import Compare from '$lib/site/home/Compare.svelte';
-  import Codebase from '$lib/site/home/Codebase.svelte';
-  import EditorGuide from '$lib/site/home/EditorGuide.svelte';
-  import Pricing from '$lib/site/pricing/Pricing.svelte';
-  import { PLAN } from '$lib/site/pricing/plan';
-  import CompareGrid from '$lib/site/home/CompareGrid.svelte';
-  import DownloadGrid from '$lib/site/home/DownloadGrid.svelte';
-  import FreeSection from '$lib/site/home/FreeSection.svelte';
-  import Closing from '$lib/site/home/Closing.svelte';
+  import DesignSection from '$lib/site/home-v3/DesignSection.svelte';
+  import UxSection from '$lib/site/home-v3/UxSection.svelte';
+  import AgentsSection from '$lib/site/home-v3/AgentsSection.svelte';
+  import TeamsSection from '$lib/site/home-v3/TeamsSection.svelte';
+  import OpenSourceSection from '$lib/site/home-v3/OpenSourceSection.svelte';
+  import PricingSection from '$lib/site/home-v3/PricingSection.svelte';
+  import FaqSection from '$lib/site/home-v3/FaqSection.svelte';
+  import FinalCta from '$lib/site/home-v3/FinalCta.svelte';
   import { homeJsonLd } from '$lib/site/structured-data';
 
   import { HOME_META } from '$lib/site/seo';
-  import type { Currency } from '../../../packages/pricing/src/currency';
 
   let { data } = $props();
-
-  let chosen = $state<Currency | null>(null);
-
-  const currency = $derived(chosen ?? data.currency);
-
 </script>
 
 <svelte:head>
@@ -30,41 +23,32 @@
   <meta property="og:description" content={HOME_META.description} />
   <meta name="twitter:title" content={HOME_META.title} />
   <meta name="twitter:description" content={HOME_META.description} />
-  {@html homeJsonLd(currency)}
+  {@html homeJsonLd(data.currency)}
 </svelte:head>
 
+{#snippet lead()}change any screen in a click, see where users get stuck, and let your agent handle the rest.{/snippet}
+
+{#snippet art()}
+  <img src="/site/hero/flows.webp" alt="The Feega flow map with every page of a site and the paths between them" width="2560" height="1680" />
+{/snippet}
+
 <div class="site-home">
-<Hero>
-  {#snippet title()}<HeroTitle />{/snippet}
-</Hero>
-<Compare />
-<div class="chapters">
-  <Codebase />
+  <Hero {lead} {art}>
+    {#snippet title()}<HeroTitle />{/snippet}
+  </Hero>
+  <DesignSection />
+  <UxSection />
+  <AgentsSection />
+  <TeamsSection />
+  <OpenSourceSection />
+  <PricingSection currency={data.currency} />
+  <FaqSection />
+  <FinalCta />
 </div>
-
-<EditorGuide />
-
-
-<div class="cool">
-  <FreeSection {currency} />
-  <Pricing plan={PLAN} {currency} onchoose={(next) => (chosen = next)} />
-  <CompareGrid />
-  <DownloadGrid />
-</div>
-
-
-
-<Closing />
-</div>
-
 
 <style>
   .site-home {
     background: linear-gradient(#161616 0%, #000 5.37446%);
     overflow-x: clip;
-  }
-
-  .cool {
-    background: var(--site-raised);
   }
 </style>
