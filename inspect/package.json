@@ -163,9 +163,9 @@
           "enum": [
             "ask",
             "edits",
-            "all"
+            "auto"
           ],
-          "description": "Default for the AI tab: Ask every time, Allow edits and ask for commands, or Allow all. Each project remembers its own choice."
+          "description": "Default for the AI tab: Ask every time, Allow edits and ask for commands, or Auto. Each project remembers its own choice."
         },
         "feegaInspect.notifications": {
           "type": "boolean",

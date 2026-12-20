@@ -4,11 +4,14 @@ import { Readable, Writable } from 'node:stream';
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION, RequestError } from '@agentclientprotocol/sdk';
 
 const SESSION = 'fake-session';
+const AUTO_START = process.argv.includes('auto-start');
 const MODES = [
   { id: 'default', name: 'Default', description: 'Ask before changes' },
   { id: 'acceptEdits', name: 'Accept edits', description: 'Apply file edits without asking' },
-  { id: 'plan', name: 'Plan', description: 'Plan without editing' }
+  { id: 'plan', name: 'Plan', description: 'Plan without editing' },
+  ...(AUTO_START ? [{ id: 'auto', name: 'Auto', description: 'The agent decides' }, { id: 'bypassPermissions', name: 'Bypass', description: 'No questions' }] : [])
 ];
+const START_MODE = AUTO_START ? 'auto' : 'default';
 const MODELS = [
   { value: 'sonnet', name: 'Sonnet', description: 'Balanced' },
   { value: 'haiku', name: 'Haiku', description: 'Fast' }
@@ -247,9 +250,9 @@ const app = agent({ name: 'fake' })
     mcpServers = cx.params.mcpServers;
     directories = cx.params.additionalDirectories ?? [];
     if (SESSION_MODELS) {
-      return { sessionId: SESSION, modes: { currentModeId: 'default', availableModes: MODES }, models: sessionModels() };
+      return { sessionId: SESSION, modes: { currentModeId: START_MODE, availableModes: MODES }, models: sessionModels() };
     }
-    return { sessionId: SESSION, modes: { currentModeId: 'default', availableModes: MODES }, configOptions: configOptions() };
+    return { sessionId: SESSION, modes: { currentModeId: START_MODE, availableModes: MODES }, configOptions: configOptions() };
   })
   .onRequest(methods.agent.session.load, async (cx) => {
     mcpServers = cx.params.mcpServers;

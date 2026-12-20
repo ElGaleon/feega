@@ -40,6 +40,8 @@ const ADAPTER_LAUNCH = { command: '/node', args: ['/adapter/index.js'], env: { E
 
 type Options = { flags?: string[]; confirmed?: boolean; saved?: ChatRecord[]; ready?: AcpId[]; failing?: string; imagesDir?: string; runs?: ChatRuns; idleMs?: number; note?: string | null; skills?: (agent: AcpId) => Promise<string | null>; memory?: (slug: string | null) => Promise<string | null>; archive?: ChatFiles; projects?: string[]; spend?: SpendGuard; approvalMs?: number };
 
+let runnerAutos = 0;
+
 function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, runs, idleMs = 60_000, note = null, skills, memory, archive, projects, spend, approvalMs, imagesDir = join(mkdtempSync(join(tmpdir(), 'ai-chat-images-')), 'images') }: Options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ai-chat-'));
   writeFileSync(join(root, 'a.txt'), 'x');
@@ -94,7 +96,7 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     write: async (path) => void writes.push(path),
     record: async (path) => void recorded.push(path),
     runs,
-    policy: { get: () => Policy.Ask, set: () => undefined },
+    policy: { get: () => Policy.Ask, set: () => undefined, runnerAuto: () => void (runnerAutos += 1) },
     spend,
     approvalExpiryMs: approvalMs === undefined ? undefined : () => approvalMs,
     store: { load: () => stored, save: (records) => void (stored = records) },
@@ -1085,6 +1087,16 @@ describe('approvals', () => {
     await eventually(() => asked(t));
 
     expect(t.chat.approvals()).toEqual([expect.objectContaining({ chat: 'chat-1', agent: AcpId.OpenCode, allowId: 'allow', denyId: 'reject' })]);
+    t.chat.close();
+  });
+
+  it('tells the policy when the runner started in its own auto mode, and shows the policy again', async () => {
+    runnerAutos = 0;
+    const t = setup({ flags: ['auto-start'] });
+    await t.chat.start(AcpId.OpenCode);
+
+    expect(runnerAutos).toBe(1);
+    expect(t.sent.some((m) => m.kind === ToView.AiPolicy)).toBe(true);
     t.chat.close();
   });
 

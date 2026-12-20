@@ -196,7 +196,7 @@ import { imageStore } from './ai/image-store';
 import { placeFiles } from './ai/attachment-files';
 import { alerts } from './ai/agent-alert';
 import { reportNudge, type NudgeRecord } from './report-nudge';
-import { PRESETS, policyOf } from './ai/permission-policy';
+import { PRESETS, Policy, policyOf } from './ai/permission-policy';
 import { governanceReader, rulesFor } from './governance/config';
 import { storedSpend } from './governance/spend-store';
 import { openAcpAgent } from './ai/acp-session';
@@ -648,7 +648,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     policy: {
       get: () => policyOf(platform.stored(Stored.AiPolicy), platform.settings()[SettingKey.AiPermissions]),
       stance: (agent) => rulesFor(governance(), PRESETS[policyOf(platform.stored(Stored.AiPolicy), platform.settings()[SettingKey.AiPermissions])], agent),
-      set: (policy) => void platform.store(Stored.AiPolicy, policy)
+      set: (policy) => void platform.store(Stored.AiPolicy, policy),
+      runnerAuto: () => platform.stored(Stored.AiPolicy) === undefined && void platform.store(Stored.AiPolicy, Policy.Auto)
     },
     write: agentWrote,
     review: async () => reviewNote(await listProposals(root), sessionStart, toldDecisions, (runsNow?.list() ?? []).filter((run) => run.status === RunStatus.Review)),

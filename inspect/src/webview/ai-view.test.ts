@@ -55,8 +55,8 @@ describe('the thinking indicator', () => {
 });
 
 describe('the permission danger', () => {
-  it('warns only for Allow all', () => {
-    expect(isDanger(Policy.All)).toBe(true);
+  it('does not warn for Auto, whose hard blocks and rules still apply', () => {
+    expect(isDanger(Policy.Auto)).toBe(false);
     expect(isDanger(Policy.Edits)).toBe(false);
   });
 });
