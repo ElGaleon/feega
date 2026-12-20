@@ -2,11 +2,28 @@
   import Scene from './Scene.svelte';
   import { ramp, reveal } from './ramps';
   import UxSwipeStack from './UxSwipeStack.svelte';
+  import UxFlowScreen, { type FlowScreenKind } from './UxFlowScreen.svelte';
   import Cursor from './Cursor.svelte';
 
   const FLOW_MAP = '/site/hero/flows.webp';
 
-  type Screen = { name: string; size: number; x: number; y: number };
+  type SpriteScreen = {
+    mode: 'sprite';
+    name: string;
+    size: number;
+    x: number;
+    y: number;
+    phone?: false;
+  };
+
+  type CustomScreen = {
+    mode: 'custom';
+    name: string;
+    kind: FlowScreenKind;
+    phone?: boolean;
+  };
+
+  type FlowScreen = SpriteScreen | CustomScreen;
 
   type FlowRow = {
     id: string;
@@ -15,7 +32,9 @@
     status: string;
     tone: 'orange' | 'blue';
     color: string;
-    screens: readonly Screen[];
+    rowY: number;
+    tagY: number;
+    screens: readonly FlowScreen[];
     stuckIndex?: number;
     stuckNote?: string;
     brokenIndex?: number;
@@ -24,30 +43,23 @@
     okNote?: string;
   };
 
-  const SCREEN_BANK: Record<string, Screen> = {
-    agencies: { name: '/agencies', size: 505.3, x: 21.1, y: 20.1 },
-    pricing: { name: '/pricing', size: 504.2, x: 51.9, y: 20.1 },
-    download: { name: '/download', size: 504.2, x: 51.9, y: 52.6 },
-    thanks: { name: '/thanks', size: 505.3, x: 21.1, y: 52.6 },
-    changelog: { name: '/changelog', size: 505.3, x: 82.8, y: 52.6 },
-    templates: { name: '/templates', size: 504.2, x: 51.9, y: 85.2 }
-  };
-
   const FLOWS: readonly FlowRow[] = [
     {
       id: 'download',
       code: '01',
-      label: 'acquisition & download',
+      label: 'acquisition & download · desktop',
       status: '2 issues',
       tone: 'orange',
       color: '#2f6bff',
+      rowY: 190,
+      tagY: 12,
       screens: [
-        SCREEN_BANK.agencies,
-        SCREEN_BANK.pricing,
-        SCREEN_BANK.download,
-        SCREEN_BANK.thanks,
-        SCREEN_BANK.changelog,
-        SCREEN_BANK.templates
+        { mode: 'sprite', name: '/agencies', size: 505.3, x: 21.1, y: 20.1 },
+        { mode: 'sprite', name: '/pricing', size: 504.2, x: 51.9, y: 20.1 },
+        { mode: 'sprite', name: '/download', size: 504.2, x: 51.9, y: 52.6 },
+        { mode: 'sprite', name: '/thanks', size: 505.3, x: 21.1, y: 52.6 },
+        { mode: 'sprite', name: '/changelog', size: 505.3, x: 82.8, y: 52.6 },
+        { mode: 'sprite', name: '/templates', size: 504.2, x: 51.9, y: 85.2 }
       ],
       stuckIndex: 2,
       stuckNote: "stuck. can't find the download button.",
@@ -55,75 +67,86 @@
       brokenNote: 'broken. the page throws an error.'
     },
     {
-      id: 'checkout',
+      id: 'mobile-checkout',
       code: '02',
-      label: 'team checkout & seats',
+      label: 'mobile onboarding & checkout · phone',
       status: '6 / 6 passing',
       tone: 'blue',
       color: '#2f6bff',
+      rowY: 560,
+      tagY: 356,
       screens: [
-        SCREEN_BANK.pricing,
-        SCREEN_BANK.templates,
-        SCREEN_BANK.agencies,
-        SCREEN_BANK.thanks,
-        SCREEN_BANK.download,
-        SCREEN_BANK.changelog
+        { mode: 'custom', name: '/welcome', kind: 'welcome', phone: true },
+        { mode: 'custom', name: '/workspace', kind: 'workspace', phone: true },
+        { mode: 'custom', name: '/plan', kind: 'plan', phone: true },
+        { mode: 'custom', name: '/checkout', kind: 'checkout', phone: true },
+        { mode: 'custom', name: '/invite', kind: 'invite', phone: true },
+        { mode: 'custom', name: '/ready', kind: 'ready', phone: true }
       ],
       okIndex: 5,
       okNote: 'verified. checkout completes in 18s.'
     },
     {
-      id: 'onboarding',
+      id: 'self-host',
       code: '03',
-      label: 'self-host & agent setup',
+      label: 'self-host & relay setup · desktop + phone',
       status: '1 drop-off',
       tone: 'orange',
       color: '#ff5100',
+      rowY: 945,
+      tagY: 746,
       screens: [
-        SCREEN_BANK.templates,
-        SCREEN_BANK.download,
-        SCREEN_BANK.changelog,
-        SCREEN_BANK.pricing,
-        SCREEN_BANK.agencies,
-        SCREEN_BANK.thanks
+        { mode: 'custom', name: '/cli-init', kind: 'cli-init' },
+        { mode: 'custom', name: '/providers', kind: 'providers' },
+        { mode: 'custom', name: '/relay-env', kind: 'relay-env' },
+        { mode: 'custom', name: '/connect-apps', kind: 'connect-apps' },
+        { mode: 'custom', name: '/mobile-preview', kind: 'mobile-preview', phone: true },
+        { mode: 'custom', name: '/pr-shipped', kind: 'pr-shipped' }
       ],
       brokenIndex: 2,
       brokenNote: 'drop-off. 41% exit on env setup.'
     }
   ];
 
-  const CARD_W = 320;
-  const CARD_H = 190;
+  const DESKTOP_W = 320;
+  const DESKTOP_H = 186;
+  const PHONE_W = 148;
+  const PHONE_H = 234;
   const STEP_X = 380;
   const FIRST_X = 80;
-  const ROW_TOP = 200;
-  const ROW_STEP = 340;
-  const WOBBLE = 22;
+  const WOBBLE = 16;
   const SCREEN_COUNT = 6;
-  const TRACK_W = FIRST_X * 2 + CARD_W + (SCREEN_COUNT - 1) * STEP_X;
-  const MAP_H = ROW_TOP + (FLOWS.length - 1) * ROW_STEP + 180;
+  const TRACK_W = FIRST_X * 2 + DESKTOP_W + (SCREEN_COUNT - 1) * STEP_X;
+  const MAP_H = 1130;
   const STUCK_SHARE = `${(2 / (SCREEN_COUNT - 1)) * 100}%`;
 
-  const centre = (rowIndex: number, screenIndex: number) => ({
-    x: FIRST_X + CARD_W / 2 + screenIndex * STEP_X,
-    y: ROW_TOP + rowIndex * ROW_STEP + ((screenIndex + rowIndex) % 2 ? WOBBLE : -WOBBLE)
+  const centre = (row: FlowRow, screenIndex: number, rowIndex: number) => ({
+    x: FIRST_X + DESKTOP_W / 2 + screenIndex * STEP_X,
+    y: row.rowY + ((screenIndex + rowIndex) % 2 ? WOBBLE : -WOBBLE)
   });
 
-  const pathOf = (rowIndex: number) =>
-    FLOWS[rowIndex].screens.map((_, i) => `${i === 0 ? 'M' : 'L'} ${centre(rowIndex, i).x} ${centre(rowIndex, i).y}`).join(' ');
+  const boxOf = (row: FlowRow, screen: FlowScreen, screenIndex: number, rowIndex: number) => {
+    const pt = centre(row, screenIndex, rowIndex);
+    const width = screen.phone ? PHONE_W : DESKTOP_W;
+    const height = screen.phone ? PHONE_H : DESKTOP_H;
 
-  const PATHS = FLOWS.map((_, rowIndex) => pathOf(rowIndex));
+    return { left: pt.x - width / 2, top: pt.y - height / 2, width, height };
+  };
 
-  const FLOW_P = reveal(0, 0.36);
-  const ZOOM_OUT = reveal(0.38, 0.16);
-  const STUCK_NOW = ramp(0.11, 18);
-  const BROKEN_NOW = ramp(0.24, 18);
-  const DECK_IN = reveal(0.58, 0.08);
-  const SWIPE_ZERO = reveal(0.7, 0.1);
-  const SWIPE_ONE = reveal(0.83, 0.1);
+  const PATHS = FLOWS.map((row, rowIndex) =>
+    row.screens.map((_, i) => `${i === 0 ? 'M' : 'L'} ${centre(row, i, rowIndex).x} ${centre(row, i, rowIndex).y}`).join(' ')
+  );
+
+  const FLOW_P = reveal(0, 0.48);
+  const ZOOM_OUT = reveal(0.06, 0.42);
+  const STUCK_NOW = ramp(0.1, 16);
+  const BROKEN_NOW = ramp(0.22, 16);
+  const DECK_IN = reveal(0.55, 0.08);
+  const SWIPE_ZERO = reveal(0.67, 0.11);
+  const SWIPE_ONE = reveal(0.81, 0.11);
 </script>
 
-<Scene id="ux" label="ux" height={540}>
+<Scene id="ux" label="ux" height={450}>
   <div
     class="canvas"
     style="--track: {TRACK_W}px; --map-h: {MAP_H}px; --flow: {FLOW_P}; --zoom: {ZOOM_OUT}; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --deck: {DECK_IN}; --s0: {SWIPE_ZERO}; --s1: {SWIPE_ONE}; --stop: {STUCK_SHARE}"
@@ -141,7 +164,7 @@
     <div class="overview-pill" aria-hidden="true">
       <i class="ov-dot"></i>
       <span>3 flows mapped</span>
-      <em>18 screens · 3 findings</em>
+      <em>desktop &amp; phone · 18 screens</em>
     </div>
 
     <div class="viewport">
@@ -162,26 +185,31 @@
 
         {#each FLOWS as flow, rowIndex (flow.id)}
           <div class="flow-row" class:secondary={rowIndex > 0}>
-            <div class="row-tag" style="left: {FIRST_X}px; top: {ROW_TOP + rowIndex * ROW_STEP - CARD_H / 2 - WOBBLE - 74}px">
+            <div class="row-tag" style="left: {FIRST_X}px; top: {flow.tagY}px">
               <span class="row-code">{flow.code}</span>
               <span class="row-name">{flow.label}</span>
               <span class="row-status {flow.tone}">{flow.status}</span>
             </div>
 
             {#each flow.screens as screen, i (`${flow.id}-${screen.name}`)}
+              {@const box = boxOf(flow, screen, i, rowIndex)}
               {@const isStuck = i === flow.stuckIndex}
               {@const isBroken = i === flow.brokenIndex}
               {@const isOk = i === flow.okIndex}
               <figure
                 class="screen"
+                class:phone-frame={screen.phone}
                 class:stuck={isStuck}
                 class:broken={isBroken}
                 class:ok={isOk}
-                style="left: {FIRST_X + i * STEP_X}px; top: {centre(rowIndex, i).y - CARD_H / 2}px; background-image: url({FLOW_MAP}); background-size: {screen.size}%; background-position: {screen.x}% {screen.y}%"
+                style="left: {box.left}px; top: {box.top}px; width: {box.width}px; height: {box.height}px;{screen.mode === 'sprite' ? ` background-image: url(${FLOW_MAP}); background-size: ${screen.size}%; background-position: ${screen.x}% ${screen.y}%` : ''}"
                 role="img"
                 aria-label="the {screen.name} screen in {flow.label}"
               >
                 <figcaption>{screen.name}</figcaption>
+                {#if screen.mode === 'custom'}
+                  <UxFlowScreen kind={screen.kind} phone={Boolean(screen.phone)} />
+                {/if}
                 {#if isStuck && flow.stuckNote}
                   <span class="note">{flow.stuckNote}</span>
                 {/if}
@@ -217,14 +245,14 @@
 
 <style>
   .canvas {
-    --s-close: 0.54;
+    --s-close: 0.52;
     --s-out: 0.155;
     --cur-s: calc(var(--s-close) + (var(--s-out) - var(--s-close)) * var(--zoom));
     --x-pan: calc(var(--flow) * (100vw - var(--track) * var(--s-close)));
     --x-center: calc((100vw - var(--track) * var(--s-out)) / 2);
     --tx: calc((1 - var(--zoom)) * var(--x-pan) + var(--zoom) * var(--x-center));
-    --y-close: calc(56svh - 200px * var(--s-close));
-    --y-out: calc(59svh - 530px * var(--s-out));
+    --y-close: calc(56svh - 190px * var(--s-close));
+    --y-out: calc(59svh - 565px * var(--s-out));
     --ty: calc((1 - var(--zoom)) * var(--y-close) + var(--zoom) * var(--y-out));
     position: absolute;
     inset: 0;
@@ -338,7 +366,7 @@
 
   .flow-path.secondary,
   .flow-row.secondary {
-    opacity: calc(0.18 + 0.82 * var(--zoom));
+    opacity: calc(0.24 + 0.76 * var(--zoom));
   }
 
   .row-tag {
@@ -387,8 +415,6 @@
 
   .screen {
     position: absolute;
-    width: 320px;
-    height: 190px;
     margin: 0;
     border-radius: 12px;
     border: 2px solid transparent;
@@ -397,14 +423,20 @@
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   }
 
+  .screen.phone-frame {
+    border-radius: 22px;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
+  }
+
   figcaption {
     position: absolute;
     left: 0;
-    top: -28px;
+    top: -26px;
     font-family: 'Fragment Mono', monospace;
-    font-size: 13px;
+    font-size: 12.5px;
     letter-spacing: 0.01em;
     color: color-mix(in srgb, var(--site-ink) 64%, transparent);
+    white-space: nowrap;
   }
 
   .broken {
@@ -488,27 +520,27 @@
   }
 
   .found {
-    offset-distance: clamp(0%, calc(var(--flow) * 110% - 4%), 100%);
+    offset-distance: clamp(0%, calc(var(--flow) * 108% - 4%), 100%);
   }
 
   .lost {
-    offset-distance: clamp(0%, calc(var(--flow) * 110% - 8%), var(--stop));
+    offset-distance: clamp(0%, calc(var(--flow) * 108% - 8%), var(--stop));
   }
 
   .mid {
-    offset-distance: clamp(0%, calc(var(--flow) * 78% + var(--zoom) * 20%), 96%);
+    offset-distance: clamp(0%, calc(var(--flow) * 96%), 96%);
   }
 
   .low {
-    offset-distance: clamp(0%, calc(var(--flow) * 35% + var(--zoom) * 12%), 42%);
+    offset-distance: clamp(0%, calc(var(--flow) * 44%), 42%);
   }
 
   @media (min-width: 900px) {
     .canvas {
-      --s-close: 0.82;
-      --s-out: 0.38;
-      --y-close: calc(58svh - 200px * var(--s-close));
-      --y-out: calc(59svh - 530px * var(--s-out));
+      --s-close: 0.8;
+      --s-out: 0.36;
+      --y-close: calc(58svh - 190px * var(--s-close));
+      --y-out: calc(59svh - 565px * var(--s-out));
     }
 
     .head {
@@ -531,13 +563,13 @@
 
   @media (min-width: 1360px) {
     .canvas {
-      --s-out: 0.46;
+      --s-out: 0.44;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .canvas {
-      --p: 0.55;
+      --p: 0.48;
     }
   }
 </style>
