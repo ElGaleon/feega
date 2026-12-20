@@ -58,6 +58,21 @@ describe('/api/v1/me/telegram', () => {
     expect(await (await GET(request('GET'))).json()).toEqual({ connected: true, configured: true });
   });
 
+  it('reports connected when the caller is linked in two orgs', async () => {
+    as('ada', [{ user_id: 'ada', org_id: ORG, telegram_user_id: 9, chat_id: 9 }, { user_id: 'ada', org_id: 'org-2', telegram_user_id: 10, chat_id: 10 }]);
+
+    const response = await GET(request('GET'));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ connected: true, configured: true });
+  });
+
+  it('reports not connected in an org where the caller has no link', async () => {
+    as('ada', [{ user_id: 'ada', org_id: 'org-2', telegram_user_id: 10, chat_id: 10 }]);
+
+    expect(await (await GET(request('GET'))).json()).toEqual({ connected: false, configured: true });
+  });
+
   it('disconnects only the caller', async () => {
     as('ada', [{ user_id: 'ada', org_id: ORG, telegram_user_id: 9, chat_id: 9 }, { user_id: 'bob', org_id: ORG, telegram_user_id: 8, chat_id: 8 }]);
     const { supabase } = mocks.call as { supabase: ReturnType<typeof fakeDb> };

@@ -1,4 +1,4 @@
-import { ChatEventKind, type ApprovalCard, type Chat, type ChatEvent, type ProposalCard } from '../../../../packages/host-client/src';
+import { ChatEventKind, HostSilent, type ApprovalCard, type Chat, type ChatEvent, type ProposalCard } from '../../../../packages/host-client/src';
 import type { BotApi, Keyboard } from './bot-api';
 import { HostOffline, type HostOpener, type Opened } from './host-session';
 import type { Link, Links, LinkState } from './links';
@@ -42,6 +42,11 @@ export const projectsOf = (chats: Chat[], proposals: ProposalCard[]): string[] =
 const found = <T>(items: T[], key: string, identify: (item: T) => string): T | undefined => items.find((item) => keyOf(identify(item)) === key);
 
 async function start(context: Context): Promise<void> {
+  if (context.link && !context.routed.arg) {
+    await reply(context, `${Text.AlreadyLinked}\n\n${Text.Help}`);
+    return;
+  }
+
   const owner = await redeemLinkToken(context.tokens, context.routed.arg, context.now());
   if (!owner) {
     await reply(context, Text.BadToken);
@@ -232,7 +237,7 @@ export function createBot(deps: BotDeps): (update: Update) => Promise<void> {
 
       await handler.run(context);
     } catch (error) {
-      await reply(context, error instanceof HostOffline ? Text.Offline : Text.Failed).catch(() => undefined);
+      await reply(context, error instanceof HostOffline ? Text.Offline : error instanceof HostSilent ? Text.OldHost : Text.Failed).catch(() => undefined);
     }
   };
 }

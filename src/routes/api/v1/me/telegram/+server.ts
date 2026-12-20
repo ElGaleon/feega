@@ -14,8 +14,8 @@ export const GET: RequestHandler = async ({ request }) => {
     return opened.error;
   }
 
-  const { supabase, user } = opened.call;
-  const { data, error } = await supabase.from('telegram_links').select('telegram_user_id').eq('user_id', user.id).maybeSingle();
+  const { supabase, user, orgId } = opened.call;
+  const { data, error } = await supabase.from('telegram_links').select('telegram_user_id').eq('user_id', user.id).eq('org_id', orgId).maybeSingle();
   if (error) {
     return reject('telegram_unavailable', Http.ServerError);
   }

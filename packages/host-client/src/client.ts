@@ -45,6 +45,8 @@ const LINK_LOST = 'The connection to the computer was lost.';
 const NO_ANSWER = 'The computer did not answer in time.';
 export const ANSWER_TIMEOUT_MS = 8000;
 
+export class HostSilent extends Error {}
+
 const EVENT_KIND: Record<string, ChatEventKind> = {
   text: ChatEventKind.Text,
   done: ChatEventKind.Done,
@@ -80,7 +82,7 @@ export class HostClient {
         settle();
       };
       const lose = () => finish(() => reject(new Error(LINK_LOST)));
-      const timer = setTimeout(() => finish(() => reject(new Error(NO_ANSWER))), this.timeoutMs);
+      const timer = setTimeout(() => finish(() => reject(new HostSilent(NO_ANSWER))), this.timeoutMs);
       const stop = this.link.listen((message) => {
         const value = answer(message);
         if (value !== undefined) {
