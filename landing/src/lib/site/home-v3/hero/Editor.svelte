@@ -2,6 +2,15 @@
   import { onMount, untrack } from 'svelte';
   import CanvasShell from '../../../../../../inspect/src/webview/CanvasShell.svelte';
   import ModeRail from '../../../../../../inspect/src/webview/ModeRail.svelte';
+  import Play from '@lucide/svelte/icons/play';
+  import PeerAvatars from '../../../../../../inspect/src/webview/PeerAvatars.svelte';
+  import ShareMenu from '../../../../../../inspect/src/webview/ShareMenu.svelte';
+  import PublishButton from '../../../../../../inspect/src/webview/PublishButton.svelte';
+  import SideToggle from '../../../../../../inspect/src/webview/SideToggle.svelte';
+  import { selfAvatar } from '../../../../../../inspect/src/webview/avatars';
+  import { ShareItem } from '../../../../../../inspect/src/webview/share-menu';
+  import { NO_PUBLISH } from '../../../../../../inspect/src/webview/publish-button';
+  import { Side } from '../../../../../../inspect/src/webview/quick-ask';
   import FlowsDeviceSwitch from '../../../../../../inspect/src/webview/FlowsDeviceSwitch.svelte';
   import { DeviceMode } from '../../../../../../inspect/src/webview/flow-devices.svelte';
   import { SwitchMode } from '../../../../../../inspect/src/webview/editor-mode';
@@ -99,7 +108,13 @@
   <section class="main">
     <header class="bar">
       <FlowsDeviceSwitch mode={DeviceMode.Desktop} onmode={() => undefined} />
-      <span class="share">Share</span>
+      <div class="tb-right">
+        <PeerAvatars peers={[]} me={selfAvatar('you@feega.app')} onjump={() => undefined} />
+        <button type="button" class="tb-play" aria-label="Play"><Play size={14} /></button>
+        <ShareMenu items={[ShareItem.Share]} onpick={() => undefined} />
+        <PublishButton publish={NO_PUBLISH} oninfo={() => undefined} ondeploy={async () => undefined} onagent={() => undefined} oncopy={() => undefined} onopen={() => undefined} />
+        <SideToggle side={Side.Above} on={true} title="Sidebar" testid="bar-toggle" onclick={() => undefined} />
+      </div>
     </header>
 
     <div class="canvas" bind:this={canvas}>
@@ -143,7 +158,7 @@
 
   .chat {
     flex: none;
-    width: 300px;
+    width: 250px;
     border-right: 1px solid var(--ui-divider);
     background: var(--ui-panel);
   }
@@ -164,12 +179,26 @@
     background: #121212;
   }
 
-  .share {
-    padding: 6px 14px;
-    border-radius: var(--ui-radius-md);
-    background: var(--ui-accent);
-    color: var(--ui-accent-ink);
-    font-weight: 600;
+  .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    --topbar-control-h: 28px;
+  }
+
+  .tb-play {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--topbar-control-h);
+    height: var(--topbar-control-h);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font: inherit;
   }
 
   .canvas {

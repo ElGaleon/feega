@@ -4,19 +4,17 @@
   import InstallCta from '../../InstallCta.svelte';
   import { EDITOR_ICONS } from '../../editor-icons';
   import { Scene } from '../../home/dither';
-  import Backdrop from '../Backdrop.svelte';
+  import PixelCover from './PixelCover.svelte';
   import Scaled from './Scaled.svelte';
   import { Fit } from './fit';
   import PlatformIcons from './PlatformIcons.svelte';
   import { LOOP_MS, STILL_FRAME, frameAt, type Frame } from './timeline';
 
   const LEAD = 'change any screen in a click, see where users get stuck, and let your agent handle the rest.';
-  const EDITOR = { width: 1120, height: 800 };
-  const PHONE = { width: 417, height: 876 };
+  const EDITOR = { width: 980, height: 700 };
 
   let frame = $state<Frame>(frameAt(0));
   let Editor = $state<Component<{ frame: Frame }>>();
-  let Phone = $state<Component<{ frame: Frame }>>();
   let band: HTMLElement;
 
   onMount(() => {
@@ -27,7 +25,6 @@
     let pausedAt = 0;
 
     void import('./Editor.svelte').then((m) => (Editor = m.default));
-    void import('./PhoneScreen.svelte').then((m) => (Phone = m.default));
 
     if (reduced) {
       frame = STILL_FRAME;
@@ -79,8 +76,8 @@
     <div class="platforms"><PlatformIcons vscode={EDITOR_ICONS['VS Code']} /></div>
   </div>
 
-  <div class="panel wide" data-hides-ask-ai>
-    <Backdrop scene={Scene.Dusk} />
+  <div class="panel art" data-hides-ask-ai>
+    <PixelCover scene={Scene.Dusk} />
     <div class="window">
       <div class="titlebar" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
       <div class="content">
@@ -88,15 +85,6 @@
           <Scaled width={EDITOR.width} height={EDITOR.height} fit={Fit.Width}><Editor {frame} /></Scaled>
         {/if}
       </div>
-    </div>
-  </div>
-
-  <div class="panel phone" data-hides-ask-ai>
-    <Backdrop scene={Scene.Sunset} />
-    <div class="device">
-      {#if Phone}
-        <Scaled width={PHONE.width} height={PHONE.height}><Phone {frame} /></Scaled>
-      {/if}
     </div>
   </div>
 </section>
@@ -172,13 +160,16 @@
     color: rgba(255, 255, 255, 0.6);
   }
 
-  .wide {
+  .art {
     aspect-ratio: 5 / 4;
   }
 
   .window {
     position: absolute;
-    inset: 9% -22% auto 7%;
+    top: 24%;
+    right: -34%;
+    bottom: -12%;
+    left: 6%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -189,11 +180,11 @@
 
   .titlebar {
     display: flex;
+    flex: none;
     gap: 7px;
     align-items: center;
     height: 28px;
     padding: 0 12px;
-    flex: none;
     background: #232323;
   }
 
@@ -217,45 +208,34 @@
 
   .content {
     position: relative;
-    aspect-ratio: 1120 / 800;
-  }
-
-  .phone {
-    aspect-ratio: 4 / 5;
-  }
-
-  .device {
-    position: absolute;
-    inset: 6% 8% 0;
+    flex: 1;
+    min-height: 0;
   }
 
   @media (min-width: 1100px) {
     .hero-band {
-      grid-template-columns: minmax(380px, 0.82fr) minmax(0, 1.85fr) minmax(0, 0.78fr);
+      grid-template-columns: 1fr 1fr;
       height: min(100svh, 900px);
       min-height: 640px;
     }
 
     .left {
-      padding: 48px 44px;
+      padding: 48px 56px;
     }
 
     .hero-band h1 :global(.line) {
-      font-size: clamp(32px, 2.9vw, 44px);
+      font-size: clamp(34px, 3.4vw, 52px);
     }
 
-    .wide,
-    .phone {
+    .art {
       aspect-ratio: auto;
     }
 
     .window {
-      inset: 50% 3% auto 3%;
-      transform: translateY(-50%);
-    }
-
-    .device {
-      inset: 5% 3% -18%;
+      top: 36%;
+      right: 4%;
+      bottom: -10%;
+      left: 7%;
     }
   }
 </style>
