@@ -62,6 +62,7 @@
 <style>
   .site-home {
     --rhythm: 80px;
+    padding-bottom: 60px;
     background: #000;
     overflow-x: clip;
   }
@@ -110,6 +111,7 @@
   @media (min-width: 810px) {
     .site-home {
       --rhythm: 120px;
+      padding-bottom: 80px;
     }
 
     .wrap {
