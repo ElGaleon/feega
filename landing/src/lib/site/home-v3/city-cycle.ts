@@ -81,15 +81,15 @@ const DAWN: SkyPalette = {
 };
 
 const DAY: SkyPalette = {
-  top: [0, 0, 0],
-  upper: [8, 22, 54],
-  mid: [28, 66, 128],
-  horizon: [74, 122, 178],
-  glow: [142, 170, 196],
+  top: [4, 18, 56],
+  upper: [14, 46, 120],
+  mid: [34, 84, 168],
+  horizon: [82, 134, 198],
+  glow: [148, 180, 216],
   frontWall: [13, 18, 27],
   backWall: [25, 36, 54],
   darkWindow: [34, 48, 70],
-  cloud: [148, 174, 202]
+  cloud: [158, 186, 218]
 };
 
 const SUNSET: SkyPalette = {
@@ -321,8 +321,8 @@ export const cityCycleCell = (skyline: Skyline, phase: number): CityCell => {
     }
 
     const heightFrac = y / Math.max(rows, 1);
-    const topFade = smooth((heightFrac - 0.06) / 0.26);
-    const horizonGlow = Math.pow(clamp01(heightFrac), 1.65) * 0.84;
+    const topFade = smooth((heightFrac - 0.03) / 0.18);
+    const horizonGlow = Math.pow(clamp01(heightFrac), 1.45) * 0.86;
     const sunHalo =
       sunElevation > -0.22
         ? Math.pow(clamp01(1 - Math.hypot(x - sunX, (y - sunY) * 1.15) / (rows * 0.52)), 2.2) *

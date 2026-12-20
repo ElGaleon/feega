@@ -31,8 +31,8 @@
     inset: 0;
     z-index: 1;
     background:
-      linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.72) 22%, transparent 56%),
-      radial-gradient(ellipse 68% 54% at 50% 46%, rgba(0, 0, 0, 0.34), transparent 78%);
+      linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.36) 8%, transparent 24%),
+      radial-gradient(ellipse 68% 54% at 50% 46%, rgba(0, 0, 0, 0.3), transparent 78%);
     pointer-events: none;
   }
 
