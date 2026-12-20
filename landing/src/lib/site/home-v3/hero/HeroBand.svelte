@@ -94,7 +94,7 @@
     grid-template-columns: 1fr;
     gap: 10px;
     width: 100%;
-    padding: 68px 10px 12px;
+    padding: 88px 10px 12px;
     box-sizing: border-box;
     background: #000;
     font-family: var(--sx-font);
@@ -220,8 +220,8 @@
     .hero-band {
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      height: clamp(600px, 78svh, 740px);
-      padding: 68px 12px 12px;
+      height: clamp(632px, 82svh, 772px);
+      padding: 100px 12px 12px;
     }
 
     .left {
