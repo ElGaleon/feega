@@ -69,6 +69,10 @@ const SEVERITY_RANK: Record<Severity, number> = { [Severity.Error]: 2, [Severity
 
 export const severityRank = (severity: Severity): number => SEVERITY_RANK[severity];
 
+export const worstFirst = <T extends { severity: Severity }>(items: T[]): T[] => [...items].sort((a, b) => severityRank(b.severity) - severityRank(a.severity));
+
+export const worstOnTop = <T>(items: T[], severityOf: (item: T) => Severity): T[] => [...items].sort((a, b) => severityRank(severityOf(a)) - severityRank(severityOf(b)));
+
 const SERVER_STATUS = 500;
 const FAILED_STATUS = 400;
 
