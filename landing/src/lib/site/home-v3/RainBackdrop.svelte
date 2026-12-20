@@ -6,14 +6,13 @@
   const DESKTOP_MIN_WIDTH = 900;
   const STEP_MS = 64;
   const SEED = 31;
-  const BG = '#08080a';
   const DEEP = '#001a66';
   const NAVY = '#0038a8';
   const BLUE = '#004dff';
   const ORANGE = '#ff5100';
   const AMBER = '#ff8a3d';
   const WHITE = '#f0eee9';
-  const TAIL_COLORS = [ORANGE, AMBER, BLUE, NAVY, DEEP, BG];
+  const TAIL_COLORS = [ORANGE, AMBER, BLUE, NAVY, DEEP];
 
   const BAYER = [
     [0, 8, 2, 10],
@@ -71,11 +70,13 @@
 
     const draw = (frame: number): void => {
       if (cols === 0 || rows === 0) {
+        size();
+      }
+      if (cols === 0 || rows === 0) {
         return;
       }
 
-      ctx.fillStyle = BG;
-      ctx.fillRect(0, 0, cols, rows);
+      ctx.clearRect(0, 0, cols, rows);
 
       for (let x = 0; x < cols; x++) {
         if (hash(x, 4, SEED) < 0.42) {
@@ -83,8 +84,8 @@
         }
 
         const speed = 0.45 + hash(x, 0, SEED) * 0.9;
-        const reach = rows * (0.42 + hash(x, 3, SEED) * 0.52);
-        const tail = 5 + hash(x, 2, SEED) * 14;
+        const reach = rows * (0.45 + hash(x, 3, SEED) * 0.5);
+        const tail = 5 + hash(x, 2, SEED) * 12;
         const span = reach + tail;
         const head = (hash(x, 1, SEED) * span + frame * speed) % span;
         const start = Math.max(0, Math.floor(head - tail));
@@ -92,12 +93,12 @@
 
         for (let y = start; y <= end; y++) {
           const behind = head - y;
-          const fade = Math.max(0, (y / reach - 0.55) / 0.45);
+          const fade = Math.max(0, (y / reach - 0.52) / 0.48);
           if (fade > 0 && hash(x, y, SEED + 7) < fade * fade) {
             continue;
           }
 
-          ctx.fillStyle = behind < 1 && y < reach - 2 ? WHITE : ramp(TAIL_COLORS, behind / tail + fade * 0.55, x, y);
+          ctx.fillStyle = behind < 1 && y < reach - 2 ? WHITE : ramp(TAIL_COLORS, behind / tail + fade * 0.45, x, y);
           ctx.fillRect(x, y, 1, 1);
         }
       }

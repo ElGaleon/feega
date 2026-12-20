@@ -129,6 +129,11 @@
     --orange: #ff4000;
     position: absolute;
     inset: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+    padding: 112px var(--gutter) 16px;
+    box-sizing: border-box;
     overflow: hidden;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     background-color: #08080a;
@@ -141,19 +146,16 @@
   .pixel-sky {
     position: absolute;
     inset: 0 0 auto;
-    height: 112px;
+    height: 108px;
     overflow: hidden;
     pointer-events: none;
   }
 
   .head {
-    position: absolute;
-    top: 84px;
-    left: var(--gutter);
-    right: var(--gutter);
+    position: relative;
     z-index: 1;
     display: grid;
-    gap: 8px;
+    gap: 6px;
     max-width: 64ch;
     text-shadow: 0 2px 18px rgba(8, 8, 10, 0.95);
   }
@@ -163,34 +165,34 @@
     font-weight: 600;
     letter-spacing: -0.045em;
     line-height: 1.06;
-    font-size: 24px;
+    font-size: 22px;
     color: #fff;
     text-wrap: balance;
   }
 
   .head p {
     margin: 0;
-    font-size: 14.5px;
-    line-height: 1.45;
+    font-size: 13.5px;
+    line-height: 1.4;
     letter-spacing: -0.01em;
     color: rgba(255, 255, 255, 0.58);
   }
 
   .cards {
-    position: absolute;
-    inset: 164px var(--gutter) 20px;
+    position: relative;
     z-index: 1;
     display: grid;
-    align-content: center;
-    gap: 10px;
+    align-content: start;
+    min-height: 0;
+    gap: 8px;
   }
 
   .card {
     display: grid;
-    gap: 10px;
-    padding: 18px;
+    gap: 6px;
+    padding: 14px;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
+    border-radius: 18px;
     background: #121215;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
@@ -204,14 +206,14 @@
 
   .row {
     display: grid;
-    gap: 10px;
+    gap: 8px;
   }
 
   .row .card {
     grid-template-columns: auto 1fr;
     align-items: center;
-    gap: 14px;
-    padding: 12px 16px;
+    gap: 12px;
+    padding: 10px 14px;
   }
 
   .text {
@@ -287,8 +289,13 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 52px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .ring svg:first-child {
+    width: 100%;
+    height: 100%;
   }
 
   .ring svg {
@@ -339,7 +346,7 @@
   .big {
     position: relative;
     display: inline-grid;
-    font-size: 62px;
+    font-size: 48px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.05em;
@@ -379,7 +386,7 @@
     display: flex;
     align-items: flex-end;
     gap: 4px;
-    height: 82px;
+    height: 60px;
     padding-bottom: 2px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
@@ -423,12 +430,16 @@
   }
 
   @media (min-width: 900px) {
+    .stage {
+      gap: 24px;
+      padding: 188px var(--gutter) 32px;
+    }
+
     .pixel-sky {
-      height: 152px;
+      height: 180px;
     }
 
     .head {
-      top: 100px;
       gap: 10px;
     }
 
@@ -441,12 +452,13 @@
     }
 
     .cards {
-      inset: 214px var(--gutter) 36px;
+      align-content: center;
       gap: 16px;
     }
 
     .card {
-      padding: 30px;
+      gap: 10px;
+      padding: 26px;
       border-radius: 24px;
     }
 
