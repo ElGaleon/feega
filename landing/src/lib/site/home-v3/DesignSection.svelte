@@ -17,7 +17,6 @@
 
 <style>
   .design {
-    border-top: 1px solid var(--site-line);
     background: #000;
     padding: var(--rhythm, 80px) 0;
   }

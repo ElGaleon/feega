@@ -168,7 +168,6 @@
     gap: 12px;
     padding: 0 18px 18px;
     overflow: hidden;
-    border: 1px solid #2c2c2c;
     border-radius: 16px;
     background: #111;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
@@ -204,7 +203,6 @@
     position: relative;
     margin: 0 -18px;
     overflow: hidden;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .meter {
@@ -291,7 +289,6 @@
     align-content: start;
     gap: 10px;
     padding: 14px;
-    border: 1px solid #262626;
     border-radius: 12px;
     background: #181818;
   }
@@ -386,7 +383,6 @@
   .act.circle {
     flex: none;
     width: 40px;
-    border: 1px solid #2c2c2c;
     background: #181818;
     color: color-mix(in srgb, var(--site-ink) 70%, transparent);
   }

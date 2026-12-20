@@ -16,7 +16,6 @@
     position: relative;
     height: 440px;
     overflow: hidden;
-    border-top: 1px solid var(--site-line);
     background: #000;
   }
 

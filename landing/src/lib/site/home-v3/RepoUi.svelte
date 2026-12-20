@@ -40,7 +40,6 @@
     display: grid;
     grid-template-rows: 60px 1fr;
     overflow: hidden;
-    border: 1px solid #262626;
     border-radius: 12px;
     background: #0b0b0b;
     color: var(--site-ink);
@@ -50,7 +49,6 @@
   .banner {
     position: relative;
     overflow: hidden;
-    border-bottom: 1px solid #242424;
   }
 
   .body {
@@ -102,9 +100,9 @@
 
   .public {
     padding: 2px 8px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 999px;
-    color: rgba(255, 255, 255, 0.58);
+    background: #1a1a1a;
+    color: color-mix(in srgb, var(--site-ink) 64%, transparent);
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
   }
@@ -124,9 +122,8 @@
 
   .tags span {
     padding: 3px 9px;
-    border: 1px solid #2c2c2c;
     border-radius: 999px;
-    background: #161616;
+    background: #181818;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: color-mix(in srgb, var(--site-ink) 74%, transparent);
@@ -137,8 +134,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-top: 14px;
-    border-top: 1px solid #242424;
+    padding-top: 8px;
   }
 
   .license {
@@ -152,17 +148,16 @@
     align-items: center;
     gap: 6px;
     padding: 6px 14px;
-    border: 1px solid #333;
     border-radius: 999px;
-    background: #161616;
+    background: #1a1a1a;
     color: var(--site-ink);
     font-size: 13px;
     font-weight: 400;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition: background 0.15s ease, color 0.15s ease;
   }
 
   .star:hover {
-    border-color: #ff5100;
-    color: #ff5100;
+    background: #ff5100;
+    color: #fff;
   }
 </style>

@@ -20,15 +20,9 @@
     grid-template-rows: auto 1fr;
     gap: 18px;
     padding: 22px;
-    border: 1px solid #262626;
     border-radius: 16px;
     background: var(--surface, #111);
     overflow: hidden;
-    transition: border-color 0.2s ease;
-  }
-
-  .cell:hover {
-    border-color: var(--site-line);
   }
 
   header {

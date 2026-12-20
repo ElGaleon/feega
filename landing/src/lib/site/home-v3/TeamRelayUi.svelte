@@ -122,7 +122,7 @@
     flex-direction: column;
     border-radius: 12px;
     background: #0b0b0b;
-    box-shadow: 0 0 0 1px #262626;
+    box-shadow: none;
   }
 
   .bar {
@@ -132,7 +132,7 @@
     gap: 10px;
     height: 44px;
     padding: 0 12px 0 14px;
-    border-bottom: 1px solid #242424;
+    background: #141414;
   }
 
   .route {
@@ -241,7 +241,6 @@
     display: grid;
     gap: 6px;
     padding: 12px 14px;
-    border: 1px solid #262626;
     border-radius: 12px;
     background: #0b0b0b;
   }
@@ -262,10 +261,9 @@
   }
 
   .tag {
-    padding: 2px 7px;
-    border: 1px solid #2e2e2e;
+    padding: 2px 8px;
     border-radius: 999px;
-    background: #161616;
+    background: #181818;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     color: color-mix(in srgb, var(--site-ink) 74%, transparent);

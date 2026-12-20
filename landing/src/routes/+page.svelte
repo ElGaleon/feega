@@ -85,13 +85,11 @@
 
   .black {
     --surface: #111;
-    border-top: 1px solid var(--site-line);
     background: #000;
   }
 
   .grey {
     --surface: #0d0d0d;
-    border-top: 1px solid var(--site-line);
     background: var(--site-raised, #3d3d3d);
   }
 

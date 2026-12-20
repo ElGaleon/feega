@@ -89,7 +89,6 @@
     gap: 14px;
     padding: 16px 14px 14px;
     overflow: hidden;
-    border: 1px solid #262626;
     border-radius: 12px;
     background: #0b0b0b;
   }
@@ -126,16 +125,14 @@
     justify-content: center;
     gap: 10px;
     padding: 16px 4px;
-    border: 1px solid #2a2a2a;
     border-radius: 10px;
     background: rgba(11, 11, 11, 0.92);
     color: var(--site-ink);
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition: background 0.2s ease;
   }
 
   .logos li:hover {
-    border-color: #ff5100;
-    background: #111;
+    background: #1a1a1a;
   }
 
   .logos .icon,
@@ -162,7 +159,6 @@
     gap: 8px;
     margin: 0 -14px -14px;
     padding: 10px 14px;
-    border-top: 1px solid #242424;
     background: rgba(11, 11, 11, 0.9);
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
@@ -184,24 +180,20 @@
     align-items: center;
     gap: 9px;
     padding: 10px 12px;
-    border: 1px solid #262626;
     border-radius: 10px;
     background: #0b0b0b;
     color: var(--site-ink);
     font-size: 14px;
     letter-spacing: -0.01em;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition: background 0.15s ease;
   }
 
   .stack li:hover {
-    border-color: var(--site-line);
-    background: #161616;
+    background: #181818;
   }
 
   .stack .more {
-    border-style: dashed;
-    border-color: var(--site-line);
-    background: transparent;
+    background: #161616;
     color: color-mix(in srgb, var(--site-ink) 55%, transparent);
   }
 

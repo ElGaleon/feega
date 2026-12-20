@@ -72,7 +72,7 @@
   .slot :global(.rui) {
     border-radius: 12px;
     background: #0b0b0b;
-    box-shadow: 0 0 0 1px #262626;
+    box-shadow: none;
   }
 
   .bar {

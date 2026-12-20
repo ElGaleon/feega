@@ -177,7 +177,6 @@
     padding: 136px 0 72px;
     box-sizing: border-box;
     overflow: hidden;
-    border-top: 1px solid var(--site-line);
     background-color: #000;
     background-image: radial-gradient(rgba(240, 238, 233, 0.08) 1.25px, transparent 1.25px);
     background-size: 28px 28px;
@@ -237,15 +236,12 @@
     display: grid;
     gap: 10px;
     padding: 18px;
-    border: 1px solid #262626;
     border-radius: 16px;
     background: #111;
   }
 
   .dashed-card {
-    border-style: dashed;
-    border-color: var(--site-line);
-    background: #0a0a0a;
+    background: #0c0c0c;
   }
 
   .row {

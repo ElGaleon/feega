@@ -47,7 +47,6 @@
     display: grid;
     gap: 12px;
     padding: 16px;
-    border: 1px solid #262626;
     border-radius: 12px;
     background: #0b0b0b;
     color: var(--site-ink);
@@ -59,8 +58,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #242424;
+    padding-bottom: 6px;
   }
 
   .agent {
@@ -107,9 +105,8 @@
     align-items: center;
     gap: 9px;
     padding: 9px 10px;
-    border: 1px solid #242424;
     border-radius: 10px;
-    background: #141414;
+    background: #161616;
   }
 
   .icon {

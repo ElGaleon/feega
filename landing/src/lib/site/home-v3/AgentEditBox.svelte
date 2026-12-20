@@ -94,7 +94,6 @@
     grid-template-rows: auto 1fr;
     gap: 18px;
     padding: 22px;
-    border: 1px solid #262626;
     border-radius: 16px;
     background: #111;
     font-family: var(--sx-font);
@@ -127,7 +126,6 @@
     grid-template-columns: minmax(0, 1fr);
     height: 480px;
     overflow: hidden;
-    border: 1px solid #262626;
     border-radius: 12px;
     background: #18181a;
   }

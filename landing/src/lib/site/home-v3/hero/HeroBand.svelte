@@ -103,7 +103,6 @@
   .panel {
     position: relative;
     overflow: hidden;
-    border: 1px solid #262626;
     border-radius: 16px;
     background: #111;
   }

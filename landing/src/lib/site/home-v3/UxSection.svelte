@@ -97,7 +97,6 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    border-top: 1px solid var(--site-line);
     background-color: #0b0b0b;
     background-image: radial-gradient(rgba(240, 238, 233, 0.1) 1.25px, transparent 1.25px);
     background-size: 28px 28px;
