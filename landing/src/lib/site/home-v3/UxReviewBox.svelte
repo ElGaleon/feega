@@ -217,7 +217,7 @@
 
 <article class="review-box" bind:this={box}>
   <header class="head">
-    <h3>swipe through fixes in seconds.</h3>
+    <h3>choices as easy as a swipe.</h3>
     <p>ready diff cards. swipe right to apply, left to skip.</p>
   </header>
 

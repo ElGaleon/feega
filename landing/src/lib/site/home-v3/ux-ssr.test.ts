@@ -7,7 +7,7 @@ describe('UxSection SSR', () => {
     const { body } = render(UxSection);
 
     expect(body).toContain('map every user and agent flow.');
-    expect(body).toContain('swipe through fixes in seconds.');
+    expect(body).toContain('choices as easy as a swipe.');
     expect(body).toContain('a self-improving harness.');
   });
 });
