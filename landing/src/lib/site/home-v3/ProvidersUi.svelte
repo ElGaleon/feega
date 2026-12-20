@@ -26,7 +26,7 @@
   <div class="sheet" aria-label="Feega provider settings">
     <div class="sheet-top">
       <span class="sheet-title"><KeyRound size={12} />Runs on</span>
-      <span class="markup">0% markup · your keys</span>
+      <span class="markup">your subscriptions &amp; keys</span>
     </div>
 
     <ul class="list">
