@@ -242,8 +242,8 @@
     box-sizing: border-box;
     display: grid;
     height: 100%;
-    min-height: 520px;
-    padding: 18px;
+    min-height: 540px;
+    padding: 20px 0 0 20px;
     overflow: hidden;
     border-radius: 16px;
     background: #0b0b0b;
@@ -260,9 +260,11 @@
     z-index: 1;
     display: grid;
     grid-template-rows: 26px minmax(0, 1fr);
+    width: calc(100% + 128px);
+    height: calc(100% + 32px);
     min-height: 0;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: 12px 0 0 0;
     background: #181818;
     box-shadow: 0 28px 72px rgba(0, 0, 0, 0.68);
   }
@@ -369,9 +371,9 @@
   .canvas {
     position: relative;
     display: grid;
-    align-content: center;
+    align-content: start;
     gap: 14px;
-    padding: 16px 14px 56px;
+    padding: 18px 16px 76px;
     overflow: hidden;
     background-color: var(--ui-canvas-bg, #1c1c1e);
     background-image: radial-gradient(var(--ui-canvas-dot, rgba(255, 255, 255, 0.13)) 1px, transparent 1px);
@@ -803,8 +805,8 @@
     --mode-segment: 24px;
     --mode-height: 24px;
     position: absolute;
-    left: 50%;
-    bottom: 10px;
+    left: calc(50% - 64px);
+    bottom: 44px;
     z-index: 4;
     display: flex;
     align-items: center;
@@ -875,7 +877,18 @@
 
   @media (min-width: 1100px) {
     .flows-box {
-      padding: 26px;
+      padding: 32px 0 0 32px;
+    }
+
+    .window {
+      width: calc(100% + 148px);
+      height: calc(100% + 36px);
+      border-radius: 14px 0 0 0;
+    }
+
+    .strip {
+      left: calc(50% - 74px);
+      bottom: 48px;
     }
   }
 </style>

@@ -20,6 +20,7 @@
     seats: number;
     active: boolean;
     seen: string;
+    region: string;
   };
 
   type FunnelStep = {
@@ -36,14 +37,16 @@
     seats: string;
     status: 'active' | 'trial';
     renew: string;
+    invoice: string;
   };
 
   const TEAM_ROWS: readonly TeamRow[] = [
-    { org: 'Lumen Studio', plan: 'Team', seats: 14, active: true, seen: '2m ago' },
-    { org: 'Vela Labs', plan: 'Pro', seats: 6, active: true, seen: '8m ago' },
-    { org: 'Kova Design', plan: 'Team', seats: 22, active: true, seen: '19m ago' },
-    { org: 'Nordic Craft', plan: 'Pro', seats: 4, active: false, seen: '3h ago' },
-    { org: 'Solis Cloud', plan: 'Team', seats: 11, active: true, seen: '12m ago' }
+    { org: 'Lumen Studio', plan: 'Team', seats: 14, active: true, seen: '2m ago', region: 'eu-west' },
+    { org: 'Vela Labs', plan: 'Pro', seats: 6, active: true, seen: '8m ago', region: 'us-east' },
+    { org: 'Kova Design', plan: 'Team', seats: 22, active: true, seen: '19m ago', region: 'eu-central' },
+    { org: 'Nordic Craft', plan: 'Pro', seats: 4, active: false, seen: '3h ago', region: 'eu-north' },
+    { org: 'Solis Cloud', plan: 'Team', seats: 11, active: true, seen: '12m ago', region: 'us-west' },
+    { org: 'Arcadia AI', plan: 'Team', seats: 18, active: true, seen: '24m ago', region: 'eu-west' }
   ];
 
   const FUNNEL_STEPS: readonly FunnelStep[] = [
@@ -54,10 +57,11 @@
   ];
 
   const BILLING_ROWS: readonly BillingRow[] = [
-    { org: 'Kova Design', mrr: '$660', seats: '22 / 25', status: 'active', renew: 'May 04' },
-    { org: 'Lumen Studio', mrr: '$420', seats: '14 / 15', status: 'active', renew: 'May 11' },
-    { org: 'Solis Cloud', mrr: '$330', seats: '11 / 12', status: 'active', renew: 'May 18' },
-    { org: 'Vela Labs', mrr: '$180', seats: '6 / 8', status: 'trial', renew: 'May 22' }
+    { org: 'Kova Design', mrr: '$660', seats: '22 / 25', status: 'active', renew: 'May 04', invoice: 'inv_9042' },
+    { org: 'Lumen Studio', mrr: '$420', seats: '14 / 15', status: 'active', renew: 'May 11', invoice: 'inv_9038' },
+    { org: 'Solis Cloud', mrr: '$330', seats: '11 / 12', status: 'active', renew: 'May 18', invoice: 'inv_9031' },
+    { org: 'Vela Labs', mrr: '$180', seats: '6 / 8', status: 'trial', renew: 'May 22', invoice: 'inv_9027' },
+    { org: 'Arcadia AI', mrr: '$540', seats: '18 / 20', status: 'active', renew: 'May 29', invoice: 'inv_9019' }
   ];
 
   const VIEW_META: Record<ViewId, { title: string; file: string; source: string; badge: string; readonly: boolean }> = {
@@ -101,7 +105,13 @@
   </header>
 
   <div class="stage">
-    <div class="chrome">
+    <div class="window">
+      <div class="titlebar" aria-hidden="true">
+        <i class="r"></i><i class="y"></i><i class="g"></i>
+        <span class="win-title">feega / data views</span>
+      </div>
+
+      <div class="chrome">
       <aside class="sidebar" aria-label="Custom data views">
         <div class="sb-group">
           <span class="sb-label">Data views</span>
@@ -180,6 +190,7 @@
                   <th><span class="th-in"><Hash size={10} />seats</span></th>
                   <th><span class="th-in"><Check size={10} />live</span></th>
                   <th><span class="th-in"><Calendar size={10} />seen</span></th>
+                  <th><span class="th-in"><Type size={10} />region</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -191,6 +202,7 @@
                     <td class="num">{row.seats}</td>
                     <td><i class="dot" class:ok={row.active}></i></td>
                     <td class="muted">{row.seen}</td>
+                    <td class="muted">{row.region}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -227,6 +239,7 @@
                   <th><span class="th-in"><Hash size={10} />seats</span></th>
                   <th><span class="th-in"><Check size={10} />status</span></th>
                   <th><span class="th-in"><Calendar size={10} />renews</span></th>
+                  <th><span class="th-in"><Type size={10} />invoice</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -237,6 +250,7 @@
                     <td class="muted">{row.seats}</td>
                     <td><span class="status" class:active={row.status === 'active'}>{row.status}</span></td>
                     <td class="muted">{row.renew}</td>
+                    <td class="muted">{row.invoice}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -244,6 +258,7 @@
           </div>
         {/if}
       </div>
+    </div>
     </div>
   </div>
 </article>
@@ -287,20 +302,56 @@
 
   .stage {
     display: grid;
-    padding: 14px;
+    padding: 18px 0 0 18px;
     overflow: hidden;
     border-radius: 12px;
     background: #0b0b0b;
+  }
+
+  .window {
+    display: grid;
+    grid-template-rows: 26px minmax(0, 1fr);
+    width: calc(100% + 96px);
+    min-height: calc(100% + 28px);
+    overflow: hidden;
+    border-radius: 10px 0 0 0;
+    background: #151517;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62);
+  }
+
+  .titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 11px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: #202023;
+  }
+
+  .titlebar i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .r { background: #ff5f57; }
+  .y { background: #febc2e; }
+  .g { background: #28c840; }
+
+  .win-title {
+    margin-left: 8px;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    color: rgba(255, 255, 255, 0.42);
   }
 
   .chrome {
     display: grid;
     grid-template-columns: 1fr;
     gap: 12px;
+    min-height: 0;
     overflow: hidden;
-    border-radius: 10px;
-    background: #151517;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
   }
 
   .sidebar {
@@ -412,6 +463,12 @@
     gap: 14px;
     min-width: 0;
     padding: 14px;
+  }
+
+  .panel-top,
+  .kpis,
+  .funnel {
+    margin-right: 104px;
   }
 
   .panel-top {
@@ -704,12 +761,18 @@
 
   @media (min-width: 720px) {
     .chrome {
-      grid-template-columns: 168px minmax(0, 1fr);
+      grid-template-columns: 164px minmax(0, 1fr);
       gap: 0;
     }
 
     .sidebar {
       border-right: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .panel-top,
+    .kpis,
+    .funnel {
+      margin-right: 104px;
     }
   }
 
@@ -719,7 +782,19 @@
     }
 
     .stage {
-      padding: 18px;
+      padding: 22px 0 0 22px;
+    }
+
+    .window {
+      width: calc(100% + 112px);
+      min-height: calc(100% + 32px);
+      border-radius: 12px 0 0 0;
+    }
+
+    .panel-top,
+    .kpis,
+    .funnel {
+      margin-right: 120px;
     }
   }
 </style>
