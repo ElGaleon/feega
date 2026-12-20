@@ -6,16 +6,16 @@
 
   const STEP_SPAN = 0.05;
 
-  const ASK = { at: 0.01, text: 'make the hero warmer, the button a pill, and the middle card bigger' };
+  const ASK = { at: 0.01, text: 'change the headline, make the button blue, and left align the hero' };
 
   const STEPS = [
     { at: 0.05, text: 'read Hero.svelte' },
     { at: 0.1, text: 'edit heading text' },
-    { at: 0.36, text: 'edit button fill and radius' },
-    { at: 0.68, text: 'edit card size' }
+    { at: 0.38, text: 'edit button style' },
+    { at: 0.7, text: 'edit hero layout' }
   ];
 
-  const DONE_AT = 0.82;
+  const DONE_AT = 0.86;
 
   let mounted = $state(false);
 
@@ -39,7 +39,7 @@
       {/each}
     </ul>
 
-    <div class="row" style="--o: {reveal(DONE_AT, STEP_SPAN)}"><p class="done">done. 3 edits on the page.</p></div>
+    <div class="row" style="--o: {reveal(DONE_AT, STEP_SPAN)}"><p class="done">done. 3 edits in every frame.</p></div>
   </div>
 
   <div class="composer">ask claude...</div>
@@ -47,18 +47,13 @@
 
 <style>
   .chat {
-    position: absolute;
-    right: var(--gutter);
-    bottom: 12px;
-    left: var(--gutter);
     z-index: 5;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    padding: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
+    padding: 76px 16px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     background: #171717;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
     color: #fff;
     font-family: var(--sx-font);
     font-size: 15px;
@@ -136,13 +131,15 @@
     color: rgba(255, 255, 255, 0.45);
   }
 
+  .composer {
+    margin-top: auto;
+  }
+
   @media (min-width: 900px) {
     .chat {
-      left: auto;
-      top: 170px;
-      bottom: auto;
-      width: 340px;
-      padding: 14px;
+      padding: 88px 18px 18px;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 0;
     }
 
     .composer {

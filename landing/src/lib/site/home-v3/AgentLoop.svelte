@@ -1,219 +1,403 @@
-<div class="loop" aria-label="an agent fixing a page, then suggestions to approve with swipe">
-  <div class="chat">
-    <p class="ask">make the hero cta match the pricing button</p>
-    <ul>
-      <li class="s1"><i></i>read Hero.svelte</li>
-      <li class="s2"><i></i>read Pricing.svelte</li>
-      <li class="s3"><i></i>edit Hero.svelte</li>
-    </ul>
-    <div class="diff">
-      <code class="minus">- &lt;a class="cta"&gt;</code>
-      <code class="plus">+ &lt;a class="site-pill"&gt;</code>
+<script lang="ts">
+  import FeegaUi from './FeegaUi.svelte';
+  import Icon from './Icon.svelte';
+
+  const STEPS = ['Read Hero.svelte', 'Read Pricing.svelte', 'Edit Hero.svelte'];
+</script>
+
+<FeegaUi>
+  <div class="loop" aria-label="the Feega agent chat editing a page, then a review card to approve">
+    <div class="chat">
+      <p class="user">make the hero cta match the pricing button</p>
+
+      <ul>
+        {#each STEPS as step, i (step)}
+          <li class="tool s{i + 1}">
+            <span class="tool-status"><Icon name="check" size={12} /></span>
+            <span class="tool-title">{step}</span>
+            <Icon name="caret" size={12} />
+          </li>
+        {/each}
+      </ul>
+
+      <span class="changed">Changed 1 file <Icon name="caret" size={12} /></span>
+    </div>
+
+    <div class="deck">
+      <div class="head">
+        <div class="track"><div class="fill"></div></div>
+        <span class="count">2 left</span>
+      </div>
+
+      <div class="stack">
+        <article class="card back"></article>
+        <article class="card front">
+          <h4>make the cta a pill</h4>
+          <p>claude · /pricing · 1 file</p>
+          <span class="stamp">apply</span>
+        </article>
+      </div>
+
+      <div class="actions">
+        <span class="act circle"><Icon name="x" size={16} /></span>
+        <span class="act circle"><Icon name="clock" size={14} /></span>
+        <span class="act primary"><Icon name="check" size={14} />Apply changes</span>
+        <span class="act circle"><Icon name="refresh" size={14} /></span>
+      </div>
     </div>
   </div>
-
-  <div class="row">
-    <div class="page">
-      <b>Scent, slowly made.</b>
-      <span class="cta">shop the collection</span>
-    </div>
-
-    <div class="swipe">
-      <div class="card back">soften the radius</div>
-      <div class="card front">make the cta a pill<u>approve</u></div>
-    </div>
-  </div>
-</div>
+</FeegaUi>
 
 <style>
   .loop {
-    --cycle: 9s;
+    --cycle: 10s;
     display: grid;
-    align-content: space-between;
-    height: 100%;
     gap: 14px;
-    font-family: var(--sx-font);
+    padding: 14px;
   }
 
   .chat {
     display: grid;
-    gap: 8px;
-    padding: 18px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    background: #171717;
-    color: #fff;
-    font-size: 15px;
+    gap: 6px;
   }
 
-  .ask {
+  .user {
     margin: 0;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.07);
-    color: #fff;
+    justify-self: end;
+    max-width: 90%;
+    padding: 6px 10px;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    color: var(--ui-text);
   }
 
   ul {
     display: grid;
-    gap: 3px;
+    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
-    font-family: 'Fragment Mono', monospace;
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.75);
   }
 
-  li {
+  .tool {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    height: var(--ui-hit);
+    padding: 0 8px;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    color: var(--ui-text-2);
     opacity: 0;
-    animation: appear var(--cycle) infinite;
+    animation: tick var(--cycle) infinite;
   }
 
-  li i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #2f6bff;
+  .s1 {
+    animation-delay: 0s;
   }
 
-  .s2 { animation-delay: 0.6s; }
-  .s3 { animation-delay: 1.2s; }
-  .diff {
+  .s2 {
+    animation-name: tick2;
+  }
+
+  .s3 {
+    animation-name: tick3;
+  }
+
+  .tool-title {
+    flex: 1;
+  }
+
+  .tool-status {
     display: grid;
-    border-radius: 6px;
-    overflow: hidden;
-    font-family: 'Fragment Mono', monospace;
-    font-size: 12px;
-    opacity: 0;
-    animation: appear var(--cycle) 1.8s infinite;
+    place-items: center;
+    width: 14px;
+    color: var(--ui-accent);
   }
 
-  .diff code {
-    padding: 3px 10px;
-  }
-
-  .minus {
-    background: rgba(255, 64, 0, 0.22);
-  }
-
-  .plus {
-    background: rgba(47, 107, 255, 0.28);
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: 14px;
+  .changed {
+    display: inline-flex;
     align-items: center;
+    gap: 4px;
+    justify-self: start;
+    padding: 2px 8px;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+    opacity: 0;
+    animation: changed var(--cycle) infinite;
   }
 
-  .page {
+  .deck {
     display: grid;
     gap: 12px;
-    justify-items: start;
-    padding: 20px;
-    border-radius: 12px;
-    background: #f4efe7;
-    color: #1d1a16;
+    padding: 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--ui-text) 6%, #101010);
   }
 
-  .page b {
-    font-size: 20px;
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .track {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--ui-divider);
+  }
+
+  .fill {
+    width: 33%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ui-text);
+    animation: progress var(--cycle) infinite;
+  }
+
+  .count {
+    color: var(--ui-text-2);
+    font-size: 12px;
     font-weight: 500;
-    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
   }
 
-  .cta {
-    padding: 8px 16px;
-    border-radius: 4px;
-    background: #1d1a16;
-    color: #fff;
-    font-size: 13px;
-    animation: pill var(--cycle) infinite;
-  }
-
-  .swipe {
+  .stack {
     position: relative;
-    height: 120px;
+    min-height: 86px;
+    padding-bottom: 10px;
   }
 
   .card {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    padding: 12px;
-    border-radius: 12px;
-    background: #fff;
-    color: #101010;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    text-align: center;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--ui-panel);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.3), 0 0 0 1px var(--ui-divider);
   }
 
   .back {
-    transform: scale(0.94) translateY(-8px);
-    opacity: 0.6;
+    position: absolute;
+    inset: 0 0 10px;
+    background: color-mix(in srgb, var(--ui-text) 3%, var(--ui-panel));
+    transform: translateY(8px) scale(0.96);
   }
 
   .front {
+    position: relative;
     animation: swipe var(--cycle) infinite;
   }
 
-  u {
+  h4 {
+    margin: 0 0 4px;
+    color: var(--ui-text);
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .front p {
+    margin: 0;
+    color: var(--ui-text-2);
+    font-size: 13px;
+  }
+
+  .stamp {
     position: absolute;
-    top: 8px;
-    left: 8px;
-    padding: 2px 8px;
-    border: 1.5px solid #2f6bff;
-    border-radius: 4px;
-    color: #2f6bff;
-    font-size: 11px;
-    text-decoration: none;
+    top: 14px;
+    right: 14px;
+    padding: 2px 10px;
+    border: 2px solid var(--ui-accent);
+    border-radius: 6px;
+    color: var(--ui-accent);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0;
     animation: stamp var(--cycle) infinite;
   }
 
-  @keyframes appear {
-    0%, 8% { opacity: 0; transform: translateY(4px); }
-    18%, 88% { opacity: 1; transform: none; }
-    96%, 100% { opacity: 0; }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
   }
 
-  @keyframes pill {
-    0%, 45% { border-radius: 4px; background: #1d1a16; }
-    55%, 88% { border-radius: 999px; background: #ff4000; }
-    96%, 100% { border-radius: 4px; background: #1d1a16; }
+  .act {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    color: var(--ui-text-2);
   }
 
-  @keyframes swipe {
-    0%, 60% { transform: none; opacity: 1; }
-    80%, 100% { transform: translateX(130%) rotate(14deg); opacity: 0; }
+  .circle {
+    width: 34px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-text) 8%, transparent);
   }
 
-  @keyframes stamp {
-    0%, 62% { opacity: 0; }
-    74%, 82% { opacity: 1; }
-    100% { opacity: 0; }
+  .primary {
+    padding: 0 16px;
+    border-radius: 999px;
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    font-weight: 600;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    li, .diff, .cta, .front, u {
-      animation: none;
-      opacity: 1;
+  @keyframes tick {
+    0%,
+    4% {
+      opacity: 0;
+      transform: translateY(6px);
     }
 
-    u {
+    8%,
+    90% {
+      opacity: 1;
+      transform: none;
+    }
+
+    96%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes tick2 {
+    0%,
+    14% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    18%,
+    90% {
+      opacity: 1;
+      transform: none;
+    }
+
+    96%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes tick3 {
+    0%,
+    24% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    28%,
+    90% {
+      opacity: 1;
+      transform: none;
+    }
+
+    96%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes changed {
+    0%,
+    34% {
       opacity: 0;
     }
 
-    .cta {
-      border-radius: 999px;
-      background: #ff4000;
+    38%,
+    90% {
+      opacity: 1;
+    }
+
+    96%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes swipe {
+    0%,
+    55% {
+      transform: none;
+      opacity: 1;
+    }
+
+    62% {
+      transform: none;
+    }
+
+    78% {
+      transform: translateX(140%) rotate(10deg);
+      opacity: 0;
+    }
+
+    79%,
+    88% {
+      transform: translateX(-4%) rotate(0);
+      opacity: 0;
+    }
+
+    96%,
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes stamp {
+    0%,
+    58% {
+      opacity: 0;
+    }
+
+    66%,
+    74% {
+      opacity: 1;
+    }
+
+    80%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes progress {
+    0%,
+    78% {
+      width: 33%;
+    }
+
+    88%,
+    100% {
+      width: 66%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tool,
+    .changed,
+    .stamp {
+      opacity: 1;
+      animation: none;
+    }
+
+    .stamp {
+      opacity: 0;
+    }
+
+    .front,
+    .fill {
+      animation: none;
     }
   }
 </style>
