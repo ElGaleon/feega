@@ -1,170 +1,129 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import AgentAvatar from '../../../../../inspect/src/webview/AgentAvatar.svelte';
-  import { Badge } from '../../../../../inspect/src/webview/agent-badge';
-  import { reveal } from './ramps';
+  import { onMount, type Component } from 'svelte';
+  import { DEFAULT_AGENTS } from '../../../../../inspect/src/agents/agent-def';
+  import { EDITOR_CLASS, EDITOR_THEME_CSS } from './design/editor-theme';
+  import { itemsAt, signatureAt, stateAt } from './design/chat-script';
 
-  const STEP_SPAN = 0.05;
+  const CHAT_WIDTH_PX = 440;
+  const REDUCED_PROGRESS = 1;
+  const AGENT = { id: 'claude', label: 'Claude', installed: true, install: '', adapter: true };
 
-  const ASK = { at: 0.01, text: 'change the headline, make the button blue, and left align the hero' };
+  let Overlay = $state<Component<any> | null>(null);
+  let store = $state<any>(null);
 
-  const STEPS = [
-    { at: 0.05, text: 'read Hero.svelte' },
-    { at: 0.1, text: 'edit heading text' },
-    { at: 0.38, text: 'edit button style' },
-    { at: 0.7, text: 'edit hero layout' }
-  ];
+  onMount(() => {
+    (window as unknown as { acquireVsCodeApi: () => { postMessage: () => void } }).acquireVsCodeApi = () => ({ postMessage: () => undefined });
 
-  const DONE_AT = 0.86;
+    const scene = document.getElementById('design')!;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame = 0;
+    let last = '';
+    let alive = true;
 
-  let mounted = $state(false);
+    const progress = () => (reduced ? REDUCED_PROGRESS : parseFloat(getComputedStyle(scene).getPropertyValue('--p')) || 0);
 
-  onMount(() => (mounted = true));
+    const sync = () => {
+      const p = progress();
+      const signature = signatureAt(p);
+      if (signature === last) {
+        return;
+      }
+
+      last = signature;
+      store.items = itemsAt(p);
+      store.state = stateAt(p);
+    };
+
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      sync();
+    };
+
+    (async () => {
+      const [overlay, state, detail, kinds] = await Promise.all([import('../../../../../inspect/src/webview/AgentOverlay.svelte'), import('../../../../../inspect/src/webview/ai-state.svelte'), import('../../../../../inspect/src/webview/chat-detail.svelte'), import('../../../../../inspect/src/chat-detail')]);
+      if (!alive) {
+        return;
+      }
+
+      detail.chatDetail.level = kinds.ChatDetail.Steps;
+      state.ai.agents = [AGENT];
+      state.ai.listed = true;
+      store = state.chatState();
+      store.agent = AGENT.id;
+      Overlay = overlay.default;
+      sync();
+      tick();
+    })();
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(frame);
+    };
+  });
+
+  const nothing = () => undefined;
+  const noPicture = async () => null;
 </script>
 
-<aside class="chat" aria-label="an agent editing the page">
-  <header>
-    {#if mounted}
-      <AgentAvatar seed="claude" provider="claude" label="Claude" size={24} badge={Badge.Hidden} />
-    {/if}
-    <b>Claude</b>
-  </header>
+<svelte:head>
+  {@html `<style>${EDITOR_THEME_CSS}</style>`}
+</svelte:head>
 
-  <div class="body">
-    <div class="row" style="--o: {reveal(ASK.at, STEP_SPAN)}"><p class="ask">{ASK.text}</p></div>
-
-    <ul>
-      {#each STEPS as step (step.text)}
-        <li class="row" style="--o: {reveal(step.at, STEP_SPAN)}"><span><i></i>{step.text}</span></li>
-      {/each}
-    </ul>
-
-    <div class="row" style="--o: {reveal(DONE_AT, STEP_SPAN)}"><p class="done">done. 3 edits in every frame.</p></div>
-  </div>
-
-  <div class="composer">ask claude...</div>
+<aside class="dock {EDITOR_CLASS}" aria-label="an agent editing the page">
+  {#if Overlay && store}
+    <Overlay
+      {store}
+      def={DEFAULT_AGENTS[0]}
+      pinned
+      scrim={false}
+      width={CHAT_WIDTH_PX}
+      context={null}
+      onsave={nothing}
+      onremove={nothing}
+      onpin={nothing}
+      onclose={nothing}
+      onclearcontext={nothing}
+      onconnect={nothing}
+      tohost={nothing}
+      capture={noPicture}
+    />
+  {/if}
 </aside>
 
 <style>
-  .chat {
+  .dock {
     z-index: 5;
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 68px 14px 12px;
-    font-size: 13px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    background: #171717;
-    color: #fff;
-    font-family: var(--sx-font);
-    font-size: 15px;
+    min-height: 0;
+    height: 280px;
+    padding-top: 60px;
+    background: var(--ui-panel);
+    border-bottom: 1px solid var(--ui-divider);
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .dock :global(.overlay) {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
-  header b {
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-
-  .body {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0 6px;
-  }
-
-  .body ul {
-    display: contents;
-  }
-
-  .body .row:first-child {
-    flex-basis: 100%;
-  }
-
-  .row {
-    max-height: calc(var(--o) * 64px);
-    overflow: hidden;
-    opacity: var(--o);
-  }
-
-  p {
-    margin: 0;
-  }
-
-  .ask {
-    margin-left: auto;
-    width: fit-content;
-    max-width: 92%;
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.09);
-  }
-
-  ul {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li span {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 4px;
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
-    font-family: 'Fragment Mono', monospace;
-    font-size: 13px;
-  }
-
-  li i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #2f6bff;
-  }
-
-  .done {
-    color: #ff7a3d;
-  }
-
-  .composer {
+  .dock :global(.edge) {
     display: none;
-    padding: 10px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 10px;
-    color: rgba(255, 255, 255, 0.45);
   }
 
-  .composer {
-    margin-top: auto;
+  .dock :global([data-testid='chat-footer']) {
+    display: none;
   }
 
   @media (min-width: 900px) {
-    .chat {
-      font-size: 15px;
-      padding: 88px 18px 18px;
-      border-right: 1px solid rgba(255, 255, 255, 0.1);
+    .dock {
+      width: 440px;
+      height: auto;
+      padding-top: 72px;
       border-bottom: 0;
     }
 
-    .composer {
-      display: block;
-    }
-
-    .body {
-      display: grid;
-    }
-
-    .body ul {
-      display: grid;
+    .dock :global([data-testid='chat-footer']) {
+      display: flex;
     }
   }
 </style>

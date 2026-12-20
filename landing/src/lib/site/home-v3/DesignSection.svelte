@@ -22,7 +22,7 @@
 
   @media (min-width: 900px) {
     .editor {
-      grid-template-columns: 340px 1fr;
+      grid-template-columns: 440px 1fr;
       grid-template-rows: 1fr;
     }
   }
