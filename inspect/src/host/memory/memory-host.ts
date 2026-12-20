@@ -58,7 +58,7 @@ const questionOf = (place: Place, op: Op, taint: string): string => {
   const where = place.agent ? `the memory of ${place.agent}` : 'the shared memory';
   const what = op.kind === OpKind.Remember ? `remember "${op.text}"` : op.kind === OpKind.Update ? `change the note about "${op.match}" to "${op.text}"` : `forget the note about "${op.match}"`;
 
-  return `An agent wants to ${what} in ${where}. ${taint}, so Feega asks first.`;
+  return `An agent wants to ${what} in ${where}. Feega asks first because ${taint}.`;
 };
 
 const opOf = (change: Change): Op | null => {
