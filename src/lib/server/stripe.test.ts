@@ -292,26 +292,6 @@ describe('subscriptionPriceId', () => {
 	});
 });
 
-describe('subscribedPlan', () => {
-	it('reads the plan from the subscription price lookup key', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ items: { data: [{ price: { lookup_key: 'feega_monthly_9' } }] } });
-		const { subscribedPlan } = await import('./stripe');
-		expect(await subscribedPlan('sub_1')).toEqual({ price: 9, credits: 500, lookupKey: 'feega_monthly_9' });
-	});
-
-	it('still knows a subscriber on a retired price', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ items: { data: [{ price: { lookup_key: 'feega_monthly_64' } }] } });
-		const { subscribedPlan } = await import('./stripe');
-		expect(await subscribedPlan('sub_1')).toMatchObject({ price: 64, credits: 6400 });
-	});
-
-	it('is null for a price that is not a feega plan', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ items: { data: [{ price: { lookup_key: 'other_app_pro' } }] } });
-		const { subscribedPlan } = await import('./stripe');
-		expect(await subscribedPlan('sub_1')).toBeNull();
-	});
-});
-
 describe('customerCurrency', () => {
 	it('is the currency the customer already pays in', async () => {
 		customersRetrieve.mockResolvedValue({ id: 'cus_1', currency: 'usd' });
@@ -328,74 +308,6 @@ describe('customerCurrency', () => {
 	});
 });
 
-describe('seatSubscription', () => {
-	it('reads the per-editor item, its quantity, the status and a scheduled end', async () => {
-		subscriptionsRetrieve.mockResolvedValue({
-			status: 'active',
-			cancel_at: 1735689600,
-			items: { data: [{ id: 'si_1', quantity: 3, current_period_end: 1738368000, price: { lookup_key: 'feega_monthly_9', currency: 'usd', recurring: { interval: 'year' } } }] }
-		});
-		const { seatSubscription } = await import('./stripe');
-
-		expect(await seatSubscription('sub_1')).toEqual({
-			itemId: 'si_1',
-			currency: 'USD',
-			quantity: 3,
-			perEditor: true,
-			interval: 'annual',
-			status: 'active',
-			endsAt: new Date(1735689600 * 1000).toISOString(),
-			periodEnd: new Date(1738368000 * 1000).toISOString()
-		});
-	});
-
-	it('reads a monthly price as the monthly interval', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ status: 'active', cancel_at: null, items: { data: [{ id: 'si_m', quantity: 1, price: { lookup_key: 'feega_monthly_9', recurring: { interval: 'month' } } }] } });
-		const { seatSubscription } = await import('./stripe');
-
-		expect(await seatSubscription('sub_1')).toMatchObject({ interval: 'monthly' });
-	});
-
-	it('marks a subscription on a retired price as not per editor', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ status: 'active', cancel_at: null, items: { data: [{ id: 'si_8', quantity: 1, price: { lookup_key: 'feega_monthly_8' } }] } });
-		const { seatSubscription } = await import('./stripe');
-
-		expect(await seatSubscription('sub_1')).toMatchObject({ perEditor: false, endsAt: null });
-	});
-});
-
-describe('cloudSubscriptionActive', () => {
-	const sub = (status: string, priceId: string) => ({ status, items: { data: [{ id: 'si_1', price: { id: priceId, lookup_key: null } }] } });
-
-	it('is true for an active subscription on a Cloud price', async () => {
-		subscriptionsRetrieve.mockResolvedValue(sub('active', 'price_cloud_m'));
-		const { cloudSubscriptionActive } = await import('./stripe');
-
-		expect(await cloudSubscriptionActive('sub_1')).toBe(true);
-	});
-
-	it('is true while the subscription is trialing', async () => {
-		subscriptionsRetrieve.mockResolvedValue(sub('trialing', 'price_cloud_y'));
-		const { cloudSubscriptionActive } = await import('./stripe');
-
-		expect(await cloudSubscriptionActive('sub_1')).toBe(true);
-	});
-
-	it.each(['past_due', 'canceled', 'unpaid', 'incomplete'])('is false when the subscription is %s', async (status) => {
-		subscriptionsRetrieve.mockResolvedValue(sub(status, 'price_cloud_m'));
-		const { cloudSubscriptionActive } = await import('./stripe');
-
-		expect(await cloudSubscriptionActive('sub_1')).toBe(false);
-	});
-
-	it('is false for an active subscription on the old plan', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ status: 'active', items: { data: [{ id: 'si_9', price: { id: 'price_old', lookup_key: 'feega_monthly_9' } }] } });
-		const { cloudSubscriptionActive } = await import('./stripe');
-
-		expect(await cloudSubscriptionActive('sub_1')).toBe(false);
-	});
-});
-
 describe('cloudPriceId', () => {
 	it('reads the monthly and the annual Stripe price from the environment', async () => {
 		const { cloudPriceId } = await import('./stripe');
@@ -405,17 +317,12 @@ describe('cloudPriceId', () => {
 		expect(cloudPriceId(CloudInterval.Annual)).toBe('price_cloud_y');
 	});
 
-	it('treats a subscription on a Cloud price as per editor', async () => {
-		subscriptionsRetrieve.mockResolvedValue({ status: 'active', cancel_at: null, items: { data: [{ id: 'si_c', quantity: 2, price: { id: 'price_cloud_y', lookup_key: null } }] } });
-		const { seatSubscription } = await import('./stripe');
-
-		expect(await seatSubscription('sub_1')).toMatchObject({ perEditor: true, quantity: 2 });
-	});
 });
 
 describe('setSeatQuantity', () => {
 	it('charges the prorated difference at once when asked to invoice', async () => {
-		const { setSeatQuantity, SeatProration } = await import('./stripe');
+		const { setSeatQuantity } = await import('./stripe');
+		const { SeatProration } = await import('./subscription/synced-subscription');
 
 		await setSeatQuantity('sub_1', 'si_1', 3, SeatProration.Invoice);
 
@@ -423,25 +330,12 @@ describe('setSeatQuantity', () => {
 	});
 
 	it('changes the quantity without any proration otherwise', async () => {
-		const { setSeatQuantity, SeatProration } = await import('./stripe');
+		const { setSeatQuantity } = await import('./stripe');
+		const { SeatProration } = await import('./subscription/synced-subscription');
 
 		await setSeatQuantity('sub_1', 'si_1', 2, SeatProration.None);
 
 		expect(subscriptionsUpdate).toHaveBeenCalledWith('sub_1', { items: [{ id: 'si_1', quantity: 2 }], proration_behavior: 'none' });
-	});
-});
-
-describe('cloudSeatCount', () => {
-	const sub = (status: string, ...items: [string, number | null][]) => ({ status, items: { data: items.map(([id, quantity]) => ({ price: { id }, quantity })) } });
-
-	it('adds up the editors on live subscriptions to the Cloud prices only', async () => {
-		subscriptionsList.mockResolvedValue({
-			data: [sub('active', ['price_m', 3], ['price_other', 9]), sub('trialing', ['price_a', null]), sub('canceled', ['price_m', 5]), sub('past_due', ['price_m', 7])]
-		});
-		const { cloudSeatCount } = await import('./stripe');
-
-		expect(await cloudSeatCount('cus_1', ['price_m', 'price_a'])).toBe(4);
-		expect(subscriptionsList).toHaveBeenCalledWith(expect.objectContaining({ customer: 'cus_1' }));
 	});
 });
 
@@ -498,7 +392,21 @@ describe('createOneTimeCreditCheckout', () => {
 	});
 });
 
+const MANAGED_PAYMENTS_FORBIDDEN_PARAMS = ['automatic_tax', 'tax_id_collection', 'customer_update', 'payment_method_types', 'payment_method_configuration', 'shipping_address_collection', 'adaptive_pricing'];
+
 describe('createSubscriptionCheckout', () => {
+	it('enables Managed Payments and sends none of the params Stripe forbids with it', async () => {
+		checkoutSessionsCreate.mockResolvedValue({ url: 'https://checkout/sub' });
+		const { createSubscriptionCheckout } = await import('./stripe');
+
+		await createSubscriptionCheckout({ customerId: 'cus_1', orgId: 'org_1', priceId: 'price_sub_5', credits: 500, quantity: 1, trialDays: 7, successUrl: 'https://app/ok', cancelUrl: 'https://app/no' });
+
+		const params = checkoutSessionsCreate.mock.calls.at(-1)?.[0];
+		expect(params.managed_payments).toEqual({ enabled: true });
+		expect(Object.keys(params).filter((key) => MANAGED_PAYMENTS_FORBIDDEN_PARAMS.includes(key))).toEqual([]);
+		expect(Object.keys(params.subscription_data).filter((key) => ['default_tax_rates', 'invoice_settings'].includes(key))).toEqual([]);
+	});
+
 	it('creates a subscription-mode session on the configured price, tagged for the org', async () => {
 		checkoutSessionsCreate.mockResolvedValue({ url: 'https://checkout/sub' });
 		const { createSubscriptionCheckout } = await import('./stripe');
@@ -509,6 +417,7 @@ describe('createSubscriptionCheckout', () => {
 			priceId: 'price_sub_5',
 			credits: 500,
 			quantity: 3,
+			trialDays: 7,
 			successUrl: 'https://app/return?ok=1',
 			cancelUrl: 'https://app/return?cancel=1'
 		});
@@ -518,11 +427,12 @@ describe('createSubscriptionCheckout', () => {
 			mode: 'subscription',
 			customer: 'cus_1',
 			line_items: [{ price: 'price_sub_5', quantity: 3 }],
+			billing_address_collection: 'required',
 			allow_promotion_codes: true,
 			managed_payments: { enabled: true },
 			success_url: 'https://app/return?ok=1',
 			cancel_url: 'https://app/return?cancel=1',
-			subscription_data: { metadata: { app: 'feega', org_id: 'org_1', credits: '500' } },
+			subscription_data: { metadata: { app: 'feega', org_id: 'org_1', credits: '500' }, trial_period_days: 7 },
 			metadata: { app: 'feega', org_id: 'org_1' }
 		});
 	});

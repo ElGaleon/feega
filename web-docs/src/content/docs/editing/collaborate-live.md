@@ -45,6 +45,12 @@ The bottom bar of the editor says where the app runs, next to the zoom controls:
 
 On your own computer, with no link shared, nothing shows.
 
+## Direct connections
+
+When a visitor's browser and your computer can reach each other, the visitor's static files (scripts, styles, images, fonts, media) travel straight between the two instead of through Feega's relay. The relay still checks who may enter, and a connection closes when you remove the visitor, the link ends, or the relay connection drops. If a direct connection cannot be made within a few seconds, everything goes through the relay as before. Nothing changes for the visitor.
+
+A direct connection shows your public IP address to the visitors you let in. To keep every visit on the relay, start Feega with `FEEGA_SHARE_P2P=0`. It is on in `npx feega`, the desktop app and the VS Code extension. If it cannot start on your system, the relay carries everything.
+
 ## Find your links again
 
 There are two kinds of link. A **Live link** runs your app on your computer: others see and edit it live while your editor is open, and it works with every app Feega supports. A **Cloud link** runs the app in the browser in Feega Cloud, with no computer needed. It is in beta and works with some apps only. The Share panel creates Live links.
@@ -60,6 +66,30 @@ Each person gets a colour. Their selected element is outlined in that colour wit
 Everyone in the session also appears as a circle next to **Share**: up to two, then **+N**. It shows the person's [profile picture](/more/account/#your-name-and-picture), or a coloured circle with their initials. Hover one to see the name and role, and **Guest** for someone outside your team. Click one to land where that person is: the same page or the same component open on its own, their screen size and theme, and the element they selected. A guest can click the host's circle too. Nothing keeps following afterwards, so click again to catch up.
 
 Members of your team who open the link are **Editors** and can edit. Guests who joined with **Not now** and signed-in visitors from outside your team are **Viewers** and can only look. In **Who is here** you can make a signed-in person an editor or a viewer, or remove them. A guest always stays a viewer.
+
+## A host shared with the team
+
+A host that belongs to your team is not opened by link. Every member of the team can open it, signed in, and everyone who opens the same project lands in one live session: the same dev server, each person's pointer and selected element in their own colour, and edits from any editor in the order they arrive.
+
+- Your team role decides what you can do. Owners, admins and developers are **Editors**. Content editors and viewers are **Viewers**: they see the app and the other people, and cannot edit. An admin can lower a member to **Viewer** on one host, never raise someone above their team role.
+- Every edit is credited to the person who made it in the **Changes** list.
+- Two people never overwrite each other. An element, and a file written whole such as the SEO of a page or a collection entry, belongs to its editor until they move on. Anyone else is told who holds it.
+- The owner of the host can turn sharing with the team off. Then only the owner can open it.
+- Removing someone from the host, lowering their role, removing them from the team or revoking the host takes effect at once. The person is disconnected, or loses editing, without reloading, and cannot come back. A revoked host closes for everyone.
+
+### See and manage your team's machines
+
+**Machines** in the sidebar of the dashboard at oh.feega.app lists the hosts of your team. The desktop app opens the same page from its sidebar.
+
+Each machine shows its name, its owner, whether it is **Own** (a computer of yours) or **Cloud**, whether it is **Online** or **Offline** with the last time Feega heard from it, its platform and version, and the people on it with their role, **Editor** or **Viewer**. A machine is **Online** when it was heard from in the last three minutes.
+
+The owner of a machine and the admins of the team can:
+
+- **Rename** it.
+- **Remove** a person from it. They are disconnected at once. The owner of a machine cannot be removed from it.
+- **Revoke** it, after a confirmation. Everyone is disconnected and the machine cannot come back.
+
+Everyone else on the team sees the machines but not these buttons. Adding a machine from the command line is coming soon, so a team with no machine yet sees what a team machine is and **Add this machine** marked as coming soon.
 
 ## Comments
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { dismissIntro } from './intro.mjs';
+import { dismissIntro, openDesign, pageFrame, undo as pressUndo } from './intro.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const APP = resolve(process.env.FEEGA_E2E_APP);
@@ -99,13 +99,14 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
   await page.goto(url);
-  const frame = page.frameLocator('[data-testid="app-frame"]');
-  await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
+  const frame = pageFrame(page);
+  await openDesign(page);
+  await pageFrame(page).locator('h1').first().waitFor({ timeout: READY_MS });
   await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
   await dismissIntro(page);
   await page.waitForTimeout(SETTLE_MS);
   const undo = async () => {
-    await page.getByRole('button', { name: /^Undo/ }).first().click();
+    await pressUndo(page);
     await page.waitForTimeout(SETTLE_MS);
   };
 
@@ -114,10 +115,6 @@ try {
     await page.mouse.dblclick(box.x + 20, box.y + box.height / 2);
     await frame.locator('[contenteditable]').first().waitFor({ timeout: 5000 });
   };
-
-  await page.getByTestId('address').fill('/');
-  await page.getByTestId('address').press('Enter');
-  await page.waitForTimeout(SETTLE_MS);
 
   await check('layers tree is filled on first load', async () => {
     const rows = await page.locator('[data-testid="layers"] [data-layer]').count();
@@ -145,8 +142,11 @@ try {
   };
   const outlinesElement = async (row, target, outline) => {
     await page.mouse.move(0, 0);
+    if (outline === 'hover') {
+      await page.keyboard.press('Escape');
+    }
     await row.hover();
-    await page.locator(`.outline.${outline}`).waitFor({ timeout: OPEN_WAIT_MS });
+    await page.locator(`.outline.${outline}`).first().waitFor({ timeout: OPEN_WAIT_MS });
     sameBox(await page.locator(`.outline.${outline}`).first().boundingBox(), await target.boundingBox(), `${outline} outline`);
   };
 
@@ -161,7 +161,7 @@ try {
   });
 
   await check('a component layer outlines and selects its root element', async () => {
-    await frame.locator('#benefits').click();
+    await frame.locator('h1').first().click();
     await page.waitForTimeout(800);
     await outlinesElement(layerRow(/^\s*Benefits/), frame.locator('#benefits'), 'hover');
     await layerRow(/^\s*Benefits/).click();
@@ -184,10 +184,10 @@ try {
     const row = page.locator('[data-testid="layers"] [data-layer]').filter({ hasText: /×3/ }).first();
     await row.scrollIntoViewIfNeeded();
     await row.click();
-    await page.locator('.outline.picked').waitFor({ timeout: OPEN_WAIT_MS });
+    await page.locator('.outline.picked').first().waitFor({ timeout: OPEN_WAIT_MS });
     await page.waitForTimeout(800);
     const outline = await page.locator('.outline.picked').first().boundingBox();
-    const stage = await page.getByTestId('app-frame').boundingBox();
+    const stage = await page.locator('[data-testid=pages-canvas] [data-key$="::desktop"] iframe').boundingBox();
     assert.ok(outline.y >= stage.y && outline.y + outline.height <= stage.y + stage.height, `selection box ${outline.y} is inside the frame ${stage.y}..${stage.y + stage.height}`);
     sameBox(outline, await frame.locator('#topics > *').first().boundingBox(), 'picked outline');
     await frame.locator('body').evaluate(() => window.scrollTo(0, 0));
@@ -266,7 +266,7 @@ try {
     await page.waitForTimeout(800);
     const normal = await buttonFill();
     await chooseState('hover');
-    assert.ok((await page.getByTestId('breadcrumb').first().innerText()).includes(':hover'), 'the breadcrumb carries the state badge');
+    assert.ok((await page.getByTestId('breadcrumb').allInnerTexts()).some((text) => text.includes(':hover')), 'the breadcrumb carries the state badge');
     await page.locator('[data-section="Fill"] button[aria-label*="Add"]').first().click();
     await page.waitForTimeout(SETTLE_MS);
     const added = diffText().split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n');
@@ -288,6 +288,7 @@ try {
 
   await check('a fill colour does not add background-image none', async () => {
     await frame.locator('h1').first().click();
+    await page.waitForTimeout(800);
     const hex = page.locator('[data-row="fill"] input[aria-label="Colour hex"]').first();
     if (!(await hex.count())) {
       const add = page.locator('[data-section="Fill"] button[aria-label*="Add"]').first();
@@ -308,6 +309,7 @@ try {
 
   await check('image fill: choosing a file copies it to the public folder, writes its url, and undo clears the css', async () => {
     await frame.locator('h1').first().click();
+    await page.waitForTimeout(800);
     await page.locator('[data-section="Fill"] button[aria-label="Add fill"]').click();
     await page.waitForTimeout(SETTLE_MS);
     await page.locator('[data-row="fill-0"] .swatch-button').click();
@@ -315,6 +317,7 @@ try {
     const picture = join(mkdtempSync(join(tmpdir(), 'feega-img-')), 'e2e-photo.png');
     writeFileSync(picture, PNG);
     const chooser = page.waitForEvent('filechooser');
+    chooser.catch(() => undefined);
     await page.locator('[data-field="choose-image"]').click();
     await (await chooser).setFiles(picture);
     await page.waitForTimeout(SETTLE_MS);
@@ -427,7 +430,7 @@ try {
     await page.mouse.down();
     await page.mouse.move(gap.x, gap.y, { steps: 12 });
     await page.waitForTimeout(500);
-    assert.ok(await page.locator('.drop-line.box').count(), 'the container is outlined');
+    assert.ok(await page.locator('[data-testid="drop-line"].box').count(), 'the container is outlined');
     await page.mouse.up();
     await page.waitForTimeout(SETTLE_MS);
     assert.equal(await frame.locator('section > p').count(), 1, 'the paragraph is inside the section');
@@ -772,10 +775,10 @@ try {
       await address.fill('/client');
       await address.press('Enter');
       await frame.locator('#client-title').waitFor({ timeout: CLIENT_PAGE_MS });
-      await page.getByRole('radiogroup', { name: 'Mode', exact: true }).getByRole('radio', { name: 'Navigate' }).click();
+      await page.getByRole('radiogroup', { name: 'Mode', exact: true }).getByRole('radio', { name: 'Move' }).click();
       await frame.locator('#count').click();
       await frame.getByText('Clicked 1').waitFor({ timeout: CLIENT_PAGE_MS });
-      await page.getByRole('radiogroup', { name: 'Mode', exact: true }).getByRole('radio', { name: 'Design' }).click();
+      await page.getByRole('radiogroup', { name: 'Mode', exact: true }).getByRole('radio', { name: 'Edit' }).click();
       await frame.locator('#client-title').click();
       await page.waitForTimeout(800);
       const picked = await page.locator('[data-testid="layers"] [data-layer][aria-selected="true"]').count();

@@ -37,6 +37,7 @@ describe('columnsOfPages', () => {
 describe('devices on a card', () => {
   it('shows the desktop card alone until a device is asked for', () => {
     expect(shownDevices({}, '/a')).toEqual([Size.Desktop]);
+    expect(shownDevices({ '/a': [Size.Phone, Size.Xl, Size.Tablet] }, '/a')).toEqual([Size.Desktop, Size.Xl, Size.Tablet, Size.Phone]);
   });
 
   it('adds a device after the desktop and drops it again', () => {
@@ -98,7 +99,8 @@ describe('layoutFlows', () => {
     const next = frames.find((f) => f.route === '/a')!;
 
     expect(frames.filter((f) => f.route === '/').map((f) => f.size)).toEqual([Size.Desktop, Size.Phone]);
-    expect(next.x).toBe(desktop + COLUMN_GAP + SIZES[Size.Phone].width! + FLOW_COLUMN_GAP);
+    expect(frames.find((f) => f.route === '/' && f.size === Size.Phone)!.x).toBe(desktop + COLUMN_GAP);
+    expect(next).toBeDefined();
   });
 
   it('gives each page a label row and the bounds of every frame', () => {

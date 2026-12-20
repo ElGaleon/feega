@@ -13,6 +13,12 @@ const CASES: [string, AgentErrorClass][] = [
   ['HTTP 429 Too Many Requests', AgentErrorClass.RateLimited],
   ['You exceeded your current quota', AgentErrorClass.RateLimited],
   ['Claude usage limit reached', AgentErrorClass.RateLimited],
+  ["You've hit your weekly limit · resets 6am (Europe/Rome)", AgentErrorClass.RateLimited],
+  ['context length exceeded', AgentErrorClass.ContextLimit],
+  ['prompt is too long', AgentErrorClass.ContextLimit],
+  ['maximum tokens reached', AgentErrorClass.ContextLimit],
+  ['auto-compact failed', AgentErrorClass.ContextLimit],
+  ['auto-compact completed', AgentErrorClass.Failed],
   ['request timed out', AgentErrorClass.Timeout],
   ['ETIMEDOUT', AgentErrorClass.Timeout],
   ['spawn EACCES', AgentErrorClass.SpawnFailed],
@@ -55,11 +61,21 @@ describe('agentErrorText', () => {
     expect(agentErrorText(AgentErrorClass.Crashed, 'the agent exited (1): Unknown arguments: acp', agent)).toBe('Claude Code exited: Unknown arguments: acp');
   });
 
+  it('names the signal of an agent that was killed', () => {
+    expect(agentErrorText(AgentErrorClass.Crashed, 'the agent exited (SIGKILL)', agent)).toBe('Claude Code was killed by SIGKILL.');
+  });
+
   it('names the exit code of a crashed agent that said nothing', () => {
     expect(agentErrorText(AgentErrorClass.Crashed, 'the agent exited (1)', agent)).toBe('Claude Code exited with code 1.');
   });
 
   it('keeps the original reason for every other class', () => {
     expect(agentErrorText(AgentErrorClass.Failed, 'odd thing', agent)).toBe('odd thing');
+  });
+
+  it('asks the user to switch provider when rate limited', () => {
+    expect(agentErrorText(AgentErrorClass.RateLimited, "You've hit your weekly limit", agent)).toBe(
+      "Claude Code reached its usage limit (You've hit your weekly limit). Switch to another provider to continue."
+    );
   });
 });

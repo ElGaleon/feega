@@ -53,6 +53,8 @@ describe('the ACP agent catalog', () => {
     expect(launchOf(AcpId.Qoder)).toEqual({ command: 'qodercli', args: ['--acp'] });
     expect(launchOf(AcpId.Droid)).toEqual({ command: 'droid', args: ['exec', '--output-format', 'acp'] });
     expect(launchOf(AcpId.Vibe)).toEqual({ command: 'vibe-acp', args: [] });
+    expect(launchOf(AcpId.Antigravity)).toEqual({ command: 'agy', args: ['acp'] });
+    expect(adapterOf(AcpId.Antigravity)).toBeNull();
     expect(adapterOf(AcpId.Pi)).toEqual({ pkg: 'pi-acp', version: '0.0.35' });
   });
 
@@ -60,5 +62,6 @@ describe('the ACP agent catalog', () => {
     expect(byId(envWith(['/usr/bin/kiro-cli']), AcpId.Kiro).installed).toBe(true);
     expect(byId(envWith(['/usr/bin/pi']), AcpId.Pi).installed).toBe(true);
     expect(byId(envWith(['/usr/bin/vibe-acp']), AcpId.Vibe).installed).toBe(true);
+    expect(byId(envWith(['/usr/bin/agy']), AcpId.Antigravity).installed).toBe(true);
   });
 });

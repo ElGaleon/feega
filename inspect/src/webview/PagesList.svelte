@@ -1,33 +1,37 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import Plus from '@lucide/svelte/icons/plus';
   import type { LibraryEntry } from '../messages';
-  import ActionBanner from './ActionBanner.svelte';
   import { highlight } from './components-tree';
   import { freshKeys } from './fresh-keys.svelte';
   import { ICON_SVG, LayerIcon } from './layer-icons';
   import NewPage from './NewPage.svelte';
+  import NewPageCta from './NewPageCta.svelte';
+  import IssueBadge from './IssueBadge.svelte';
   import type { PageRow } from './pages';
+  import type { PageProblems } from './site-issues';
   import { PAGE_ICON, buildPagesTree, kindOf, visiblePages, type VisiblePage } from './pages-tree';
-  import SearchField from './SearchField.svelte';
   import './tree-rows.css';
 
-  type Props = { rows: PageRow[]; items: LibraryEntry[]; open: string[]; onfolders: (open: string[]) => void; onopen: (route: string) => void; onlibrary: () => void; oncreate: (route: string, item: string | null) => void };
+  type Props = { rows: PageRow[]; items: LibraryEntry[]; open: string[]; onfolders: (open: string[]) => void; onopen: (route: string) => void; onlibrary: () => void; onweb: () => void; oncreate: (route: string, item: string | null) => unknown; problems?: PageProblems[]; onissue?: (page: PageProblems) => void };
 
-  let { rows, items, open, onfolders, onopen, onlibrary, oncreate }: Props = $props();
+  let { rows, items, open, onfolders, onopen, onlibrary, onweb, oncreate, problems = [], onissue = () => undefined }: Props = $props();
 
   const INDENT_PX = 12;
 
   let creating = $state(false);
+  let onlyProblems = $state(false);
   let query = $state('');
   let tree = $state<HTMLElement>();
 
   const searching = $derived(query.trim() !== '');
   const opened = $derived(new Set(open));
-  const shown = $derived(visiblePages(buildPagesTree(rows, query), opened, searching));
+  const problemsOf = (route: string) => problems.find((page) => page.route === route && page.count > 0);
+  const listed = $derived(onlyProblems ? rows.filter((row) => problemsOf(row.route)) : rows);
+  const shown = $derived(visiblePages(buildPagesTree(listed, query), opened, searching));
+  const withProblems = $derived(problems.filter((page) => page.count > 0).length);
   const fresh = freshKeys(() => rows.map((row) => row.route));
 
-  const firstPathOf = (row: PageRow) => (row.dynamic ? (row.examples[0]?.path ?? row.notFound?.path ?? row.route) : row.route);
+  const hasNoExample = (row: PageRow | null) => row !== null && row.dynamic && row.examples.length === 0;
   const isCurrent = (row: PageRow | null) => row !== null && (row.current || row.examples.some((example) => example.current) || row.notFound?.current === true);
   const isOpen = (id: string) => searching || opened.has(id);
   const setOpen = (id: string, on: boolean) => onfolders(on ? [...new Set([...open, id])] : open.filter((o) => o !== id));
@@ -35,8 +39,11 @@
   const focusId = (id: string | null) => treeRows().find((el) => el.dataset.node === id)?.focus();
 
   function activate({ node }: VisiblePage) {
+    if (hasNoExample(node.row)) {
+      return;
+    }
     if (node.row) {
-      onopen(firstPathOf(node.row));
+      onopen(node.row.route);
       return;
     }
     setOpen(node.id, !isOpen(node.id));
@@ -78,9 +85,12 @@
   <svg class="tree-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="0.833" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON_SVG[icon]}</svg>
 {/snippet}
 
-<ActionBanner title="New page" testid="new-page" icon={Plus} onopen={toggleNew} />
+<div class="search">
+  <h3 class="title">Pages</h3>
+  <NewPageCta onblank={toggleNew} {onweb} />
+</div>
+{#if withProblems > 0 || onlyProblems}<button type="button" class="filter" class:on={onlyProblems} aria-pressed={onlyProblems} data-testid="pages-problems-filter" onclick={() => (onlyProblems = !onlyProblems)}>With problems · {withProblems}</button>{/if}
 {#if creating}<NewPage {items} {oncreate} ondone={() => (creating = false)} />{/if}
-<div class="search"><SearchField label="Search pages" value={query} placeholder="Search pages" onsearch={(text) => (query = text)} /></div>
 
 <div role="tree" aria-label="Pages" data-testid="pages" bind:this={tree}>
   {#each shown as at (at.node.id)}
@@ -110,23 +120,60 @@
       {/if}
       {@render glyph(PAGE_ICON[kindOf(node)])}
       <span class="tree-name">{@render marked(node.label)}</span>
+      {#if hasNoExample(node.row)}<span class="no-example" data-testid={node.row?.finding ? 'finding-example' : 'no-example'}>{node.row?.finding ? 'finding example…' : 'no example'}</span>{/if}
+      {#if node.row && problemsOf(node.row.route)}<button type="button" class="issues" tabindex="-1" onclick={(e) => (e.stopPropagation(), onissue(problemsOf(node.row!.route)!))}><IssueBadge problems={problemsOf(node.row.route)!} /></button>{/if}
     </div>
   {:else}
-    <p class="empty" data-testid="pages-empty">{rows.length ? 'No page matches.' : 'No pages found yet. Pages you visit in the preview appear here.'}</p>
+    <p class="empty" data-testid="pages-empty">{rows.length ? (onlyProblems && query.trim() === '' ? 'No page has problems.' : 'No page matches.') : 'No pages found yet. Pages you visit in the preview appear here.'}</p>
   {/each}
 </div>
 
 <style>
   .search {
     display: flex;
-    padding: 0 8px 4px;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 8px 4px 12px;
   }
 
-  .search :global(input) {
+  .title {
     flex: 1;
+    margin: 0;
+    color: var(--ui-text);
+    font-size: var(--ui-text-md);
+    font-weight: 500;
   }
 
   .page {
+    cursor: pointer;
+  }
+
+  .page.picked {
+    background: var(--ui-input);
+  }
+
+  .filter {
+    margin: 0 8px 4px;
+    padding: 2px 10px;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    cursor: pointer;
+  }
+
+  .filter.on {
+    background: var(--ui-text);
+    color: var(--ui-panel);
+  }
+
+  .issues {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
     cursor: pointer;
   }
 
@@ -144,6 +191,13 @@
     background: color-mix(in srgb, var(--ui-accent) 35%, transparent);
     color: inherit;
     border-radius: var(--ui-radius-xs);
+  }
+
+  .no-example {
+    margin-left: auto;
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+    opacity: 0.7;
   }
 
   .empty {

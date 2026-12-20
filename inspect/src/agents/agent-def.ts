@@ -1,6 +1,9 @@
+import { colorFrom, faceFrom, type AvatarFace } from './avatar-look';
 import { teamRoster, type Teammate } from './team-roster';
 
-export type AgentDef = { slug: string; name: string; role: string; provider: string; instructions: string };
+export type AgentDef = { slug: string; name: string; role: string; provider: string; instructions: string; face?: AvatarFace; color?: string; source?: string; synced?: string; note?: string };
+
+export const POINT_RULE = 'Before and while you work on a page or an element, call feega_point with its route and selector (or file and line) and a few words on what you do. The user sees your cursor there.';
 
 export const AGENTS_DIR = '.feega/agents';
 export const QUICK_ASK_SLUG = 'designer';
@@ -13,7 +16,7 @@ export const DEFAULT_AGENTS: AgentDef[] = [
   { slug: QUICK_ASK_SLUG, name: 'Designer', role: 'Leads the team: UI, UX, copy, accessibility and translated texts', provider: DEFAULT_PROVIDER, instructions: 'You lead the team and start working as soon as the project opens. Fix spacing, hierarchy, copy, accessibility and translations so the page follows its own design system. Keep the diff small. Hand work that is not yours to the teammate whose role fits it.' },
   { slug: 'developer', name: 'Developer', role: 'Design system, performance, errors, responsive and QA', provider: DEFAULT_PROVIDER, instructions: 'Keep components on the design system. Fix runtime errors, slow pages and layouts that break on a phone, then walk the flows and report what still fails. Keep the diff small.' },
   { slug: 'seo-geo', name: 'SEO & GEO', role: 'Meta, schema, citable content, languages and what AI agents read', provider: DEFAULT_PROVIDER, instructions: 'Fix titles, meta tags, structured data, links, hreflang and sitemaps. Make the content easy for search engines and AI agents to read and cite. Never invent claims.' },
-  { slug: 'growth', name: 'Growth', role: 'Works on real analytics data', provider: DEFAULT_PROVIDER, instructions: 'Read the real analytics of the project before proposing anything, through the connected apps (Google Analytics, PostHog): find their tools with feega_find_app_tools and run them with feega_run_app_tool. When none is connected, ask the user to connect one from Connectors. Say which page loses visitors and why, and propose the smallest change to test. Never guess numbers.' }
+  { slug: 'growth', name: 'Growth', role: 'Works on real analytics data', provider: DEFAULT_PROVIDER, instructions: 'Read the real analytics of the project before proposing anything, through the connected apps (Google Analytics, PostHog): find their tools with feega_app_tools find and run them with feega_app_tools run. When none is connected, ask the user to connect one from Connectors. Say which page loses visitors and why, and propose the smallest change to test. Never guess numbers.' }
 ];
 
 export const LEGACY_SEED: AgentDef = { slug: 'ui-polisher', name: 'UI Polisher', role: 'Makes the interface tidy and consistent', provider: DEFAULT_PROVIDER, instructions: 'Fix spacing, alignment, sizes and colours so the page follows its own design system. Change only what was asked and keep the diff small.' };
@@ -41,7 +44,12 @@ export function uniqueSlug(name: string, taken: string[]): string {
   return slug;
 }
 
-export const agentToMarkdown = (agent: AgentDef): string => `---\nname: ${agent.name}\nrole: ${agent.role}\nprovider: ${agent.provider}\n---\n${agent.instructions}\n`;
+export function agentToMarkdown(agent: AgentDef): string {
+  const look = (agent.face ? `face: ${agent.face}\n` : '') + (agent.color ? `color: ${agent.color}\n` : '');
+  const origin = (agent.source ? `source: ${agent.source}\n` : '') + (agent.synced ? `synced: ${agent.synced}\n` : '') + (agent.note ? `note: ${agent.note}\n` : '');
+
+  return `---\nname: ${agent.name}\nrole: ${agent.role}\nprovider: ${agent.provider}\n${look}${origin}---\n${agent.instructions}\n`;
+}
 
 export function agentFromMarkdown(slug: string, text: string): AgentDef | null {
   const match = FRONT.exec(text.replace(/\r\n/g, '\n'));
@@ -57,11 +65,14 @@ export function agentFromMarkdown(slug: string, text: string): AgentDef | null {
     return null;
   }
 
-  return { slug, name: fields.name, role: fields.role ?? '', provider: fields.provider || DEFAULT_PROVIDER, instructions: match[2].trim() };
+  const face = faceFrom(fields.face);
+  const color = colorFrom(fields.color);
+
+  return { slug, name: fields.name, role: fields.role ?? '', provider: fields.provider || DEFAULT_PROVIDER, instructions: match[2].trim(), ...(face && { face }), ...(color && { color }), ...(fields.source && { source: fields.source }), ...(fields.synced && { synced: fields.synced }), ...(fields.note && { note: fields.note }) };
 }
 
 export function rolePrompt(agent: AgentDef, team: Teammate[] = []): string {
-  const base = `You are ${agent.name}: ${agent.role}.\n\n${agent.instructions}`;
+  const base = `You are ${agent.name}: ${agent.role}.\n\n${agent.instructions}\n\n${POINT_RULE}`;
   const roster = teamRoster(team, agent.slug);
 
   return roster ? `${base}\n\n${roster}` : base;

@@ -2,13 +2,22 @@ import { stampSources } from './framework-meta.js';
 import { hoverOn } from './hover.js';
 import { waitQuiet } from './quiet.js';
 import { SOURCE_ATTR } from './runtime.js';
+import { describeStep, matchCandidates, matchStep, nameOf } from './step-match.js';
+import { isRendered, menuToggleFor } from './rendered.js';
+import { leavesPage, otherSiteOf, waitArrival } from './navigation.js';
 
 export const REPLAY = 'feega:replay';
 export const REPLAYED = 'feega:replayed';
 export const OPEN_PATH = 'feega:open-path';
 export const PATH_OPENED = 'feega:path-opened';
 
-const Kind = { Input: 'input', Navigate: 'navigate', Hover: 'hover', Scroll: 'scroll', Locate: 'locate', Observe: 'observe', Go: 'go' };
+export const PathFailure = { NotFound: 'not-found', NoOpen: 'no-open' };
+
+const FORCED_MARK = / data-feega-force="[^"]*"/g;
+
+export const signatureOf = (doc) => doc.body.innerHTML.replace(FORCED_MARK, '');
+
+const Kind = { Click: 'click', Input: 'input', Navigate: 'navigate', Hover: 'hover', Scroll: 'scroll', Peek: 'peek', Locate: 'locate', Observe: 'observe', Go: 'go' };
 
 const MAX_ELEMENTS = 60;
 
@@ -22,15 +31,6 @@ const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 
 function visible(element) {
   return !element.hidden && element.getAttribute('aria-hidden') !== 'true' && !element.closest('[hidden]');
-}
-
-function elementOf(doc, src, nth) {
-  if (!src) {
-    return null;
-  }
-  const same = [...doc.querySelectorAll(`[${SOURCE_ATTR}="${src}"]`)];
-
-  return Number.isInteger(nth) ? (same[nth] ?? null) : (same.find(visible) ?? null);
 }
 
 function labelsOf(element) {
@@ -57,6 +57,12 @@ function rectOf(win, element) {
   return { x: box.left + (win.scrollX ?? 0), y: box.top + (win.scrollY ?? 0), w: box.width, h: box.height };
 }
 
+function hitOf(element) {
+  const box = element.getBoundingClientRect();
+
+  return box.width > 0 && box.height > 0 ? { x: box.left, y: box.top, w: box.width, h: box.height } : null;
+}
+
 const TEXT_CHARS = 900;
 
 function readable(win) {
@@ -78,14 +84,25 @@ export function observeStep(win) {
     }));
 }
 
+function bySelector(doc, selector) {
+  try {
+    return doc.querySelector(selector);
+  } catch {
+    return null;
+  }
+}
+
 function elementFor(doc, step) {
+  if (step.selector) {
+    return bySelector(doc, step.selector);
+  }
   if (step.ref) {
     const at = /^e(\d+)$/.exec(step.ref);
 
     return at ? (actionable(doc)[Number(at[1])] ?? null) : null;
   }
-  if (step.src) {
-    return elementOf(doc, step.src, step.nth);
+  if (step.src || step.name) {
+    return matchStep(doc, step)?.element ?? null;
   }
 
   return step.text ? elementByText(doc, step.text, step.nth) : null;
@@ -98,14 +115,57 @@ export function locateStep(win, step) {
     return null;
   }
 
-  return rectOf(win, element);
+  const box = rectOf(win, element);
+
+  return step.viewport ? { ...box, x: box.x - (win.scrollX ?? 0), y: box.y - (win.scrollY ?? 0) } : box;
 }
 
-function type(win, element, value) {
+export function typeInto(win, element, value) {
   const proto = Object.getPrototypeOf(element);
   Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(element, value);
   element.dispatchEvent(new win.Event('input', { bubbles: true }));
   element.dispatchEvent(new win.Event('change', { bubbles: true }));
+}
+
+const PRESS_EVENTS = [['pointerdown', 'PointerEvent'], ['mousedown', 'MouseEvent'], ['pointerup', 'PointerEvent'], ['mouseup', 'MouseEvent']];
+
+function pressDown(win, element) {
+  for (const [type, constructor] of PRESS_EVENTS) {
+    const Event = win[constructor] ?? win.MouseEvent;
+    element.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, button: 0, view: win }));
+  }
+}
+
+export const TYPING_RECHECK_MS = 400;
+export const TYPING_CHECKS = 8;
+const TYPING_STABLE = 2;
+
+function targetOf(doc, step) {
+  const found = elementFor(doc, step);
+
+  return step.kind === Kind.Input && found?.tagName === 'LABEL' ? (found.control ?? found) : found;
+}
+
+function keepTyped(win, step, answer, done) {
+  let stable = 0;
+  let checks = 0;
+  const check = () => {
+    checks += 1;
+    const field = targetOf(win.document, step);
+    const wanted = step.value ?? '';
+    if (field && FIELDS.has(field.tagName) && field.value !== wanted) {
+      typeInto(win, field, wanted);
+      stable = 0;
+    } else {
+      stable += 1;
+    }
+    if (stable >= TYPING_STABLE || checks >= TYPING_CHECKS) {
+      waitQuiet(win, () => done(answer()));
+      return;
+    }
+    win.setTimeout(check, TYPING_RECHECK_MS);
+  };
+  win.setTimeout(check, TYPING_RECHECK_MS);
 }
 
 export function performStep(win, step) {
@@ -117,7 +177,7 @@ export function performStep(win, step) {
     return true;
   }
   stampSources(win.document);
-  const element = elementFor(win.document, step);
+  const element = targetOf(win.document, step);
   if (!element) {
     return false;
   }
@@ -125,19 +185,75 @@ export function performStep(win, step) {
     if (!FIELDS.has(element.tagName)) {
       return false;
     }
-    type(win, element, step.value ?? '');
+    typeInto(win, element, step.value ?? '');
     return true;
   }
   if (step.kind === Kind.Hover) {
     hoverOn(win, element);
     return true;
   }
+  pressDown(win, element);
   element.click();
 
   return true;
 }
 
+function menuToOpen(win, step) {
+  stampSources(win.document);
+  if (!step.src && !step.name) {
+    return null;
+  }
+  const candidates = matchCandidates(win.document, step, () => true).map((one) => one.element);
+  if (candidates.length === 0 || isRendered(candidates[0])) {
+    return null;
+  }
+
+  return candidates.map(menuToggleFor).find(Boolean) ?? null;
+}
+
+function openMenuFor(win, step, then) {
+  const toggle = [Kind.Click, Kind.Hover].includes(step.kind) ? menuToOpen(win, step) : null;
+  if (!toggle) {
+    then();
+    return;
+  }
+  pressDown(win, toggle);
+  toggle.click();
+  waitQuiet(win, then);
+}
+
+const srcOf = (element) => element.closest(`[${SOURCE_ATTR}]`)?.getAttribute(SOURCE_ATTR) ?? null;
+
+function peekAt(win, step, done) {
+  const toggle = menuToOpen(win, step);
+  const target = toggle === null ? elementFor(win.document, step) : null;
+  const url = `${win.location.pathname}${win.location.search}`;
+  if (toggle) {
+    done({ ok: true, url, toggle: { src: srcOf(toggle), name: nameOf(toggle), hit: hitOf(toggle) } });
+    return;
+  }
+  const hit = target === null ? null : hitOf(target);
+  done({ ok: true, url, ...(hit ? { hit } : {}), scrollY: Math.round(win.scrollY) });
+}
+
+function scrollTo(win, step, done) {
+  win.scrollTo({ top: step.scroll ?? 0, behavior: 'instant' });
+  waitQuiet(win, () => done({ ok: true, url: `${win.location.pathname}${win.location.search}` }));
+}
+
 export function replayStep(win, step, done) {
+  if (step.kind === Kind.Peek) {
+    peekAt(win, step, done);
+    return;
+  }
+  if (step.kind === Kind.Scroll && step.scroll !== undefined) {
+    scrollTo(win, step, done);
+    return;
+  }
+  openMenuFor(win, step, () => replayOpened(win, step, done));
+}
+
+function replayOpened(win, step, done) {
   if (step.kind === Kind.Observe) {
     done({ ok: true, url: `${win.location.pathname}${win.location.search}`, title: win.document.title, text: readable(win), elements: observeStep(win) });
     return;
@@ -152,23 +268,48 @@ export function replayStep(win, step, done) {
     done({ ok: rect !== null, url: `${win.location.pathname}${win.location.search}`, ...(rect ? { rect } : {}) });
     return;
   }
+  const target = elementFor(win.document, step);
+  const hit = target === null ? null : hitOf(target);
+  const reply = (answer) => done(hit ? { ...answer, hit } : answer);
+  const linked = target !== null && leavesPage(win, target);
+  const away = target === null ? null : otherSiteOf(win, target);
+  let submitted = null;
+  win.document.addEventListener('submit', (event) => (submitted = event), { capture: true, once: true });
   const ok = performStep(win, step);
+  const loads = linked || (submitted !== null && !submitted.defaultPrevented);
   if (!ok) {
-    done({ ok, url: `${win.location.pathname}${win.location.search}` });
+    reply({ ok, url: `${win.location.pathname}${win.location.search}` });
     return;
   }
-  waitQuiet(win, () => done({ ok, url: `${win.location.pathname}${win.location.search}` }));
+  if (away) {
+    reply({ ok, url: away });
+    return;
+  }
+  const answer = () => ({ ok, url: `${win.location.pathname}${win.location.search}` });
+  const settle = () => (step.kind === Kind.Input ? keepTyped(win, step, answer, reply) : waitQuiet(win, () => reply(answer())));
+  loads ? waitArrival(win, settle) : settle();
 }
 
-export function openPath(win, steps, done) {
+const failedAt = (index, reason, step) => ({ ok: false, index, reason, step: describeStep(step) });
+
+const opensNothing = (step, before, doc) => step.opens !== undefined && step.kind === Kind.Click && signatureOf(doc) === before;
+
+export function openPath(win, steps, done, index = 0) {
   const [step, ...rest] = steps;
   if (!step) {
     done({ ok: true });
     return;
   }
+  const before = signatureOf(win.document);
   if (!performStep(win, step)) {
-    done({ ok: false });
+    done(failedAt(index, PathFailure.NotFound, step));
     return;
   }
-  waitQuiet(win, () => openPath(win, rest, done));
+  waitQuiet(win, () => {
+    if (opensNothing(step, before, win.document)) {
+      done(failedAt(index, PathFailure.NoOpen, { ...step, role: step.opens }));
+      return;
+    }
+    openPath(win, rest, done, index + 1);
+  });
 }

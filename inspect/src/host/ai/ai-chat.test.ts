@@ -35,9 +35,9 @@ const eventually = async (check: () => boolean) => {
 
 const ADAPTER_LAUNCH = { command: '/node', args: ['/adapter/index.js'], env: { ELECTRON_RUN_AS_NODE: '1' } };
 
-type Options = { flags?: string[]; confirmed?: boolean; saved?: ChatRecord[]; ready?: AcpId[]; failing?: string; imagesDir?: string; runs?: ChatRuns; idleMs?: number };
+type Options = { flags?: string[]; confirmed?: boolean; saved?: ChatRecord[]; ready?: AcpId[]; failing?: string; imagesDir?: string; runs?: ChatRuns; idleMs?: number; note?: string | null; skills?: (agent: AcpId) => Promise<string | null>; projects?: string[] };
 
-function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, runs, idleMs = 60_000, imagesDir = join(mkdtempSync(join(tmpdir(), 'ai-chat-images-')), 'images') }: Options = {}) {
+function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, runs, idleMs = 60_000, note = null, skills, projects, imagesDir = join(mkdtempSync(join(tmpdir(), 'ai-chat-images-')), 'images') }: Options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ai-chat-'));
   writeFileSync(join(root, 'a.txt'), 'x');
   const sent: ViewMessage[] = [];
@@ -53,6 +53,7 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
   const cleared: string[] = [];
   const installs: AcpId[] = [];
   const launched: Launch[] = [];
+  const mcpFor: AcpId[] = [];
   const present = new Set<AcpId>(ready);
   let reason = failing;
   let release: () => void = () => undefined;
@@ -84,6 +85,7 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     confirm: async () => confirmed,
     where: () => 'project: /work/app\ndev server: http://localhost:5173',
     view: () => viewShown,
+    review: async () => note,
     adapters,
     post: (message) => void sent.push(message),
     write: async (path) => void writes.push(path),
@@ -97,14 +99,16 @@ function setup({ flags = [], confirmed = true, saved = [], ready = [], failing, 
     configured: (category, value) => void configured.push([category, value]),
     alerts: { raise: async (alert) => void raised.push(alert), clear: (id) => void cleared.push(id) },
     images: imageStore({ dir: imagesDir, maxBytes: IMAGE_CAP_BYTES }),
-    mcp: () => [{ name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: root } }],
+    mcp: (_chat, agent) => (mcpFor.push(agent), [{ name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: root } }]),
     agents: async () => [],
+    skills,
+    projects: projects ? () => [root, ...projects] : undefined,
     idleMs
   });
   const rows = (): ChatRow[] => sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1) ?? [];
   const snapshot = () => sent.flatMap((m) => (m.kind === ToView.AiChat ? [m] : [])).at(-1);
   const events = () => sent.flatMap((m) => (m.kind === ToView.AiEvent ? [m.event] : []));
-  return { chat, closedSessions, writes, recorded, raised, cleared, sent, rows, snapshot, events, opened, created, configured, installs, launched, finish: () => release(), recover: () => ((reason = undefined), release()), saved: () => stored, root, imagesDir, imageFiles: () => (existsSync(imagesDir) ? readdirSync(imagesDir) : []) };
+  return { mcpFor, chat, closedSessions, writes, recorded, raised, cleared, sent, rows, snapshot, events, opened, created, configured, installs, launched, finish: () => release(), recover: () => ((reason = undefined), release()), saved: () => stored, root, imagesDir, imageFiles: () => (existsSync(imagesDir) ? readdirSync(imagesDir) : []) };
 }
 
 const done = (t: ReturnType<typeof setup>, count: number) => eventually(() => t.events().filter((e) => e.kind === AgentEventKind.Done).length >= count);
@@ -156,6 +160,19 @@ describe('what a switched chat stores', () => {
 });
 
 describe('the context the agent receives', () => {
+  it('lists the proposals waiting for review on every send', async () => {
+    const t = setup({ note: "Proposals waiting for the user's review in Overview, not applied:\n- p1: Bigger hero (/)" });
+
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('echo', null);
+    await done(t, 1);
+
+    const reply = t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+    expect(reply).toContain('waiting for the user');
+    expect(reply).toContain('p1: Bigger hero');
+    t.chat.close();
+  });
+
   it('attaches the view on every send, even with nothing selected', async () => {
     const t = setup();
     viewShown = viewBlock({ mode: 'cms', collection: 'posts', entry: 'Launch day' });
@@ -218,6 +235,41 @@ describe('the context the agent receives', () => {
 
 describe('what the agent can see', () => {
   const said = (t: ReturnType<typeof setup>) => t.events().flatMap((e) => (e.kind === AgentEventKind.Text ? [e.text] : [])).join('');
+
+  it('tells the agent about skills it does not load itself, on the first message only', async () => {
+    const t = setup({ skills: async (agent) => `SKILLS FOR ${agent}` });
+
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('echo', null);
+    await done(t, 1);
+    await t.chat.send('echo', null);
+    await done(t, 2);
+
+    expect(said(t).split('SKILLS FOR opencode')).toHaveLength(2);
+    t.chat.close();
+  });
+
+  it('asks for the tool servers of the provider the chat uses', async () => {
+    const t = setup();
+
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('echo', null);
+    await done(t, 1);
+
+    expect(t.mcpFor).toEqual([AcpId.OpenCode]);
+    t.chat.close();
+  });
+
+  it('adds the other projects of the workspace to the agent session', async () => {
+    const t = setup({ projects: ['/work/landing'] });
+
+    await t.chat.start(AcpId.OpenCode);
+    await t.chat.send('dirs', null);
+    await done(t, 1);
+
+    expect(JSON.parse(said(t))).toEqual(['/work/landing']);
+    t.chat.close();
+  });
 
   it('starts the agent with the editor tools', async () => {
     const t = setup();
@@ -751,7 +803,7 @@ describe('several chats at once', () => {
 });
 
 describe('a run chat in its own worktree', () => {
-  function runSetup(flags: string[] = []) {
+  function runSetup(flags: string[] = [], { projects, extra }: { projects?: string[]; extra?: string } = {}) {
     const worktree = mkdtempSync(join(tmpdir(), 'ai-chat-worktree-'));
     mkdirSync(join(worktree, 'src'));
     writeFileSync(join(worktree, 'src/Page.svelte'), 'in worktree\n');
@@ -762,11 +814,12 @@ describe('a run chat in its own worktree', () => {
       begin: async (agent, prompt) => (log.push(`begin ${agent}: ${prompt}`), { id: 'run-1', dir: worktree }),
       attach: (run, chat) => void (attached = [run, chat]),
       dirOf: (chat) => (attached?.[1] === chat ? worktree : null),
+      dirsOf: (chat) => (attached?.[1] === chat ? [worktree, ...(extra ? [extra] : [])] : []),
       began: (chat) => void log.push(`began ${chat}`),
       ended: async (chat, ending) => void endings.push({ chat, ...ending }),
       reject: async (run) => void log.push(`reject ${run}`)
     };
-    const t = setup({ flags, runs });
+    const t = setup({ flags, runs, projects });
     writeFileSync(join(t.root, 'src.txt'), 'in project');
 
     return { ...t, worktree, log, endings, runs };
@@ -793,6 +846,42 @@ describe('a run chat in its own worktree', () => {
     await done(t, 1);
 
     expect(t.events().some((e) => e.kind === AgentEventKind.Text && e.text === 'worktree copy')).toBe(true);
+  });
+
+  it('reads files of the other projects of the workspace at their roots', async () => {
+    const other = mkdtempSync(join(tmpdir(), 'ai-chat-other-'));
+    writeFileSync(join(other, 'api.ts'), 'export const route = 1;');
+    const t = runSetup([], { projects: [other] });
+
+    await t.chat.sendRun(AcpId.OpenCode, `read ${join(other, 'api.ts')}`, null);
+    await done(t, 1);
+
+    expect(t.events().some((e) => e.kind === AgentEventKind.Text && e.text === 'export const route = 1;')).toBe(true);
+  });
+
+  it('refuses a read outside the project, its worktrees and the other projects', async () => {
+    const stray = mkdtempSync(join(tmpdir(), 'ai-chat-stray-'));
+    writeFileSync(join(stray, 'secret.txt'), 'nope');
+    const t = runSetup([], { projects: [] });
+
+    await t.chat.sendRun(AcpId.OpenCode, `read ${join(stray, 'secret.txt')}`, null);
+    await eventually(() => t.events().some((e) => e.kind === AgentEventKind.Failed || e.kind === AgentEventKind.Done));
+
+    expect(t.events().some((e) => e.kind === AgentEventKind.Text && e.text === 'nope')).toBe(false);
+  });
+
+  it('writes into the extra worktree a run opened in another repo', async () => {
+    const extra = mkdtempSync(join(tmpdir(), 'ai-chat-extra-'));
+    const t = runSetup([], { extra });
+
+    void t.chat.sendRun(AcpId.OpenCode, `write ${join(extra, 'api.ts')}`, null);
+    await eventually(() => t.events().some((e) => e.kind === AgentEventKind.Permission));
+    const ask = t.events().find((e) => e.kind === AgentEventKind.Permission)!;
+    await t.chat.answer(ask.kind === AgentEventKind.Permission ? ask.id : '', 'allow');
+    await done(t, 1);
+
+    expect(readFileSync(join(extra, 'api.ts'), 'utf8')).toBe('written by the agent\n');
+    expect(t.writes).toEqual([]);
   });
 
   it('writes an ACP file write into the worktree, without the project history', async () => {

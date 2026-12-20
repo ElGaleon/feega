@@ -1,33 +1,52 @@
 import { ToView, type ViewMessage } from '../messages';
 import { loadFlows, loadLayout, loadNotes, loadSwarm, saveFlow, saveLayout, saveNotes } from './flow-files';
-import { flowsCache, type CachedSnap } from './flows-cache';
+import { runnerOf } from './git-runner';
+import { flowsCache, rendererOf, type CachedSnap } from './flows-cache';
 import type { FlowLayout } from './flow-layout-file';
-import type { Flow, FlowImage, Note } from './flow-record';
+import { saveForAgent } from './flow-agent';
+import type { Flow, FlowImage, Note, ReplayReport } from './flow-record';
+import { projectTestAccount } from './test-account';
+import { watchFeega } from './feega-watch';
 
-export type FlowsHostDeps = { root: () => string; post: (message: ViewMessage) => void | Promise<unknown>; cacheDir?: string };
+const FLOWS_PREFIX = '.feega/flows/';
+const SWARM_NAME = '.feega/swarm.json';
+const VIEW_OWNED = ['.feega/flows/notes.json', '.feega/flows/layout.json'];
 
-export function flowsHost({ root, post, cacheDir }: FlowsHostDeps) {
-  const show = async () => post({ kind: ToView.Flows, flows: await loadFlows(root()), notes: await loadNotes(root()), layout: await loadLayout(root()), swarm: await loadSwarm(root()) });
+const ATOMIC_TEMP = /\.tmp$/;
 
-  const cache = () => (cacheDir ? flowsCache({ dir: cacheDir, root: root() }) : null);
+const fromOutside = (name: string) => !ATOMIC_TEMP.test(name) && (name === SWARM_NAME || (name.startsWith(FLOWS_PREFIX) && !VIEW_OWNED.includes(name)));
+
+export type FlowsHostDeps = { root: () => string; post: (message: ViewMessage) => void | Promise<unknown>; replay: (slug: string) => Promise<ReplayReport>; cacheDir?: string; bridgeDir?: () => string };
+
+export function flowsHost({ root, post, replay, cacheDir, bridgeDir }: FlowsHostDeps) {
+  const show = async () => post({ kind: ToView.Flows, flows: await loadFlows(root()), notes: await loadNotes(root()), layout: await loadLayout(root()), swarm: await loadSwarm(root()), account: await projectTestAccount(root()) });
+
+  const git = runnerOf('git');
+  const headOf = () => git.text(root(), ['rev-parse', 'HEAD']).catch(() => '');
+
+  const cache = async () => (cacheDir ? flowsCache({ dir: cacheDir, root: root(), renderer: bridgeDir ? await rendererOf(bridgeDir()) : '', head: await headOf() }) : null);
 
   return {
     show,
     async showCache() {
-      await post({ kind: ToView.FlowsCache, entries: (await cache()?.load()) ?? [] });
+      await post({ kind: ToView.FlowsCache, entries: (await (await cache())?.load()) ?? [] });
     },
     async saveCache(entries: CachedSnap[]) {
-      await cache()?.save(entries);
+      await (await cache())?.save(entries);
     },
     async save(flow: Flow, images: FlowImage[]) {
       await saveFlow(root(), flow, images);
       await show();
     },
+    saveForAgent: (raw: unknown) => saveForAgent({ root, replay, show }, raw),
     async saveNotes(notes: Note[]) {
       await saveNotes(root(), notes);
     },
     async saveLayout(layout: FlowLayout) {
       await saveLayout(root(), layout);
+    },
+    watch() {
+      return watchFeega(fromOutside)(root(), () => void show());
     }
   };
 }

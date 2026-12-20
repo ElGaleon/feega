@@ -1,5 +1,6 @@
 import { POLICY_ROWS, Policy } from './host/ai/permission-policy';
 import { DEFAULT_DESTINATION, EDIT_DESTINATIONS, EditDestination } from './host/edit-destination/destination';
+import { DEFAULT_KEEP_RUNNING, KEEP_RUNNING, KeepRunning } from './host/agent-runs/detached/keep-running';
 import { AGENT_CHECKOUTS, AgentCheckout, DEFAULT_CHECKOUT } from './host/agent-runs/checkout';
 import { ChatDetail, DETAIL_DEFAULT, DETAIL_RULES } from './chat-detail';
 
@@ -19,9 +20,11 @@ export enum SettingKey {
   NotifyReport = 'feegaInspect.notifyReport',
   RouteGenerators = 'feegaInspect.routeGenerators',
   Motion = 'feegaInspect.motion',
+  AutoReplayFlows = 'feegaInspect.autoReplayFlows',
   ChatDetail = 'feegaInspect.chatDetail',
   EditDestination = 'feegaInspect.editDestination',
-  AgentCheckout = 'feegaInspect.agentCheckout'
+  AgentCheckout = 'feegaInspect.agentCheckout',
+  KeepRunning = 'feega.agents.keepRunning'
 }
 
 export enum StylingChoice {
@@ -139,11 +142,24 @@ export const SETTINGS: SettingRow[] = [
     choices: Object.values(AgentCheckout).map((value) => ({ value, label: AGENT_CHECKOUTS[value].label }))
   },
   {
+    key: SettingKey.KeepRunning, group: SettingGroup.Agents,
+    label: 'Agents keep running',
+    hint: 'Even after the editor closes: a running agent carries on when you close the window, reload the extension or quit the app, and the chat picks it up when you reopen. Only while the editor is open: closing the editor stops the agent.',
+    fallback: DEFAULT_KEEP_RUNNING,
+    choices: Object.values(KeepRunning).map((value) => ({ value, label: KEEP_RUNNING[value].label }))
+  },
+  {
     key: SettingKey.EditDestination, group: SettingGroup.General,
     label: 'Where my edits go',
     hint: 'Default for new projects. Current branch: edits change the files of your checked-out branch. Separate worktree: edits go to a Feega worktree on a new feega/edit branch, so your branch and uncommitted work are never touched; merge it, open a pull request or discard it from the top bar. Each project remembers its own choice.',
     fallback: DEFAULT_DESTINATION,
     choices: Object.values(EditDestination).map((value) => ({ value, label: EDIT_DESTINATIONS[value].label }))
+  },
+  {
+    key: SettingKey.AutoReplayFlows, group: SettingGroup.General,
+    label: 'Replay flows after edits',
+    hint: 'After you edit, Feega replays the recorded flows the edit touches in the background and warns you when one breaks.',
+    fallback: true
   },
   {
     key: SettingKey.Motion, group: SettingGroup.General,

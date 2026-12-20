@@ -22,17 +22,20 @@ const eventually = async (check: () => boolean) => {
 
 const SHOT_SERVER = { name: 'feega', command: '/usr/bin/node', args: ['/ext/mcp.cjs'], env: { FEEGA_PROJECT: '/work/app' } };
 
-const open = async (policy = Policy.Ask, flags: string[] = [], resume: string | null = null, preferred: Record<string, string> = {}, mcp = [SHOT_SERVER]) => {
+const open = async (policy = Policy.Ask, flags: string[] = [], resume: string | null = null, preferred: Record<string, string> = {}, mcp = [SHOT_SERVER], directories: string[] = []) => {
   const dir = mkdtempSync(join(tmpdir(), 'acp-'));
   const events: AgentEvent[] = [];
   const written: Record<string, string> = {};
   const session = await openAcpAgent(
     { command: process.execPath, args: [FAKE, ...flags] },
     {
+      chat: 'c1',
+      from: 0,
       cwd: dir,
       resume,
       preferred,
       mcp,
+      directories,
       policy: () => policy,
       emit: (event) => events.push(event),
       files: {
@@ -326,6 +329,43 @@ describe('the ACP session', () => {
     });
   });
 
+  describe('remote tool servers', () => {
+    const REMOTE = [
+      { name: 'web', type: 'http' as const, url: 'https://web.dev/mcp', headers: { Authorization: 'Bearer t' } },
+      { name: 'old', type: 'sse' as const, url: 'https://old.dev/sse', headers: {} }
+    ];
+
+    it('hands over the http servers with their headers and drops the kinds the agent does not take', async () => {
+      const { events, session } = await open(Policy.Ask, [], null, {}, [SHOT_SERVER, ...REMOTE]);
+      sessions.push(session);
+
+      await session.send('mcp');
+
+      expect(JSON.parse(said(events)).map((s: { name: string }) => s.name)).toEqual(['feega', 'web']);
+      expect(JSON.parse(said(events))[1]).toEqual({ type: 'http', name: 'web', url: 'https://web.dev/mcp', headers: [{ name: 'Authorization', value: 'Bearer t' }] });
+    });
+  });
+
+  describe('the other projects of a workspace', () => {
+    it('adds them to the session so the agent loads their skills', async () => {
+      const { events, session } = await open(Policy.Ask, [], null, {}, [SHOT_SERVER], ['/work/landing']);
+      sessions.push(session);
+
+      await session.send('dirs');
+
+      expect(JSON.parse(said(events))).toEqual(['/work/landing']);
+    });
+
+    it('adds them again when it resumes a session', async () => {
+      const { events, session } = await open(Policy.Ask, ['load'], 'old-session', {}, [SHOT_SERVER], ['/work/landing']);
+      sessions.push(session);
+
+      await session.send('dirs');
+
+      expect(JSON.parse(said(events))).toEqual(['/work/landing']);
+    });
+  });
+
   describe('screenshots in the prompt', () => {
     it('reports that the agent takes images when it advertises it', async () => {
       const { session } = await open(Policy.Ask, ['images']);
@@ -394,7 +434,7 @@ describe('a misbehaving agent', () => {
   it('reports the first stderr line when the agent dies on start', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'acp-'));
     const events: AgentEvent[] = [];
-    const deps = { cwd: dir, resume: null, preferred: {}, mcp: [], policy: () => Policy.Ask, emit: (e: AgentEvent) => events.push(e), files: { read: async () => '', write: async () => undefined } };
+    const deps = { chat: 'c1', from: 0, cwd: dir, resume: null, preferred: {}, mcp: [], directories: [], policy: () => Policy.Ask, emit: (e: AgentEvent) => events.push(e), files: { read: async () => '', write: async () => undefined } };
 
     await expect(openAcpAgent({ command: process.execPath, args: [FAKE, 'crash=Unknown arguments: acp'] }, deps)).rejects.toThrow('the agent exited (1): Unknown arguments: acp');
   });
@@ -408,5 +448,15 @@ describe('a misbehaving agent', () => {
     await eventually(() => failures(events).length > 0);
 
     expect(failures(events)).toEqual(['the agent exited (1): Segmentation fault']);
+  });
+
+  it('names the signal when the agent is killed instead of reporting a null code', async () => {
+    const { events, session } = await open(Policy.Ask, ['kill=SIGKILL']);
+    sessions.push(session);
+
+    await session.send('hello');
+    await eventually(() => failures(events).length > 0);
+
+    expect(failures(events)).toEqual(['the agent exited (SIGKILL)']);
   });
 });

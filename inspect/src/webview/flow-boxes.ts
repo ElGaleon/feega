@@ -3,9 +3,9 @@ import type { CanvasFrame } from './canvas-layout';
 import { SIZES, Size } from './sizes';
 
 export const MIN_SIDE = 320;
-export const NEIGHBOUR_GAP = 160;
+export const NEIGHBOUR_GAP = 360;
 
-export const DEVICE_SIZES = [Size.Desktop, Size.Tablet, Size.Phone];
+export const DEVICE_SIZES = [Size.Desktop, Size.Xl, Size.Tablet, Size.Phone];
 
 export enum Handle {
   North = 'n',
@@ -23,14 +23,6 @@ export enum GestureKind {
   Resize = 'resize'
 }
 
-export enum PickKind {
-  Select = 'select',
-  Create = 'create',
-  Snap = 'snap'
-}
-
-export type Pick = { kind: PickKind; key: string; size: Size };
-
 export const presetOf = (size: Size): { w: number; h: number } => ({ w: SIZES[size].width!, h: SIZES[size].height! });
 
 export const sizeOfBox = (box: { w: number; h: number }): Size | null => DEVICE_SIZES.find((size) => presetOf(size).w === box.w && presetOf(size).h === box.h) ?? null;
@@ -42,16 +34,75 @@ export const boxOfFrame = (frame: CanvasFrame): FrameBox => ({ x: frame.x, y: fr
 export const isPage = (frame: CanvasFrame) => frame.variant === undefined;
 
 const COPY_MARK = '::copy-';
+const DEVICE_MARK = '::device-';
 
-export const isCopy = (key: string) => key.includes(COPY_MARK);
+const markOf = (key: string) => [COPY_MARK, DEVICE_MARK].find((mark) => key.includes(mark));
 
-export const copyKey = (route: string, copies: string[]) => `${route}${COPY_MARK}${Math.max(0, ...copies.filter((key) => key.startsWith(`${route}${COPY_MARK}`)).map((key) => Number(key.split(COPY_MARK)[1]))) + 1}`;
+export const isCopy = (key: string) => markOf(key) !== undefined;
 
-export const copyNumber = (key: string) => Number(key.split(COPY_MARK)[1]);
+export const variantKey = (route: string, id: string) => `${route}${COPY_MARK}${id}`;
+
+export const variantIdOf = (key: string) => (key.includes(COPY_MARK) ? key.split(COPY_MARK)[1] : null);
+
+export const deviceKey = (route: string, copies: string[]) => `${route}${DEVICE_MARK}${Math.max(0, ...copies.filter((key) => key.startsWith(`${route}${DEVICE_MARK}`)).map((key) => Number(key.split(DEVICE_MARK)[1]))) + 1}`;
 
 const withBox = (frame: CanvasFrame, box: FrameBox): CanvasFrame => ({ ...frame, x: box.x, y: box.y, width: box.w, height: box.h, pageHeight: box.h });
 
-export function placedFrames(frames: CanvasFrame[], boxes: Record<string, FrameBox>, hidden: string[], copies: string[] = []): CanvasFrame[] {
+const overlapsColumn = (a: CanvasFrame, b: CanvasFrame) => a.x < b.x + b.width && b.x < a.x + a.width;
+
+function expanded(frames: CanvasFrame[], full: string[], heights: Record<string, number>): CanvasFrame[] {
+  let result = frames;
+  const top = (key: string) => frames.find((one) => one.key === key)?.y ?? 0;
+  for (const key of [...full].sort((a, b) => top(a) - top(b))) {
+    const frame = result.find((one) => one.key === key);
+    const target = heights[key];
+    if (!frame || !target || target <= frame.height) {
+      continue;
+    }
+    const delta = target - frame.height;
+    const floor = frame.y + frame.height;
+    result = result.map((one) => {
+      if (one.key === key) {
+        return { ...one, height: target, pageHeight: target };
+      }
+
+      return one.y >= floor && overlapsColumn(one, frame) ? { ...one, y: one.y + delta } : one;
+    });
+  }
+
+  return result;
+}
+
+const apart = (a: CanvasFrame, b: CanvasFrame, gap: number) => a.x >= b.x + b.width + gap || b.x >= a.x + a.width + gap || a.y >= b.y + b.height + gap || b.y >= a.y + a.height + gap;
+
+const MAX_PUSHES = 400;
+
+export function cleared(frames: CanvasFrame[], grown: string[], gap: number = NEIGHBOUR_GAP): CanvasFrame[] {
+  const result = frames.map((frame) => ({ ...frame }));
+  const queue = result.filter((frame) => grown.includes(frame.key));
+  for (let pushes = 0; queue.length > 0 && pushes < MAX_PUSHES; pushes++) {
+    const anchor = queue.shift()!;
+    for (const other of result) {
+      if (other === anchor || apart(anchor, other, gap)) {
+        continue;
+      }
+      const below = other.y + other.height / 2 - (anchor.y + anchor.height / 2);
+      const beside = other.x + other.width / 2 - (anchor.x + anchor.width / 2);
+      if (Math.abs(below) * anchor.width >= Math.abs(beside) * anchor.height) {
+        other.y = below >= 0 ? anchor.y + anchor.height + gap : anchor.y - other.height - gap;
+      } else {
+        other.x = beside >= 0 ? anchor.x + anchor.width + gap : anchor.x - other.width - gap;
+      }
+      queue.push(other);
+    }
+  }
+
+  return result;
+}
+
+export const restHeight = (key: string, boxes: Record<string, FrameBox>, frames: CanvasFrame[]) => boxes[key]?.h ?? frames.find((frame) => frame.key === key)?.height ?? MIN_SIDE;
+
+export function placedFrames(frames: CanvasFrame[], boxes: Record<string, FrameBox>, hidden: string[], copies: string[] = [], full: string[] = [], heights: Record<string, number> = {}, gap: number = NEIGHBOUR_GAP): CanvasFrame[] {
   const gone = new Set(hidden);
   const own = frames
     .filter((frame) => !isPage(frame) || !gone.has(frame.key))
@@ -61,14 +112,17 @@ export function placedFrames(frames: CanvasFrame[], boxes: Record<string, FrameB
       return box ? withBox(frame, box) : frame;
     });
   const made = copies.flatMap((key) => {
-    const route = key.split(COPY_MARK)[0];
+    const route = key.split(markOf(key)!)[0];
     const base = frames.find((frame) => isPage(frame) && frame.key === frameKey(route, Size.Desktop));
     const box = boxes[key];
 
     return base && box ? [withBox({ ...base, key }, box)] : [];
   });
 
-  return [...own, ...made];
+  const auto = new Map(frames.map((frame) => [frame.key, frame]));
+  const grown = [...full, ...Object.keys(boxes).filter((key) => auto.has(key) && auto.get(key)!.width * auto.get(key)!.height < boxes[key].w * boxes[key].h)];
+
+  return cleared(expanded([...own, ...made], full, heights), grown, gap);
 }
 
 export function resizedBox(box: FrameBox, handle: Handle, dx: number, dy: number): FrameBox {
@@ -118,22 +172,4 @@ export function freeBox(source: FrameBox, dims: { w: number; h: number }, others
   return box;
 }
 
-export const snappedBox = (box: FrameBox, size: Size): FrameBox => ({ x: box.x, y: box.y, ...presetOf(size) });
-
-type Sibling = { key: string; box: FrameBox };
-
-export function pickDevice(source: Sibling, siblings: Sibling[], size: Size, taken: string[], route: string): Pick {
-  const atSize = [source, ...siblings].find((one) => sizeOfBox(one.box) === size);
-  if (atSize) {
-    return { kind: PickKind.Select, key: atSize.key, size };
-  }
-  const key = frameKey(route, size);
-  const primary = source.key === frameKey(route, Size.Desktop);
-  if (primary && size !== Size.Desktop) {
-    return taken.includes(key) ? { kind: PickKind.Select, key, size } : { kind: PickKind.Create, key, size };
-  }
-
-  return { kind: PickKind.Snap, key: source.key, size };
-}
-
-export const layoutOf = (boxes: Record<string, FrameBox>, devices: Record<string, string[]>, hidden: string[], copies: string[]): FlowLayout => ({ v: 1, boxes, devices, hidden, copies });
+export const layoutOf = (boxes: Record<string, FrameBox>, devices: Record<string, string[]>, hidden: string[], copies: string[], full: string[] = []): FlowLayout => ({ v: 1, boxes, devices, hidden, copies, full });

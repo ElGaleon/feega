@@ -4,34 +4,30 @@ import { ViewKind } from './views';
 import { Tab } from './tabs';
 
 describe('editor mode', () => {
-  it('opens on Design', () => {
-    expect(DEFAULT_EDITOR_MODE).toBe(EditorMode.Design);
+  it('opens on Flows', () => {
+    expect(DEFAULT_EDITOR_MODE).toBe(EditorMode.Flows);
   });
 
-  it.each(Object.values(EditorMode).filter((m) => m !== EditorMode.Flows))('restores a saved %s', (mode) => {
+  it.each(Object.values(EditorMode))('restores a saved %s', (mode) => {
     expect(editorModeOf(mode)).toBe(mode);
-  });
-
-  it('does not restore Flows: its canvas is not open on load', () => {
-    expect(editorModeOf(EditorMode.Flows)).toBe(EditorMode.Design);
   });
 
   it.each(['content', 'data'])('opens a %s mode saved before CMS in CMS', (saved) => {
     expect(editorModeOf(saved)).toBe(EditorMode.Cms);
   });
 
-  it.each([undefined, '', 'navigate', 'Content'])('falls back to Design for %j', (saved) => {
-    expect(editorModeOf(saved)).toBe(EditorMode.Design);
+  it.each([undefined, '', 'navigate', 'Content'])('falls back to Flows for %j', (saved) => {
+    expect(editorModeOf(saved)).toBe(EditorMode.Flows);
   });
 });
 
 describe('the mode table', () => {
-  it('has one row per mode, Personas included', () => {
+  it('has one row per mode', () => {
     expect(Object.keys(MODES).sort()).toEqual(Object.values(SwitchMode).sort());
   });
 
   it('shows the modes in the order of the rail', () => {
-    expect(SWITCH_SHOWN.map((m) => SWITCH_LABEL[m])).toEqual(['Design', 'Design system', 'Flows', 'CMS', 'Personas', 'Changes']);
+    expect(SWITCH_SHOWN.map((m) => SWITCH_LABEL[m])).toEqual(['Design', 'Flows', 'Design system']);
   });
 
   it('gives every mode its own icon', () => {
@@ -44,9 +40,8 @@ describe('the mode table', () => {
     const panels = (mode: SwitchMode) => [MODES[mode].left, MODES[mode].right];
 
     expect(panels(SwitchMode.Design)).toEqual([LeftPanel.Editor, RightPanel.Style]);
-    expect(panels(SwitchMode.Flows)).toEqual([LeftPanel.Flows, RightPanel.None]);
+    expect(panels(SwitchMode.Flows)).toEqual([LeftPanel.None, RightPanel.None]);
     expect(panels(SwitchMode.Cms)).toEqual([LeftPanel.Collections, RightPanel.Preview]);
-    expect(panels(SwitchMode.Personas)).toEqual([LeftPanel.None, RightPanel.None]);
     expect(panels(SwitchMode.DesignSystem)).toEqual([LeftPanel.None, RightPanel.None]);
     expect(panels(SwitchMode.Changes)).toEqual([LeftPanel.Changes, RightPanel.Style]);
   });
@@ -67,13 +62,20 @@ describe('the view on screen decides the mode', () => {
     Object.values(EditorMode).forEach((m) => expect(modeAfterView(ViewKind.PagesCanvas, m)).toBe(EditorMode.Flows));
   });
 
+  it('turns Design on when the canvas is focused on one page', () => {
+    Object.values(EditorMode).forEach((m) => expect(modeAfterView(ViewKind.PagesCanvas, m, true)).toBe(EditorMode.Design));
+  });
+
+  it('lands the Design mode on the canvas', () => {
+    expect(MODES[SwitchMode.Design].lands).toBe(ViewKind.PagesCanvas);
+  });
+
   it.each([ViewKind.ComponentsCanvas, ViewKind.Focus])('puts %s under Design, never under CMS', (view) => {
     Object.values(EditorMode).forEach((m) => expect(modeAfterView(view, m)).toBe(EditorMode.Design));
   });
 
   it('keeps the mode the user picked while the editor page is shown', () => {
     expect(modeAfterView(ViewKind.Editor, EditorMode.Cms)).toBe(EditorMode.Cms);
-    expect(modeAfterView(ViewKind.Editor, EditorMode.Personas)).toBe(EditorMode.Personas);
   });
 
   it('leaves Flows for Design when the editor page comes back', () => {
@@ -88,7 +90,6 @@ describe('what each mode renders', () => {
     expect(row(SwitchMode.Design)).toEqual([Centre.Page, ViewRole.Main, true]);
     expect(row(SwitchMode.Flows)).toEqual([Centre.Page, ViewRole.Main, true]);
     expect(row(SwitchMode.Cms)).toEqual([Centre.Cms, ViewRole.Preview, false]);
-    expect(row(SwitchMode.Personas)).toEqual([Centre.Personas, ViewRole.Hidden, false]);
     expect(row(SwitchMode.DesignSystem)).toEqual([Centre.DesignSystem, ViewRole.Hidden, false]);
   });
 });
@@ -99,7 +100,7 @@ describe('tabsOfSwitch', () => {
     expect(tabsOfSwitch(EditorMode.Changes)).toEqual([Tab.Properties]);
   });
 
-  it.each([EditorMode.Cms, EditorMode.Personas, EditorMode.Flows])('shows no tab in %s', (mode) => {
+  it.each([EditorMode.Cms, EditorMode.Flows])('shows no tab in %s', (mode) => {
     expect(tabsOfSwitch(mode)).toEqual([]);
   });
 });

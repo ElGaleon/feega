@@ -44,6 +44,35 @@ const componentsOf = (posted: ViewMessage[]) => posted.flatMap((m) => (m.kind ==
 const changedOf = (posted: ViewMessage[]) => posted.flatMap((m) => (m.kind === ToView.FilesChanged ? m.files : []));
 
 describe('projectLive', () => {
+  it('lists the page and the changed file at once when told files were written', async () => {
+    const { root, posted, index } = await live(['src/routes/+page.svelte']);
+
+    write(root, 'src/routes/pricing/+page.svelte');
+    await index.reported(['src/routes/pricing/+page.svelte']);
+
+    expect(routesOf(posted).at(-1)).toContain('/pricing');
+    expect(changedOf(posted)).toContain('src/routes/pricing/+page.svelte');
+  });
+
+  it('tells the canvas about a file that appears, so its pictures retake', async () => {
+    const { root, posted } = await live(['src/routes/+page.svelte']);
+
+    write(root, 'src/lib/Hero.svelte');
+    await pause(SETTLE_MS);
+
+    expect(changedOf(posted)).toContain('src/lib/Hero.svelte');
+  });
+
+  it('tells the canvas every page changed when the git HEAD moves', async () => {
+    const { root, posted } = await live(['src/routes/+page.svelte', '.git/HEAD']);
+
+    writeFileSync(join(root, '.git/HEAD.lock'), 'ref: refs/heads/b\n');
+    renameSync(join(root, '.git/HEAD.lock'), join(root, '.git/HEAD'));
+    await pause(SETTLE_MS);
+
+    expect(changedOf(posted)).toEqual(['.git/HEAD']);
+  });
+
   it('pushes the routes when a page is created, without being asked', async () => {
     const { root, posted } = await live(['src/routes/+page.svelte']);
 
@@ -120,5 +149,28 @@ describe('projectLive', () => {
     await pause(SETTLE_MS);
 
     expect(posted).toEqual([]);
+  });
+  it('drops a list that finished after the editor moved to another project', async () => {
+    const posted: ViewMessage[] = [];
+    let current = 'landing';
+    let release: (routes: { route: string; dynamic: boolean }[]) => void = () => undefined;
+    const root = mkdtempSync(join(tmpdir(), 'feega-project-live-'));
+    const index = projectLive({
+      appRoot: () => current,
+      routes: () => new Promise((resolve) => (release = resolve)),
+      components: async () => [],
+      post: (m) => posted.push(m),
+      debounceMs: DEBOUNCE_MS
+    });
+    closers.push(index.dispose);
+    index.routesSent([]);
+
+    const pending = index.reported([`${root}/x`]);
+    await pause(0);
+    current = 'web-blog';
+    release([{ route: '/landing-only', dynamic: false }]);
+    await pending;
+
+    expect(routesOf(posted)).toEqual([]);
   });
 });

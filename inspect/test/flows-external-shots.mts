@@ -49,7 +49,8 @@ await page.locator('[data-testid=flows-mode]').click();
 await page.locator('[data-testid=pages-canvas]').waitFor();
 await page.waitForTimeout(SETTLE_MS);
 
-await page.locator('[data-testid=add-web-page-button]').click();
+await page.locator('[data-testid=new-page]').click();
+await page.locator('[data-testid=new-page-web]').click();
 await page.locator('[data-testid=web-page-input]').fill('ftp://files.example/x');
 await page.locator('[data-testid=web-page-input]').press('Enter');
 assert.match(await page.locator('[data-testid=web-page-refusal]').innerText(), /http/i, 'only http and https can be added');
@@ -66,7 +67,7 @@ await page.locator('[data-testid=canvas-row-name]', { hasText: `localhost:${bPor
 await page.locator('[data-testid=pages-canvas]').waitFor({ state: 'detached' });
 await app.getByText('Choose the plan').waitFor({ timeout: 30_000 });
 await page.screenshot({ path: join(SHOTS, '02-external-page-open-in-editor.png') });
-await page.locator('[data-testid=pages-tab]').click();
+await page.locator('[data-testid=layers-tab]').click();
 await page.locator('[data-testid=page-row][data-route="/"]').click();
 await app.getByText('See pricing').waitFor({ timeout: 30_000 });
 await page.waitForTimeout(SETTLE_MS);

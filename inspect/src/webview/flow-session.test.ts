@@ -37,6 +37,22 @@ describe('flow session', () => {
     expect(onQuiet(first.rec, '/').capture).toBeNull();
   });
 
+  it('shows the page a click ends up on, not the one it left, when the page only moves later', () => {
+    let rec = begin('/dashboard', VIEWPORT);
+    rec = onQuiet(rec, '/dashboard').rec;
+    rec = onImage(rec, 0, 'data:dash');
+    rec = onStep(rec, click('Log out', '/dashboard'));
+    const same = onQuiet(rec, '/dashboard');
+    rec = onImage(same.rec, same.capture!, 'data:menu-closed');
+    const moved = onQuiet(rec, '/login');
+    rec = onImage(moved.rec, moved.capture!, 'data:login');
+
+    const done = finish(rec, 'Logout', [])!;
+
+    expect(done.flow.steps.map((step) => [step.kind, step.url])).toEqual([[StepKind.Click, '/dashboard'], [StepKind.Navigate, '/login']]);
+    expect(done.images.map((image) => image.data)).toEqual(['data:dash', 'data:login']);
+  });
+
   it('records a redirect that nobody asked for as a navigation', () => {
     const first = onQuiet(begin('/', VIEWPORT), '/');
     const redirected = onQuiet(onImage(first.rec, 0, 'data:a'), '/login');
@@ -54,8 +70,8 @@ describe('flow session', () => {
       ['click', "Click 'Sign up'", '/', 'onboarding/01.webp'],
       ['navigate', 'Go to /signup', '/signup', 'onboarding/02.webp']
     ]);
-    expect(done?.flow.steps[0].rect).toEqual({ x: 1, y: 2, w: 3, h: 4 });
-    expect(done?.flow.steps[1].rect).toBeNull();
+    expect(done?.flow.steps[0].box).toEqual({ x: 0.0008, y: 0.0025, w: 0.0023, h: 0.005 });
+    expect(done?.flow.steps[1].box).toBeNull();
     expect(done?.images).toEqual([{ path: 'onboarding/01.webp', data: 'data:home' }, { path: 'onboarding/02.webp', data: 'data:signup' }]);
   });
 
@@ -84,5 +100,37 @@ describe('flow session', () => {
     rec = onStep(rec, click('Two', '/one'));
 
     expect(finish(rec, 'F', [])?.flow.steps.map((s) => s.label)).toEqual(["Click 'One'", 'Go to /one']);
+  });
+
+  it('adds a scroll step, with its own picture, before an action on an element below the first screen', () => {
+    let rec = begin('/', VIEWPORT);
+    rec = onImage(onQuiet(rec, '/').rec, 0, 'data:top');
+    rec = onStep(rec, { ...click('Prova Pro'), rect: { x: 100, y: 100, w: 120, h: 40 }, scroll: 1100 });
+    const quiet = onQuiet(rec, '/signup');
+    rec = onImage(quiet.rec, quiet.capture!, 'data:signup');
+
+    const done = finish(rec, 'Pricing', []);
+
+    expect(done?.flow.steps.map((s) => [s.kind, s.label, s.scroll ?? null])).toEqual([
+      ['scroll', "Scroll to 'Prova Pro'", 1000],
+      ['click', "Click 'Prova Pro'", null],
+      ['navigate', 'Go to /signup', null]
+    ]);
+    expect(done?.flow.steps[1].box).toEqual({ x: 0.0781, y: 0.25, w: 0.0938, h: 0.05 });
+    expect(done?.flow.steps.map((s) => s.image)).toEqual(['pricing/01.webp', 'pricing/02.webp', 'pricing/03.webp']);
+    expect(done?.images).toEqual([{ path: 'pricing/01.webp', data: 'data:top' }, { path: 'pricing/03.webp', data: 'data:signup' }]);
+  });
+
+  it('adds no scroll step for an element on the first screen', () => {
+    let rec = begin('/', VIEWPORT);
+    rec = onImage(onQuiet(rec, '/').rec, 0, 'data:top');
+    rec = onStep(rec, { ...click('Go'), rect: { x: 100, y: 100, w: 120, h: 40 }, scroll: 300 });
+    const quiet = onQuiet(rec, '/next');
+    rec = onImage(quiet.rec, quiet.capture!, 'data:next');
+
+    const done = finish(rec, 'Go', []);
+
+    expect(done?.flow.steps.map((s) => s.kind)).toEqual(['click', 'navigate']);
+    expect(done?.flow.steps[0].box?.y).toBe(0.5);
   });
 });

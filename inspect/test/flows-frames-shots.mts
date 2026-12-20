@@ -39,7 +39,7 @@ const dragBy = async (from: { x: number; y: number }, dx: number, dy: number, st
 };
 const centre = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
-await page.locator('[data-testid=pages-tab]').click();
+await page.locator('[data-testid=layers-tab]').click();
 await page.locator('[data-testid=flows-mode]').click();
 await page.locator('[data-testid=pages-canvas]').waitFor();
 await page.waitForTimeout(SETTLE_MS);
@@ -212,7 +212,7 @@ await frameOf('/about::copy-1').waitFor();
 assert.deepEqual(await overlaps('/about::copy-1'), [], 'a new variant overlaps nothing');
 assert.match(await slotOf('/about::copy-1').locator('[data-testid=frame-copy-tag]').innerText(), /variant 1/, 'the variant is labelled');
 assert.deepEqual(await offFlush(), [], 'labels are flush with variants too');
-await page.locator('[data-testid=canvas-fit]').click();
+await page.keyboard.press('0');
 await page.waitForTimeout(900);
 await still('12-variant');
 await page.waitForTimeout(PERSIST_WAIT_MS);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PageRoute } from './page-route';
 import { generatorPages, routeRuntime } from './route-runtime';
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const BLOG = '/blog/[slug]';
 const SHOP = '/shop/[id]';
 const FILES = new Map([
@@ -23,6 +24,9 @@ function setup(replies: Record<string, Reply>, over: { enabled?: boolean; base?:
     shown: async (routes) => void shown.push(routes),
     fetcher: async (url) => {
       const file = new URL(String(url)).searchParams.get('file') ?? '';
+      if (file === '') {
+        return { ok: false } as Response;
+      }
       asked.push(file);
       overlap ||= inFlight > 0;
       inFlight++;
@@ -55,7 +59,7 @@ describe('runtime route entries', () => {
       enabled: () => true,
       files: async () => FILES,
       shown: async () => undefined,
-      fetcher: async (url) => ((asked = String(url)), { ok: true, json: async () => ({ entries: [] }) } as Response)
+      fetcher: async (url) => (new URL(String(url)).searchParams.has('file') ? ((asked = String(url)), { ok: true, json: async () => ({ entries: [] }) } as Response) : ({ ok: false } as Response))
     });
     await runtime.run([dynamic(BLOG)]);
 
@@ -93,7 +97,7 @@ describe('runtime route entries', () => {
       enabled: () => true,
       files: async () => FILES,
       shown: async () => undefined,
-      fetcher: async (url) => (asked.push(String(url)), { ok: true, json: async () => ({ entries: [] }) } as Response)
+      fetcher: async (url) => (new URL(String(url)).searchParams.has('file') ? (asked.push(String(url)), { ok: true, json: async () => ({ entries: [] }) } as Response) : ({ ok: false } as Response))
     });
     await runtime.run([dynamic(BLOG)]);
     base = 'http://127.0.0.1:5173';
@@ -182,5 +186,128 @@ describe('generatorPages', () => {
       ['/blog/[slug]', 'src/routes/blog/[slug]/+page.svelte'],
       ['/p/[id]', 'src/pages/p/[id].astro']
     ]);
+  });
+});
+
+describe('runtime matchers', () => {
+  const TEMPLATE = '/t/[id=ab]';
+  const HUB = '/t/[slug=cd]';
+  const files = new Map([
+    [TEMPLATE, 'src/routes/t/[id=ab]/+page.svelte'],
+    [HUB, 'src/routes/t/[slug=cd]/+page.svelte']
+  ]);
+  const accepted: Record<string, string[]> = { ab: ['a'], cd: ['c'] };
+
+  it('keeps for each route only the examples the dev server says its matcher accepts', async () => {
+    const runtime = routeRuntime({
+      base: () => 'http://127.0.0.1:5173',
+      enabled: () => true,
+      files: async () => files,
+      shown: async () => undefined,
+      fetcher: async (url) => {
+        const target = new URL(String(url));
+        const matcher = target.searchParams.get('matcher');
+        const html = target.pathname === '/t' ? '<a href="/t/a">a</a><a href="/t/c">c</a>' : '';
+
+        return { ok: true, status: 200, json: async () => (matcher ? { match: accepted[matcher].includes(target.searchParams.get('value')!) } : { entries: [] }), text: async () => html } as Response;
+      }
+    });
+    const routes = [dynamic(TEMPLATE), dynamic(HUB)];
+    await runtime.run(routes);
+
+    expect([sourcedOf(runtime.overlay(routes), TEMPLATE), sourcedOf(runtime.overlay(routes), HUB)]).toEqual([['/t/a'], ['/t/c']]);
+  });
+});
+
+describe('runtime pending state', () => {
+  const finding = (routes: PageRoute[], route: string) => routes.find((r) => r.route === route)?.finding;
+
+  it('marks a route as being resolved until the server has answered', async () => {
+    const { runtime } = setup({ [FILES.get(BLOG)!]: { entries: [{ slug: 'hello' }] } });
+    const routes = [dynamic(BLOG)];
+    const before = finding(runtime.overlay(routes), BLOG);
+    await runtime.run(routes);
+
+    expect([before, finding(runtime.overlay(routes), BLOG)]).toEqual([true, undefined]);
+  });
+
+  it('does not mark anything without a dev server', () => {
+    const { runtime } = setup({}, { base: null });
+
+    expect(finding(runtime.overlay([dynamic(BLOG)]), BLOG)).toBeUndefined();
+  });
+});
+
+describe('runtime probing', () => {
+  it('drops a source example the server answers 404 and takes a listed one that works', async () => {
+    const runtime = routeRuntime({
+      base: () => 'http://127.0.0.1:5173',
+      enabled: () => true,
+      files: async () => FILES,
+      shown: async () => undefined,
+      fetcher: async (url) => {
+        const { pathname } = new URL(String(url));
+        const html = pathname === '/blog' ? '<a href="/blog/bad-one">x</a><a href="/blog/good-one">y</a>' : '';
+        const missing = pathname === '/blog/bad-one';
+
+        return { ok: !missing, status: missing ? 404 : 200, json: async () => ({ entries: [] }), text: async () => html } as Response;
+      }
+    });
+    const routes = [dynamic(BLOG, ['/blog/bad-one'])];
+    await runtime.run(routes);
+
+    expect(sourcedOf(runtime.overlay(routes), BLOG)).toEqual(['/blog/good-one']);
+  });
+});
+
+describe('runtime listing fallback', () => {
+  it('takes examples from the parent listing page when the server generates none', async () => {
+    const runtime = routeRuntime({
+      base: () => 'http://127.0.0.1:5173',
+      enabled: () => true,
+      files: async () => FILES,
+      shown: async () => undefined,
+      fetcher: async (url) => {
+        const { pathname } = new URL(String(url));
+        const html = pathname === '/blog' ? '<a href="/blog/first-post">One</a><a href="/about">About</a>' : '';
+
+        return { ok: true, json: async () => ({ entries: [] }), text: async () => html } as Response;
+      }
+    });
+    const routes = [dynamic(BLOG)];
+    await runtime.run(routes);
+
+    expect(sourcedOf(runtime.overlay(routes), BLOG)).toEqual(['/blog/first-post']);
+  });
+  it('never lets a late answer from a project left behind land in the next one', async () => {
+    let releaseFirst: () => void = () => undefined;
+    let calls = 0;
+    const shown: PageRoute[][] = [];
+    const runtime = routeRuntime({
+      base: () => 'http://127.0.0.1:5173',
+      enabled: () => true,
+      files: async () => FILES,
+      shown: async (routes) => void shown.push(routes),
+      fetcher: async (url) => {
+        if (!new URL(String(url)).searchParams.has('file')) {
+          return { ok: false } as Response;
+        }
+        if (calls++ > 0) {
+          return { ok: true, json: async () => ({ entries: [] }) } as Response;
+        }
+        await new Promise<void>((resolve) => (releaseFirst = resolve));
+        return { ok: true, json: async () => ({ entries: [{ slug: 'old' }] }) } as Response;
+      }
+    });
+    const left = runtime.run([dynamic(BLOG)]);
+    await pause(0);
+    runtime.reset();
+    const next = [dynamic(BLOG)];
+    const current = runtime.run(next);
+    releaseFirst();
+    await Promise.all([left, current]);
+
+    expect(shown.flat().flatMap((r) => r.sourced ?? [])).not.toContain('/blog/old');
+    expect(sourcedOf(runtime.overlay(next), BLOG)).toBeUndefined();
   });
 });

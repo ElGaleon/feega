@@ -70,13 +70,9 @@ await page.getByText('Show in flows').click();
 await page.locator('[data-testid=pages-canvas]').waitFor();
 await page.waitForFunction(() => document.querySelectorAll('[data-testid=flow-source]').length === 1, undefined, { timeout: 30_000 });
 assert.equal(await page.locator('[data-testid=canvas-record-first]').count(), 1, 'no flow yet: one button to record the first');
-assert.deepEqual((await page.locator('[data-testid=editor-modes] button').allInnerTexts()).map((t) => t.trim()), ['Design', 'Flows', 'CMS'], 'the switch reads Design, Flows, CMS');
-assert.equal(await page.locator('[data-testid=flows-mode]').getAttribute('aria-checked'), 'true', 'Flows is selected in the switch');
-assert.equal(await page.locator('[data-testid=editor-modes] svg').count(), 0, 'the switch is text only');
-const switchBox = (await page.locator('[data-testid=editor-modes]').boundingBox())!;
-const toolbarBox = (await page.locator('[data-testid=toolbar]').boundingBox())!;
-assert.ok(toolbarBox.height >= switchBox.height, 'the toolbar keeps its height in Flows, so the switch is not cut off');
-assert.ok(switchBox.y >= toolbarBox.y && switchBox.y + switchBox.height <= toolbarBox.y + toolbarBox.height, 'the switch sits inside the toolbar');
+const railLabels = await page.locator('[data-testid=editor-modes] button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+assert.ok(railLabels.includes('Flows'), 'the mode rail lists Flows');
+assert.equal(await page.locator('[data-testid=flows-mode]').getAttribute('aria-checked'), 'true', 'Flows is selected in the rail');
 assert.equal(await page.locator('[data-testid=view-tabs]').count(), 0, 'no tab row for Flows');
 await page.locator('[data-testid=pages-canvas]').click({ position: { x: 6, y: 400 } });
 await page.keyboard.press('g');
@@ -117,13 +113,13 @@ assert.equal(await page.locator('[data-testid=flow-arrow][data-edge^="onboarding
 
 await page.locator('[data-testid=flow-snap]').first().scrollIntoViewIfNeeded().catch(() => undefined);
 const focusFlow = async () => {
-  await page.locator('[data-testid=canvas-fit]').click();
+  await page.keyboard.press('0');
   const box = (await page.locator('[data-testid=flow-snap]').first().boundingBox())!;
   const last = (await page.locator('[data-testid=flow-snap]').last().boundingBox())!;
   void last;
   await page.mouse.move(box.x + 4, box.y + box.height / 2);
   await page.keyboard.down('Control');
-  for (let i = 0; i < 80 && parseInt(await page.locator('[data-testid=canvas-percent]').innerText()) < 42; i++) {
+  for (let i = 0; i < 80 && parseInt(await page.locator('[data-testid=canvas-zoom]').getAttribute('data-percent')) < 42; i++) {
     await page.mouse.wheel(0, -20);
     await page.waitForTimeout(40);
   }
@@ -170,7 +166,9 @@ assert.equal(notes[0].tone, 'orange');
 await shotFlow('15-sticky-notes');
 
 const second = page.locator('[data-testid=flow-snap]').nth(1);
-const field = saved.steps[1].rect;
+const norm = saved.steps[1].box;
+const field = { x: norm.x * saved.viewport.w, y: norm.y * saved.viewport.h, w: norm.w * saved.viewport.w, h: norm.h * saved.viewport.h };
+assert.ok(Object.values(norm).every((v) => (v as number) >= 0 && (v as number) <= 1), 'the box is saved as fractions of the viewport');
 const dragOnSnapshot = async () => {
   const card = (await second.boundingBox())!;
   const unit = card.width / saved.viewport.w;
@@ -214,7 +212,7 @@ await page.locator('[data-testid=comment-resolve]').click();
 await page.locator('[data-testid=comment-rule]').check();
 await page.locator('[data-testid=comment-resolve-confirm]').click();
 await page.waitForFunction(() => document.querySelectorAll('[data-testid=snap-pin]').length === 0, undefined, { timeout: 10_000 });
-await page.locator('[data-testid=pages-tab]').click();
+await page.locator('[data-testid=layers-tab]').click();
 await page.locator('[data-testid=flows-mode]').click();
 await page.locator('[data-testid=pages-canvas]').waitFor();
 await page.waitForTimeout(2000);

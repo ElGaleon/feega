@@ -21,14 +21,13 @@
     min?: number;
     max?: number;
     title?: string;
-    override?: string;
     steps?: Step[] | null;
     radius?: boolean;
     onchange: (value: string) => void;
     onpreview?: (value: string) => void;
   };
 
-  let { name, prefix = '', icon, px, units, unit = '', start = null, css = '', context, min = -100000, max = 100000, title, override = '', steps = null, radius = false, onchange, onpreview = () => undefined }: Props = $props();
+  let { name, prefix = '', icon, px, units, unit = '', start = null, css = '', context, min = -100000, max = 100000, title, steps = null, radius = false, onchange, onpreview = () => undefined }: Props = $props();
 
   const COARSE = 10;
   const DRAG_PX_PER_STEP = 2;
@@ -38,6 +37,8 @@
   let picked = $state<Unit | null>(untrack(() => start));
   let scrub = $state<{ x: number; start: number } | null>(null);
   let draft = $state<number | null>(null);
+  let editing = $state(false);
+  let rawText = $state('');
   let held = $state<Held | null>(null);
   let locked = $state<Step | null>(null);
 
@@ -58,13 +59,11 @@
       return draft;
     }
     const kept = held && px !== MIXED ? heldValue(held, px, Date.now()) : null;
-    if (kept !== null) {
-      return kept;
+    const effective = kept ?? px;
+    if (effective === MIXED || !lengthy || !context || isKeyword(chosen)) {
+      return effective;
     }
-    if (px === MIXED || !lengthy || !context || isKeyword(chosen)) {
-      return px;
-    }
-    return convert({ value: px, unit: Unit.Px }, chosen, context).value;
+    return convert({ value: effective, unit: Unit.Px }, chosen, context).value;
   });
   const fullText = $derived(radius && px !== MIXED && draft === null ? fullRadiusText(px) : null);
   const text = $derived(fullText ?? (shown === MIXED || isKeyword(chosen) ? '' : String(Number((shown as number).toFixed(DECIMALS)))));
@@ -125,6 +124,7 @@
     const input = e.currentTarget as HTMLInputElement;
     if (e.key === 'Enter') {
       typed.commit(input.value);
+      rawText = input.value;
       input.select();
       return;
     }
@@ -133,6 +133,7 @@
       e.preventDefault();
       const next = clamp(Number(((shown as number) + dir * step * (e.shiftKey ? COARSE : 1)).toFixed(DECIMALS)));
       draft = next;
+      rawText = String(next);
       live.nudge(written(next));
       hold(next);
       draft = null;
@@ -179,7 +180,28 @@
   <span class="prefix" role="presentation" onpointerdown={grab} onpointermove={drag} onpointerup={drop} onlostpointercapture={drop}>
     {#if icon}{@render icon()}{:else}{prefix}{/if}
   </span>
-  <input class="value" type="text" inputmode="decimal" aria-label={name} value={text} placeholder={px === MIXED ? 'Mixed' : ''} onkeydown={onKey} onfocus={typed.focus} onchange={(e) => typed.commit(e.currentTarget.value)} />
+  <input
+    class="value"
+    type="text"
+    inputmode="decimal"
+    aria-label={name}
+    value={editing ? rawText : text}
+    placeholder={px === MIXED ? 'Mixed' : ''}
+    onkeydown={onKey}
+    onfocus={(e) => {
+      const input = e.currentTarget;
+      editing = true;
+      rawText = text;
+      typed.focus();
+      queueMicrotask(() => input.select());
+    }}
+    oninput={(e) => (rawText = e.currentTarget.value)}
+    onblur={() => (editing = false)}
+    onchange={(e) => {
+      rawText = e.currentTarget.value;
+      typed.commit(e.currentTarget.value);
+    }}
+  />
   {#if lengthy}
     <select class="unit" class:keyword={isKeyword(chosen)} value={chosen} aria-label={`${name} unit`} onchange={(e) => pickUnit(e.currentTarget.value as Unit)}>
       {#each units! as u (u)}<option value={u}>{u || '–'}</option>{/each}
@@ -195,20 +217,9 @@
       {#each ticks as offset (offset)}<span class="tick" class:locked={locked !== null && offset === 0} style={`left: calc(50% + ${(offset / step) * DRAG_PX_PER_STEP}px)`}></span>{/each}
     </span>
   {/if}
-  {#if override}<span class="override-dot" title={override} aria-label={override} data-override></span>{/if}
 </label>
 
 <style>
-  .override-dot {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 6px;
-    height: 6px;
-    border-radius: var(--ui-radius-full);
-    background: var(--ui-accent);
-  }
-
   .off-theme-dot {
     position: absolute;
     bottom: 3px;

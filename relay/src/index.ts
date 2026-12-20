@@ -2,12 +2,17 @@ import { AGENT_RULES, isAskKind, levelAllows } from '../../packages/share-protoc
 import { VISITOR_HEADER, encodeVisitor, isVisitorRole } from '../../packages/share-protocol/src/visitor';
 import { Audience, audienceOk, signToken, verifyToken, type Claims } from '../../packages/share-protocol/src/token';
 import type { VisitorInfo, VisitorRole } from '../../packages/share-protocol/src/frame';
-import { AGENT_HEADER, ASK_HEADER, EXP_HEADER, HOST_SUB_HEADER, INTENT_HEADER, Intent, SID_HEADER, keysOf, signingKeyOf, type Env } from './env';
+import { P2pPath } from '../../packages/share-protocol/src/p2p';
+import { ADMIN_HEADER, AGENT_HEADER, ASK_HEADER, EXP_HEADER, HOST_SUB_HEADER, INTENT_HEADER, PERM_HEADER, Intent, SID_HEADER, VISITOR_EXP_HEADER, keysOf, signingKeyOf, type Env } from './env';
+import { LOADER_JS, WORKER_JS } from './generated/visitor-assets';
+import { commandOf } from '../../packages/share-protocol/src/admin';
 import { Route, fromOwnPage, isUpgrade, loginUrl, routeOf, safeNext, visitCookie, visitTokenOf } from './routing';
 
 export { Session } from './session';
 
 const MS = 1000;
+const HTTP_OK = 200;
+const HTTP_BAD_REQUEST = 400;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
@@ -43,8 +48,8 @@ async function host(request: Request, env: Env): Promise<Response> {
   if (verified.claims.role !== 'host' || !audienceOk(verified.claims, Audience.Host)) {
     return text(HTTP_FORBIDDEN, 'host token required');
   }
-  const { sid, exp, sx, sub } = verified.claims;
-  return stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Host, [EXP_HEADER]: String((sx ?? exp) * MS), [HOST_SUB_HEADER]: sub }));
+  const { sid, exp, sx, sub, perm } = verified.claims;
+  return stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Host, [EXP_HEADER]: String((sx ?? exp) * MS), [HOST_SUB_HEADER]: sub, [PERM_HEADER]: perm ? '1' : '0' }));
 }
 
 async function ask(request: Request, env: Env): Promise<Response> {
@@ -80,6 +85,24 @@ async function close(request: Request, env: Env): Promise<Response> {
   return stubOf(env, verified.claims.sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Close }));
 }
 
+async function admin(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') {
+    return text(HTTP_METHOD_NOT_ALLOWED, 'post required');
+  }
+  const verified = await verifyToken(bearerOf(request), keysOf(env));
+  if (!verified.ok) {
+    return text(HTTP_UNAUTHORIZED, 'invalid token');
+  }
+  if (verified.claims.role !== 'host' || !audienceOk(verified.claims, Audience.Admin)) {
+    return text(HTTP_FORBIDDEN, 'admin token required');
+  }
+  const command = commandOf(await request.clone().json().catch(() => null));
+  if (!command) {
+    return text(HTTP_BAD_REQUEST, 'unknown command');
+  }
+  return stubOf(env, verified.claims.sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Admin, [ADMIN_HEADER]: JSON.stringify(command) }));
+}
+
 async function auth(url: URL, sid: string, env: Env): Promise<Response> {
   const token = url.searchParams.get('token') ?? '';
   const verified = await verifyToken(token, keysOf(env));
@@ -103,7 +126,56 @@ async function visitorOf(request: Request, sid: string, env: Env): Promise<Claim
   return verified?.ok && verified.claims.sid === sid && isVisitorRole(verified.claims.role) && audienceOk(verified.claims, Audience.Visitor) ? verified.claims : null;
 }
 
+const SCRIPTS: Record<string, { source: string; scope?: string }> = { [P2pPath.Loader]: { source: LOADER_JS }, [P2pPath.Worker]: { source: WORKER_JS, scope: '/' } };
+const LOADER_TAG = `<script src="${P2pPath.Loader}"></script>`;
+const HTML_TYPE = /^text\/html/i;
+
+async function script(request: Request, sid: string, env: Env): Promise<Response> {
+  if (!(await visitorOf(request, sid, env))) {
+    return text(HTTP_UNAUTHORIZED, 'sign in required');
+  }
+  const { source, scope } = SCRIPTS[new URL(request.url).pathname];
+  const headers = new Headers({ 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
+  scope && headers.set('service-worker-allowed', scope);
+
+  return new Response(source, { headers });
+}
+
+const withLoader = (response: Response): Response =>
+  response.status === HTTP_OK && HTML_TYPE.test(response.headers.get('content-type') ?? '') ? new HTMLRewriter().on('head', { element: (head) => void head.prepend(LOADER_TAG, { html: true }) }).transform(response) : response;
+
+const P2P_INTENTS: Record<string, Intent> = { [P2pPath.Config]: Intent.PeerConfig, [P2pPath.Offer]: Intent.PeerOffer, [P2pPath.Report]: Intent.PeerReport };
+const P2P_METHODS: Record<string, string> = { [P2pPath.Config]: 'GET', [P2pPath.Offer]: 'POST', [P2pPath.Report]: 'POST' };
+
+const fromOwnOrigin = (request: Request) => {
+  const origin = request.headers.get('origin');
+  return Boolean(origin) && fromOwnPage(origin, new URL(request.url).host);
+};
+
+async function peer(request: Request, sid: string, env: Env): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  const claims = await visitorOf(request, sid, env);
+  if (!claims) {
+    return text(HTTP_UNAUTHORIZED, 'sign in required');
+  }
+  if (request.method !== P2P_METHODS[path]) {
+    return text(HTTP_METHOD_NOT_ALLOWED, `${P2P_METHODS[path].toLowerCase()} required`);
+  }
+  if (request.method === 'POST' && !fromOwnOrigin(request)) {
+    return text(HTTP_FORBIDDEN, 'foreign origin');
+  }
+  const info: VisitorInfo = { userId: claims.sub, name: claims.name ?? FALLBACK_NAME, role: claims.role as VisitorRole, avatar: claims.avatar, guest: claims.guest };
+  return stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: P2P_INTENTS[path], [SID_HEADER]: sid, [VISITOR_HEADER]: encodeVisitor(info), [VISITOR_EXP_HEADER]: String(claims.exp * MS) }));
+}
+
 async function visitor(request: Request, sid: string, env: Env): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  if (path in SCRIPTS) {
+    return script(request, sid, env);
+  }
+  if (path in P2P_METHODS) {
+    return peer(request, sid, env);
+  }
   const claims = await visitorOf(request, sid, env);
   if (!claims) {
     const url = new URL(request.url);
@@ -113,7 +185,9 @@ async function visitor(request: Request, sid: string, env: Env): Promise<Respons
     return text(HTTP_FORBIDDEN, 'foreign origin');
   }
   const info: VisitorInfo = { userId: claims.sub, name: claims.name ?? FALLBACK_NAME, role: claims.role as VisitorRole, avatar: claims.avatar, guest: claims.guest };
-  return stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Visitor, [SID_HEADER]: sid, [VISITOR_HEADER]: encodeVisitor(info) }));
+  const served = await stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Visitor, [SID_HEADER]: sid, [VISITOR_HEADER]: encodeVisitor(info) }));
+
+  return isUpgrade(request) ? served : withLoader(served);
 }
 
 export default {
@@ -128,6 +202,9 @@ export default {
     }
     if (route.kind === Route.Close) {
       return close(request, env);
+    }
+    if (route.kind === Route.Admin) {
+      return admin(request, env);
     }
     if (route.kind === Route.Auth) {
       return auth(url, route.sid, env);

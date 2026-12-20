@@ -3,7 +3,7 @@
   import { RunPhase } from './swarm-run.svelte';
   import { METER_COLOR, moodTitle } from './swarm-look';
   import PersonaAvatar from './PersonaAvatar.svelte';
-  import { Idle } from './pixel-animals';
+  import { Idle } from './avatar-motion';
   import { METERS } from '../swarm/mood';
   import { MAX_PERSONAS, PilotKind } from './swarm-setup';
   import { Screen } from './swarm-scenario';
@@ -81,7 +81,6 @@
       {/if}
     </section>
   {/if}
-  <button type="button" class="quiet" data-testid="personas-manage" onclick={personas.show}>Manage personas{personas.personas.length > 0 ? ` (${personas.personas.length})` : ''}</button>
   {#if found.length > 0 && !working}
     <FindingsList findings={found} onfix={fix} onreview={review} />
   {/if}

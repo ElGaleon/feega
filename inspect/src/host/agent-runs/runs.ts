@@ -1,5 +1,6 @@
 import { fileDiffOf } from '../change-diff';
-import { FileKind, RunStatus, type RunFile, type RunView } from './run-view';
+import type { RunStore, SavedRun } from './run-store';
+import { FileKind, RunStatus, type RunFile, type RunPullRequest, type RunView } from './run-view';
 import type { Checkout, Delta, Worktrees } from './worktrees';
 
 export type Applied = { ok: true } | { ok: false; reason: string };
@@ -8,7 +9,19 @@ export type Ending = { summary: string; plan: string[] };
 
 export type Authorship = { agent: string; summary: string };
 
+export type Opened = { ok: true; pr: RunPullRequest } | { ok: false; reason: string };
+
+export type RunHost = {
+  open: (checkout: Checkout, base: string, title: string, body: string) => Promise<Opened>;
+  push: (checkout: Checkout) => Promise<void>;
+  merge: (checkout: Checkout, pr: RunPullRequest) => Promise<Applied>;
+  close: (checkout: Checkout, pr: RunPullRequest) => Promise<void>;
+};
+
 export type RunsDeps = {
+  host?: RunHost;
+  store?: RunStore;
+  branch?: () => Promise<string | null>;
   worktrees: Worktrees;
   base: () => Promise<string | null>;
   working: (path: string) => Promise<Buffer | null>;
@@ -21,13 +34,24 @@ type Row = { view: RunView; checkout: Checkout };
 
 const NUL = 0;
 const TITLE_MAX = 72;
+const COMMIT_SUBJECT_MAX = 72;
 const NOT_REVIEWABLE: RunStatus[] = [RunStatus.Working, RunStatus.Applying];
+
+const RESTORED_AS: Record<RunStatus, RunStatus> = {
+  [RunStatus.Working]: RunStatus.Working,
+  [RunStatus.Review]: RunStatus.Review,
+  [RunStatus.Applying]: RunStatus.Review,
+  [RunStatus.Conflict]: RunStatus.Review,
+  [RunStatus.Failed]: RunStatus.Failed
+};
 
 const titleOf = (prompt: string): string => {
   const line = prompt.split('\n')[0].trim();
 
   return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
 };
+
+const firstLine = (text: string): string => text.split('\n')[0].trim().slice(0, COMMIT_SUBJECT_MAX);
 
 const same = (a: Buffer | null, b: Buffer | null) => (a ?? Buffer.alloc(0)).equals(b ?? Buffer.alloc(0));
 
@@ -49,7 +73,19 @@ export function agentRuns(deps: RunsDeps) {
   const table = new Map<string, Row>();
   const chats = new Map<string, string>();
 
-  const publish = () => deps.post([...table.values()].map((row) => structuredClone(row.view)));
+  const savedOf = (row: Row, chat: string): Omit<SavedRun, 'project'> => {
+    const { id, agent, prompt, status, summary, plan, note, pr } = row.view;
+
+    return { id, chat, agent, prompt, status, summary, plan, note, pr, checkout: row.checkout };
+  };
+
+  const publish = () => {
+    for (const row of table.values()) {
+      row.view.chat && deps.store?.save(savedOf(row, row.view.chat));
+    }
+
+    deps.post([...table.values()].map((row) => structuredClone(row.view)));
+  };
 
   const rowOfChat = (chat: string): Row | undefined => {
     const id = chats.get(chat);
@@ -59,12 +95,48 @@ export function agentRuns(deps: RunsDeps) {
 
   const drop = async (row: Row) => {
     table.delete(row.view.id);
+    deps.store?.forget(row.view.id);
     for (const [chat, id] of chats) {
       id === row.view.id && chats.delete(chat);
     }
     await deps.worktrees.remove(row.checkout).catch(() => undefined);
     publish();
   };
+
+  async function adopted(saved: SavedRun): Promise<Row> {
+    const status = RESTORED_AS[saved.status];
+    const row: Row = { checkout: saved.checkout, view: { id: saved.id, chat: saved.chat, agent: saved.agent, branch: saved.checkout.branch, prompt: saved.prompt, status, summary: saved.summary, plan: saved.plan, files: [], conflicts: [], note: saved.note, pr: saved.pr } };
+    if (status !== RunStatus.Review) {
+      return row;
+    }
+
+    const delta = await deps.worktrees.delta(row.checkout).catch((error: Error) => error);
+    delta instanceof Error ? Object.assign(row.view, { status: RunStatus.Failed, note: delta.message }) : (row.view.files = delta.map(fileOf));
+
+    return row;
+  }
+
+  async function restore() {
+    const stored = deps.store?.load() ?? [];
+    if (!stored.length) {
+      return;
+    }
+
+    const present = new Set((await deps.worktrees.leftovers().catch(() => [])).map((left) => left.id));
+    for (const saved of stored) {
+      if (!present.has(saved.id)) {
+        deps.store?.forget(saved.id);
+        continue;
+      }
+
+      table.set(saved.id, await adopted(saved));
+      chats.set(saved.chat, saved.id);
+    }
+
+    publish();
+  }
+
+  const restoring = restore();
 
   async function begin(agent: string, prompt: string): Promise<Checkout | null> {
     const base = await deps.base();
@@ -74,7 +146,7 @@ export function agentRuns(deps: RunsDeps) {
 
     const id = deps.newId();
     const checkout = await deps.worktrees.add(id, base);
-    table.set(id, { checkout, view: { id, chat: null, agent, branch: checkout.branch, prompt, status: RunStatus.Working, summary: '', plan: [], files: [], conflicts: [], note: null } });
+    table.set(id, { checkout, view: { id, chat: null, agent, branch: checkout.branch, prompt, status: RunStatus.Working, summary: '', plan: [], files: [], conflicts: [], note: null, pr: null } });
     publish();
 
     return checkout;
@@ -107,13 +179,35 @@ export function agentRuns(deps: RunsDeps) {
       return;
     }
 
-    const delta = await deps.worktrees.delta(row.checkout).catch((error: Error) => error);
+    const delta = await deps.worktrees.delta(row.checkout, firstLine(summary)).catch((error: Error) => error);
     if (!table.has(row.view.id)) {
       return;
     }
 
     Object.assign(row.view, delta instanceof Error ? { status: RunStatus.Failed, summary, plan, note: delta.message } : { status: RunStatus.Review, summary, plan, files: delta.map(fileOf), conflicts: [], note: null });
     publish();
+    await offered(row, summary);
+  }
+
+  const bodyOf = (summary: string, files: RunFile[]): string => [summary, '', ...files.map((file) => `- ${file.kind} ${file.path}`)].join('\n');
+
+  async function offered(row: Row, summary: string) {
+    const base = await deps.branch?.();
+    if (!deps.host || !base || row.view.files.length === 0) {
+      return;
+    }
+
+    if (row.view.pr) {
+      await deps.host.push(row.checkout).catch(() => undefined);
+      return;
+    }
+
+    const title = firstLine(summary) || titleOf(row.view.prompt);
+    const opened = await deps.host.open(row.checkout, base, title, bodyOf(summary, row.view.files)).catch((): Opened => ({ ok: false, reason: 'host failed' }));
+    if (opened.ok && table.has(row.view.id)) {
+      row.view.pr = opened.pr;
+      publish();
+    }
   }
 
   async function conflictsAmong(delta: Delta[]): Promise<{ clean: Delta[]; conflicts: string[] }> {
@@ -146,6 +240,18 @@ export function agentRuns(deps: RunsDeps) {
       return;
     }
 
+    if (row.view.pr && deps.host) {
+      const merged = await deps.host.merge(row.checkout, row.view.pr);
+      if (!merged.ok) {
+        Object.assign(row.view, { status: RunStatus.Failed, note: merged.reason });
+        publish();
+        return;
+      }
+
+      await drop(row);
+      return;
+    }
+
     const found = await conflictsAmong(delta);
     if (found.conflicts.length) {
       Object.assign(row.view, { status: RunStatus.Conflict, conflicts: found.conflicts });
@@ -166,6 +272,7 @@ export function agentRuns(deps: RunsDeps) {
   async function reject(id: string) {
     const row = table.get(id);
     if (row && row.view.status !== RunStatus.Applying) {
+      row.view.pr && (await deps.host?.close(row.checkout, row.view.pr).catch(() => undefined));
       await drop(row);
     }
   }
@@ -176,18 +283,19 @@ export function agentRuns(deps: RunsDeps) {
     return row ? { dir: row.checkout.dir, agent: row.view.agent, working: row.view.status === RunStatus.Working } : null;
   }
 
-  async function closeAll() {
-    await Promise.all([...table.values()].map(drop));
+  async function closeAll(keeping: (view: RunView) => boolean = () => false) {
+    await Promise.all([...table.values()].filter((row) => !keeping(row.view)).map(drop));
     await sweep();
   }
 
   async function sweep() {
+    await restoring;
     const known = new Set([...table.keys()]);
     const stale = (await deps.worktrees.leftovers().catch(() => [])).filter((left) => !known.has(left.id));
     await Promise.all(stale.map((left) => deps.worktrees.remove(left).catch(() => undefined)));
   }
 
-  return { begin, attach, began, ended, approve, reject, closeAll, sweep, show: publish, dirOf: (chat: string) => rowOfChat(chat)?.checkout.dir ?? null, enterable, list: () => [...table.values()].map((row) => row.view) };
+  return { begin, attach, began, ended, approve, reject, closeAll, sweep, restored: () => restoring, checkoutOf: (id: string) => table.get(id)?.checkout ?? null, show: publish, dirOf: (chat: string) => rowOfChat(chat)?.checkout.dir ?? null, enterable, list: () => [...table.values()].map((row) => row.view) };
 }
 
 export type AgentRuns = ReturnType<typeof agentRuns>;

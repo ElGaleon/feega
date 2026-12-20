@@ -27,6 +27,17 @@ export function seenRoutes(seen: string[], route: string): string[] {
   return seen.includes(path) || isNotFound(path) ? seen : [...seen, path];
 }
 
+type Visited = Pick<Found, 'seen' | 'linked'>;
+
+export function foundPerProject() {
+  const kept = new Map<string, Visited>();
+
+  return {
+    leave: (project: string, visited: Visited) => void kept.set(project, visited),
+    enter: (project: string): Visited => kept.get(project) ?? { seen: [], linked: [] }
+  };
+}
+
 export const linkedRoutes = (known: string[], paths: string[]): string[] => [...new Set([...known, ...paths])].slice(0, LINKED_CAP);
 
 export const addExample = (manual: Record<string, string[]>, pattern: string, path: string): Record<string, string[]> => ({
@@ -76,7 +87,7 @@ export function withErrorPage(rows: PageRow[], current: string): PageRow[] {
 }
 
 function pickedFor(row: PageRow, chosen: Record<string, string>): PageExample | undefined {
-  const known = (path: string | undefined) => row.examples.find((example) => example.path === path);
+  const known = (path: string | undefined) => [...row.examples, ...(row.notFound ? [row.notFound] : [])].find((example) => example.path === path);
 
   return known(chosen[row.route]) ?? row.examples.find((example) => row.sourced?.includes(example.path)) ?? row.examples[0];
 }

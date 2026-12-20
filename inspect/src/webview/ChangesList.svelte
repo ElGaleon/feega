@@ -8,13 +8,17 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { ACTION_LABEL, ChangeAction, rolesOf } from './change-actions';
   import { WordKind, wordDiff } from '../host/visual/word-diff';
+  import { CARD_BACKGROUND } from './visual-card-bg';
   import BlastBadge from './BlastBadge.svelte';
   import DiffView from './DiffView.svelte';
+  import FeegaSettings from './FeegaSettings.svelte';
   import GitCommit from './GitCommit.svelte';
+  import { isSettings } from '../host/settings-safe/settings-path';
   import { git } from './git-state.svelte';
+  import SyncNotice from './SyncNotice.svelte';
   import { visual } from './visual-state.svelte';
 
-  let { changes, asking = null, copyable = false, onselect, onopen, ondiff, onrevert, onrevertall, onscm, onai, onvisual = () => undefined, onreview = () => undefined, onfix = () => undefined, oncopy = () => undefined }: { changes: ChangeRow[]; asking?: number | null; copyable?: boolean; onselect: (source: Source) => void; onopen: (source: Source) => void; ondiff: (id: number) => void; onrevert: (id: number) => void; onrevertall: () => void; onscm: () => void; onai: () => void; onvisual?: (id: number) => void; onreview?: (id: number) => void; onfix?: (id: number) => void; oncopy?: () => void } = $props();
+  let { changes: allChanges, asking = null, copyable = false, onselect, onopen, ondiff, onrevert, onrevertall, onscm, onai, onvisual = () => undefined, onreview = () => undefined, onfix = () => undefined, oncopy = () => undefined }: { changes: ChangeRow[]; asking?: number | null; copyable?: boolean; onselect: (source: Source) => void; onopen: (source: Source) => void; ondiff: (id: number) => void; onrevert: (id: number) => void; onrevertall: () => void; onscm: () => void; onai: () => void; onvisual?: (id: number) => void; onreview?: (id: number) => void; onfix?: (id: number) => void; oncopy?: () => void } = $props();
 
   const AT = /^(.+):(\d+):(\d+)$/;
   const sourceOf = (at: string): Source | null => {
@@ -25,11 +29,34 @@
   const countsOf = (file: FileDiff) => diffStat(file).split(' ').slice(-2).join(' ');
   const shortAt = (at: string) => at.split('/').pop() ?? at;
 
+  const settingsRows = $derived(allChanges.filter((change) => change.files.length > 0 && change.files.every(isSettings)));
+  const changes = $derived(allChanges.filter((change) => !settingsRows.includes(change)));
+
   const ALL = -1;
   const REVERT_TIMEOUT_MS = 30_000;
   let reverting = $state<number | null>(null);
   let confirming = $state<number | null>(null);
   let expanded = $state<number | null>(null);
+
+  function lazyShots(node: HTMLElement, change: ChangeRow) {
+    const fetchOnce = () => {
+      if (visual.shots[change.id] === undefined) {
+        onvisual(change.id);
+      }
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      fetchOnce();
+      return;
+    }
+    const watcher = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        watcher.disconnect();
+        fetchOnce();
+      }
+    });
+    watcher.observe(node);
+    return { destroy: () => watcher.disconnect() };
+  }
 
   const toggle = (id: number) => (expanded = expanded === id ? null : id);
 
@@ -122,6 +149,7 @@
 {#snippet spinner()}<span class="spinner" aria-hidden="true"></span>{/snippet}
 
 <div class="changes" data-testid="changes">
+  <SyncNotice />
   <div class="list" data-testid="changes-list">
     {#if !changes.length}<p class="empty">No edits yet in this workspace.</p>{:else}<h4 class="list-title" data-testid="changes-title">{git.view?.feega.length ? 'Included in this commit' : 'Edits'}</h4>{/if}
     {#each changes as change (change.id)}
@@ -136,6 +164,18 @@
             <span class="value">{change.value}</span>
           {/if}
         </button>
+        {#if change.shots}
+          {@const thumb = visual.shots[change.id]}
+          <div class="thumbs" data-testid="change-thumbs" use:lazyShots={change}>
+            {#if thumb}
+              {#each [['before', thumb.before], ['after', thumb.after]] as [side, png] (side)}
+                <span class="thumb" data-testid="thumb-{side}" title={side === 'before' ? 'Before' : 'After'}>
+                  {#if png}<img src={srcOf(png)} alt="{side} the edit" loading="lazy" />{/if}
+                </span>
+              {/each}
+            {/if}
+          </div>
+        {/if}
         <div class="review">
           {#if change.agent}<span class="agent-badge" data-testid="agent-badge">by agent</span>{/if}
           <span class="meta">{shortAt(change.at)}{change.scope ? ` · ${change.scope}` : ''}</span>
@@ -163,7 +203,7 @@
               <div class="pair" class:stacked={stackedAt(change.id)}>
                 {#each [['before', pair.before], ['after', pair.after]] as [side, png], i (side)}
                   {#if i === 1}<span class="arrow" data-testid="visual-arrow" aria-hidden="true">→</span>{/if}
-                  <figure class="card" data-testid="visual-{side}">
+                  <figure class="card" data-testid="visual-{side}" style:background-color={CARD_BACKGROUND}>
                     <figcaption class="head"><span class="chip">{side === 'before' ? 'Before' : 'After'}</span></figcaption>
                     {#if png && !broken[`${change.id}-${side}`]}
                       <img src={srcOf(png)} alt="{side} the edit" style={sizeStyle(change.id, side, pairRoom(change.id))} onload={(e) => measured(change.id, side, e.currentTarget)} onerror={() => (broken[`${change.id}-${side}`] = true)} />
@@ -209,10 +249,11 @@
         {/if}
       </div>
     {/each}
+    <FeegaSettings rows={settingsRows} />
   </div>
   <div class="dock" data-testid="changes-dock">
     <GitCommit {changes} {onai} {onscm} />
-    <div class="footer">
+    {#if changes.length || copyable}<div class="footer">
       {#if confirming === ALL}
         <div class="confirm" role="alertdialog" aria-label="Discard all changes" data-testid="discard-confirm">
           <p>Discard changes in {fileCount} {fileCount === 1 ? 'file' : 'files'}? This can't be undone.</p>
@@ -222,10 +263,10 @@
           </div>
         </div>
       {:else}
-        <button type="button" class="copy-session" data-testid="copy-session" disabled={!changes.length && !copyable} onclick={oncopy}>Copy for agent</button>
-        <button type="button" class="discard" data-testid="discard-all" disabled={!changes.length || reverting !== null} aria-busy={reverting === ALL} onclick={() => (confirming = ALL)}>{#if reverting === ALL}{@render spinner()}Discarding…{:else}Discard all changes{/if}</button>
+        <button type="button" class="copy-session" data-testid="copy-session" onclick={oncopy}>Copy for agent</button>
+        {#if changes.length}<button type="button" class="discard" data-testid="discard-all" disabled={reverting !== null} aria-busy={reverting === ALL} onclick={() => (confirming = ALL)}>{#if reverting === ALL}{@render spinner()}Discarding…{:else}Discard all changes{/if}</button>{/if}
       {/if}
-    </div>
+    </div>{/if}
   </div>
 </div>
 
@@ -407,6 +448,34 @@
     color: var(--ui-text);
   }
 
+  .thumbs {
+    display: flex;
+    gap: var(--ui-space-2);
+    min-height: var(--thumb-h);
+    margin: 2px 0;
+    --thumb-w: 48px;
+    --thumb-h: 32px;
+  }
+
+  .thumb {
+    display: block;
+    box-sizing: border-box;
+    width: var(--thumb-w);
+    height: var(--thumb-h);
+    overflow: hidden;
+    border: 1px solid var(--ui-field-border);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-input);
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
   .visual {
     display: flex;
     flex-direction: column;
@@ -473,7 +542,6 @@
     padding: 0 8px 8px;
     border: 1px solid var(--ui-divider);
     border-radius: 8px;
-    background: #f4f4f5;
   }
 
   .card img {
@@ -490,8 +558,8 @@
     display: inline-block;
     padding: 1px 6px;
     border-radius: var(--ui-radius-full);
-    background: rgba(0, 0, 0, 0.07);
-    color: #71717a;
+    background: rgba(0, 0, 0, 0.25);
+    color: #fff;
     font-size: 10px;
     line-height: 14px;
   }
@@ -505,7 +573,7 @@
 
   .card .nopreview {
     padding: 4px 0;
-    color: #71717a;
+    color: #fff;
   }
 
   .row {

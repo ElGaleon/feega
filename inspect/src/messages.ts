@@ -1,14 +1,21 @@
+import type { TalkEvent } from './talk/timeline';
 import type { AgentDef } from './agents/agent-def';
+import type { FoundView } from './agents/agent-import/found';
+import type { AgentPoint } from './agents/agent-point';
+import type { CanvasShotAsk } from './agents/canvas-shot';
 import type { SessionView } from './host/git-session/view';
 import type { EditConfirm, EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
 import type { Entered } from './host/agent-runs/entry';
 import type { RunView } from './host/agent-runs/run-view';
+import type { TreeSwitch } from './host/tree-switch';
+import type { ProposedSkill } from './host/ai/skills/skill-proposals';
+import type { AgentTools } from './host/ai/agent-tools-types';
 import type { BuyerPersona, UnreadablePersona } from './personas/persona';
 import type { ReviewNote } from './personas/reviews';
 import type { ReviewPatch } from './host/reviews-store';
 import type { Cmd as SwarmCmd, CmdReply as SwarmCmdReply } from './swarm/command';
 import type { Action as SwarmAction, LivePersona, Result as SwarmResult, Turn } from './swarm/types';
-import type { Flow, FlowImage, LoadedFlow, Note } from './host/flow-record';
+import type { Flow, FlowImage, LoadedFlow, Note, Viewport } from './host/flow-record';
 import type { FlowLayout } from './host/flow-layout-file';
 import type { CachedSnap } from './host/flows-cache';
 import type { FlowsViewState } from './webview/flows-view-state';
@@ -16,12 +23,16 @@ import type { ExternalOffer } from './host/external-offers';
 import type { ExternalSync } from './host/external-pages';
 import type { StartCause } from './host/start-cause';
 import type { VariantsView } from './host/page-variants';
+import type { Proposal as ProposalRecord } from './host/proposals/proposal';
+import type { ProposalOverview } from './host/proposals/overview';
 import type { DynamicChoice, SharedChoice } from './host/variant-choice';
 import type { Account, ProblemView } from './host/invite/invite-problems';
 import type { Prepared, StepReport } from './host/invite/invite-types';
 import type { HandoffFacts } from './host/handoff-facts';
 import type { AppOffer } from './host/app-offers';
+import type { Layout, Project } from './host/workspace-model';
 import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-model';
+import type { ExternalShot } from './host/external-shot';
 import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
 import type { LocaleAsk, LocaleInfo } from './host/content/translations';
 import type { Edit as TextEdit } from '@feega/site-text/apply';
@@ -38,13 +49,15 @@ import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { FigmaView } from './host/figma-view';
 import type { AppFilter, AppsView } from './host/apps-view';
-import type { InviteResult, ProfileView } from './host/onboarding-profile';
+import type { AnswerInput, InviteResult, ProfileView } from './host/onboarding-profile';
 import type { Team } from './host/teams';
 import type { Collection } from '../../packages/library/src/collections';
 import type { SupportItem } from './support';
 import type { Notices } from './host/whats-new';
+import type { Snapshot as SettingsSnapshot } from './host/settings-safe/snapshot';
 import type { PageRoute } from './host/page-route';
 import type { ComponentRow } from './host/component-list';
+import type { CachedPreview, PreviewVariant } from './host/component-previews';
 import type { ComponentExample } from './host/component-examples';
 import type { SavedComponents } from './webview/component-props';
 import type { LastSession } from './webview/last-session';
@@ -70,6 +83,8 @@ import type { PageTarget } from '@feega/live-edit/page-rule';
 import type { TypeRow } from '@feega/live-edit/type-styles';
 import type { ButtonReport } from '@feega/live-edit/detached-buttons';
 import type { Repeated } from '@feega/live-edit/unlinked-text';
+import type { StyleLayer } from '@feega/live-edit/css-layers';
+import type { TextVariants } from '@feega/live-edit/text-variant';
 import type { ElementState } from '@feega/live-edit/element-state';
 import type { EventHandler } from '@feega/live-edit/event-handlers';
 import type { GoAsk } from '@feega/live-edit/go-action';
@@ -243,7 +258,7 @@ export type DevStop = { headline: string; detail: string; output: string; action
 
 export type ServerInfo ={ url: string; framework: string; command: string; pid: number | null; port: number; attached: boolean; startedAt: number; lastError: string; keptMinutes: number };
 
-export type Wiring = { link: LinkRead | null; events: EventHandler[]; routes: string[]; offsets: OffsetSide[] };
+export type Wiring = { link: LinkRead | null; events: EventHandler[]; routes: string[]; offsets: OffsetSide[]; layers: StyleLayer[]; variants: TextVariants | null };
 
 export type ColourPick = { css: string; token?: string };
 
@@ -413,6 +428,9 @@ export enum ToHost {
   Redo = 'redo',
   SessionApply = 'session-apply',
   SessionDiscard = 'session-discard',
+  SettingsList = 'settings-list',
+  SettingsRestore = 'settings-restore',
+  SettingsNoticeDismiss = 'settings-notice-dismiss',
   EditDestination = 'edit-destination',
   EditEnd = 'edit-end',
   EditAnswer = 'edit-answer',
@@ -465,6 +483,7 @@ export enum ToHost {
   Comments = 'comments',
   FlowsShow = 'flows-show',
   FlowSave = 'flow-save',
+  ExternalShot = 'external-shot',
   FlowsCacheShow = 'flows-cache-show',
   FlowsCacheSave = 'flows-cache-save',
   Externals = 'externals',
@@ -515,6 +534,8 @@ export enum ToHost {
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
+  ComponentPreviews = 'component-previews',
+  ComponentPreviewSave = 'component-preview-save',
   LibraryInsert = 'library-insert',
   FigmaPaste = 'figma-paste',
   NewPage = 'new-page',
@@ -525,6 +546,9 @@ export enum ToHost {
   PageVariantToPage = 'page-variant-to-page',
   PageVariantDiscard = 'page-variant-discard',
   PageVariantShare = 'page-variant-share',
+  ProposalsList = 'proposals-list',
+  ProposalAccept = 'proposal-accept',
+  ProposalDiscard = 'proposal-discard',
   Plugin = 'plugin',
   PluginEnable = 'plugin-enable',
   PluginRemove = 'plugin-remove',
@@ -540,6 +564,11 @@ export enum ToHost {
   AgentDefsList = 'agent-defs-list',
   AgentDefSave = 'agent-def-save',
   AgentDefRemove = 'agent-def-remove',
+  AgentsFoundList = 'agents-found-list',
+  AgentImportAdd = 'agent-import-add',
+  AgentImportIgnore = 'agent-import-ignore',
+  AgentImportAsked = 'agent-import-asked',
+  AgentImportRescan = 'agent-import-rescan',
   AiStart = 'ai-start',
   AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
@@ -552,10 +581,15 @@ export enum ToHost {
   DictateProbe = 'dictate-probe',
   DictateStart = 'dictate-start',
   DictateStop = 'dictate-stop',
+  TalkStart = 'talk-start',
+  TalkStop = 'talk-stop',
+  TalkCancel = 'talk-cancel',
   AiAnswer = 'ai-answer',
   AiMode = 'ai-mode',
   AiConfig = 'ai-config',
   AiPolicy = 'ai-policy',
+  SkillDecide = 'skill-decide',
+  AgentToolsAsk = 'agent-tools-ask',
   AiOpen = 'ai-open',
   AiRename = 'ai-rename',
   AiDelete = 'ai-delete',
@@ -696,9 +730,11 @@ export type ReviewRow = { state: ReviewState.Running } | { state: ReviewState.Do
 
 export type TextChange = { was: string; now: string };
 
-export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow; was?: string; selector?: string; page?: string; viewport?: number };
+export type { SettingsSnapshot };
 
-export type Prefs = { proactive?: { day: string; runs?: Record<string, number>; keys: string[] }; size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentUnread?: Record<string, number>; agentWidth?: number; overlayWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type ChangeRow = { project?: string; id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string; agent?: boolean; summary?: string; diffs?: FileDiff[]; blast?: Blast; shots?: boolean; text?: TextChange; review?: ReviewRow; was?: string; selector?: string; page?: string; viewport?: number };
+
+export type Prefs = { proactive?: { day: string; runs?: Record<string, number>; keys: string[] }; size: string; custom: number | null; barClosed: boolean; flowsHintDismissed?: boolean; flowsView?: FlowsViewState; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; agentPinned?: boolean; agentDock?: string[]; agentUnread?: Record<string, number>; agentWidth?: number; overlayWidth?: number; starPromptDone?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; problemSources?: string[]; problemsHidden?: boolean; editorMode?: string; componentFoldersClosed?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; chosenExamples?: Record<string, string>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; slug: string | null; title: string; updatedAt: number; running: boolean };
 
@@ -707,7 +743,10 @@ export enum AgentAsk {
   Context = 'context',
   Changes = 'changes',
   Read = 'read_file',
-  Write = 'write_file'
+  Write = 'write_file',
+  Sources = 'design-sources',
+  CanvasShot = 'canvas-shot',
+  ReplayFlow = 'replay-flow'
 }
 
 export type AgentFileAsk = { path: string; content?: string };
@@ -720,11 +759,31 @@ export enum AdapterState {
 
 export type AdapterRow = { agent: AcpId; label: string; state: AdapterState; reason?: string };
 
+export enum TalkState {
+  Idle = 'idle',
+  Preparing = 'preparing',
+  Recording = 'recording',
+  Denied = 'denied',
+  Failed = 'failed',
+  NotReady = 'not-ready',
+  Unheard = 'unheard'
+}
+
+export const TALK_NOTICES: Partial<Record<TalkState, string>> = {
+  [TalkState.Denied]: 'Microphone blocked. Allow Feega Dictation in System Settings > Privacy & Security > Microphone and Speech Recognition',
+  [TalkState.Failed]: 'Talk could not start. The microphone gave no signal',
+  [TalkState.NotReady]: 'Voice is not set up yet. Wait for Setting up to finish, then try again',
+  [TalkState.Unheard]: 'Could not read your words. Your recording is kept in .feega/talks'
+};
+
 export enum DictationState {
   Unavailable = 'unavailable',
+  NeedsSetup = 'needs-setup',
+  SettingUp = 'setting-up',
   Ready = 'ready',
   Preparing = 'preparing',
   Listening = 'listening',
+  Transcribing = 'transcribing',
   Denied = 'denied',
   Failed = 'failed'
 }
@@ -761,6 +820,7 @@ export enum ToView {
   ClientPreview = 'client-preview-answer',
   App = 'app',
   Apps = 'apps',
+  Workspace = 'workspace',
   Status = 'status',
   Edited = 'edited',
   Design = 'design',
@@ -781,6 +841,7 @@ export enum ToView {
   EditAsk = 'edit-ask',
   RevertNeeds = 'revert-needs',
   IconResults = 'icon-results',
+  ExternalShot = 'external-shot',
   IconPreview = 'icon-preview',
   Account = 'account',
   Teams = 'teams',
@@ -819,11 +880,20 @@ export enum ToView {
   CloudState = 'cloud-state',
   AiAgents = 'ai-agents',
   AgentDefs = 'agent-defs',
+  AgentsFound = 'agents-found',
+  AgentPoint = 'agent-point',
   AgentStep = 'agent-step',
   AgentPause = 'agent-pause',
   AiState = 'ai-state',
   Dictation = 'dictation',
+  Talk = 'talk',
+  TalkDone = 'talk-done',
+  Partial = 'partial',
   AiEvent = 'ai-event',
+  SkillProposals = 'skill-proposals',
+  AgentTools = 'agent-tools',
+  Located = 'located',
+  Undone = 'undone',
   AiPolicy = 'ai-policy',
   AiChats = 'ai-chats',
   AiChat = 'ai-chat',
@@ -832,6 +902,7 @@ export enum ToView {
   Visual = 'visual',
   AgentRuns = 'agent-runs',
   AgentEntered = 'agent-entered',
+  TreeSwitch = 'tree-switch',
   Alert = 'alert',
   AlertClear = 'alert-clear',
   ShowChat = 'show-chat',
@@ -845,6 +916,7 @@ export enum ToView {
   Adapters = 'adapters',
   PageCreated = 'page-created',
   PageVariants = 'page-variants',
+  Proposals = 'proposals',
   Git = 'git',
   GitResult = 'git-result',
   GitBranches = 'git-branches',
@@ -872,8 +944,10 @@ export enum ToView {
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
+  ComponentPreviews = 'componentPreviews',
   FilesChanged = 'files-changed',
   Notices = 'notices',
+  SettingsBackups = 'settings-backups',
   Logs = 'logs'
 }
 
@@ -901,6 +975,11 @@ export enum OnboardingStep {
   Relay = 'relay',
   Support = 'support',
   Chat = 'chat'
+}
+
+export enum SkillDecision {
+  Accept = 'accept',
+  Dismiss = 'dismiss'
 }
 
 export enum AgentId {
@@ -985,6 +1064,9 @@ export type HostMessage =
   | { kind: ToHost.Redo }
   | { kind: ToHost.SessionApply }
   | { kind: ToHost.SessionDiscard }
+  | { kind: ToHost.SettingsList }
+  | { kind: ToHost.SettingsRestore; id: string }
+  | { kind: ToHost.SettingsNoticeDismiss }
   | { kind: ToHost.EditDestination; destination: EditDestination }
   | { kind: ToHost.EditEnd; ending: EditEnding }
   | { kind: ToHost.EditAnswer; id: number; yes: boolean }
@@ -1009,7 +1091,7 @@ export type HostMessage =
   | { kind: ToHost.ChooseTeam; id: string }
   | { kind: ToHost.ManageTeam }
   | { kind: ToHost.ManageGithub }
-  | { kind: ToHost.ProfileAnswer; role: string; audience: string; other?: string }
+  | ({ kind: ToHost.ProfileAnswer } & AnswerInput)
   | { kind: ToHost.ProfileSkip }
   | { kind: ToHost.TeamInvite; emails: string; role: string }
   | { kind: ToHost.OnboardingDone; outcome: OnboardingOutcome }
@@ -1037,6 +1119,7 @@ export type HostMessage =
   | { kind: ToHost.Comments }
   | { kind: ToHost.FlowsShow }
   | { kind: ToHost.FlowSave; flow: Flow; images: FlowImage[] }
+  | { kind: ToHost.ExternalShot; id: number; url: string; viewport: Viewport }
   | { kind: ToHost.FlowsCacheShow }
   | { kind: ToHost.FlowsCacheSave; entries: CachedSnap[] }
   | { kind: ToHost.Externals; urls: string[] }
@@ -1087,6 +1170,8 @@ export type HostMessage =
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }
+  | { kind: ToHost.ComponentPreviews; files: string[] }
+  | { kind: ToHost.ComponentPreviewSave; file: string; png: string; variants?: PreviewVariant[]; label?: string }
   | { kind: ToHost.LibraryInsert; id: string; at: string; place: AddPlace }
   | { kind: ToHost.FigmaPaste; at: string; html: string }
   | { kind: ToHost.NewPage; route: string; item: string | null }
@@ -1097,6 +1182,9 @@ export type HostMessage =
   | { kind: ToHost.PageVariantToPage; id: string; route: string; shared: SharedChoice; dynamic?: DynamicChoice }
   | { kind: ToHost.PageVariantDiscard; id: string }
   | { kind: ToHost.PageVariantShare; id: string; shared: boolean }
+  | { kind: ToHost.ProposalsList }
+  | { kind: ToHost.ProposalAccept; id: string }
+  | { kind: ToHost.ProposalDiscard; id: string }
   | { kind: ToHost.Publish; target: DeployTarget }
   | { kind: ToHost.PublishInfo }
   | { kind: ToHost.FieldHold; at: string; hold: Hold }
@@ -1107,7 +1195,7 @@ export type HostMessage =
   | { kind: ToHost.PreviewReady }
   | { kind: ToHost.NoSource }
   | { kind: ToHost.PreviewStalled; cause: StartCause }
-  | { kind: ToHost.PickApp; app: string }
+  | { kind: ToHost.PickApp; app: string; route?: string }
   | { kind: ToHost.Tags; guessed: boolean }
   | { kind: ToHost.Cursor; at: Point | null }
   | { kind: ToHost.View; at: ViewState }
@@ -1115,6 +1203,11 @@ export type HostMessage =
   | { kind: ToHost.AgentDefsList }
   | { kind: ToHost.AgentDefSave; agent: AgentDef }
   | { kind: ToHost.AgentDefRemove; slug: string }
+  | { kind: ToHost.AgentsFoundList }
+  | { kind: ToHost.AgentImportAdd; refs: string[] }
+  | { kind: ToHost.AgentImportIgnore; refs: string[] }
+  | { kind: ToHost.AgentImportAsked }
+  | { kind: ToHost.AgentImportRescan }
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
@@ -1127,11 +1220,16 @@ export type HostMessage =
   | { kind: ToHost.DictateProbe }
   | { kind: ToHost.DictateStart }
   | { kind: ToHost.DictateStop }
+  | { kind: ToHost.TalkStart }
+  | { kind: ToHost.TalkStop; events: TalkEvent[] }
+  | { kind: ToHost.TalkCancel }
   | { kind: ToHost.Usage; event: WebviewUsage; dims?: WebviewUsageDims }
   | { kind: ToHost.AiAnswer; id: string; optionId: string | null; chat?: string }
   | { kind: ToHost.AiMode; id: string; chat?: string }
   | { kind: ToHost.AiConfig; id: string; value: string; chat?: string }
   | { kind: ToHost.AiPolicy; policy: Policy }
+  | { kind: ToHost.SkillDecide; name: string; decision: SkillDecision }
+  | { kind: ToHost.AgentToolsAsk; agent: string }
   | { kind: ToHost.AiOpen; chat: string }
   | { kind: ToHost.AiRename; chat: string; title: string }
   | { kind: ToHost.AiDelete; chat: string }
@@ -1175,6 +1273,7 @@ export type Authored = HostMessage & { by?: Author };
 export type ViewMessage =
   | { kind: ToView.App; startNote?: string; url: string; project: string; styling: Styling; prefs: Prefs | null; route?: string; breakpoints: Breakpoints; themes: Theme[]; scales: Scales | null; tabRow?: TabRow }
   | { kind: ToView.Apps; apps: AppOffer[]; current: string | null }
+  | { kind: ToView.Workspace; layout: Layout; projects: Project[]; hosts: Record<string, string>; current: string | null }
   | { kind: ToView.BrowserSignIn; sign: SignInView }
   | { kind: ToView.Server; state: ServerState; reason?: string; info?: ServerInfo; reach?: ServerReach }
   | { kind: ToView.Logs; lines: LogLine[]; mode: LogsMode }
@@ -1214,7 +1313,7 @@ export type ViewMessage =
   | { kind: ToView.Wiring; at: string; instance?: number; wiring: Wiring }
   | { kind: ToView.Classes; view: ClassesView }
   | { kind: ToView.Motion; model: MotionModel }
-  | { kind: ToView.Flows; flows: LoadedFlow[]; notes: Note[]; layout: FlowLayout; swarm: string | null }
+  | { kind: ToView.Flows; flows: LoadedFlow[]; notes: Note[]; layout: FlowLayout; swarm: string | null; account: { email: string; password: string } | null }
   | { kind: ToView.FlowsCache; entries: CachedSnap[] }
   | ({ kind: ToView.Externals } & ExternalSync)
   | { kind: ToView.ExternalOffers; offers: ExternalOffer[] }
@@ -1234,20 +1333,23 @@ export type ViewMessage =
   | { kind: ToView.DataResult; result: DataResult }
   | { kind: ToView.DataWritten; id: string; key: Cell; column: string; ok: boolean; reason?: string; audience: Audience }
   | { kind: ToView.ContentProbed; id: number; probe: Probe }
+  | { kind: ToView.ExternalShot; id: number; shot: ExternalShot }
   | { kind: ToView.Locales; info: LocaleInfo | null }
   | { kind: ToView.Translations; table: TranslationTable }
   | { kind: ToView.Seo; route: string; seo: Seo | null }
   | { kind: ToView.SeoImage; src: string }
   | { kind: ToView.FormMessages; items: FormMessage[] }
   | { kind: ToView.AuditPaths; paths: string[] }
-  | ({ kind: ToView.DesignFindings; scope: AuditScope } & DesignAuditResult)
+  | ({ kind: ToView.DesignFindings; scope: AuditScope; by?: string; route?: string } & DesignAuditResult)
   | { kind: ToView.Collections; collections: CollectionView[] }
   | ({ kind: ToView.EntryReply; id: number } & EntryReply)
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }
+  | { kind: ToView.ComponentPreviews; previews: CachedPreview[] }
   | { kind: ToView.FilesChanged; files: string[] }
   | { kind: ToView.Notices; notices: Notices; updateHow: string | null }
+  | { kind: ToView.SettingsBackups; snapshots: SettingsSnapshot[]; unsafe: boolean }
   | { kind: ToView.Plugin; id: number; result: PluginResult }
   | { kind: ToView.ClientPreview; preview?: ClientPreview; error?: string; notices?: string[] }
   | { kind: ToView.Plugins; catalog: Catalog; canInstall: boolean }
@@ -1255,6 +1357,7 @@ export type ViewMessage =
   | { kind: ToView.DevStopped; stop: DevStop | null }
   | { kind: ToView.PageCreated; route: string }
   | { kind: ToView.PageVariants; view: VariantsView; refused?: string }
+  | { kind: ToView.Proposals; proposals: ProposalRecord[]; refused?: string; overview?: ProposalOverview }
   | { kind: ToView.Impact; id: number; impact: Impact }
   | { kind: ToView.Preview; ask: EditAsk; reason: string; files: DiffFile[]; by?: Author }
   | { kind: ToView.UsageProps; component: string; values: Record<string, Json>; dynamic: string[]; spread: boolean }
@@ -1266,21 +1369,31 @@ export type ViewMessage =
   | { kind: ToView.CloudState; state: CloudState }
   | { kind: ToView.AiAgents; agents: AcpAgent[] }
   | { kind: ToView.AgentDefs; agents: AgentDef[] }
+  | { kind: ToView.AgentsFound; found: FoundView[]; asked: boolean }
+  | { kind: ToView.AgentPoint; point: AgentPoint }
   | { kind: ToView.AgentStep; entry: AgentEntry }
   | { kind: ToView.AgentPause; paused: boolean }
-  | { kind: ToView.Dictation; state: DictationState; text?: string; final?: boolean; level?: number }
+  | { kind: ToView.Talk; state: TalkState; detail?: string }
+  | { kind: ToView.TalkDone; id: string; text: string }
+  | { kind: ToView.Partial; text: string }
+  | { kind: ToView.Dictation; state: DictationState; text?: string; final?: boolean; level?: number; notice?: string; percent?: number }
   | { kind: ToView.AiState; state: AiState; agent?: AcpId; chat?: string; images?: boolean }
   | { kind: ToView.AiEvent; event: AgentEvent; chat?: string }
   | { kind: ToView.AiPolicy; policy: Policy }
+  | { kind: ToView.SkillProposals; skills: ProposedSkill[] }
+  | { kind: ToView.AgentTools; tools: AgentTools }
+  | { kind: ToView.Located; route?: string; viewport?: number; selector?: string }
+  | { kind: ToView.Undone; redo: boolean; label: string; project?: string; route?: string; viewport?: number; selector?: string }
   | { kind: ToView.AiImagePicked; name: string; data: string }
   | ({ kind: ToView.AiImageData; data: string } & ImageRef)
   | { kind: ToView.AgentRuns; runs: RunView[] }
   | { kind: ToView.AgentEntered; entered: Entered | null }
+  | { kind: ToView.TreeSwitch; state: TreeSwitch }
   | { kind: ToView.AiChats; chats: ChatRow[]; active: string | null }
   | { kind: ToView.Alert; alert: Alert }
   | { kind: ToView.AlertClear; chat: string }
   | { kind: ToView.ShowChat; chat: string }
-  | { kind: ToView.AgentAsk; id: number; ask: AgentAsk; selection: boolean; file?: AgentFileAsk }
+  | { kind: ToView.AgentAsk; id: number; ask: AgentAsk; selection: boolean; file?: AgentFileAsk; selectors?: string[]; canvas?: CanvasShotAsk; flow?: string }
   | { kind: ToView.AgentFile; id: number; text: string | null; error: string | null }
   | { kind: ToView.SwarmAct; persona: string; action: SwarmAction }
   | { kind: ToView.SwarmCmd; id: number; cmd: SwarmCmd }
@@ -1303,6 +1416,7 @@ export const PREVIEW_SETTLE = 'feega:preview:settle';
 export const PREVIEW_SETTLED = 'feega:preview:settled';
 export const LOCATION = 'feega:location';
 export const OPEN_EXTERNAL = 'feega:open-external';
+export const EXTERNAL_LINK = 'feega:external-link';
 export const LINKS = 'feega:links';
 export const CHECK = 'feega:check';
 export const CHECKED = 'feega:checked';
@@ -1315,6 +1429,9 @@ export const REPLAY = 'feega:replay';
 export const REPLAYED = 'feega:replayed';
 export const OPEN_PATH = 'feega:open-path';
 export const PATH_OPENED = 'feega:path-opened';
+export const HOLD_RELEASE = 'feega:hold-release';
+export const LOGIN = 'feega:login';
+export const LOGGED_IN = 'feega:logged-in';
 export const KEY = 'feega:key';
 export const BRIDGE_READY = 'feega:source-map:ready';
 export const MODE = 'feega:mode';
@@ -1355,6 +1472,12 @@ export const TRACKED = 'feega:tracked';
 export const LEAVE = 'feega:leave';
 export const FORCE = 'feega:force';
 export const FREEZE = 'feega:freeze';
+export const THAW = 'feega:thaw';
+export const REST = 'feega:rest';
+export const NAVIGATE = 'feega:navigate';
+export const NAVIGATED = 'feega:navigated';
+export const PAINTED = 'feega:painted';
+export const PAGE_HEIGHT = 'feega:height';
 export const THEME = 'feega:theme';
 export const TOKEN = 'feega:token';
 export const TOKEN_SETTLE = 'feega:token:settle';

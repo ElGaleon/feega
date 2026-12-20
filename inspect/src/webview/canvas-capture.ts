@@ -1,8 +1,9 @@
-import { PAGE_STATE } from '../messages';
+import { PAGE_STATE, PAINTED } from '../messages';
 import { branchesOfFrame, fullShotOf } from './canvas-shot';
 import { NOT_FOUND_ROUTE } from './page-states';
 import { pageUrlOf } from './app-address';
 import { StateWay, type Snap, type SnapJob } from './canvas-snaps';
+import { Context, urlIn } from './flow-context';
 
 export const THUMB_WIDTH = 720;
 export const MAX_SNAP_HEIGHT = 15000;
@@ -25,8 +26,19 @@ const loaded = (frame: HTMLIFrameElement) =>
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const paintedIn = (frame: HTMLIFrameElement) =>
+  new Promise<void>((resolve) => {
+    const done = () => (clearTimeout(timer), window.removeEventListener('message', heard), resolve());
+    const heard = (event: MessageEvent) => event.source === frame.contentWindow && event.data?.type === PAINTED && done();
+    const timer = setTimeout(done, LOAD_TIMEOUT_MS);
+    window.addEventListener('message', heard);
+  });
+
+const DRESS_SETTLE_MS = 300;
+export type Appearance = () => Record<string, unknown>[];
+
 const DEFAULT_STATE = 'default';
-const DATA_PREFIX = 'feega-data:';
+export const DATA_PREFIX = 'feega-data:';
 
 let forcing: Promise<unknown> = Promise.resolve();
 
@@ -34,17 +46,25 @@ const targetOf = (job: SnapJob) => (job.state?.way === StateWay.Visit ? NOT_FOUN
 
 const tell = (frame: HTMLIFrameElement, state: string) => frame.contentWindow?.postMessage({ type: PAGE_STATE, state }, new URL(frame.src).origin);
 
-async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boolean>): Promise<Snap | null> {
+async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boolean>, painted: Promise<unknown>, appearance: Appearance): Promise<Snap | null> {
   if (!(await ready)) {
     console.warn(`[feega] Pages canvas: ${job.target} did not finish loading`);
     return null;
   }
+  const dress = () => appearance().forEach((message) => frame.contentWindow?.postMessage(message, new URL(frame.src).origin));
+  dress();
+  let settled = Promise.race([painted, pause(SETTLE_MS)]);
   if (job.state?.way === StateWay.Force) {
     const again = loaded(frame);
     tell(frame, job.state.kind);
     await again;
+    settled = pause(SETTLE_MS);
   }
-  await pause(SETTLE_MS);
+  await settled;
+  if (appearance().length > 0) {
+    dress();
+    await pause(DRESS_SETTLE_MS);
+  }
   const ask = { scale: scaleOf(job.device.w), maxHeight: MAX_SNAP_HEIGHT };
   const shot = await fullShotOf(frame, { ...ask, sources: job.sources, paths: job.paths });
   if ('reason' in shot) {
@@ -61,27 +81,34 @@ async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boole
   return job.branches ? { ...shot.snap, branches: await branchesOfFrame(frame, ask) } : shot.snap;
 }
 
-function capture(base: string, job: SnapJob): Promise<Snap | null> {
+function capture(base: string, job: SnapJob, appearance: Appearance): Promise<Snap | null> {
   const frame = document.createElement('iframe');
   hide(frame, job);
   if (job.state?.way === StateWay.Data) {
     frame.name = `${DATA_PREFIX}${job.state.kind}`;
   }
   const ready = loaded(frame);
-  frame.src = pageUrlOf(targetOf(job), base);
+  const painted = paintedIn(frame);
+  frame.src = urlIn(pageUrlOf(targetOf(job), base), job.context ?? Context.Open);
   document.body.appendChild(frame);
 
-  return draw(frame, job, ready).finally(() => frame.remove());
+  return draw(frame, job, ready, painted, appearance).finally(() => frame.remove());
 }
 
-export function capturer(base: string) {
+export function capturer(base: string, appearance: Appearance = () => []) {
   return (job: SnapJob): Promise<Snap | null> => {
     if (job.state?.way !== StateWay.Force) {
-      return capture(base, job);
+      return capture(base, job, appearance);
     }
-    const turn = forcing.then(() => capture(base, job));
+    const turn = forcing.then(() => capture(base, job, appearance));
     forcing = turn.catch(() => null);
 
     return turn;
   };
+}
+
+export async function liveSnap(frame: HTMLIFrameElement, job: SnapJob): Promise<Snap | null> {
+  const shot = await fullShotOf(frame, { scale: scaleOf(job.device.w), maxHeight: MAX_SNAP_HEIGHT, sources: job.sources, paths: job.paths });
+
+  return 'reason' in shot ? null : shot.snap;
 }

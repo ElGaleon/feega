@@ -1,20 +1,19 @@
 ---
 title: Selecting and navigating
-description: Pick elements, walk the tree and switch between Design and Navigate.
+description: Pick elements, walk the tree and switch between Edit and Move.
 sidebar:
   order: 1
 ---
 
 ## The mode rail
 
-A thin rail at the far left switches the editor's mode. Hover an icon for its name and shortcut. From the top: the Feega menu (settings and account), Design, Flows, CMS, Personas, SEO and Changes. Your agents sit below the modes as avatars: click one to slide its chat out from the rail in any mode, pin it to dock it in place of the left bar, press Esc or click the page to close. A dot shows when an agent is working, finished or waiting for you. The **+** adds an agent.
+A thin rail at the far left switches the editor's mode. Hover an icon for its name and shortcut. From the top: the Feega menu (settings and account), Design, Flows, CMS and SEO. The Feega menu shows the current branch and opens its switcher. Changes is the last tab of the right bar, with a badge for the number of edits and the branch selector on top. Your agents sit below the modes as avatars: click one to slide its chat out from the rail in any mode, pin it to dock it in place of the left bar, press Esc or click the page to close. A dot shows when an agent is working, finished or waiting for you. The **+** adds an agent.
 
 | Mode | Left bar | Right bar |
 |---|---|---|
 | Design | Layers, Pages, Components, Tokens | Style |
 | Flows (`G`) | Pages and problems | none |
 | CMS | Collections | Preview |
-| Personas | none | none |
 | SEO | Page checks and Page SEO | Style |
 | Changes | The edits, with revert, diff and commit | Style |
 
@@ -22,10 +21,10 @@ SEO and Changes show a count when there are checks to fix or edits to review.
 
 In Design the left bar header has one segmented control, Layers, Pages, Components and Tokens, and a **+** button that opens the insert menu with elements, Library and plugin items.
 
-## Design and Navigate
+## Edit and Move
 
-- **Design** (`D`): clicks select elements.
-- **Navigate** (`N`): clicks use your app, so you can follow links and reach other pages and states.
+- **Edit** (`D`): clicks select elements.
+- **Move** (`N`): clicks use your app, so you can follow links and reach other pages and states.
 
 ## Selecting
 
@@ -87,6 +86,6 @@ From Changes, open the source at the line of the edit. In `npx feega` this uses 
 
 ## The bottom strip
 
-A thin strip along the bottom of the preview holds the Design and Navigate switch, undo and redo, and, on the right, the Motion and Logs icons. See [Logs and Motion](/editing/logs-and-motion/).
+A thin strip along the bottom of the preview holds the Edit and Move switch, undo and redo, and, on the right, the Motion and Logs icons. See [Logs and Motion](/editing/logs-and-motion/).
 
 Notices over the preview, such as "Saved to", have a close button.

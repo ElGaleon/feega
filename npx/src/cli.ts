@@ -18,7 +18,8 @@ import { editorServer } from '../../inspect/src/host/editor-server';
 import { claimHostEnv } from '../../inspect/src/host/child-env';
 import { editorWiring, HostMode, hostModeOf } from './vm';
 import { shareApiOf } from './sandbox-share';
-import { sandboxChooser, severalChooser, startAppOf } from './sandbox-apps';
+import { sandboxChooser, startAppOf } from './sandbox-apps';
+import { ProjectChoice } from '../../inspect/src/host/platform';
 import { appChoicesIn } from '../../packages/dev-run/src/run-plan';
 import { SHARE_LIVE } from '../../packages/share-protocol/src/live';
 import { serveMcp } from './mcp/run';
@@ -28,6 +29,8 @@ import { runPrComment } from './pr-comment';
 import { ghRun } from './gh';
 import { fetchStatuses, loadPlaywright, openProbe } from './check/browser';
 import { runCheck } from './check/command';
+import { openGrader } from './score/browser';
+import { runScore } from './score/command';
 import { runImportCommand } from './import-command';
 import { homeMigration, runImport } from '../../cli/lib/figma-sites/run-import';
 import { printDeviceId } from './device-id-cli';
@@ -36,6 +39,8 @@ import { editorFor, editorRegistry } from '../../inspect/src/host/local-bridge/e
 import { fileAccountStore } from '../../inspect/src/host/account';
 import { shareHost } from '../../inspect/src/host/share/share-host';
 import { cloudShare } from '../../inspect/src/host/share/share-port-factory';
+import { policyOf } from '../../inspect/src/host/share/p2p/candidates';
+import { loadRuntime } from '../../inspect/src/host/share/p2p/datachannel-runtime';
 import { accountStoreOf, cloudApiOf, relayUrlOf } from './cloud';
 import { deviceDimsOf, nodeMachine } from '../../inspect/src/host/device-dims';
 import { nodeDeviceId } from '../../inspect/src/host/device-id';
@@ -100,21 +105,19 @@ const relativeLabel = (root: string, dir: string) => `./${relative(dir, root).sp
 enum Outcome {
   Root = 'root',
   Blocked = 'blocked',
-  Several = 'several',
   Nothing = 'nothing'
 }
 
-type Look = { outcome: Outcome.Root; root: string } | { outcome: Outcome.Blocked; reason: string } | { outcome: Outcome.Several | Outcome.Nothing };
+type Look = { outcome: Outcome.Root; root: string } | { outcome: Outcome.Blocked; reason: string } | { outcome: Outcome.Nothing };
 
 async function look(dir: string): Promise<Look> {
   if (!existsSync(dir)) {
     return { outcome: Outcome.Blocked, reason: `${dir} does not exist` };
   }
 
-  let several = false;
-  const found = await chosenApp(dir, dir, diskTree, async (apps) => ((several = true), severalChooser(hostModeOf(process.env).mode === HostMode.Sandbox, dir, askApp)(apps)));
+  const found = await chosenApp(dir, dir, diskTree);
   if (!found) {
-    return { outcome: several ? Outcome.Several : Outcome.Nothing };
+    return { outcome: Outcome.Nothing };
   }
 
   const blocked = await blockerAt(diskFolder(found));
@@ -131,7 +134,7 @@ async function openable(dir: string): Promise<Opened> {
     return { reason: seen.reason };
   }
 
-  return { reason: seen.outcome === Outcome.Several ? 'No app chosen.' : await missingAt(diskFolder(dir)) };
+  return { reason: await missingAt(diskFolder(dir)) };
 }
 
 
@@ -248,6 +251,9 @@ async function main(): Promise<number> {
   if (args.run === Run.Check) {
     return runCheck({ url: args.url, routes: args.routes, out: args.out, say, open: async () => openProbe(await loadPlaywright(process.cwd()), __dirname), statuses: fetchStatuses(args.url) });
   }
+  if (args.run === Run.Score) {
+    return runScore({ url: args.url, output: args.output, out: args.out, say, open: () => openGrader((line) => say(`feega: ${line}`), __dirname) });
+  }
   if (args.run === Run.Import) {
     return runImportCommand({ url: args.url, dir: args.dir, cwd: process.cwd(), check: args.check, say, run: runImport });
   }
@@ -279,14 +285,14 @@ async function main(): Promise<number> {
   const transport = wiring.transport(editor.transport);
   const account = accountStoreOf(hostEnv);
   const accountApi = cloudApiOf(hostEnv, account);
-  const ports = cloudShare({ api: shareApiOf(hostMode.mode === HostMode.Sandbox ? hostMode.share : null, accountApi), relayUrl: relayUrlOf(hostEnv), webUrl: hostEnv.FEEGA_WEB_URL, send: fetch, editorUrl: async () => editor.url });
+  const ports = cloudShare({ api: shareApiOf(hostMode.mode === HostMode.Sandbox ? hostMode.share : null, accountApi), relayUrl: relayUrlOf(hostEnv), webUrl: hostEnv.FEEGA_WEB_URL, send: fetch, editorUrl: async () => editor.url, peers: () => loadRuntime(policyOf(hostEnv), hostEnv) });
   let session: ReturnType<typeof inspectSession> | null = null;
 
   async function edit(root: string): Promise<boolean> {
     const host = wiring.platform(nodePlatform({ root, launcher: join(__dirname, 'launcher'), version: FEEGA_VERSION, transport, print: say, account, share: ports.share, cloud: ports.cloud, projects: accountApi, teams: accountApi, plugins: { root: pluginsRoot(), dev: () => args.devPlugins ?? [] } }));
     const sandboxed = hostMode.mode === HostMode.Sandbox;
     const chooseApp = sandboxed ? sandboxChooser(say, async (workspace) => appChoicesIn(await factsOf(workspace))) : (apps: string[]) => askApp(apps.map((app) => ({ label: app || '.', app })));
-    const platform = { ...host, chooseApp, chooseScript: askScript };
+    const platform = { ...host, chooseApp, chooseScript: askScript, projectChoice: sandboxed ? ProjectChoice.Host : ProjectChoice.Switcher };
     await killOrphans(memoOf(platform));
     const editing = inspectSession(platform, root, sandboxed ? startAppOf(process.env) : null);
     session = editing;

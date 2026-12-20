@@ -95,37 +95,37 @@ export const AGENT_POWERS: readonly Power[] = [
     id: 'select',
     title: 'read what you selected',
     body: 'The element you click arrives as a file and line, with its selector, component and view. No describing the button in words.',
-    tools: [tool('feega_selection', 'local-tools'), tool('feega_context', 'local-tools')]
+    tools: [tool('feega_context', 'families')]
   },
   {
     id: 'see',
     title: 'look at the page',
     body: 'It sees the page on desktop, tablet and phone, finds what is wrong, and compares a variant with the base before you apply anything.',
-    tools: [tool('feega_look', 'loop-tools'), tool('feega_check', 'loop-tools'), tool('feega_compare', 'loop-tools')]
+    tools: [tool('feega_screenshot', 'families'), tool('feega_check', 'families')]
   },
   {
     id: 'changes',
     title: 'follow your edits',
     body: 'It reads the visual edits you made, with the files each touched, and can apply the session as one commit or open a pull request.',
-    tools: [tool('feega_changes', 'local-tools'), tool('feega_session_apply', 'edit-tools'), tool('feega_edit_open_pr', 'edit-tools')]
+    tools: [tool('feega_changes', 'local-tools'), tool('feega_session', 'families'), tool('feega_edit', 'families')]
   },
   {
     id: 'team',
     title: 'work as a team',
     body: 'Every agent in the project knows its teammates and can message one and get an answer back, without you relaying it.',
-    tools: [tool('feega_team', 'team-tools'), tool('feega_message_agent', 'team-tools')]
+    tools: [tool('feega_team', 'families')]
   },
   {
     id: 'apps',
     title: 'use your team apps',
     body: 'It searches and runs the tools of the apps your team connected, such as analytics, and answers from real data.',
-    tools: [tool('feega_find_app_tools', 'app-tools'), tool('feega_run_app_tool', 'app-tools')]
+    tools: [tool('feega_app_tools', 'families')]
   },
   {
     id: 'review',
     title: 'send a review link',
     body: 'It hands you a link that opens the change in Feega Cloud on any device, so a reviewer sees it before it merges.',
-    tools: [tool('feega_review_link', 'local-tools')]
+    tools: [tool('feega_review', 'families')]
   }
 ];
 
@@ -144,7 +144,7 @@ export const AGENT_TEAM: readonly Teammate[] = [
 
 export const TALK_HEADING = 'how they talk';
 
-export const TALK_LEAD = 'Two tools, available to an agent inside its Feega chat. The message goes to the latest chat of that agent in the project, or starts one in the background.';
+export const TALK_LEAD = 'Two actions of one tool, available to an agent inside its Feega chat. The message goes to the latest chat of that agent in the project, or starts one in the background.';
 
 export type Talk = { readonly title: string; readonly body: string; readonly tool?: PowerTool };
 
@@ -152,12 +152,12 @@ export const AGENT_TALK: readonly Talk[] = [
   {
     title: 'they know each other',
     body: 'A chat starts with a short Your team list: every other agent with its name, role and provider. Add, rename or remove an agent and the others are told on their next message.',
-    tool: tool('feega_team', 'team-tools')
+    tool: tool('feega_team', 'families')
   },
   {
     title: 'they ask and get answers',
     body: 'One agent messages another by name. With wait, the reply comes back in the same call. Without it, the reply arrives later in the sender chat and starts a new turn.',
-    tool: tool('feega_message_agent', 'team-tools')
+    tool: tool('feega_team', 'families')
   },
   {
     title: 'you see who is talking',

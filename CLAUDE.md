@@ -9,7 +9,7 @@ the change lands in the source. Sign-in and the account live in this web app (`o
 |---|---|
 | `inspect/`, `npx/` | The VS Code extension and the `npx feega` launcher |
 | `packages/source-map` | `feega-source-map`, the dev plugin that maps DOM to source |
-| `src/` | The web app: login, auth, `/cli/callback` (editor sign-in), account settings, the dashboard (Feega Cloud preview), billing and the Stripe webhook |
+| `src/` | The web app: login, auth, `/cli/callback` (editor sign-in), account settings, the dashboard (Feega Cloud preview), billing |
 | `landing/` | www.feega.app |
 | `web-docs/` | docs.feega.app |
 | `web-blog/` | the blog |
@@ -19,7 +19,7 @@ the change lands in the source. Sign-in and the account live in this web app (`o
 
 The web app's routes: `/login`, `/auth/*`, `/cli/callback`, `/app` (dashboard),
 `/app/settings/profile`, `/account/export`, `/robots.txt`, and `/api` for the dashboard shell,
-billing and the Stripe webhook. The old canvas, motion, GPU, nodes, chat, MCP and CLI product was
+billing. The old canvas, motion, GPU, nodes, chat, MCP and CLI product was
 removed on 20/11/2026; a full `git bundle` archive exists (`feega-20261120.bundle`).
 
 ## Database
@@ -35,7 +35,7 @@ generated (`npm run db:types`), never written by hand.
 
 - **Auth** (`src/lib/server/cli-auth.ts`): Bearer auth (Supabase JWT or `feega_` API key).
 - **Pages API** (`src/routes/api/v1/me/*`): the dashboard shell, bootstrap, profile and settings.
-- **Billing** (`src/routes/api/v1/billing`, `src/routes/api/webhooks/stripe`): kept for existing subscribers.
+- **Billing** (`src/routes/api/v1/billing`): kept for existing subscribers. Reads come from the Stripe Sync Engine tables through the `billing_subscriptions` view; Stripe is called only for the invoice preview and for changes. There is no app webhook: the hourly seat reconcile also runs `billing_signals`.
 
 ## How code is written here: clean architecture and Kent Beck's method (a rule, not a habit)
 
@@ -155,8 +155,8 @@ no stories.
 A user-visible change adds one English entry in `src/lib/content/changelog/YYYY-MM-DD-<slug>.ts`
 (`ChangelogEntry` as default export), read by the landing at build. One line, max 90 characters,
 no file or function names. Same-day entries about one feature merge into one. Never about removed
-products. Skip refactors, tests and indexes. In the same commit run `node scripts/changelog-prune.mjs`
-(keeps the 42 newest).
+products. Skip refactors, tests and indexes. The landing reads only the 42 newest; `node scripts/changelog-prune.mjs`
+deletes older files when you want to tidy, never required.
 
 ## Docs
 

@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
 import { memoryAccountStore } from './account';
 import { gitWorktrees } from './agent-runs/git-worktrees';
+import { serializeFlow, StepKind, type Flow } from './flow-record';
 import { AgentCheckout } from './agent-runs/checkout';
 import { RunStatus, type RunView } from './agent-runs/run-view';
 import { SettingKey } from '../settings';
@@ -20,6 +21,14 @@ import { memoryOnboardingStore } from './onboarding';
 import type { Platform } from './platform';
 import { inspectSession } from './session';
 
+const projectScans = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock('./project-scan', async (original) => {
+  const real = await original<typeof import('./project-scan')>();
+
+  return { ...real, scanProject: (...args: Parameters<typeof real.scanProject>) => (projectScans.count++, real.scanProject(...args)) };
+});
+
 const FAKE = fileURLToPath(new URL('./ai/fake-acp-agent.mjs', import.meta.url));
 const IDENTITY = { GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t.dev', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@t.dev', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 const ENV = { ...process.env, ...IDENTITY };
@@ -27,6 +36,8 @@ const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, 
 const WAIT_MS = 8000;
 const PAGE = '<h1>Hi</h1>\n';
 const AGENT_TEXT = 'written by the agent\n';
+const SCANNED_SOURCES = 4000;
+const SETTLE_MS = 3000;
 
 const eventually = async (check: () => boolean) => {
   const start = Date.now();
@@ -38,13 +49,16 @@ const eventually = async (check: () => boolean) => {
   }
 };
 
-function setup({ git = true, leftover = false, checkout = AgentCheckout.Worktree } = {}) {
+function setup({ git = true, leftover = false, checkout = AgentCheckout.Worktree, sources = 0 } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'feega-session-runs-')));
   const dir = join(parent, 'site');
   mkdirSync(join(dir, 'src'), { recursive: true });
   writeFileSync(join(dir, 'package.json'), '{}');
   writeFileSync(join(dir, 'src/Page.svelte'), PAGE);
   writeFileSync(join(dir, 'src/Other.svelte'), '<p>other</p>\n');
+  for (let n = 0; n < sources; n++) {
+    writeFileSync(join(dir, `src/Gen${n}.svelte`), `<p>${n}</p>\n`);
+  }
   if (git) {
     sh(dir, 'init', '-q', '-b', 'main');
     sh(dir, 'add', '-A');
@@ -53,6 +67,7 @@ function setup({ git = true, leftover = false, checkout = AgentCheckout.Worktree
   if (leftover) {
     execFileSync('git', ['worktree', 'add', '-q', '-b', 'feega/agent-stale', join(parent, '.feega-worktrees/stale'), 'HEAD'], { cwd: dir, env: ENV });
   }
+  const mode = { checkout };
   const sent: ViewMessage[] = [];
   const told: string[] = [];
   let handle: (message: HostMessage) => unknown = () => undefined;
@@ -63,7 +78,7 @@ function setup({ git = true, leftover = false, checkout = AgentCheckout.Worktree
     launcher: '/ext/dist/launcher',
     send: (message: ViewMessage) => void sent.push(message),
     receive: (h: typeof handle) => void (handle = h),
-    settings: () => ({ [SettingKey.AgentCheckout]: checkout }),
+    settings: () => ({ [SettingKey.AgentCheckout]: mode.checkout }),
     stored: () => undefined,
     store: async () => undefined,
     log: () => undefined,
@@ -82,13 +97,68 @@ function setup({ git = true, leftover = false, checkout = AgentCheckout.Worktree
   const history = () => sent.flatMap((m) => (m.kind === ToView.History ? [m.changes] : [])).at(-1) ?? [];
   const ask = (text: string, extra: Partial<Extract<HostMessage, { kind: ToHost.AiSend }>> = {}) => handle({ kind: ToHost.AiSend, text, context: null, images: [], run: AcpId.OpenCode, ...extra });
   const reviewed = (count = 1) => eventually(() => runs().filter((r) => r.status === RunStatus.Review).length >= count);
+  const chats = () => (sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1) ?? []).map((row) => row.id);
   const entered = () => sent.flatMap((m) => (m.kind === ToView.AgentEntered ? [m.entered] : [])).at(-1) ?? null;
   const worktrees = () => (existsSync(join(parent, '.feega-worktrees')) ? readdirSync(join(parent, '.feega-worktrees')) : []);
 
-  return { parent, dir, sent, told, session, runs, history, ask, reviewed, worktrees, entered, send: (m: HostMessage) => handle(m), read: (p: string) => readFileSync(join(dir, p), 'utf8'), exists: (p: string) => existsSync(join(dir, p)) };
+  return { mode, parent, dir, sent, told, session, runs, history, chats, ask, reviewed, worktrees, entered, send: (m: HostMessage) => handle(m), read: (p: string) => readFileSync(join(dir, p), 'utf8'), exists: (p: string) => existsSync(join(dir, p)) };
 }
 
 describe('an agent run from the panel to the working tree', () => {
+  it('answers a message in the chat it was sent to, and moves that chat into a worktree when checkout switches to it', async () => {
+    const t = setup({ checkout: AgentCheckout.Main });
+    await t.ask('hello');
+    await eventually(() => t.sent.some((m) => m.kind === ToView.AiEvent && m.event.kind === AgentEventKind.Done));
+    const chat = t.sent.flatMap((m) => (m.kind === ToView.AiChats ? [m.chats] : [])).at(-1)![0]!.id;
+    t.mode.checkout = AgentCheckout.Worktree;
+    const before = t.sent.length;
+
+    await t.send({ kind: ToHost.AiSend, text: 'again', context: null, images: [], chat });
+    await eventually(() => t.sent.slice(before).some((m) => m.kind === ToView.AiEvent && m.event.kind === AgentEventKind.Done));
+
+    const heard = t.sent.slice(before).flatMap((m) => (m.kind === ToView.AiEvent ? [m.chat] : []));
+    expect(new Set(heard)).toEqual(new Set([chat]));
+    expect(t.runs().map((run) => run.chat)).toEqual([chat]);
+    await t.session.stop();
+  });
+
+  it('keeps one chat and one worktree across turns and leaves the main checkout alone', async () => {
+    const t = setup();
+    await t.send({ kind: ToHost.AiStart, agent: AcpId.OpenCode });
+    await eventually(() => t.chats().length === 1);
+    const [chat] = t.chats();
+
+    await t.send({ kind: ToHost.AiSend, text: 'disk src/Page.svelte', context: null, images: [], chat });
+    await t.reviewed();
+    const [first] = t.runs();
+    await t.send({ kind: ToHost.AiSend, text: 'disk src/Other.svelte', context: null, images: [], chat });
+    await eventually(() => t.runs()[0]?.files.length === 2);
+
+    expect(t.chats()).toEqual([chat]);
+    expect(t.runs().map((run) => run.chat)).toEqual([chat]);
+    expect(t.runs()[0].id).toBe(first.id);
+    expect(t.worktrees()).toHaveLength(1);
+    expect(readFileSync(join(t.parent, '.feega-worktrees', t.worktrees()[0], 'src/Page.svelte'), 'utf8')).toBe(AGENT_TEXT);
+    expect(t.read('src/Page.svelte')).toBe(PAGE);
+    expect(sh(t.dir, 'status', '--porcelain')).toBe('');
+    await t.session.stop();
+  });
+
+  it('runs the agent of a chat inside that chat worktree, and tells it the worktree path, not the project', async () => {
+    const t = setup();
+    await t.send({ kind: ToHost.AiStart, agent: AcpId.OpenCode });
+    await eventually(() => t.chats().length === 1);
+
+    await t.send({ kind: ToHost.AiSend, text: 'echo', context: 'picked <h1>', images: [], chat: t.chats()[0] });
+    await t.reviewed();
+
+    const tree = join(t.parent, '.feega-worktrees', t.worktrees()[0]);
+    const said = t.sent.flatMap((m) => (m.kind === ToView.AiEvent && m.event.kind === AgentEventKind.Text ? [m.event.text] : [])).join('');
+    expect(said).toContain(`project: ${tree}`);
+    expect(said).not.toContain(`project: ${t.dir}`);
+    await t.session.stop();
+  });
+
   it('works in a worktree beside the project and leaves the working tree and branch alone until approved', async () => {
     const t = setup();
     const head = sh(t.dir, 'rev-parse', 'HEAD');
@@ -168,6 +238,26 @@ describe('an agent run from the panel to the working tree', () => {
     expect(t.runs()[0]).toMatchObject({ status: RunStatus.Conflict, conflicts: ['src/Page.svelte'] });
     expect(t.read('src/Page.svelte')).toBe('<h1>User edit</h1>\n');
     expect(t.history()).toEqual([]);
+    await t.session.stop();
+  });
+
+  it('shows the flow and the page an approved run adds, without leaving the view', async () => {
+    const t = setup();
+    await t.ask('disk src/Page.svelte');
+    await t.reviewed();
+    const [run] = t.runs();
+    const tree = join(t.parent, '.feega-worktrees', readdirSync(join(t.parent, '.feega-worktrees'))[0]);
+    const flow: Flow = { name: 'Signup', slug: 'signup', start: '/', viewport: { w: 1280, h: 800 }, steps: [{ url: '/', kind: StepKind.Click, label: "Click 'go'", src: null, box: null, image: 'signup/01.webp' }] };
+    mkdirSync(join(tree, '.feega/flows'), { recursive: true });
+    writeFileSync(join(tree, '.feega/flows/signup.json'), serializeFlow(flow));
+    mkdirSync(join(tree, 'src/routes/pricing'), { recursive: true });
+    writeFileSync(join(tree, 'src/routes/pricing/+page.svelte'), '<h1>Pricing</h1>\n');
+    const before = t.sent.length;
+
+    await t.send({ kind: ToHost.AgentRunApprove, id: run.id });
+
+    await eventually(() => t.sent.slice(before).some((m) => m.kind === ToView.Flows && m.flows.some((one) => one.flow.slug === 'signup')));
+    await eventually(() => t.sent.slice(before).some((m) => m.kind === ToView.FilesChanged && m.files.includes('src/routes/pricing/+page.svelte')));
     await t.session.stop();
   });
 
@@ -280,6 +370,60 @@ describe('an agent run from the panel to the working tree', () => {
 
     expect(t.entered()).toBeNull();
     expect(t.read('src/Page.svelte')).not.toBe(PAGE);
+    await t.session.stop();
+  });
+
+  it('shows the worktree before the design scan of the new tree is done', async () => {
+    const t = setup({ sources: SCANNED_SOURCES });
+    await t.ask('disk src/Other.svelte');
+    await t.reviewed();
+    const [run] = t.runs();
+    await t.send({ kind: ToHost.DesignRead });
+    await eventually(() => t.sent.some((m) => m.kind === ToView.Typography));
+    const start = t.sent.length;
+
+    await t.send({ kind: ToHost.AgentRunEnter, id: run.id });
+
+    const enteredAt = t.sent.findIndex((m, at) => at >= start && m.kind === ToView.AgentEntered && m.entered !== null);
+    const designAt = t.sent.findIndex((m, at) => at >= start && m.kind === ToView.Design);
+    expect(enteredAt).toBeGreaterThan(-1);
+    expect(designAt === -1 || designAt > enteredAt).toBe(true);
+    await eventually(() => t.sent.findIndex((m, at) => at >= start && m.kind === ToView.Design) > -1);
+    await t.session.stop();
+  });
+
+  it('reads the project once for the whole design view of a new tree', async () => {
+    const t = setup({ sources: SCANNED_SOURCES });
+    await t.ask('disk src/Other.svelte');
+    await t.reviewed();
+    const [run] = t.runs();
+    await t.send({ kind: ToHost.DesignRead });
+    await eventually(() => t.sent.some((m) => m.kind === ToView.Typography));
+    const start = t.sent.length;
+    projectScans.count = 0;
+
+    await t.send({ kind: ToHost.AgentRunEnter, id: run.id });
+    await eventually(() => t.sent.slice(start).some((m) => m.kind === ToView.Typography));
+
+    expect(projectScans.count).toBe(1);
+    await t.session.stop();
+  });
+
+  it('drops the design view of a tree that was left before it finished', async () => {
+    const t = setup({ sources: SCANNED_SOURCES });
+    await t.ask('disk src/Other.svelte');
+    await t.reviewed();
+    const [run] = t.runs();
+    await t.send({ kind: ToHost.DesignRead });
+    await eventually(() => t.sent.some((m) => m.kind === ToView.Typography));
+    const start = t.sent.length;
+
+    await t.send({ kind: ToHost.AgentRunEnter, id: run.id });
+    await t.send({ kind: ToHost.AgentRunLeave });
+    await eventually(() => t.sent.slice(start).some((m) => m.kind === ToView.Typography));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+
+    expect(t.sent.slice(start).filter((m) => m.kind === ToView.Typography)).toHaveLength(1);
     await t.session.stop();
   });
 

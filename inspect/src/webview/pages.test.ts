@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExampleKind, LINKED_CAP, NOT_FOUND_PATH, addExample, linkedRoutes, pageRows, seenRoutes, withChosen, withErrorPage, type Found } from './pages';
+import { ExampleKind, LINKED_CAP, NOT_FOUND_PATH, addExample, foundPerProject, linkedRoutes, pageRows, seenRoutes, withChosen, withErrorPage, type Found } from './pages';
 
 const found = (route: string, dynamic = false) => ({ route, dynamic });
 const none: Found = { seen: [], linked: [], manual: {} };
@@ -175,6 +175,12 @@ describe('withChosen', () => {
     expect(firstOf(withChosen(rowsOf(), { '/blog/[slug]': '/blog/a' }))).toEqual(['/blog/a', '/blog/s']);
   });
 
+  it('puts the not-found value first when it is the one picked', () => {
+    const notFound = rowsOf()[1].notFound!.path;
+
+    expect(firstOf(withChosen(rowsOf(), { '/blog/[slug]': notFound }))[0]).toBe(notFound);
+  });
+
   it('ignores a pick that is no longer known', () => {
     expect(firstOf(withChosen(rowsOf(), { '/blog/[slug]': '/blog/gone' }))[0]).toBe('/blog/s');
   });
@@ -183,5 +189,22 @@ describe('withChosen', () => {
     const rows = pageRows([found('/'), found('/docs/[...rest]', true)], none, '/');
 
     expect(withChosen(rows, {})).toEqual(rows);
+  });
+});
+
+describe('foundPerProject', () => {
+  it('shows a project only the pages seen and linked in it', () => {
+    const found = foundPerProject();
+    found.leave('app', { seen: ['/login'], linked: ['/dashboard'] });
+
+    expect(found.enter('landing')).toEqual({ seen: [], linked: [] });
+  });
+
+  it('gives a project back what it had when it comes back', () => {
+    const found = foundPerProject();
+    found.leave('app', { seen: ['/login'], linked: ['/dashboard'] });
+    found.leave('landing', { seen: ['/'], linked: [] });
+
+    expect(found.enter('app')).toEqual({ seen: ['/login'], linked: ['/dashboard'] });
   });
 });

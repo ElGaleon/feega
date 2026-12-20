@@ -12,6 +12,7 @@ import type { SharePort } from './share/share-port-factory';
 import type { ProjectsApi } from './projects-sync';
 import type { TeamsApi } from './teams';
 import type { OnboardingStore } from './onboarding';
+import type { ProfileStore } from './profile-store';
 import type { SupportStore } from './support';
 import type { PluginsHost } from './plugins-session';
 import type { UsageHost } from './usage';
@@ -30,6 +31,7 @@ export enum Stored {
   History = 'feegaInspect.history',
   App = 'feegaInspect.app',
   ShareNotice = 'feegaInspect.shareNotice',
+  SettingsNotice = 'feegaInspect.settingsNotice',
   Pids = 'feegaInspect.pids',
   SkillHint = 'feegaInspect.skillHint',
   SkillHintShown = 'feegaInspect.skillHintShown',
@@ -40,7 +42,8 @@ export enum Stored {
   Session = 'feegaInspect.session',
   EditDestination = 'feegaInspect.editDestination',
   EditSession = 'feegaInspect.editSession',
-  ReportNudge = 'feegaInspect.reportNudge'
+  ReportNudge = 'feegaInspect.reportNudge',
+  AgentImports = 'feegaInspect.agentImports'
 }
 
 import type { EditTrees } from './edit-destination/trees';
@@ -55,7 +58,13 @@ export type Transport = {
   receive: (handle: (message: HostMessage) => unknown) => void;
 };
 
+export enum ProjectChoice {
+  Switcher = 'switcher',
+  Host = 'host'
+}
+
 export type Platform = Transport & {
+  projectChoice?: ProjectChoice;
   version: string;
   launcher: string;
   settings: () => Settings;
@@ -95,6 +104,7 @@ export type Platform = Transport & {
   teams?: TeamsApi;
   share?: SharePort;
   onboarding: OnboardingStore;
+  profile?: ProfileStore;
   notices?: NoticeHost;
   support?: SupportStore;
   plugins?: PluginsHost;
@@ -104,10 +114,12 @@ export type Platform = Transport & {
   browserSignIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password };
   agents?: () => AgentId[];
   adapterDir?: string;
+  runsDir?: string;
   chatImagesDir?: string;
   dictationDir?: string;
+  backupHome?: string;
   flowsCacheDir?: string;
   alerts?: AlertPort;
   report?: NudgePort;
-  ai?: { env: () => AgentEnv; open: OpenAgent; adapters?: Adapters };
+  ai?: { env: () => AgentEnv; open: OpenAgent; adapters?: Adapters; home?: string };
 };

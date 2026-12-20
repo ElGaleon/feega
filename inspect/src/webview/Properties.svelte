@@ -23,6 +23,7 @@
   import TemplateInput from '../../../packages/cms-ui/src/TemplateInput.svelte';
   import TranslationBadge from './TranslationBadge.svelte';
   import FormatSection from './FormatSection.svelte';
+  import { Unit } from './units';
   import type { FormatEdit } from '@feega/site-text/i18n-format';
   import type { FormatInfo } from '../host/content/formats';
   import type { TranslationInfo } from '../host/content/translations';
@@ -53,11 +54,12 @@
   import { changedKeys, isChanged } from './states';
   import type { FontChoice, Palette, Pick } from '../messages';
   import { DEFAULT_BREAKPOINTS, type Breakpoints } from '@feega/live-edit/breakpoints';
-  import { overrideTitle, rowOverrides } from './responsive';
+  import { Mark, markerOf, rowRanges, textMarker, type Marker } from './responsive';
+  import type { Range } from '@feega/live-edit/breakpoints';
 
-  type Props = { format?: FormatInfo | null; formatHint?: string | null; onformat?: (edit: FormatEdit) => void; translation?: TranslationInfo | null; ontranslate?: (value: string) => void; onopentranslations?: () => void; pick: Pick; onpreview: (row: Row, value: string) => void; onchange: (row: Row, value: string, token?: string) => void; onsavevar: (row: Row, name: string, css: string) => void; onhint: (hint: Hint | null) => void; onfont: (font: FontChoice) => void; onfontreplace: (from: string, to: FontChoice) => void; onfontload: (family: string) => void; onnotice: (text: string) => void; palette: Palette; elementState?: ElementState; baseline?: Record<string, string> | null; onstate?: (state: ElementState) => void; breakpoints?: Breakpoints; scales?: Scales | null; others?: Pick[] };
+  type Props = { format?: FormatInfo | null; formatHint?: string | null; onformat?: (edit: FormatEdit) => void; translation?: TranslationInfo | null; ontranslate?: (value: string) => void; onopentranslations?: () => void; pick: Pick; onpreview: (row: Row, value: string) => void; onchange: (row: Row, value: string, token?: string) => void; onsavevar: (row: Row, name: string, css: string) => void; onhint: (hint: Hint | null) => void; onfont: (font: FontChoice) => void; onfontreplace: (from: string, to: FontChoice) => void; onfontload: (family: string) => void; onnotice: (text: string) => void; palette: Palette; elementState?: ElementState; baseline?: Record<string, string> | null; onstate?: (state: ElementState) => void; breakpoints?: Breakpoints; scales?: Scales | null; others?: Pick[]; device?: string; onreset?: (items: { row: Row; ranges: Range[] }[]) => void; onresettext?: () => void };
 
-  let { format = null, formatHint = null, onformat, translation = null, ontranslate, onopentranslations, pick, onpreview, onchange, onhint, onfont, onfontreplace, onfontload, onnotice, palette, onsavevar, elementState = ElementState.Default, baseline = null, onstate, breakpoints = DEFAULT_BREAKPOINTS, scales = null, others = [] }: Props = $props();
+  let { format = null, formatHint = null, onformat, translation = null, ontranslate, onopentranslations, pick, onpreview, onchange, onhint, onfont, onfontreplace, onfontload, onnotice, palette, onsavevar, elementState = ElementState.Default, baseline = null, onstate, breakpoints = DEFAULT_BREAKPOINTS, scales = null, others = [], device = '', onreset, onresettext }: Props = $props();
 
   const missingHere = $derived(missingIn(pick.styles['font-family'] ?? '', palette.missing));
   const presentFonts = $derived(palette.fonts.filter((name) => !palette.missing.some((m) => m.family === name)));
@@ -65,10 +67,21 @@
   const differs = $derived(changedKeys(ROWS, pick.styles, baseline));
   const changed = (key: string) => isChanged(differs, key);
 
-  const overrideOf = (name: string): string => {
-    const names = rowOverrides(byName(name), pick.classes, breakpoints);
-    return names.length ? overrideTitle(names, breakpoints) : '';
+  const wired = $derived(wiringState.at === sourceText(pick.source) ? wiringState.wiring : null);
+  const deviceName = $derived(device || `${pick.viewport}px`);
+  const rowsOf = (name: string) => ROWS.filter((r) => r.name === name || r.group === name);
+  const rangesOf = (row: Row) => rowRanges(row, pick.classes, wired?.layers ?? [], breakpoints);
+  const markerFor = (name: string): Marker => {
+    const rows = multi ? [] : rowsOf(name);
+    return markerOf(rows.flatMap(rangesOf), pick.viewport, deviceName, breakpoints);
   };
+  const resetRow = (name: string) =>
+    onreset?.(
+      rowsOf(name)
+        .map((row) => ({ row, ranges: markerOf(rangesOf(row), pick.viewport, deviceName, breakpoints).ranges }))
+        .filter((item) => item.ranges.length)
+    );
+  const textMark = $derived(wired?.variants ? textMarker(wired.variants, deviceName) : null);
 
   const WEIGHT_NAMES: Record<string, string> = { '100': 'Thin', '200': 'Extra light', '300': 'Light', '400': 'Regular', '500': 'Medium', '600': 'Semibold', '700': 'Bold', '800': 'Extra bold', '900': 'Black' };
   const TEXT_ALIGN = [
@@ -102,7 +115,36 @@
   let sizeLinked = $state(true);
   let limitsChoice = $state<{ source: string; open: boolean }>({ source: '', open: false });
   let closed = $state<Record<string, boolean>>(Object.fromEntries(EXTRA_SECTIONS.map((s) => [s, true])));
+  const pxNum = (prop: string) => Math.round(Number.parseFloat(pick.styles[prop] ?? '0') || 0);
+  const autoMode = (props: [string, string, string, string]): SideMode => {
+    const [t, r, b, l] = props.map(pxNum);
+    if (t === r && r === b && b === l) {
+      return SideMode.All;
+    }
+    if (t === b && l === r) {
+      return SideMode.Axis;
+    }
+    return SideMode.Each;
+  };
+  const groupProps: Record<Group, [string, string, string, string]> = {
+    [Group.Padding]: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+    [Group.Margin]: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
+    [Group.Radius]: ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']
+  };
   let modes = $state<Record<string, SideMode>>({ [Group.Padding]: SideMode.All, [Group.Margin]: SideMode.All, [Group.Radius]: SideMode.All });
+  let modeForSource = '';
+  $effect(() => {
+    const key = `${pick.source.file}:${pick.source.line}:${pick.source.col}`;
+    if (key === modeForSource) {
+      return;
+    }
+    modeForSource = key;
+    modes = {
+      [Group.Padding]: autoMode(groupProps[Group.Padding]),
+      [Group.Margin]: autoMode(groupProps[Group.Margin]),
+      [Group.Radius]: autoMode(groupProps[Group.Radius])
+    };
+  });
 
   const byName = (name: string) => ROWS.find((r) => r.name === name)!;
   const num = (name: string) => byName(name) as NumberRow;
@@ -110,7 +152,9 @@
   const multi = $derived(others.length > 0);
   const sections = $derived(multi ? MULTI_SECTIONS : sectionsOf(role));
   const has = (s: Section) => sections.includes(s);
+  const DEFAULT_UNITS: Partial<Record<string, Unit>> = { 'line-height': Unit.Percent, 'letter-spacing': Unit.Percent };
   const context = $derived({ rem: pick.rem, em: parseFloat(pick.styles['font-size'] ?? '16') || 16, parent: pick.parentWidth, viewport: { w: pick.viewport, h: window.innerHeight } });
+  const fieldContext = (name: string) => (DEFAULT_UNITS[name] === Unit.Percent ? { ...context, parent: context.em } : context);
   const groupRows = (group: Group) => ROWS.filter((r) => r.group === group && r.mode === modes[group]) as NumberRow[];
   const SIDE_TITLE: Record<OffsetSide, string> = { [OffsetSide.Top]: 'Top', [OffsetSide.Right]: 'Right', [OffsetSide.Bottom]: 'Bottom', [OffsetSide.Left]: 'Left' };
   let offsetChoice = $state<{ source: string; on: Partial<Offsets> }>({ source: '', on: {} });
@@ -188,7 +232,7 @@
 {#snippet header(section: Section, actions?: Snippet, inline = false, title?: string)}
   {#if inline}
     <div class="head inline" class:differs={changed(section)} data-row={section}>
-      <span class="label title-inline">{title ?? section}</span>
+      <span class="label title-inline">{title ?? section}{#if section === Section.Size}{@render mark('width')}{/if}</span>
       <div class="control">{@render actions?.()}</div>
     </div>
   {:else}
@@ -196,16 +240,25 @@
   {/if}
 {/snippet}
 
+{#snippet mark(name: string)}
+  {@const m = markerFor(name)}
+  {#if m.kind === Mark.Override}
+    <button type="button" class="override-dot inline" title={m.title} aria-label={m.title} data-override onclick={() => resetRow(name)}></button>
+  {:else if m.kind === Mark.Elsewhere}
+    <span class="override-dot inline hollow" title={m.title} aria-label={m.title} data-override-elsewhere></span>
+  {/if}
+{/snippet}
+
 {#snippet row(label: string, content: Snippet, name = '')}
   <div class="row" class:differs={changed(name || label)} data-row={name || label}>
-    <span class="label">{label}</span>
+    <span class="label">{label}{@render mark(name || label)}</span>
     <div class="control">{@render content()}</div>
   </div>
 {/snippet}
 
 {#snippet field(r: NumberRow, prefix = r.label, iconSvg = '', compact = false, twin: NumberRow | null = null)}
   {#snippet glyph()}<Icon svg={iconSvg} />{/snippet}
-  <Field name={r.name} radius={r.section === Section.Radius} steps={scaleFor(r.name, scales)} override={overrideOf(r.name)} css={SIZE_LIMITS.includes(r.name) ? (pick.styles[READS[r.name]] ?? '') : ''} {prefix} icon={iconSvg ? glyph : undefined} {compact} px={shared(r)} units={r.units} unit={r.units ? '' : r.unit} {context} min={r.range.min} max={r.range.max} onpreview={(v) => (onpreview(r, v), twin && onpreview(twin, v))} onchange={(v) => (onchange(r, v), twin && onchange(twin, v))} />
+  <Field name={r.name} radius={r.section === Section.Radius} steps={scaleFor(r.name, scales)} css={SIZE_LIMITS.includes(r.name) ? (pick.styles[READS[r.name]] ?? '') : r.name === 'width' || r.name === 'height' ? (pick.styles[`${r.name}-mode`] ?? '') : ''} {prefix} icon={iconSvg ? glyph : undefined} {compact} px={shared(r)} units={r.units} unit={r.units ? '' : r.unit} start={DEFAULT_UNITS[r.name] ?? null} context={fieldContext(r.name)} min={r.range.min} max={r.range.max} onpreview={(v) => (onpreview(r, v), twin && onpreview(twin, v))} onchange={(v) => (onchange(r, v), twin && onchange(twin, v))} />
 {/snippet}
 
 {#snippet segmented(r: Row, options: { value: string; label: string; icon: IconComponent }[])}
@@ -370,7 +423,7 @@
         {#each SIZE_LIMITS as name (name)}
           {@const r = num(name)}
           <div class="row" class:differs={changed(name)} data-row={name}>
-            <span class="label">{r.label}{#if overrideOf(name)}<span class="override-dot inline" title={overrideOf(name)} aria-label={overrideOf(name)} data-override></span>{/if}</span>
+            <span class="label">{r.label}{@render mark(name)}</span>
             <div class="control reset-pair">
               {@render field(r, '', '', true)}
               <button type="button" class="icon reset" title={`Clear ${r.label.toLowerCase()}`} aria-label={`Clear ${r.label.toLowerCase()}`} onclick={() => onchange(r, '')}>×</button>
@@ -414,6 +467,18 @@
     <section data-section={Section.Typography}>
       {@render header(Section.Typography)}
       {#if !closed[Section.Typography]}
+        {#if textMark && textMark.kind !== Mark.None}
+          <div class="row" data-row="text-variants">
+            <span class="label">Text
+              {#if textMark.kind === Mark.Override}
+                <button type="button" class="override-dot inline" title={textMark.title} aria-label={textMark.title} data-override onclick={() => onresettext?.()}></button>
+              {:else}
+                <span class="override-dot inline hollow" title={textMark.title} aria-label={textMark.title} data-override-elsewhere></span>
+              {/if}
+            </span>
+            <div class="control"><span class="variant-text" data-testid="variant-text">{textMark.text}</span></div>
+          </div>
+        {/if}
         {#snippet font()}<FontPicker family={readOf('font-family')} placeholder={mixed('font-family') ? 'Mixed' : 'Font'} project={palette.fonts} onpick={(font) => onfont(font)} />{/snippet}
         {@render row('Font', font, 'font-family')}
         {#if missingHere}<div class="font-warning"><MissingFont missing={missingHere} project={presentFonts} onreplace={onfontreplace} onload={onfontload} /></div>{/if}
@@ -479,7 +544,7 @@
           {:else}
           {@const from = pick.inherited?.[READS[r.name]]}
           <div class="row" class:inherited={from} class:differs={changed(r.name)} data-row={r.name} title={from ? `Inherited from ${from}` : undefined}>
-            <span class="label">{r.label}{#if overrideOf(r.name)}<span class="override-dot inline" title={overrideOf(r.name)} aria-label={overrideOf(r.name)} data-override></span>{/if}</span>
+            <span class="label">{r.label}{@render mark(r.name)}</span>
             <div class="control reset-pair">
               {#if r.control === Control.Number}
                 {@render field(r, '', '', true)}
@@ -552,8 +617,26 @@
     width: 6px;
     height: 6px;
     margin-left: 4px;
+    padding: 0;
+    border: 1px solid var(--ui-accent);
     border-radius: var(--ui-radius-full);
     background: var(--ui-accent);
+    vertical-align: middle;
+  }
+
+  button.override-dot {
+    cursor: pointer;
+  }
+
+  .override-dot.hollow {
+    background: transparent;
+  }
+
+  .variant-text {
+    overflow: hidden;
+    color: var(--ui-text-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .properties {

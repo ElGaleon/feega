@@ -121,8 +121,11 @@ function selectorInMedia(body: string, selector: string, css: Map<string, string
   const open = found.index! + found[0].length;
   const close = closingBrace(body, open);
   const inner = selectorInBody(body.slice(open, close).replace(/^\n+/, ''), selector, css, undefined, nested).trimEnd();
-  const block = inner ? `${found[1]}${found[2]}@media ${media} {\n${inner}\n${found[2]}}` : '';
-  return body.slice(0, found.index!) + block + body.slice(close + 1);
+  if (!inner) {
+    const rest = body.slice(close + 1).trim();
+    return `${body.slice(0, found.index!).trimEnd()}\n${rest ? `\n${found[2]}${rest}\n` : ''}`;
+  }
+  return `${body.slice(0, found.index!)}${found[1]}${found[2]}@media ${media} {\n${inner}\n${found[2]}}${body.slice(close + 1)}`;
 }
 
 type RuleHit = { index: number; length: number; lead: string; indent: string; own: string; nested: string };
@@ -166,10 +169,24 @@ export function selectorInBody(body: string, selector: string, css: Map<string, 
   }
   if (found) {
     const text = MINIFIED_BODY.test(found.own) && !found.nested ? inlineRule(selector, all, found.indent) : ruleText(selector, all, found.indent, found.nested || undefined);
+    const firstMedia = body.search(/(?:^|\n)[ \t]*@media\b/);
+    if (firstMedia >= 0 && found.index > firstMedia && mediaAt(body, found.index).length === 0) {
+      const stripped = body.slice(0, found.index) + body.slice(found.index + found.length).replace(/^\n(?=\s*\n)/, '');
+      const nextMedia = stripped.search(/(?:^|\n)[ \t]*@media\b/);
+      const before = stripped.slice(0, nextMedia).trimEnd();
+      const after = stripped.slice(nextMedia).replace(/^\n+/, '');
+      return `${before}${before ? '\n\n' : '\n'}${text}\n\n${after}`;
+    }
     return body.slice(0, found.index) + found.lead + text + body.slice(found.index + found.length);
   }
   if (!all.size) {
     return body;
+  }
+  const firstMedia = body.search(/(?:^|\n)[ \t]*@media\b/);
+  if (firstMedia >= 0) {
+    const before = body.slice(0, firstMedia).trimEnd();
+    const after = body.slice(firstMedia).replace(/^\n+/, '');
+    return `${before}${before ? '\n\n' : '\n'}${ruleText(selector, all, indent)}\n\n${after}`;
   }
   const head = body.trimEnd();
   return `${head}${head ? '\n' : ''}${indent === '' && head ? '\n' : ''}${ruleText(selector, all, indent)}\n`;

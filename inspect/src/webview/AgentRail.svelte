@@ -1,8 +1,11 @@
 <script lang="ts">
   import { ContextMenu, DropdownMenu, Tooltip } from 'bits-ui';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import Plus from '@lucide/svelte/icons/plus';
   import type { AgentDef } from '../agents/agent-def';
+  import type { FoundView } from '../agents/agent-import/found';
   import type { ChatRow } from '../messages';
+  import AgentImportMenu from './AgentImportMenu.svelte';
   import { Badge } from './agent-badge';
   import AgentAvatar from './AgentAvatar.svelte';
   import WorkingDot from './WorkingDot.svelte';
@@ -10,15 +13,35 @@
   import { tabCount } from './tab-badge';
   import { AgentStatus, lastTitle, statusOf, type Unread } from './agent-status';
 
-  type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; open?: string[]; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onall: () => void };
+  type Props = { defs: AgentDef[]; chats: ChatRow[]; unread: Unread; needsReply: string | null; current: string | null; open?: string[]; onpick: (def: AgentDef) => void; onedit: (def: AgentDef) => void; onchat: (def: AgentDef) => void; onpin: (def: AgentDef) => void; onnew: () => void; onscan?: () => void; onall: () => void; swipe?: number; swipeOpen?: boolean; onswipe?: () => void; found?: FoundView[]; onimport?: (refs: string[]) => void; onskipimport?: (refs: string[]) => void };
 
   const UNREAD_CAP = 9;
+  const PULSE_MS = 1600;
 
-  let { defs, chats, unread, needsReply, current, open = [], onpick, onedit, onchat, onpin, onnew, onall }: Props = $props();
+  let { defs, chats, unread, needsReply, current, open = [], onpick, onedit, onchat, onpin, onnew, onscan = () => undefined, onall, swipe = 0, swipeOpen = false, onswipe, found = [], onimport = () => undefined, onskipimport = () => undefined }: Props = $props();
+
+  let pulse = $state(false);
+  let seen = 0;
+
+  $effect(() => {
+    if (swipe > seen && !swipeOpen) {
+      pulse = true;
+      setTimeout(() => (pulse = false), PULSE_MS);
+    }
+    seen = swipe;
+  });
 </script>
 
 <Tooltip.Provider delayDuration={250}>
 <div class="agents" data-testid="rail-agents">
+  {#if onswipe}
+    <RailTip label="Swipe" detail={swipe > 0 ? `${swipe} to review` : 'Nothing to review'}>
+      <button type="button" class="agent swipe" class:on={swipeOpen} class:pulse aria-label="Swipe" data-testid="rail-swipe" onclick={onswipe}>
+        <LayoutDashboard size={16} />
+        {#if swipe > 0}<span class="count" data-testid="swipe-badge">{swipe}</span>{/if}
+      </button>
+    </RailTip>
+  {/if}
   {#each defs as def (def.slug)}
     {@const status = statusOf(def.slug, chats, unread, needsReply)}
     {@const count = tabCount(unread[def.slug] ?? 0, UNREAD_CAP)}
@@ -28,7 +51,7 @@
           <span {...props} class="tip-wrap">
             <RailTip label={def.name} detail={lastTitle(def.slug, chats)}>
               <button type="button" class="agent" class:on={current === def.slug || open.includes(def.slug)} data-open={open.includes(def.slug) ? '' : undefined} aria-label={def.name} data-testid="rail-agent" data-slug={def.slug} data-status={status} onclick={() => onpick(def)}>
-                <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={26} badge={Badge.Hidden} />
+                <AgentAvatar seed={def.slug} provider={def.provider} label={def.provider} size={16} badge={Badge.Hidden} busy={status === AgentStatus.Working} />
                 {#if status === AgentStatus.Working}<span class="dot working" data-testid="agent-dot"><WorkingDot /></span>{:else if status !== AgentStatus.Idle}<span class="dot {status}" data-testid="agent-dot"></span>{/if}
                 {#if count}<span class="count" data-testid="agent-unread">{count.text}</span>{/if}
               </button>
@@ -45,6 +68,7 @@
       </ContextMenu.Portal>
     </ContextMenu.Root>
   {/each}
+  <AgentImportMenu {found} onadd={onimport} onignore={onskipimport} />
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       {#snippet child({ props })}
@@ -54,6 +78,7 @@
     <DropdownMenu.Portal>
       <DropdownMenu.Content class="rail-menu" side="right" sideOffset={8} data-testid="rail-add-menu">
         <DropdownMenu.Item class="rail-menu-item" data-testid="agent-add" onSelect={onnew}>New agent</DropdownMenu.Item>
+        <DropdownMenu.Item class="rail-menu-item" data-testid="agent-scan" onSelect={onscan}>Scan for existing agents</DropdownMenu.Item>
         <DropdownMenu.Item class="rail-menu-item" data-testid="all-chats" onSelect={onall}>All chats</DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
@@ -67,6 +92,8 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
+    --box-fill: color-mix(in srgb, var(--ui-text) 6%, transparent);
+    --box-fill-hover: color-mix(in srgb, var(--ui-text) 10%, transparent);
     width: 100%;
     margin-top: 8px;
     padding-top: 8px;
@@ -103,30 +130,55 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
     border-radius: var(--ui-radius-md, 8px);
-    background: none;
+    background: var(--box-fill);
     cursor: pointer;
   }
 
   .agent:hover,
   .agent.on {
-    background: var(--ui-hover);
+    background: var(--box-fill-hover);
   }
 
   .agent.on {
     box-shadow: inset 0 0 0 1.5px var(--ui-accent);
   }
 
+  .swipe,
+  .swipe:hover {
+    background: none;
+    color: var(--ui-text-2);
+  }
+
+  .swipe:hover,
+  .swipe.on {
+    color: var(--ui-text);
+  }
+
+  .swipe.on {
+    box-shadow: none;
+  }
+
+  .swipe.pulse {
+    animation: swipe-pulse 800ms ease-in-out 2;
+  }
+
+  @keyframes swipe-pulse {
+    50% {
+      box-shadow: 0 0 0 5px color-mix(in srgb, var(--ui-accent) 40%, transparent);
+    }
+  }
+
   .dot {
     position: absolute;
     bottom: 1px;
     right: 1px;
-    width: 9px;
-    height: 9px;
+    width: 7px;
+    height: 7px;
     box-sizing: border-box;
     border-radius: 50%;
     border: 1.5px solid var(--ui-panel);
@@ -152,7 +204,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    --working-dot-size: 9px;
+    --working-dot-size: 7px;
   }
 
   .dot.done {
@@ -167,18 +219,17 @@
   .add {
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border: 1px dashed var(--ui-divider);
+    border: 0;
     border-radius: var(--ui-radius-md, 8px);
     background: none;
-    color: var(--ui-text-3);
+    color: var(--ui-text-2);
     cursor: pointer;
   }
 
   .add:hover {
     color: var(--ui-text);
-    background: var(--ui-hover);
   }
 </style>

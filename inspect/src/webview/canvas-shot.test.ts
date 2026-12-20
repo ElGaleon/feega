@@ -5,6 +5,8 @@ import { setExternalOrigins } from './external-pages';
 
 const ORIGIN = 'http://localhost:5173';
 
+const HEAVY_PAGE_MS = 31000;
+
 function setup() {
   const target = new EventTarget();
   vi.stubGlobal('window', target);
@@ -41,6 +43,17 @@ describe('shotOf', () => {
     vi.advanceTimersByTime(SHOT_TIMEOUT_MS);
 
     expect(await shot).toBeNull();
+  });
+
+  it('waits for a heavy page that takes half a minute to draw', async () => {
+    vi.useFakeTimers();
+    const { frame, posted, reply } = setup();
+    const shot = shotOf(frame);
+
+    vi.advanceTimersByTime(HEAVY_PAGE_MS);
+    reply({ type: CAPTURED, id: posted[0].id, png: 'iVBORw0K' });
+
+    expect(await shot).toBe('data:image/png;base64,iVBORw0K');
   });
 
   it('gives up when the frame never answers', async () => {
@@ -87,6 +100,16 @@ describe('fullShotOf', () => {
     reply({ type: CAPTURED, id: posted[0].id, png: 'iVBORw0K', height: 4200, capped: false });
 
     expect(await shot).toEqual({ snap: { url: 'data:image/png;base64,iVBORw0K', height: 4200, capped: false, anchors: [], hits: 0 } });
+  });
+
+  it('hands back the geometry the page was drawn at', async () => {
+    const { frame, posted, reply } = setup();
+    const shot = fullShotOf(frame, ASK);
+    const geometry = { width: 1440, height: 900, dpr: 2, scrollY: 0, scheme: 'light' };
+
+    reply({ type: CAPTURED, id: posted[0].id, png: 'p', height: 10, capped: false, geometry });
+
+    expect(await shot).toMatchObject({ snap: { geometry } });
   });
 
   it('asks for the boxes of the link elements in the files it names', () => {
@@ -195,5 +218,23 @@ describe('replayOnFrame', () => {
     reply({ type: REPLAYED, id: posted[0].id, ok: true, url: '/', rect: { x: 4, y: 8, w: 40, h: 20 } });
 
     expect(await located).toEqual({ ok: true, url: '/', rect: { x: 4, y: 8, w: 40, h: 20 } });
+  });
+
+  it('hands back where the acted element stood in the view', async () => {
+    const { frame, posted, reply } = setup();
+    const acted = replayOnFrame(frame, { kind: 'click', src: 'a:1' });
+
+    reply({ type: REPLAYED, id: posted[0].id, ok: true, url: '/', hit: { x: 4, y: 8, w: 40, h: 20 } });
+
+    expect(await acted).toEqual({ ok: true, url: '/', hit: { x: 4, y: 8, w: 40, h: 20 } });
+  });
+
+  it('hands back the menu a peek found and how far the page was scrolled', async () => {
+    const { frame, posted, reply } = setup();
+    const peeked = replayOnFrame(frame, { kind: 'peek', src: 'a:1' });
+
+    reply({ type: REPLAYED, id: posted[0].id, ok: true, url: '/', toggle: { src: 'n:1', name: 'Menu' }, scrollY: 300 });
+
+    expect(await peeked).toEqual({ ok: true, url: '/', toggle: { src: 'n:1', name: 'Menu' }, scrollY: 300 });
   });
 });

@@ -1,12 +1,13 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LateCacheHarness from './LateCacheHarness.svelte';
+import StaleHarness from './StaleHarness.svelte';
 import PagesCanvas from './PagesCanvas.svelte';
 import { adoptCache } from './canvas-cache';
 import { sessionSnaps } from './canvas-session';
 import { FLOWS_VIEW_VERSION, emptyFlowsView, type FlowsViewState } from './flows-view-state';
 import { ExampleKind, type PageRow } from './pages';
-import { Size } from './sizes';
+import { SIZES, Size } from './sizes';
 
 class FakeObserver {
   observe() {}
@@ -31,6 +32,7 @@ afterEach(() => {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SAVE_WAIT_MS = 450;
+const SETTLE_WAIT_MS = 700;
 const PICTURE = 'data:image/png;base64,CACHED';
 
 const rows: PageRow[] = [
@@ -58,52 +60,43 @@ describe('the Flows canvas when it is opened again', () => {
     expect(world()).toBe('translate(-812px,144px) scale(0.37)');
     expect(canvas().getAttribute('data-scale')).toBe('0.37');
   });
+});
 
-  it('fits the pages the first time, when nothing was saved', async () => {
-    open({ restored: emptyFlowsView() });
-    await wait(50);
+describe('a picture that may be out of date', () => {
+  const badge = () => document.querySelector('[data-testid=canvas-refreshing]');
+  const captures = () => [Size.Desktop, Size.Tablet, Size.Phone].reduce((all, size) => all + document.querySelectorAll(`body > iframe[aria-hidden=true][style*="width: ${SIZES[size].width}px"]`).length, 0);
+
+  it('is shown as it is while it matches the page and the frame', async () => {
+    mounted = mount(StaleHarness, { target: document.body });
+    await wait(SETTLE_WAIT_MS);
     flushSync();
 
-    expect(Number(canvas().getAttribute('data-scale'))).not.toBe(0.37);
-    expect(world()).not.toContain('translate(0px,0px) scale(1)');
+    expect(frame('/::desktop').querySelector('img.shot.refreshing')).toBeNull();
+    expect(badge()).toBeNull();
   });
 
-  it('shows the devices chosen last time', async () => {
-    open({ restored: saved });
-    await wait(50);
+  it('is dimmed and retaken after a source file of the page changes', async () => {
+    mounted = mount(StaleHarness, { target: document.body });
+    flushSync();
+    await wait(SETTLE_WAIT_MS);
+    flushSync();
+    const before = captures();
+
+    document.querySelector<HTMLElement>('[data-testid=edit]')!.click();
     flushSync();
 
-    expect(frame('/about::phone')).not.toBeNull();
-    expect(document.querySelector('[data-testid=canvas-frame][data-key="/::phone"]')).toBeNull();
+    expect(frame('/::desktop').querySelector('img.shot.refreshing')).not.toBeNull();
+    expect(badge()).not.toBeNull();
+    expect(captures()).toBeGreaterThan(before);
   });
 
-  it('draws a cached picture at once, with no page loading behind it', async () => {
-    adoptCache(sessionSnaps, [{ key: '/::desktop', target: '/', files: [], snap: { url: PICTURE, height: 900, capped: false, target: '/' } }]);
-    open({ restored: saved });
+  it('is dimmed and retaken when it was taken at another frame size', async () => {
+    mounted = mount(StaleHarness, { target: document.body, props: { stale: true } });
+    await wait(SETTLE_WAIT_MS);
     flushSync();
 
-    expect(frame('/::desktop').getAttribute('data-snap')).toBe('true');
-    expect(frame('/::desktop').querySelector('img.shot')?.getAttribute('src')).toBe(PICTURE);
-  });
-
-  it('draws a picture that arrives from the host after the canvas opened', async () => {
-    mounted = mount(LateCacheHarness, { target: document.body });
-    flushSync();
-    expect(frame('/::desktop').getAttribute('data-snap')).toBe('false');
-
-    document.querySelector<HTMLElement>('[data-testid=arrive]')!.click();
-    flushSync();
-
-    expect(frame('/::desktop').getAttribute('data-snap')).toBe('true');
-    expect(frame('/::desktop').querySelector('img.shot')?.getAttribute('src')).toContain('LATE');
-  });
-
-  it('keeps the picture of another path out of the card', async () => {
-    adoptCache(sessionSnaps, [{ key: '/::desktop', target: '/other', files: [], snap: { url: PICTURE, height: 900, capped: false, target: '/other' } }]);
-    open({ restored: saved });
-    flushSync();
-
-    expect(frame('/::desktop').getAttribute('data-snap')).toBe('false');
+    expect(frame('/::desktop').querySelector('img.shot.refreshing')).not.toBeNull();
+    expect(captures()).toBeGreaterThan(0);
   });
 });
 

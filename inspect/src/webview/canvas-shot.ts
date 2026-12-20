@@ -1,9 +1,10 @@
 import { BRANCHED, BRANCHES, CAPTURE, CAPTURED, REPLAY, REPLAYED } from '../messages';
 import { routeFromFrame } from './external-pages';
-import type { ActResult, PageRect } from './flow-replay';
+import type { ActResult, PageRect, Toggle } from './flow-replay';
 import type { BranchSnap, Snap, SnapAnchor } from './canvas-snaps';
+import type { Geometry } from './canvas-geometry';
 
-export const SHOT_TIMEOUT_MS = 10000;
+export const SHOT_TIMEOUT_MS = 60000;
 export const FULL_SHOT_TIMEOUT_MS = 90000;
 export const BRANCHES_TIMEOUT_MS = 120000;
 export const REPLAY_TIMEOUT_MS = 8000;
@@ -15,7 +16,7 @@ const NO_ANSWER = 'the page did not answer the capture';
 
 type RawBranch = Omit<BranchSnap, 'url'> & { png: string };
 
-type Answer = { origin?: string; branches?: RawBranch[]; png?: string; height?: number; capped?: boolean; anchors?: SnapAnchor[]; hits?: number; ok?: boolean; url?: string; error?: string; rect?: PageRect; title?: string; text?: string; elements?: unknown[] };
+type Answer = { origin?: string; branches?: RawBranch[]; png?: string; height?: number; capped?: boolean; anchors?: SnapAnchor[]; hits?: number; geometry?: Geometry; ok?: boolean; url?: string; error?: string; rect?: PageRect; hit?: PageRect; toggle?: Toggle; scrollY?: number; title?: string; text?: string; elements?: unknown[] };
 
 export type FullShotAsk = { scale: number; maxHeight: number; sources?: string[]; paths?: string[] };
 
@@ -68,7 +69,7 @@ export async function fullShotOf(frame: HTMLIFrameElement, { scale, maxHeight, s
     return { reason: answer.error ?? 'the page returned no picture' };
   }
 
-  return { snap: { url: `${PNG_PREFIX}${answer.png}`, height: answer.height ?? 0, capped: answer.capped ?? false, anchors: answer.anchors ?? [], hits: answer.hits ?? 0 } };
+  return { snap: { url: `${PNG_PREFIX}${answer.png}`, height: answer.height ?? 0, capped: answer.capped ?? false, anchors: answer.anchors ?? [], hits: answer.hits ?? 0, geometry: answer.geometry } };
 }
 
 export async function branchesOfFrame(frame: HTMLIFrameElement, { scale, maxHeight }: FullShotAsk): Promise<BranchSnap[]> {
@@ -83,5 +84,5 @@ export async function replayOnFrame(frame: HTMLIFrameElement, step: object, time
     return { ok: false, error: NO_WINDOW };
   }
 
-  return { ok: answer.ok !== false, ...(answer.url ? { url: answer.origin ? routeFromFrame(answer.origin, answer.url) : answer.url } : {}), ...(answer.rect ? { rect: answer.rect } : {}), ...(answer.elements ? { elements: answer.elements, title: answer.title ?? '', text: answer.text ?? '' } : {}) };
+  return { ok: answer.ok !== false, ...(answer.url ? { url: answer.origin ? routeFromFrame(answer.origin, answer.url) : answer.url } : {}), ...(answer.rect ? { rect: answer.rect } : {}), ...(answer.hit ? { hit: answer.hit } : {}), ...(answer.toggle ? { toggle: answer.toggle } : {}), ...(answer.scrollY === undefined ? {} : { scrollY: answer.scrollY }), ...(answer.elements ? { elements: answer.elements, title: answer.title ?? '', text: answer.text ?? '' } : {}) };
 }

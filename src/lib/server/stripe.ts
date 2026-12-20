@@ -1,33 +1,31 @@
 import { env } from '$env/dynamic/private';
 import Stripe from 'stripe';
 import { createAdminClient } from './supabase-admin';
-import { PLAN, PLAN_CURRENCY, planForLookupKey, type Plan } from '$lib/credit-ladder';
+import { PLAN, PLAN_CURRENCY } from '$lib/credit-ladder';
 import { CloudInterval, type CloudIntervalName } from '$lib/cloud-pricing';
 import { Currency, currencyOf } from '../../../packages/pricing/src/currency';
-import { allCloudPriceIds, cloudPriceFor } from './cloud-price-env';
+import { cloudPriceFor } from './cloud-price-env';
+import type { SeatProration } from './subscription/synced-subscription';
 import { formatCredits } from '$lib/components/credit-amount-format';
 
 let client: Stripe | null = null;
 
+function apiEndpoint(): Stripe.StripeConfig {
+  if (!env.STRIPE_API_URL) {
+    return {};
+  }
+
+  const url = new URL(env.STRIPE_API_URL);
+
+  return { host: url.hostname, port: url.port, protocol: url.protocol.replace(':', '') as 'http' | 'https' };
+}
+
 export function stripe(): Stripe {
   if (!client) {
     if (!env.STRIPE_SECRET_KEY) throw new Error('STRIPE_SECRET_KEY is not set');
-    client = new Stripe(env.STRIPE_SECRET_KEY);
+    client = new Stripe(env.STRIPE_SECRET_KEY, apiEndpoint());
   }
   return client;
-}
-
-export function readStripeWebhook(body: string, signature: string | null): Stripe.Event | null {
-  const secret = env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !signature) {
-    return null;
-  }
-
-  try {
-    return stripe().webhooks.constructEvent(body, signature, secret);
-  } catch {
-    return null;
-  }
 }
 
 const APP_TAG = 'feega';
@@ -45,68 +43,12 @@ export function cloudPriceId(interval: CloudIntervalName, currency: Currency = C
   return cloudPriceFor(currency, interval as CloudInterval);
 }
 
-const isCloudPrice = (priceId: string): boolean => !!priceId && allCloudPriceIds().includes(priceId);
-
-const isPerEditor = (price: { id: string; lookup_key: string | null }): boolean => price.lookup_key === PLAN.lookupKey || isCloudPrice(price.id);
-
 export async function subscriptionPriceId(): Promise<string | undefined> {
   planPriceId ??= fetchPlanPriceId().catch((e) => {
     planPriceId = null;
     throw e;
   });
   return planPriceId;
-}
-
-export async function subscribedPlan(subscriptionId: string): Promise<Plan | null> {
-  const sub = await stripe().subscriptions.retrieve(subscriptionId);
-  return planForLookupKey(sub.items.data[0]?.price.lookup_key) ?? null;
-}
-
-export enum SeatProration {
-  None = 'none',
-  Invoice = 'always_invoice'
-}
-
-const INTERVAL_OF_STRIPE: Record<string, CloudInterval> = { month: CloudInterval.Monthly, year: CloudInterval.Annual };
-
-export type SeatSubscription = { itemId: string; currency: Currency | null; quantity: number; perEditor: boolean; status: string; endsAt: string | null; periodEnd: string | null; interval: CloudInterval | null };
-
-export async function seatSubscription(subscriptionId: string): Promise<SeatSubscription | null> {
-  const sub = await stripe().subscriptions.retrieve(subscriptionId);
-  const items = sub.items.data;
-  const item = items.find((i) => isPerEditor(i.price)) ?? items[0];
-  if (!item) {
-    return null;
-  }
-
-  return {
-    itemId: item.id,
-    currency: currencyOf(item.price.currency),
-    quantity: item.quantity ?? 1,
-    perEditor: isPerEditor(item.price),
-    interval: INTERVAL_OF_STRIPE[item.price.recurring?.interval ?? ''] ?? null,
-    status: sub.status,
-    endsAt: sub.cancel_at ? new Date(sub.cancel_at * 1000).toISOString() : null,
-    periodEnd: item.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null
-  };
-}
-
-const CLOUD_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing']);
-
-export async function cloudSubscriptionActive(subscriptionId: string): Promise<boolean> {
-  const sub = await stripe().subscriptions.retrieve(subscriptionId);
-
-  return CLOUD_STATUSES.has(sub.status) && sub.items.data.some((item) => isCloudPrice(item.price.id));
-}
-
-const SEAT_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing']);
-const SUBSCRIPTIONS_PAGE = 100;
-
-export async function cloudSeatCount(customerId: string, priceIds: string[]): Promise<number> {
-  const { data } = await stripe().subscriptions.list({ customer: customerId, status: 'all', limit: SUBSCRIPTIONS_PAGE });
-  const items = data.filter((sub) => SEAT_STATUSES.has(sub.status)).flatMap((sub) => sub.items.data);
-
-  return items.filter((item) => priceIds.includes(item.price.id)).reduce((seats, item) => seats + (item.quantity ?? 1), 0);
 }
 
 export async function setSeatQuantity(subscriptionId: string, itemId: string, quantity: number, proration: SeatProration): Promise<void> {
@@ -204,6 +146,7 @@ export async function createSubscriptionCheckout(opts: {
   priceId: string;
   credits: number;
   quantity: number;
+  trialDays?: number;
   successUrl: string;
   cancelUrl: string;
 }): Promise<string> {
@@ -211,16 +154,26 @@ export async function createSubscriptionCheckout(opts: {
     mode: 'subscription',
     customer: opts.customerId,
     line_items: [{ price: opts.priceId, quantity: opts.quantity }],
+    billing_address_collection: 'required',
     allow_promotion_codes: true,
     managed_payments: MANAGED_PAYMENTS,
     success_url: opts.successUrl,
     cancel_url: opts.cancelUrl,
-    subscription_data: { metadata: { app: APP_TAG, org_id: opts.orgId, credits: String(opts.credits) } },
+    subscription_data: {
+      metadata: { app: APP_TAG, org_id: opts.orgId, credits: String(opts.credits) },
+      ...(opts.trialDays ? { trial_period_days: opts.trialDays } : {})
+    },
     metadata: { app: APP_TAG, org_id: opts.orgId }
   });
   if (!session.url) throw new Error('Stripe: no checkout URL');
 
   return session.url;
+}
+
+export async function hadSubscription(customerId: string): Promise<boolean> {
+  const { data } = await stripe().subscriptions.list({ customer: customerId, status: 'all', limit: 1 });
+
+  return data.length > 0;
 }
 
 export async function createBillingPortalSession(opts: {

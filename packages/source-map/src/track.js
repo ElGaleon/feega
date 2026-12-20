@@ -1,4 +1,5 @@
-import { SOURCE_ATTR, rectOf } from './runtime.js';
+import { SOURCE_ATTR, pageElementOf, rectOf } from './runtime.js';
+import { nextFrame } from './rest.js';
 
 const FRAME_MS = 16;
 
@@ -10,8 +11,13 @@ export function trackRects(win, send) {
   const last = new Map();
   let queued = false;
   let sizes = null;
+  let watched = new Set();
 
   const matching = (source) => {
+    const page = pageElementOf(doc, source);
+    if (page) {
+      return [page];
+    }
     const exact = doc.querySelectorAll(`[${SOURCE_ATTR}=${JSON.stringify(source)}]`);
     if (exact.length > 0) {
       return exact;
@@ -25,24 +31,32 @@ export function trackRects(win, send) {
     return found[index] ?? found[0] ?? null;
   };
 
-  function observeSizes() {
-    sizes?.disconnect();
+  function watch(elements) {
     if (!win.ResizeObserver) {
       return;
     }
-    sizes = new win.ResizeObserver(schedule);
-    for (const target of followed.values()) {
-      const element = elementOf(target);
-      if (element) {
+    sizes ??= new win.ResizeObserver(schedule);
+    for (const element of watched) {
+      if (!elements.has(element)) {
+        sizes.unobserve(element);
+      }
+    }
+    for (const element of elements) {
+      if (!watched.has(element)) {
         sizes.observe(element);
       }
     }
+    watched = elements;
   }
 
   function measure() {
     queued = false;
+    const elements = new Set();
     for (const [slot, target] of followed) {
       const element = elementOf(target);
+      if (element) {
+        elements.add(element);
+      }
       const rect = element ? rectOf(element) : null;
       if (sameRect(rect, last.get(slot)) || (rect === null && last.get(slot) === null)) {
         continue;
@@ -50,6 +64,7 @@ export function trackRects(win, send) {
       last.set(slot, rect);
       send(slot, rect);
     }
+    watch(elements);
   }
 
   function schedule() {
@@ -57,10 +72,10 @@ export function trackRects(win, send) {
       return;
     }
     queued = true;
-    (win.requestAnimationFrame ?? ((run) => win.setTimeout(run, FRAME_MS)))(measure);
+    (nextFrame(win) ?? ((run) => win.setTimeout(run, FRAME_MS)))(measure);
   }
 
-  new win.MutationObserver(() => (observeSizes(), schedule())).observe(doc.documentElement, { attributes: true, childList: true, characterData: true, subtree: true });
+  new win.MutationObserver(schedule).observe(doc.documentElement, { attributes: true, childList: true, characterData: true, subtree: true });
   win.addEventListener('scroll', schedule, { capture: true, passive: true });
   win.addEventListener('resize', schedule);
   win.addEventListener('load', schedule, { capture: true });
@@ -73,7 +88,6 @@ export function trackRects(win, send) {
         followed.delete(slot);
       }
       last.delete(slot);
-      observeSizes();
       schedule();
     }
   };

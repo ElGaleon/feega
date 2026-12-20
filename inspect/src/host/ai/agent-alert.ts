@@ -1,4 +1,5 @@
 import { SettingKey, type Settings } from '../../settings';
+import { AgentErrorClass, agentErrorClass } from './agent-error';
 import { AgentEventKind, type AgentEvent } from './agent-session';
 
 export enum AlertKind {
@@ -30,6 +31,7 @@ const STOPS: Record<string, string> = {
 
 const FALLBACK_STOP = 'finished';
 const FAILED = 'stopped with an error';
+const RATE_LIMITED = 'hit its usage limit';
 const FALLBACK_TOOL = 'continue';
 
 const TOOLS: Record<string, string> = {
@@ -54,7 +56,16 @@ const finished = (verb: string, { agent, project }: Subject) => (verb === SILENT
 
 const ROWS: Partial<Record<AgentEventKind, Row>> = {
   [AgentEventKind.Done]: { kind: AlertKind.Finished, text: (event, subject) => finished(event.kind === AgentEventKind.Done ? (STOPS[event.reason] ?? FALLBACK_STOP) : SILENT, subject) },
-  [AgentEventKind.Failed]: { kind: AlertKind.Finished, text: (_event, subject) => finished(FAILED, subject) },
+  [AgentEventKind.Failed]: {
+    kind: AlertKind.Finished,
+    text: (event, subject) => {
+      if (event.kind === AgentEventKind.Failed && agentErrorClass(event.reason) === AgentErrorClass.RateLimited) {
+        return `${subject.agent} ${RATE_LIMITED} in ${subject.project}. Switch provider to continue.`;
+      }
+
+      return finished(FAILED, subject);
+    }
+  },
   [AgentEventKind.Permission]: { kind: AlertKind.Permission, text: (event, { agent }) => `${agent} needs permission to ${event.kind === AgentEventKind.Permission ? (TOOLS[event.tool.kind] ?? FALLBACK_TOOL) : FALLBACK_TOOL}` }
 };
 

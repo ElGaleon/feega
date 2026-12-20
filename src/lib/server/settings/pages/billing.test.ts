@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const seatSubscription = vi.fn();
+const stripeCalls = vi.fn();
 
 const sellableCurrencies = vi.fn();
 
-vi.mock('$lib/server/cloud-price-env', () => ({ sellableCurrencies: () => sellableCurrencies() }));
-vi.mock('$lib/server/stripe', () => ({
-  seatSubscription: (...args: unknown[]) => seatSubscription(...args)
-}));
+const overviewOf = vi.fn();
+
+vi.mock('$lib/server/subscription/manage', () => ({ overviewOf: (...args: unknown[]) => overviewOf(...args) }));
+vi.mock('$lib/server/cloud-price-env', async (original) => ({ ...(await original<object>()), sellableCurrencies: () => sellableCurrencies() }));
+vi.mock('$lib/server/stripe', () => ({ stripe: () => stripeCalls() }));
+vi.mock('$env/dynamic/private', () => ({ env: { STRIPE_PRICE_CLOUD_MONTHLY: 'price_m', STRIPE_PRICE_CLOUD_ANNUAL: 'price_a' } }));
 
 import { BillingPlan } from '$lib/billing-plan';
 import { load } from './billing';
+import { syncedRow } from '$lib/server/subscription/testing/synced-row';
+import type { SubscriptionRow } from '$lib/server/subscription/synced-subscription';
 
-type OrgRow = { stripe_subscription_id: string | null; seats_paid: number | null; seats_paid_until: string | null };
+type OrgRow = { seats_paid: number | null; seats_paid_until: string | null; subscription: SubscriptionRow | null };
 
 function fakeDb(org: OrgRow, memberRoles: string[]) {
   return {
@@ -21,7 +25,7 @@ function fakeDb(org: OrgRow, memberRoles: string[]) {
         select: () => chain,
         eq: () => chain,
         in: async (_column: string, roles: string[]) => ({ data: memberRoles.filter((r) => roles.includes(r)).map((role) => ({ role })), error: null }),
-        maybeSingle: async () => ({ data: table === 'orgs' ? org : null, error: null })
+        maybeSingle: async () => ({ data: table === 'orgs' ? org : table === 'billing_subscriptions' ? org.subscription : null, error: null })
       };
       return chain;
     }
@@ -36,12 +40,14 @@ function run(role: string, org: OrgRow, memberRoles: string[], headers: Record<s
   } as never);
 }
 
-const FREE: OrgRow = { stripe_subscription_id: null, seats_paid: null, seats_paid_until: null };
-const CLOUD: OrgRow = { stripe_subscription_id: 'sub_1', seats_paid: 3, seats_paid_until: '2026-12-21T00:00:00.000Z' };
+const FREE: OrgRow = { seats_paid: null, seats_paid_until: null, subscription: null };
+const subscribed = (over: Partial<SubscriptionRow> = {}): OrgRow => ({ seats_paid: 3, seats_paid_until: '2026-12-21T00:00:00.000Z', subscription: syncedRow({ item_quantity: 3, ...over }) });
+const CLOUD = subscribed();
 const ROLES = ['owner', 'admin', 'developer', 'viewer', 'viewer', 'viewer'];
 
 beforeEach(() => {
-  seatSubscription.mockReset();
+  stripeCalls.mockReset();
+  overviewOf.mockReset().mockResolvedValue(null);
   sellableCurrencies.mockReset();
   sellableCurrencies.mockReturnValue(['EUR']);
 });
@@ -63,8 +69,6 @@ describe('billing settings page currency', () => {
 
   it('keeps a subscribed team in the currency it is billed in', async () => {
     sellableCurrencies.mockReturnValue(['EUR', 'USD']);
-    seatSubscription.mockResolvedValue({ itemId: 'si_1', quantity: 3, currency: 'EUR', perEditor: true, status: 'active', endsAt: null, periodEnd: null, interval: 'monthly' });
-
     const data = await run('owner', CLOUD, ROLES, { 'x-vercel-ip-country': 'US', cookie: 'feega_currency=USD' });
 
     expect(data).toMatchObject({ currency: 'EUR', billedCurrency: 'EUR' });
@@ -76,22 +80,18 @@ describe('billing settings page load', () => {
     const data = await run('owner', FREE, ROLES);
 
     expect(data).toMatchObject({ plan: BillingPlan.Free, editors: 3, seatsPaid: 0, renewsAt: null });
-    expect(seatSubscription).not.toHaveBeenCalled();
+    expect(stripeCalls).not.toHaveBeenCalled();
   });
 
-  it('shows a subscribed org as Cloud with paid seats and the renewal date from Stripe', async () => {
-    seatSubscription.mockResolvedValue({ itemId: 'si_1', quantity: 3, perEditor: true, status: 'active', endsAt: null, periodEnd: '2026-12-21T00:00:00.000Z' });
-
+  it('shows a subscribed org as Cloud with paid seats and the renewal date, without calling Stripe', async () => {
     const data = await run('owner', CLOUD, ROLES);
 
-    expect(seatSubscription).toHaveBeenCalledWith('sub_1');
+    expect(stripeCalls).not.toHaveBeenCalled();
     expect(data).toMatchObject({ plan: BillingPlan.Cloud, editors: 3, seatsPaid: 3, renewsAt: '2026-12-21T00:00:00.000Z', endsAt: null, pastDue: false });
   });
 
   it('carries a scheduled cancellation and a failed payment', async () => {
-    seatSubscription.mockResolvedValue({ itemId: 'si_1', quantity: 3, perEditor: true, status: 'past_due', endsAt: '2027-01-01T00:00:00.000Z', periodEnd: '2026-12-21T00:00:00.000Z' });
-
-    const data = await run('owner', CLOUD, ROLES);
+    const data = await run('owner', subscribed({ status: 'past_due', cancel_at: '2027-01-01T00:00:00+00:00' }), ROLES);
 
     expect(data).toMatchObject({ endsAt: '2027-01-01T00:00:00.000Z', pastDue: true });
   });
@@ -103,12 +103,25 @@ describe('billing settings page load', () => {
     expect((await run('developer', FREE, ROLES)).canManage).toBe(false);
     expect((await run('viewer', FREE, ROLES)).canManage).toBe(false);
   });
+});
 
-  it('still renders Cloud when Stripe is unreachable', async () => {
-    seatSubscription.mockRejectedValue(new Error('stripe down'));
+describe('billing settings page latency', () => {
+  const OVERVIEW = { currency: 'eur', editorsBilled: 3 };
+
+  it('hands the overview the org and nothing else to look up', async () => {
+    overviewOf.mockResolvedValue(OVERVIEW);
 
     const data = await run('owner', CLOUD, ROLES);
 
-    expect(data).toMatchObject({ plan: BillingPlan.Cloud, renewsAt: '2026-12-21T00:00:00.000Z' });
+    expect(overviewOf).toHaveBeenCalledWith(expect.anything(), 'org-1');
+    expect(data).toMatchObject({ plan: BillingPlan.Cloud, subscription: OVERVIEW });
+    expect(stripeCalls).not.toHaveBeenCalled();
+  });
+
+  it('shows no subscription for a free team', async () => {
+    const data = await run('owner', FREE, ROLES);
+
+    expect(data.subscription).toBeNull();
+    expect(stripeCalls).not.toHaveBeenCalled();
   });
 });

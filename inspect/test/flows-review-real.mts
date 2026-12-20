@@ -55,7 +55,7 @@ const shotOf = async (name: string, selector: string) => {
   await page.screenshot({ path: join(SHOTS, `${name}.png`), clip: { x: Math.max(box.x - 80, 0), y: Math.max(box.y - 60, 0), width: Math.min(box.width + 160, 2000), height: Math.min(box.height + 120, 1000) } });
 };
 await page.setViewportSize({ width: 1600, height: 1000 });
-await page.locator('[data-testid=pages-tab]').click();
+await page.locator('[data-testid=layers-tab]').click();
 await page.locator('[data-testid=flows-mode]').click();
 await page.locator('[data-testid=pages-canvas]').waitFor();
 await page.waitForTimeout(SETTLE_MS);
@@ -63,9 +63,9 @@ await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=can
 const chip = page.locator('[data-testid=canvas-row]', { hasText: '/menu' }).locator('[data-testid=canvas-chip]');
 await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=canvas-row]')].some((r) => r.textContent?.includes('/menu') && /\d+ states/.test(r.textContent)), undefined, { timeout: 90_000 });
 
-await page.locator('[data-testid=canvas-fit]').click();
+await page.keyboard.press('0');
 await page.waitForTimeout(800);
-const percent = async () => parseInt(await page.locator('[data-testid=canvas-percent]').innerText());
+const percent = async () => parseInt(await page.locator('[data-testid=canvas-zoom]').getAttribute('data-percent'));
 const home = (await page.locator('[data-testid=canvas-frame][data-key="/::desktop"]').boundingBox())!;
 const pricing = (await page.locator('[data-testid=canvas-frame][data-key="/pricing::desktop"]').boundingBox())!;
 await page.mouse.move((home.x + home.width + pricing.x) / 2, home.y + home.height / 2);
@@ -78,7 +78,7 @@ await page.keyboard.up('Control');
 await page.mouse.wheel(-700, -120);
 await shotOf('13-element-arrows-real', '[data-testid=pages-canvas]');
 
-await page.locator('[data-testid=canvas-fit]').click();
+await page.keyboard.press('0');
 await chip.click();
 for (const kind of ['loading', 'error', 'empty']) {
   await page.waitForFunction((key) => document.querySelector(`[data-testid=canvas-frame][data-key="${key}"]`)?.getAttribute('data-snap') === 'true', `/menu::state:${kind}`, { timeout: 120_000 });

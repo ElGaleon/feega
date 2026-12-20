@@ -2,6 +2,7 @@
   --ui-accent: #0a84ff;
   --ui-accent-ink: #ffffff;
   --ui-orange: #ff9f0a;
+  --ui-red: #ff453a;
   --ui-panel: var(--vscode-sideBar-background, var(--vscode-editor-background));
   --ui-text: var(--vscode-foreground);
   --ui-text-2: color-mix(in srgb, var(--ui-text) 60%, transparent);
@@ -34,6 +35,8 @@
   --ui-dur-fast: 120ms;
   --ui-radius-lg: 10px;
   --ui-backdrop: color-mix(in srgb, var(--ui-text) 6%, var(--vscode-editor-background, #1e1e1e));
+  --ui-canvas-bg: color-mix(in srgb, #9a8a6a 9%, var(--vscode-editor-background, #fff));
+  --ui-canvas-dot: color-mix(in srgb, var(--ui-text) 11%, transparent);
   --ui-thumb: #ffffff;
   --ui-thumb-ink: #111111;
   --ui-float: color-mix(in srgb, var(--ui-panel) 92%, transparent);
@@ -147,4 +150,41 @@ select {
   background-repeat: no-repeat !important;
   background-position: right 4px center !important;
   background-size: 10px !important;
+}
+
+[aria-busy='true'] {
+  cursor: progress;
+}
+
+input[aria-busy='true'],
+select[aria-busy='true'],
+.switch:has(> input[aria-busy='true']) {
+  opacity: 0.5;
+}
+
+[aria-busy='true'][data-spinning]::before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: pending-spin 0.7s linear infinite;
+}
+
+[aria-busy='true'][data-spinning]:has(> svg)::before {
+  margin-right: 0;
+}
+
+[aria-busy='true'][data-spinning] > svg {
+  display: none;
+}
+
+@keyframes pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

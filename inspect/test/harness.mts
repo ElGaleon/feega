@@ -1,4 +1,15 @@
+process.env.FEEGA_NO_AUTO_SETUP = '1';
+import { proposalInbox } from '../src/host/proposals/inbox.ts';
+import { overviewOf } from '../src/host/proposals/overview.ts';
+import { PROPOSALS_DIR } from '../src/host/proposals/proposal-store.ts';
+import { watchUnder } from '../src/host/variants-watch.ts';
+import { projectLive } from '../src/host/project-live.ts';
+import { listVariants } from '../../packages/source-map/src/variants-store.ts';
 import { flowsHost } from '../src/host/flows-host.ts';
+import { browserTargets, externalShot } from '../src/host/external-shot.ts';
+import { bundledLauncher } from '../src/host/bundled-launcher.ts';
+import { replayVia } from '../src/host/flow-agent.ts';
+import { viewAsker } from '../src/host/view-ask.ts';
 import { externalPages } from '../src/host/external-pages.ts';
 import { externalFront } from '../src/host/external-front.ts';
 import { readFile } from 'node:fs/promises';
@@ -11,7 +22,12 @@ import { ignoredProblems } from '../src/host/ignored-config.ts';
 import { stylingOf } from '../src/host/styling.ts';
 import { Attach, attachDev, startDev } from '../src/host/dev-server.ts';
 import { InstallPolicy } from '../src/host/install-policy.ts';
-import { Browser, MessageOrigin, ResolveAs, ServerState, ToHost, ToView, type ChangeRow, type HostMessage, type EditAsk, type Pick, type PluginAsk, type TaskCard } from '../src/messages.ts';
+import { dictation } from '../src/host/dictation/dictation.ts';
+import { talkHost } from '../src/host/talk/talk-host.ts';
+import { voiceSetup } from '../src/host/dictation/voice-setup.ts';
+import { streamerOf, type Streamer } from '../src/host/dictation/streamer.ts';
+import { HelperEventKind, type HelperEvent } from '../src/host/dictation/dictation-events.ts';
+import { AgentAsk, Browser, DictationState, MessageOrigin, ResolveAs, ServerState, ToHost, ToView, type ChangeRow, type HostMessage, type ViewMessage, type EditAsk, type Pick, type PluginAsk, type TaskCard } from '../src/messages.ts';
 import { pluginCalls } from '../src/host/plugin-calls.ts';
 import { RestartWatch } from '../src/host/restart-watch.ts';
 import { shownFor, watchServer } from '../src/host/server-watch.ts';
@@ -33,6 +49,10 @@ import type { MotionEdit } from '@feega/live-edit/motion-edit';
 import { searchIcons } from '../src/host/icon-search.ts';
 import { dataHost } from '../src/host/data/data-host.ts';
 import { Audience } from '../src/host/data/data-model.ts';
+import { profileHost, type AnswerInput, type ProfileView } from '../src/host/onboarding-profile.ts';
+import { memoryProfileStore } from '../src/host/profile-store.ts';
+import { profileChoices } from '../src/host/profile-usage.ts';
+import { startFor } from '../../src/lib/onboarding/profile.ts';
 import { Decision } from '../src/host/content/publish-policy.ts';
 import { realPg } from '../src/host/data/pg-port.ts';
 import { realHttp } from '../src/host/data/source-http.ts';
@@ -45,17 +65,23 @@ import { driftHost } from '../src/host/drift-host.ts';
 import { viewOf } from '../src/host/design-view.ts';
 import { auditedPaths } from '../src/audit.ts';
 import { impeccableAudit } from '../src/host/design-audit/impeccable.ts';
-import { filesIn } from '../src/host/wiring.ts';
+import { filesIn, wiringOf } from '../src/host/wiring.ts';
+import { textStyleOf } from '../src/host/text-style.ts';
 import type { CommentDraft } from '../src/host/cloud-api.ts';
 import { entriesOf, insertAskOf } from '../src/host/library.ts';
-import { listRoutes } from '../src/host/project-routes.ts';
+import { listRoutes, listedFiles } from '../src/host/project-routes.ts';
+import { generatorPages, routeRuntime } from '../src/host/route-runtime.ts';
 import { listComponents } from '../src/host/component-list.ts';
-import { usageIndex } from '../src/host/usages.ts';
 import { buildCatalog } from '../../packages/library/src/catalog.ts';
 import type { AddPlace } from '@feega/live-edit/add-node';
 import { AcpId } from '../src/host/ai/acp-agents.ts';
+import { agentTools } from '../src/host/ai/agent-tools.ts';
+import { agentImportHost, type ImportState } from '../src/host/agent-import/host.ts';
+import { loadAgents } from '../src/host/agent-files.ts';
 import { randomUUID } from 'node:crypto';
 import { agentRuns } from '../src/host/agent-runs/runs.ts';
+import { agentEntry } from '../src/host/agent-runs/entry.ts';
+import { RunStatus } from '../src/host/agent-runs/run-view.ts';
 import { gitWorktrees } from '../src/host/agent-runs/git-worktrees.ts';
 import { WorktreeKind } from '../src/host/agent-runs/worktrees.ts';
 import { editDestination, type Saved as SavedDestination } from '../src/host/edit-destination/controller.ts';
@@ -83,6 +109,9 @@ import { aiChat, ReplyTo, type ChatRecord } from '../src/host/ai/ai-chat.ts';
 import { imageStore } from '../src/host/ai/image-store.ts';
 import { PageBridge } from '../src/host/dev-proxy.ts';
 import { pageVariants } from '../src/host/page-variants.ts';
+import { settingsGuard } from '../src/host/settings-safe/settings-guard.ts';
+import { Reason } from '../src/host/settings-safe/snapshot.ts';
+import { settingsUntracked } from '../src/host/settings-safe/settings-tracking.ts';
 import { variantPreviews } from '../src/host/variant-proxy.ts';
 import { tmpdir } from 'node:os';
 import { Policy } from '../src/host/ai/permission-policy.ts';
@@ -92,6 +121,7 @@ import type { AgentDef } from '../src/agents/agent-def.ts';
 
 const catalog = buildCatalog(fileURLToPath(new URL('../../packages/library/items', import.meta.url)), fileURLToPath(new URL('../../packages/library/tokens.css', import.meta.url)));
 const IMAGE_CAP_BYTES = 200 * 1024 * 1024;
+const IDLE_AGENT_MS = 10 * 60 * 1000;
 const PANEL_PORT = Number(process.env.PANEL_PORT ?? 5999);
 const dist = fileURLToPath(new URL('../dist/webview/', import.meta.url));
 const launcher = fileURLToPath(new URL('../dist/launcher/', import.meta.url));
@@ -106,7 +136,7 @@ export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foregrou
 
 export type AiOverride = { env: () => AgentEnv; open: OpenAgent; agents?: () => Promise<AgentDef[]> };
 
-export type PanelOptions = { session?: boolean; runs?: boolean; destination?: { project: string; saved?: SavedDestination; fallback?: EditDestination }; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string };
+export type PanelOptions = { agentHome?: string; backupHome?: string; startupSwitch?: string; opensOnFlows?: boolean; session?: boolean; runs?: boolean; destination?: { project: string; saved?: SavedDestination; fallback?: EditDestination }; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string; voiceSetup?: (post: (message: ViewMessage) => void) => ReturnType<typeof voiceSetup>; voice?: { spawn: (on: (event: HelperEvent) => void, recordTo: string) => Promise<{ stop: () => void }>; transcribe: (audio: string) => Promise<{ text: string; segments: { text: string; t: number; d: number }[] } | null>; stream: Streamer; audioFile: string } };
 
 const CLIENT = { userId: 'client-1', name: 'Cleo Rossi', role: 'client' as const };
 const WEB = 'https://www.feega.app';
@@ -119,6 +149,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   let variants: ReturnType<typeof pageVariants>;
   const notes: string[] = [];
   const book = options.session ? sessions({ repo: gitRepo(appRoot), warn: (text) => void notes.push(text) }) : undefined;
+  const guard = options.backupHome ? await settingsGuard({ root: appRoot, home: options.backupHome }) : null;
   const edits = fileEdits(appRoot, undefined, undefined, undefined, () => variants?.active() ?? null, book);
   const preview = variantPreviews({ root: () => appRoot, plan: () => running.plan, launcher: () => launcher, bridge: () => PageBridge.Inject });
   variants = pageVariants({ root: () => appRoot, upstream: () => running.upstream, supported: () => true, proxy: preview.proxy, previews: preview.previews, write: (route, changes) => edits.page(route, changes) });
@@ -132,10 +163,10 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       res.writeHead(200, { 'content-type': 'text/html' }).end(pageHtml(name === 'light' ? LIGHT : theme));
       return;
     }
-    res.writeHead(200, { 'content-type': name.endsWith('.css') ? 'text/css' : 'text/javascript' }).end(await readFile(join(dist, name)));
+    res.writeHead(200, { 'content-type': name.endsWith('.css') ? 'text/css' : 'text/javascript' }).end(await readFile(join(dist, name)).catch(() => ''));
   }).listen(PANEL_PORT);
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ headless: process.env.HEADED !== '1' });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   if (process.env.PROBE) {
     page.on('console', (m) => console.log('console', m.text().slice(0, 800)));
@@ -144,7 +175,53 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const visitor = options.content === 'client' ? CLIENT : null;
   const gate = editGate();
   const refusals: string[] = [];
+  const heardAloud = async () => ({ text: 'make this one bigger', segments: [{ text: 'make this one bigger', t: 500, d: 6000 }] });
+  const fakeMic = async (on: (event: HelperEvent) => void) => {
+    setTimeout(() => on({ kind: HelperEventKind.Ready }), 100);
+
+    return { stop: () => void setTimeout(() => on({ kind: HelperEventKind.Exit }), 100) };
+  };
+  const spokenWords = 'make this one bigger'.split(' ');
+  let wordsSoFar = 0;
+  const streamed = streamerOf({ partial: async () => ({ text: spokenWords.slice(0, ++wordsSoFar).join(' '), segments: [] }), every: (run) => { const timer = setInterval(run, 500); return () => clearInterval(timer); }, clock: () => Date.now() });
+  const stream: Streamer = (audio, on) => ((wordsSoFar = 0), streamed(audio, on));
+  const setup = options.voiceSetup?.((m) => void deliver(m));
+  void setup?.auto();
+  const voice = dictation({ readiness: setup?.readiness ?? (async () => DictationState.Ready), recordingPath: () => (options.voice ? `${tmpdir()}/harness-${Date.now()}-${options.voice.audioFile}` : '/tmp/harness.caf'), spawn: options.voice?.spawn ?? fakeMic, transcribe: options.voice?.transcribe ?? heardAloud, stream: options.voice?.stream ?? stream, post: (m) => void deliver(m) });
+  const talkFiles = new Map<string, string>();
+  const talkSent: string[] = [];
+  const talk = talkHost({
+    root: () => appRoot,
+    audioFile: options.voice?.audioFile ?? 'audio.caf',
+    clock: () => new Date(),
+    spawn: options.voice?.spawn ?? fakeMic,
+    transcribe: options.voice?.transcribe ?? heardAloud,
+    stream: options.voice?.stream ?? stream,
+    files: { ensure: async () => undefined, write: async (path, text) => void talkFiles.set(path, text), remove: async (path) => void talkFiles.delete(path) },
+    post: (m) => (m.kind === ToView.TalkDone && talkSent.push(m.text), void deliver(m))
+  });
   const deliver = (m: unknown) => page.evaluate((msg) => window.postMessage(msg, '*'), m);
+  const profileServer = { signedIn: false, answers: null as AnswerInput | null, skipped: false, sent: [] as AnswerInput[], usage: [] as string[] };
+  const profileStore = memoryProfileStore();
+  const profileView = (): ProfileView => ({ pending: !profileServer.answers && !profileServer.skipped, answered: profileServer.answers !== null, ask: false, orgId: 'org1', canInvite: true, roles: ['developer'], start: startFor(null), max: 5 });
+  const profile = profileHost({
+    api: {
+      onboarding: async () => profileView(),
+      answerOnboarding: async (input) => (profileServer.sent.push(input), (profileServer.answers = input), profileView()),
+      skipOnboarding: async () => ((profileServer.skipped = true), profileView())
+    },
+    signedIn: async () => profileServer.signedIn,
+    store: profileStore,
+    now: Date.now,
+    shown: (view) => void reply({ kind: ToView.Profile, profile: view }),
+    invited: () => undefined,
+    onanswered: (answers) => void profileServer.usage.push(...profileChoices(answers)),
+    onskipped: () => void profileServer.usage.push('skipped')
+  });
+  const signInProfile = async () => {
+    profileServer.signedIn = true;
+    await profile.show();
+  };
   const reply = (m: unknown) => {
     if (!visitor) {
       return deliver(m);
@@ -152,6 +229,12 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     const seen = viewForVisitor(JSON.stringify(m), running.url.replace(/\/$/, ''), visitor, WEB).text;
     return seen ? deliver(JSON.parse(seen)) : undefined;
   };
+  const pageRoutes = routeRuntime({
+    base: () => running.upstream,
+    enabled: () => true,
+    files: async () => generatorPages(await listedFiles(appRoot)),
+    shown: async (routes) => void reply({ kind: ToView.Routes, routes })
+  });
   const settingValues = new Map<SettingKey, unknown>(SETTINGS.map((r) => [r.key, r.key === SettingKey.Motion && process.env.MOTION_ON ? true : r.fallback]));
   const settingsShown = () => reply({ kind: ToView.Settings, values: Object.fromEntries(settingValues), facts: { version: '0.1.0', framework: 'sveltekit', styling } });
   let closed = false;
@@ -160,10 +243,21 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const saves: unknown[] = [];
   const copied: string[] = [];
   const auditPaths = async () => reply({ kind: ToView.AuditPaths, paths: auditedPaths(await filesIn(appRoot)) });
-  const flows = flowsHost({ root: () => appRoot, post: reply });
+  const viewAsks = viewAsker((m) => void reply(m));
+  const shootExternal = externalShot({ launch: bundledLauncher(fileURLToPath(new URL('../dist/launcher', import.meta.url))), targets: browserTargets(), timeoutMs: 30_000 });
+  const flows = flowsHost({ root: () => appRoot, post: reply, replay: replayVia((slug) => viewAsks.ask(AgentAsk.ReplayFlow, false, 300_000, undefined, undefined, slug)) });
+  const flowBridge = () => startBridge({ selection: () => null, changes: () => [], screenshot: async () => null, context: async () => null, flows: { save: flows.saveForAgent } });
+  const proposalsNow = proposalInbox(() => appRoot, { has: async (id) => (await listVariants(appRoot)).some((v) => v.id === id), apply: variants.apply, discard: variants.discard });
+  const proposalsShown = async (refused?: string) => {
+    const proposals = await proposalsNow.ready();
+    return reply({ kind: ToView.Proposals, proposals, refused, overview: await overviewOf(appRoot, proposals, await proposalsNow.decided()) });
+  };
+  const proposalsWatching = watchUnder(PROPOSALS_DIR)(appRoot, () => void proposalsShown());
+  const filesWatching = projectLive({ appRoot: () => appRoot, routes: async () => pageRoutes.overlay(await listRoutes(appRoot)), components: async () => [], post: (m) => void reply(m) });
+  filesWatching.watch();
   const externals = externalPages({ bridgeDir: () => launcher });
   const front = externalFront({ served: () => running, bridgeDir: () => launcher, wanted: () => externals.count() > 0 });
-  const showApp = async () => reply({ kind: ToView.App, url: (await variants.activeUrl()) ?? (await front.url()) ?? running.url, styling, prefs: null, breakpoints: await breakpointsOf(appRoot), themes: await themesOf(appRoot) });
+  const showApp = async () => reply({ kind: ToView.App, url: (await variants.activeUrl()) ?? (await front.url()) ?? running.url, styling, prefs: options.opensOnFlows ? null : ({ editorMode: 'design' } as never), breakpoints: await breakpointsOf(appRoot), themes: await themesOf(appRoot) });
   const comments = commentsHost(cloud, reply, () => [], async (line) => (await appendDesignRule(appRoot, line), auditPaths()));
   const blasts = new Map<number, unknown>();
   const texts = new Map<number, { was: string; now: string }>();
@@ -197,20 +291,24 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   let aiPolicy = Policy.Ask;
   let aiStored: ChatRecord[] = [];
   const installedAdapters = new Set<string>();
+  const flowsWatching = flows.watch();
+  const applied = async (changes: Parameters<typeof edits.agentApply>[0], by: { agent: string; summary: string }) => {
+    const out = await edits.agentApply(changes, by.agent, by.summary);
+    await history();
+    await filesWatching.reported(changes.map(({ path }) => path));
+    return out.ok ? ({ ok: true } as const) : ({ ok: false, reason: out.reason } as const);
+  };
   const runs = options.runs
     ? agentRuns({
         worktrees: gitWorktrees(appRoot),
         base: async () => (await book?.tip()) ?? null,
         working: (path) => readFile(join(appRoot, path)).catch(() => null),
-        apply: async (changes, by) => {
-          const out = await edits.agentApply(changes, by.agent, by.summary);
-          await history();
-          return out.ok ? { ok: true } : { ok: false, reason: out.reason };
-        },
-        post: (list) => void reply({ kind: ToView.AgentRuns, runs: list }),
+        apply: applied,
+        post: (list) => void (reply({ kind: ToView.AgentRuns, runs: list }), entry.listed(list.map((run) => ({ id: run.id, working: run.status === RunStatus.Working })))),
         newId: () => randomUUID().slice(0, 8)
       })
     : undefined;
+  const entry = agentEntry({ find: (id) => runs?.enterable(id) ?? null, where: () => appRoot, useRoot: () => new Promise((done) => setTimeout(done, Number(process.env.USE_ROOT_DELAY_MS ?? 0))), post: (entered) => void reply({ kind: ToView.AgentEntered, entered }), moving: (state) => void reply({ kind: ToView.TreeSwitch, state }) });
   const wanted = options.destination ?? (options.session ? { project: appRoot } : undefined);
   let kept = wanted?.saved;
   const destination = wanted
@@ -229,17 +327,21 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         newId: () => randomUUID().slice(0, 4)
       })
     : undefined;
+  let importState: ImportState = { ignored: [], asked: false };
+  const sendDefs = async () => void reply({ kind: ToView.AgentDefs, agents: await loadAgents(appRoot) });
+  const agentImporting = agentImportHost({ root: () => appRoot, home: options.agentHome ?? '/nonexistent', installed: () => ['claude', 'codex'], fallback: () => 'claude', state: { load: () => importState, save: (next) => void (importState = next) }, post: reply, sendDefs });
   const ai = aiOverride
     ? aiChat({
         ...aiOverride,
         runs,
+        idleMs: IDLE_AGENT_MS,
         root: () => appRoot,
         agents: aiOverride.agents ?? (async () => []),
         mcp: () => [],
         images: imageStore({ dir: process.env.CHAT_IMAGES_DIR ?? join(tmpdir(), 'feega-harness-images'), maxBytes: IMAGE_CAP_BYTES }),
         alerts: { raise: async () => undefined, clear: () => undefined },
         confirm: async () => true,
-        where: () => `project: ${appRoot}`,
+        where: (dir) => `project: ${dir}`,
         view: () => null,
         adapters: { ready: (id) => installedAdapters.has(id), install: async (id) => void installedAdapters.add(id), launch: () => ({ command: process.execPath, args: [] }) },
         post: reply,
@@ -339,6 +441,22 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await appShown();
       await variantsShown(out.ok ? undefined : out.reason);
     }
+    if (m.kind === ToHost.ProposalsList) {
+      await proposalsShown();
+    }
+    if (m.kind === ToHost.ProposalAccept) {
+      const out = await proposalsNow.accept(m.id as string);
+      await history();
+      await appShown();
+      await variantsShown();
+      await proposalsShown(out.ok ? undefined : out.reason);
+    }
+    if (m.kind === ToHost.ProposalDiscard) {
+      await proposalsNow.discard(m.id as string);
+      await appShown();
+      await variantsShown();
+      await proposalsShown();
+    }
     if (m.kind === ToHost.PageVariantShare) {
       await variants.share(m.id as string, m.shared as boolean);
       await variantsShown();
@@ -357,7 +475,47 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     if (m.kind === ToHost.EditEnd) {
       await destination?.end((m as unknown as { ending: EditEnding }).ending);
     }
+    if (m.kind === ToHost.DictateProbe) {
+      await voice.probe();
+    }
+    if (m.kind === ToHost.TalkStart) {
+      (await (setup?.ready() ?? true)) && (await talk.start());
+    }
+    if (m.kind === ToHost.TalkStop) {
+      talk.stop(m.events);
+    }
+    if (m.kind === ToHost.TalkCancel) {
+      talk.cancel();
+    }
+    if (m.kind === ToHost.DictateStart) {
+      await voice.start();
+    }
+    if (m.kind === ToHost.DictateStop) {
+      voice.stop();
+    }
+    if (m.kind === ToHost.ProfileAnswer) {
+      await profile.answer({ role: m.role, setting: m.setting, teamSize: m.teamSize, foundVia: m.foundVia });
+    }
+    if (m.kind === ToHost.ProfileSkip) {
+      await profile.skip();
+    }
+    if (m.kind === ToHost.AgentDefsList) {
+      await sendDefs();
+    }
+    if (m.kind === ToHost.AgentsFoundList) {
+      await agentImporting.changed();
+    }
+    if (m.kind === ToHost.AgentImportAdd) {
+      await agentImporting.add(m.refs);
+    }
+    if (m.kind === ToHost.AgentImportIgnore) {
+      await agentImporting.ignore(m.refs);
+    }
+    if (m.kind === ToHost.AgentImportAsked) {
+      await agentImporting.answered();
+    }
     if (m.kind === ToHost.Ready) {
+      await agentImporting.changed();
       await destination?.resume();
       await showApp();
       await reply({ kind: ToView.Server, state: ServerState.Running });
@@ -365,6 +523,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       running.onLogin?.(() => void browserSession?.loginSeen());
       await comments.show();
       await settingsShown();
+      await profile.show();
     }
     if (m.kind === ToHost.SignInSync) {
       await browserSession?.sync((m as unknown as { browser: Browser }).browser);
@@ -455,6 +614,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     if (m.kind === ToHost.AiSend) {
       const sending = m as unknown as { context: string | null; images: Picture[]; run?: AcpId; chat?: string; origin?: MessageOrigin; task?: TaskCard };
       const by = sending.origin === MessageOrigin.Feega ? { origin: sending.origin, task: sending.task } : undefined;
+      !sending.run && runs && (await ai?.isolate(sending.chat, m.text!));
       void (sending.run && !sending.chat ? ai?.sendRun(sending.run, m.text!, sending.context, sending.images, null, by) : ai?.send(m.text!, sending.context, sending.images, sending.chat, by));
     }
     if (m.kind === ToHost.AgentTasks) {
@@ -463,6 +623,12 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
     if (m.kind === ToHost.AgentRunApprove) {
       await runs?.approve(m.id as string);
+    }
+    if (m.kind === ToHost.AgentRunEnter) {
+      await entry.enter(m.id as string);
+    }
+    if (m.kind === ToHost.AgentRunLeave) {
+      await entry.leave();
     }
     if (m.kind === ToHost.AgentRunReject) {
       await runs?.reject(m.id as string);
@@ -478,6 +644,9 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
     if (m.kind === ToHost.AiConfig) {
       await ai?.setConfig(m.id as string, (m as unknown as { value: string }).value);
+    }
+    if (m.kind === ToHost.AgentToolsAsk) {
+      reply({ kind: ToView.AgentTools, tools: await agentTools((m as unknown as { agent: AcpId }).agent, options.agentHome ?? '/nonexistent', appRoot) });
     }
     if (m.kind === ToHost.AiPolicy) {
       ai?.setPolicy((m as unknown as { policy: Policy }).policy);
@@ -507,6 +676,10 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       const ask = (m as unknown as { ask: EditAsk }).ask;
       const found = ask.cls ? classImpactOf(classOf(await classes.snapshot(), ask.cls)) : await impactOf(appRoot, ask, edits.targets, usages);
       await reply({ kind: ToView.Impact, id: m.id as number, impact: found });
+    }
+    if (m.kind === ToHost.Wiring) {
+      const wired = m as unknown as { at: string; instance?: number };
+      await reply({ kind: ToView.Wiring, at: wired.at, instance: wired.instance, wiring: await wiringOf(appRoot, wired.at, wired.instance, { set: await breakpointsOf(appRoot), style: textStyleOf(styling) }) });
     }
     if (m.kind === ToHost.Edit) {
       classes.invalidate();
@@ -601,7 +774,10 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await reply({ kind: ToView.Library, items: entriesOf(catalog) });
     }
     if (m.kind === ToHost.Routes) {
-      await reply({ kind: ToView.Routes, routes: await listRoutes(appRoot) });
+      const routes = await listRoutes(appRoot);
+      filesWatching.routesSent(pageRoutes.overlay(routes));
+      await reply({ kind: ToView.Routes, routes: pageRoutes.overlay(routes) });
+      void pageRoutes.run(routes);
     }
     if (m.kind === ToHost.Components) {
       await reply({ kind: ToView.Components, components: await listComponents(appRoot, async (file) => (await usageIndex(appRoot).usersOf(file)).map((site) => site.file)) });
@@ -631,8 +807,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     if (m.kind === ToHost.FlowsShow) {
       await flows.show();
     }
+    if (m.kind === ToHost.AgentAnswer) {
+      viewAsks.answer(m as never);
+    }
     if (m.kind === ToHost.FlowSave) {
       await flows.save(m.flow, m.images);
+    }
+    if (m.kind === ToHost.ExternalShot) {
+      await reply({ kind: ToView.ExternalShot, id: m.id, shot: await shootExternal(m.url, m.viewport) });
     }
     if (m.kind === ToHost.Externals) {
       const fronted = front.active();
@@ -663,17 +845,29 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       const audited = await impeccableAudit(appRoot).run(m.scope, m.url);
       await reply({ kind: ToView.DesignFindings, scope: m.scope, ...audited });
     }
-    if (m.kind === ToHost.Undo || m.kind === ToHost.Revert) {
-      const out = await edits.undo();
+    if (m.kind === ToHost.SettingsList && guard) {
+      await reply({ kind: ToView.SettingsBackups, snapshots: await guard.list(), unsafe: await settingsUntracked(appRoot) });
+    }
+    if (m.kind === ToHost.SettingsRestore && guard) {
+      await guard.restore(m.id as string);
+      await reply({ kind: ToView.SettingsBackups, snapshots: await guard.list(), unsafe: false });
+    }
+    if (m.kind === ToHost.Undo || m.kind === ToHost.Revert || m.kind === ToHost.Redo) {
+      await guard?.before(Reason.Discard, () => undefined);
+      const all = m.kind === ToHost.Revert && m.id === null;
+      let out = await (m.kind === ToHost.Redo ? edits.redo() : all ? edits.undoKeepingSettings() : edits.undo());
+      while (all && out.ok && edits.canUndo()) {
+        out = await edits.undoKeepingSettings();
+      }
       await history();
-      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: '' } : { kind: ToView.Edited, ok: false, reason: out.reason });
+      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: '', fromHistory: m.kind !== ToHost.Revert } : { kind: ToView.Edited, ok: false, reason: out.reason });
     }
     if (m.kind === ToHost.SessionApply) {
       notes.push(JSON.stringify(await book?.apply()));
       await history();
     }
     if (m.kind === ToHost.SessionDiscard) {
-      await edits.discardSession();
+      await (guard ? guard.before(Reason.Discard, () => edits.discardSession()) : edits.discardSession());
       await history();
     }
     if (m.kind === ToHost.Plugin) {
@@ -683,24 +877,37 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
 
   await page.goto(`http://127.0.0.1:${PANEL_PORT}/${visitor ? '?content' : ''}`);
   const frame = page.frameLocator('[data-testid=app-frame]');
-  await page.locator('.overlay').waitFor({ timeout: 240_000 });
+  if (options.startupSwitch) {
+    await page.locator(`[data-testid=${options.startupSwitch}-mode]`).click();
+  } else {
+    await page.locator('[data-testid=pages-canvas], .overlay').and(page.locator(':visible')).first().waitFor({ timeout: 240_000 });
+  }
 
   let nextPick = 0;
+  const CANVAS_FRAME = '[data-testid=pages-canvas] [data-key$="::desktop"] iframe';
+
   async function pickAt(selector: string): Promise<Pick | null> {
-    const target = await frame.locator(selector).first().boundingBox();
-    const frameBox = await page.locator('[data-testid=app-frame]').boundingBox();
+    const paged = (await page.locator(CANVAS_FRAME).count()) > 0;
+    const live = paged ? page.frameLocator(CANVAS_FRAME) : frame;
+    const target = await live.locator(selector).first().boundingBox();
+    const frameBox = await page.locator(paged ? CANVAS_FRAME : '[data-testid=app-frame]').boundingBox();
+    const scale = paged ? frameBox!.width / ((await page.locator(CANVAS_FRAME).evaluate((el: HTMLIFrameElement) => el.clientWidth)) || frameBox!.width) : 1;
     const id = ++nextPick;
     const done = new Promise<Pick | null>((resolve) => picks.set(id, resolve));
-    await reply({ kind: ToView.Pick, id, x: target!.x - frameBox!.x + 4, y: target!.y - frameBox!.y + 4 });
+    await reply({ kind: ToView.Pick, id, x: (target!.x - frameBox!.x) / scale + 4, y: (target!.y - frameBox!.y) / scale + 4 });
     return done;
   }
 
   const close = async () => {
     closed = true;
+    guard?.dispose();
     await runs?.closeAll();
     externals.stop();
     front.stop();
     variantsWatching.dispose();
+    proposalsWatching.dispose();
+    filesWatching.dispose();
+    flowsWatching.dispose();
     await browser.close();
     server.close();
     running.stop();
@@ -712,7 +919,12 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
 
   const peer = async (from: string, to: string, text: string) => ai?.message({ from: aiStored.find((r) => r.slug === from)?.id ?? '', to, text, reply: ReplyTo.Thread });
   const startAs = async (slug: string) => ai?.start(AcpId.OpenCode, { slug, prompt: `You are ${slug}.`, team: '' });
-  return { notes, book, runs, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge, peer, startAs };
+  return { profileServer, profileStore, signInProfile, applied, talkSent, talkFiles, notes, book, runs, page, frame, reply, edits, variants, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient, swarmBridge, flowBridge, peer, startAs };
+}
+
+export async function pageMenu(page: Page, entry: string) {
+  await page.locator('[data-testid=page-more]').click();
+  await page.locator(`[data-testid=${entry}]`).click();
 }
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;

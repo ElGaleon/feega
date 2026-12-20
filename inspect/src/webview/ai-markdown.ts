@@ -1,5 +1,7 @@
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const FENCE_OPEN = /^```/;
+const MEDIA = /!\[([^\]]*)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g;
+const VIDEO_EXT = /\.(mp4|webm|mov|ogg)$/i;
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const BULLET = /^\s*[-*+] (.*)$/;
 const NUMBERED = /^\s*\d+[.)] (.*)$/;
@@ -19,6 +21,15 @@ enum Align {
 
 const escaped = (text: string): string => text.replace(/[&<>"]/g, (c) => ESCAPES[c]);
 
+const media = (_: string, alt: string, url: string): string => {
+  const path = url.split(/[?#]/, 1)[0];
+  if (VIDEO_EXT.test(path)) {
+    return `<video src="${url}" controls playsinline preload="metadata" aria-label="${alt}"></video>`;
+  }
+
+  return `<img src="${url}" alt="${alt}" loading="lazy">`;
+};
+
 const inline = (text: string): string => {
   const codes: string[] = [];
   const spaced = escaped(text).replace(/`([^`]+)`/g, (_, code: string) => `\u0000${codes.push(`<code>${code}</code>`) - 1}\u0000`);
@@ -26,6 +37,7 @@ const inline = (text: string): string => {
   return spaced
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(MEDIA, media)
     .replace(LINK, '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>')
     .replace(CODE_SLOT, (_, at: string) => codes[Number(at)]);
 };

@@ -2,13 +2,16 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DictationState, ToHost, ToView, type HostMessage } from '../messages';
 import { dictation, dictationHeard } from './dictation.svelte';
+import { clearLive, liveHeard } from './live-text.svelte';
 import Harness from './MicHarness.test.svelte';
 
 let mounted: ReturnType<typeof mount> | null = null;
 let sent: HostMessage[] = [];
 
 const heard = (state: DictationState, rest: { text?: string; final?: boolean; level?: number } = {}) => {
-  dictationHeard({ kind: ToView.Dictation, state, ...rest });
+  const message = { kind: ToView.Dictation, state, ...rest } as const;
+  liveHeard(message);
+  dictationHeard(message);
   flushSync();
 };
 
@@ -23,6 +26,7 @@ const notice = () => document.querySelector('[data-testid="ai-mic-notice"]')?.te
 
 beforeEach(() => {
   sent = [];
+  clearLive();
   Object.assign(dictation, { state: DictationState.Unavailable, text: '', level: 0, heard: 0 });
 });
 
@@ -44,7 +48,7 @@ describe('the mic button', () => {
   it('says in its tooltip that dictation runs on the computer', () => {
     open();
     heard(DictationState.Ready);
-    expect(mic()!.title).toBe('Dictation runs on your computer');
+    expect(mic()!.title).toBe('Dictation runs on your computer, in any language');
   });
 
   it('a click starts, the next click stops', () => {
@@ -69,15 +73,14 @@ describe('the mic button', () => {
     expect(sent.at(-1)).toEqual({ kind: ToHost.DictateStop });
   });
 
-  it('streams the words into the input after what was already typed', () => {
+  it('puts the transcribed words in the input after what was already typed', () => {
     open('make the title');
     heard(DictationState.Ready);
     mic()!.click();
-    heard(DictationState.Listening, { text: 'più', final: false });
-    heard(DictationState.Listening, { text: 'più grande', final: false });
-    expect(input().value).toBe('make the title più grande');
-    heard(DictationState.Listening, { text: 'più grande', final: true });
-    heard(DictationState.Ready);
+    heard(DictationState.Listening);
+    heard(DictationState.Transcribing);
+    expect(notice()).toBe('Transcribing…');
+    heard(DictationState.Ready, { text: 'più grande', final: true });
     expect(input().value).toBe('make the title più grande');
   });
 
@@ -107,5 +110,20 @@ describe('the mic button', () => {
     mic()!.click();
     heard(DictationState.Preparing);
     expect(notice()).toBe('Preparing dictation…');
+  });
+
+  it('types the words into the input while they are spoken, then the final replaces them', () => {
+    open('make the title');
+    heard(DictationState.Ready);
+    mic()!.click();
+    heard(DictationState.Listening);
+    liveHeard({ kind: ToView.Partial, text: 'più gran' });
+    flushSync();
+    expect(input().value).toBe('make the title più gran');
+    liveHeard({ kind: ToView.Partial, text: 'più grande' });
+    flushSync();
+    expect(input().value).toBe('make the title più grande');
+    heard(DictationState.Ready, { text: 'più grande davvero', final: true });
+    expect(input().value).toBe('make the title più grande davvero');
   });
 });

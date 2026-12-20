@@ -33,6 +33,7 @@ Feega talks to agents over the [Agent Client Protocol](https://agentclientprotoc
 | Qoder | `qodercli --acp` |
 | Factory Droid | `droid exec --output-format acp` |
 | Mistral Vibe | `vibe-acp` |
+| Antigravity | `agy acp` |
 
 Claude Code, Codex and Pi need a small open-source adapter. Feega downloads it once from npm, at an exact pinned version, with your own `npm install` into its own storage folder (the extension's storage in VS Code, the `feega` cache folder for `npx feega`). Nothing is installed globally and no `npx` runs later: the adapter starts directly with Node.
 
@@ -105,8 +106,39 @@ Feega signs in to agents that ask for it with the login method they offer (for e
 
 The agent runs in your project folder. It can only read and write files inside it. To keep its work out of your files until you approve it, use [Ask your agent](/more/ask-your-agent/).
 
+## Skills
+
+Every agent can use the skills you already have: the ones in your home folder and the ones in the project, whatever the agent.
+
+- Claude Code loads `~/.claude/skills` and the project `.claude/skills` itself, including inside an agent's worktree. Skills that git does not track, or that `.gitignore` hides, are linked into the worktree so they are there, and they never end up in the agent's changes.
+- Codex loads `~/.codex/skills`, `~/.agents/skills` and the project `.codex/skills` and `.agents/skills`.
+- A skill that sits in another provider's folder, and every skill for an agent without native skills, is listed in the agent's first message with its name, description and path. The agent reads the one it needs with the `feega_skill_read` tool.
+
+When an agent finds a capability no skill covers, it can draft one in `.feega/skills-proposed/<name>/SKILL.md`. Feega shows **Agent proposes a skill** above the chat. **Accept** moves it to `.claude/skills`; **Dismiss** deletes the draft. Feega never installs a skill without your click and never downloads one.
+
+## Tool servers (MCP)
+
+Every agent gets Feega's own tools plus the MCP servers you already set up.
+
+- Claude Code reads its own configs: `~/.claude.json`, the project `.mcp.json` with the approvals you gave, and your claude.ai connectors. Feega adds nothing and overrides nothing. In an agent's worktree, a `.mcp.json` that git does not track is linked in, so it still applies.
+- Other agents get the servers translated for them, stdio, http and sse, with env and headers: project `.mcp.json`, `.cursor/mcp.json` and `.vscode/mcp.json`, and your user configs from Claude Desktop, Cursor, Windsurf, Gemini CLI, Zed, VS Code and Codex. Codex keeps reading its own `~/.codex/config.toml`.
+- A server in a project file is passed only if you approved it in Claude Code, or approved all project servers, and did not disable it. A server you disabled for the project is dropped.
+- A server found twice, by name or by command, is passed once. Env values and headers go to the agent as they are and are never logged or shown.
+
+## What an agent has loaded
+
+Open an agent's settings (the gear in its header) to see **Skills** and **MCP servers** for the provider it runs on. Each skill shows where it lives and whether the agent loads it itself or Feega lists it in the first message. Each server shows its config file and whether Feega adds it, the agent reads it itself, it needs your approval in Claude Code, or you disabled it. The list is read only and never shows env values or headers.
+
 ## Dictation
 
-On a Mac with Xcode command line tools, a mic button sits next to send. Click it, speak, click again or press Esc to stop. The words land in the input, in your system language, for you to edit before sending.
+On macOS, Windows and Linux, a mic button sits next to send. Click it, speak, click again or press Esc to stop. The words appear in the input as you speak, and a final pass when you stop corrects them. Edit them before sending.
 
-Recognition runs on your computer with Apple's on-device speech. No audio leaves it. The first time, macOS asks to allow "Feega Dictation" microphone and speech access. The button is hidden where dictation is not available, such as Feega Cloud, Windows and Linux.
+The language is detected from your voice, so you can speak Italian, English or a mix without choosing anything. There is no language setting.
+
+Setup runs once, in the background as soon as Feega opens, so Talk is usually ready before you click it (set `FEEGA_NO_AUTO_SETUP=1` to turn this off). Problems are only explained when you click Talk. The button shows "Setting up" with a percentage while Feega:
+
+1. on macOS, checks for Xcode command line tools. If they are missing it asks you to run `xcode-select --install`.
+2. installs the speech engine, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) as a prebuilt npm package, into `~/.feega/whisper/npm`. On Windows and Linux the same install adds the microphone package. It needs Node's `npm`, no Homebrew and no admin rights. If that fails, Feega uses a `whisper-cli` already on your PATH, or installs `whisper-cpp` with Homebrew. Without Homebrew it shows the command to run.
+3. downloads the multilingual `ggml-small.bin` model (about 470 MB) into `~/.feega/whisper/` and checks its size and hash. A larger model already in that folder, or the file named by `FEEGA_WHISPER_MODEL`, is used instead.
+
+When it finishes, click again to record. Recognition runs on your computer, no audio leaves it. The first time you record, your system asks to allow microphone access: on macOS for "Feega Dictation", on Windows and Linux for your editor or terminal. The button is hidden in Feega Cloud.

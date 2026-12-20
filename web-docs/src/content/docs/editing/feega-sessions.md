@@ -15,11 +15,11 @@ git log refs/feega/sessions/<id>
 
 ## The session menu
 
-The branch button at the left of the top bar is visible from every view. It shows the branch you are on and a badge with the number of pending changes, such as `main 3`. Long branch names are cut in the middle; hover for the full name. Its menu opens with **This session**:
+The branch selector at the top of the Changes tab in the right bar shows the branch you are on. The Changes tab carries a badge with the number of pending changes. Long branch names are cut in the middle; hover for the full name. Its menu opens with **This session**:
 
 - **N changes · M files**, counting the files that differ from how the session found them;
 - the state: **On Feega session** after the first edit, **Applied** once you apply;
-- **Apply**, **Discard all** and **Changes**, which opens the Changes tab. Both buttons are off when nothing is pending.
+- **Apply**, **Discard all** and **Changes**, which opens the Changes list. Both buttons are off when nothing is pending.
 
 Without a git repository the menu says **No git** and offers only **Changes**. The bottom bar holds only Design and Navigate and undo and redo.
 
@@ -58,7 +58,7 @@ Feega resumes the same worktree and its session. If the folder was deleted outsi
 
 ### For your agent
 
-Every action of the branch menu is a tool of the Feega MCP server, and of the agents inside Feega: `feega_edit_state`, `feega_edit_set_destination`, `feega_session_apply`, `feega_session_discard`, `feega_edit_open_pr`, `feega_edit_merge` and `feega_edit_discard_worktree`; `feega_changes` lists the edits. They run the same code as the menu, including the guard against a second request.
+Every action of the branch menu is a tool of the Feega MCP server, and of the agents inside Feega: `feega_edit state`, `feega_edit set_destination`, `feega_session apply`, `feega_session discard`, `feega_edit open_pr`, `feega_edit merge` and `feega_edit discard_worktree`; `feega_changes` lists the edits. They run the same code as the menu, including the guard against a second request.
 
 An agent never discards, merges or pushes on its own. Those four tools open the branch menu with **Agent wants to ...** and the same Cancel and confirm buttons, and wait up to five minutes. If you cancel or do not answer, the tool returns `cancelled` and nothing changes.
 
@@ -99,4 +99,13 @@ Feega warns once that edits are not checkpointed. Editing, Undo and the Changes 
 
 ## Commit and push
 
-The session is separate from the Changes tab's commit area, which commits your working tree. Apply is the quick way to commit exactly what Feega did. See [Commit and push](/editing/commit-and-push/).
+The session is separate from the Changes list's commit area, which commits your working tree. Apply is the quick way to commit exactly what Feega did. See [Commit and push](/editing/commit-and-push/).
+
+## Feega settings are never discarded
+
+Your `.feega/` folder (agents, swarm, flows, design settings) is not part of Discard all or Revert: they never delete or rewrite it. If it changed, the Changes list shows it apart, under **Feega settings**.
+
+Feega also copies `.feega/` before every action that can lose files (Discard all, Revert, switching branch, removing a worktree, applying an agent run) and a couple of seconds after each settings change. Copies go to `.git/feega-backup/` in the project and to `~/.feega/backups/<project>/`, which survives even if the repo is wiped. The last 50 are kept. **Restore Feega settings**, at the bottom of the Changes list, lists them and restores one; the current state is copied first.
+
+While `.feega/` is not committed, the Changes list suggests committing it. Feega never commits it for you.
+

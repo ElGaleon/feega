@@ -1,6 +1,6 @@
 <script lang="ts">
   import { followBottom } from './follow-bottom';
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { Popover, Tooltip } from 'bits-ui';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Camera from '@lucide/svelte/icons/camera';
@@ -8,6 +8,7 @@
   import { Badge } from './agent-badge';
   import AgentAvatar from './AgentAvatar.svelte';
   import PeerMessage from './PeerMessage.svelte';
+  import SkillProposals from './SkillProposals.svelte';
   import RailTip from './RailTip.svelte';
   import SideCard from './SideCard.svelte';
   import MicButton from './MicButton.svelte';
@@ -38,9 +39,11 @@
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import X from '@lucide/svelte/icons/x';
-  import { AiState, MessageOrigin, ToHost, type HostMessage } from '../messages';
+  import { AiState, MessageOrigin, ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
+  import { SwitchPhase } from '../host/tree-switch';
+  import { request } from './host';
   import { ai, aiAnswered, aiSaid, claimNext, type ChatState } from './ai-state.svelte';
-  import { ChipIcon, chipView } from './ai-chip';
+  import { ChipIcon, ContextClearReason, chipView } from './ai-chip';
   import { sendsOnKey } from './ai-keys';
   import { ACCEPT, REFUSALS, SCREENSHOT_MIME, addPictures, cameraShown, imageRowView, mimeOfName, removePicture, unseenImages, type Refusal } from './ai-images';
   import { ImageSource, imageSource, readAsBase64 } from './image-file.svelte';
@@ -50,17 +53,20 @@
   import { DETAIL_RULES, ToolRows } from '../chat-detail';
   import { chatDetail } from './chat-detail.svelte';
   import { activityOf, changesAt } from './chat-activity';
-  import AgentReview from './AgentReview.svelte';
+  import { swipe } from './swipe-state.svelte';
+  import { runLine } from './run-card';
   import WorkingDot from './WorkingDot.svelte';
   import type { AcpId } from '../host/ai/acp-agents';
   import { lineDiff } from './ai-diff';
   import ChatFooter from './ChatFooter.svelte';
   import { worktreeOf } from './chat-worktree';
+  import RunBanner from './RunBanner.svelte';
+  import { BannerAction } from './run-banner';
   import { branch } from './branch-state.svelte';
   import { markdown } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
 
-  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; store?: ChatState; actions?: Snippet; onconnect?: () => void; context: string | null; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
+  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; onclearcontext?: (reason: ContextClearReason) => void; store?: ChatState; actions?: Snippet; onconnect?: () => void; context: string | null; focusTick?: number; tohost: (message: HostMessage) => void; capture: () => Promise<string | null> };
 
   const COMPOSER_MAX_PX = 160;
   const INSTALL_HINTS = 2;
@@ -75,7 +81,7 @@
   const HEADER_CHEVRON_PX = 10;
   const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen]);
 
-  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, store = ai, actions, context, tohost: host, capture, onconnect = () => undefined }: Props = $props();
+  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, onclearcontext = () => undefined, store = ai, actions, context, focusTick = 0, tohost: host, capture, onconnect = () => undefined }: Props = $props();
 
   let text = $state('');
   let dropped = $state<string | null>(null);
@@ -165,6 +171,18 @@
   const run = $derived(runsHere.at(0) ?? null);
   const place = $derived(run ? `worktree ${run.id.slice(0, WORKTREE_ID_CHARS)}` : MAIN_PLACE);
   const placeBranch = $derived(run ? run.branch : (branch.view?.branch ?? null));
+  const BANNER_MESSAGES: Record<BannerAction, (id: string) => HostMessage> = {
+    [BannerAction.Follow]: (id) => ({ kind: ToHost.AgentRunEnter, id }),
+    [BannerAction.Back]: () => ({ kind: ToHost.AgentRunLeave }),
+    [BannerAction.Apply]: (id) => ({ kind: ToHost.AgentRunApprove, id })
+  };
+  const BANNER_REPLIES: Record<BannerAction, ToView> = {
+    [BannerAction.Follow]: ToView.AgentEntered,
+    [BannerAction.Back]: ToView.AgentEntered,
+    [BannerAction.Apply]: ToView.AgentRuns
+  };
+  const switchFailure = (reply: ViewMessage) => (reply.kind === ToView.TreeSwitch && reply.state.phase === SwitchPhase.Failed ? reply.state.error : null);
+  const bannerAct = (action: BannerAction) => run && request(BANNER_MESSAGES[action](run.id), [BANNER_REPLIES[action], ToView.TreeSwitch], { done: (reply) => reply.kind !== ToView.TreeSwitch || switchFailure(reply) !== null, failure: switchFailure });
   const RUN_NOTE = 'The agent edits a copy of your project. Nothing lands until you approve.';
 
   $effect(() => {
@@ -263,6 +281,9 @@
     isolated ? host({ ...message, run: store.agent as AcpId }) : tohost(message);
     ai.run = false;
     ai.runContext = null;
+    if (chip) {
+      onclearcontext(ContextClearReason.Sent);
+    }
     text = '';
     pictures = [];
     refusal = null;
@@ -350,6 +371,14 @@
     text = store.draft;
     store.draft = null;
     untrack(() => input?.focus());
+  });
+
+  $effect(() => {
+    if (focusTick === 0) {
+      return;
+    }
+    dropped = null;
+    void tick().then(() => input?.focus());
   });
 
   function suggest(suggestion: string) {
@@ -450,7 +479,7 @@
 <div class="ai" data-testid="ai-panel">
   <Tooltip.Provider delayDuration={250}>
   <header>
-    {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} badge={Badge.Hidden} />{/if}
+    {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={26} badge={Badge.Hidden} alive {busy} />{/if}
     <span class="agent-title" data-testid="overlay-name">{title ?? (current ? current.label : 'Choose an agent')}</span>
     <span class="spacer"></span>
     {#snippet picked(chevron: boolean)}
@@ -506,6 +535,7 @@
     <SideCard title={`History${title ? ` · ${title}` : ''}`} testid="history-card" onclose={() => (chatsOpen = false)}>{@render historyView()}</SideCard>
   {/if}
   {@render extra?.()}
+  <SkillProposals skills={ai.skills} ondecide={(name, decision) => tohost({ kind: ToHost.SkillDecide, name, decision })} />
   <div class="thread" data-testid="ai-thread" use:followBottom>
     {#if !current}
       <div class="empty" data-testid="ai-no-agent">
@@ -594,19 +624,24 @@
       {/if}
     {/each}
     {#each runsHere as run (run.id)}
-      <AgentReview {run} onapprove={() => host({ kind: ToHost.AgentRunApprove, id: run.id })} onreject={() => host({ kind: ToHost.AgentRunReject, id: run.id })} onenter={() => host({ kind: ToHost.AgentRunEnter, id: run.id })} onagain={(again) => tohost({ kind: ToHost.AiSend, text: again, context: null, images: [] })} />
+      <p class="run-link" data-testid="agent-review" data-status={run.status}>
+        <span>{runLine(run)}</span>
+        <button type="button" class="link" data-testid="agent-review-swipe" onclick={() => (swipe.open = true)}>Review in Swipe</button>
+      </p>
     {/each}
     {#if activity}<p class="activity" data-testid="ai-activity" aria-live="polite">{activity}</p>{/if}
     {#if thinking}<div class="thinking" data-testid="ai-thinking" aria-label="Thinking"><span></span><span></span><span></span></div>{/if}
   </div>
 
+  <div class="dock">
+  <RunBanner {run} entered={ai.entered} onaction={bannerAct} />
   <div class="composer" role="group" aria-label="Message composer" {ondragover} {ondrop}>
     <input type="file" class="file" accept={ACCEPT} multiple tabindex="-1" aria-hidden="true" data-testid="ai-file" bind:this={fileInput} onchange={onfiles} />
     {#if isolated}
       <p class="run-note" data-testid="ai-run-note" role="status">{RUN_NOTE} <button type="button" class="link" data-testid="ai-run-off" onclick={() => (ai.run = false)}>Edit directly</button></p>
     {/if}
     {#if chip}
-      <span class="chip" data-testid="ai-chip" title={chip.title}>{@render chipBody(chip)}<button type="button" aria-label="Remove the selection from the message" onclick={() => (dropped = context)}><X size={11} /></button></span>
+      <span class="chip" data-testid="ai-chip" title={chip.title}>{@render chipBody(chip)}<button type="button" aria-label="Remove the selection from the message" onclick={() => ((dropped = context), onclearcontext(ContextClearReason.Dismissed))}><X size={11} /></button></span>
     {/if}
     {#if pictures.length}
       <div class="shots" data-testid="ai-shots">
@@ -739,6 +774,7 @@
         {/if}
       </div>
     </div>
+  </div>
   </div>
   <ChatFooter {place} branch={placeBranch} enterable={run !== null} worktree={worktreeOf(run)} onstop={() => run && host({ kind: ToHost.AgentRunReject, id: run.id })} model={model ? valueName(model) : null} usage={store.usage} onenter={() => run && host({ kind: ToHost.AgentRunEnter, id: run.id })} />
 </div>
@@ -1347,15 +1383,20 @@
     font-size: var(--ui-text-xs);
   }
 
-  .run-note {
+  .run-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     margin: 0;
-    padding: 4px 8px;
+    padding: 6px 8px;
     border-radius: var(--ui-radius-md);
-    background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+    background: var(--ui-input);
     color: var(--ui-text-2);
     font-size: var(--ui-text-xs);
   }
 
+  .run-link .link,
   .run-note .link {
     padding: 0;
     border: 0;
@@ -1363,6 +1404,16 @@
     color: var(--ui-accent);
     font: inherit;
     cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .run-note {
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: var(--ui-radius-md);
+    background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
   }
 
   .sent-images {
@@ -1701,9 +1752,15 @@
     }
   }
 
-  .composer {
+  .dock {
     position: sticky;
     bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .composer {
     --landing-orange: #ff5100;
     display: flex;
     flex-direction: column;
@@ -1739,10 +1796,6 @@
   .install-row code {
     user-select: all;
     overflow-wrap: anywhere;
-  }
-
-  .composer:focus-within {
-    border-color: var(--ui-accent);
   }
 
   textarea {

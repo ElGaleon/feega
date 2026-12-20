@@ -26,10 +26,14 @@ describe('the mode rail', () => {
     expect(buttons().map((b) => b.getAttribute('data-mode'))).toEqual(SWITCH_SHOWN);
   });
 
-  it('has a Personas icon', () => {
+  it('orders Flows second after Design and Design system third', () => {
     rail(SwitchMode.Design);
 
-    expect(document.querySelector('[data-testid="personas-mode"]')).not.toBeNull();
+    expect(buttons().map((b) => b.getAttribute('data-mode'))).toEqual([
+      SwitchMode.Design,
+      SwitchMode.Flows,
+      SwitchMode.DesignSystem
+    ]);
   });
 
   it('gives every icon an accessible name', () => {
@@ -48,9 +52,9 @@ describe('the mode rail', () => {
     const onmode = vi.fn();
     rail(SwitchMode.Design, onmode);
 
-    (document.querySelector('[data-testid="cms-mode"]') as HTMLButtonElement).click();
+    (document.querySelector('[data-testid="design-system-mode"]') as HTMLButtonElement).click();
 
-    expect(onmode).toHaveBeenCalledWith(SwitchMode.Cms);
+    expect(onmode).toHaveBeenCalledWith(SwitchMode.DesignSystem);
   });
 
   it('shows a tooltip with the name and shortcut on hover', async () => {
@@ -63,14 +67,6 @@ describe('the mode rail', () => {
 
     await vi.waitFor(() => expect(document.querySelector('[data-testid="rail-tip"]')?.textContent).toContain('Flows'));
     expect(document.querySelector('[data-testid="rail-tip"]')?.textContent).toContain('G');
-  });
-
-  it('shows a badge on an entry that has one', () => {
-    mounted = mount(ModeRail, { target: document.body, props: { mode: SwitchMode.Design, onmode: () => undefined, badges: { [SwitchMode.Changes]: '3' } } });
-    flushSync();
-
-    expect(document.querySelector('[data-testid="changes-badge"]')?.textContent).toBe('3');
-    expect(document.querySelector('[data-testid="seo-badge"]')).toBeNull();
   });
 
   it('puts the top slot above the mode icons', () => {

@@ -21,3 +21,55 @@ export async function dismissIntro(page) {
   await page.getByTestId('sign-in-skip').waitFor({ timeout: signInMs }).then(() => page.getByTestId('sign-in-skip').click(), () => undefined);
   await page.getByTestId('sign-in-dialog').waitFor({ state: 'detached' });
 }
+
+const DESIGN_POLL_MS = 500;
+const DESIGN_WAIT_MS = 120_000;
+
+export async function openDesign(page) {
+  const mode = page.getByTestId('design-mode');
+  const end = Date.now() + DESIGN_WAIT_MS;
+  while (Date.now() < end) {
+    if ((await mode.count()) > 0 && (await mode.getAttribute('aria-checked')) !== 'true') {
+      await mode.evaluate((button) => button.click());
+    }
+    if ((await page.locator('[data-testid=pages-canvas] iframe[data-ready=true]').count()) > 0) {
+      return;
+    }
+    await page.waitForTimeout(DESIGN_POLL_MS);
+  }
+}
+
+const PAGE_FRAME = '[data-testid=pages-canvas] [data-key$="::desktop"] iframe';
+
+const POINTER_ACTIONS = ['click', 'dblclick', 'hover'];
+
+const throughHitLayer = (target) =>
+  new Proxy(target, {
+    get(owner, key) {
+      const value = owner[key];
+      if (POINTER_ACTIONS.includes(key)) {
+        return (options = {}) => value.call(owner, { force: true, ...options });
+      }
+      if (typeof value !== 'function') {
+        return value;
+      }
+
+      return (...args) => {
+        const result = value.apply(owner, args);
+
+        return result && typeof result === 'object' && 'locator' in result ? throughHitLayer(result) : result;
+      };
+    }
+  });
+
+export const pageFrame = (page) => throughHitLayer(page.frameLocator(PAGE_FRAME));
+
+export async function undo(page) {
+  const saved = page.getByTestId('saved-undo');
+  if ((await saved.count()) > 0) {
+    await saved.first().click();
+    return;
+  }
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('ControlOrMeta+z');
+}

@@ -9,7 +9,11 @@ The switch in the top bar has two modes. Your project stays the same. The panels
 
 ## Design
 
-Design is the default. Select an element and change how it looks. Properties, tokens and the changes list are here. Use it to build and style the page. Every edit is written to your source.
+The editor opens on the page view of your current page, and reopens on the mode you left. The first frame fills the pane, with Tablet and Phone peeking in at the right. Design is the canvas focused on one page: Desktop, XL, Tablet and Phone frames side by side, each at the page's full height, with the same selection, right-click menu and panning as Flows. Open a page from Flows (select a frame, then Edit) or from the page list, and press G to switch between Flows and the page. Only the focused or hovered frame is live; the others show pictures until you hover them, and every edit refreshes all four. Select an element and change how it looks. Properties, tokens and the changes list are here. Use it to build and style the page. Every edit is written to your source.
+
+### Play
+
+Press P, or the Play button above a device, to run it across the whole window, fully interactive: real scrolling, clicks and links. Play has its own bar: back, forward, reload, the address, the device menu, Full screen and Back to edit. Picking a device resizes the page. Full screen hides that bar and fills the window edge to edge; the round × (or Esc) comes back. Esc or Back to edit returns to editing. One device plays at a time.
 
 ## CMS
 

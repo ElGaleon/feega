@@ -5,7 +5,7 @@ import AiPanel from './AiPanel.svelte';
 import { ai, aiDraft } from './ai-state.svelte';
 import FlowsEmpty from './FlowsEmpty.svelte';
 import type { AcpAgent } from '../host/ai/acp-agents';
-import { FLOWS_ASK_LABEL, FLOWS_EMPTY_TITLE, FLOWS_PROMPT, hintShown } from './flows-ask';
+import { AGENT_FLOWS_PROMPT, FLOWS_ASK_LABEL, FLOWS_EMPTY_TITLE, FLOWS_PROMPT, hintShown } from './flows-ask';
 
 let mounted: ReturnType<typeof mount> | null = null;
 
@@ -21,19 +21,19 @@ afterEach(() => {
 
 const agent = (id: string, label: string, installed = true) => ({ id, label, installed, install: '', adapter: false }) as AcpAgent;
 
-const mountHint = (props: Partial<{ onask: (prompt: string) => void; ondismiss: () => void }> = {}) => {
-  mounted = mount(FlowsEmpty, { target: document.body, props: { onask: () => undefined, ondismiss: () => undefined, ...props } });
+const mountHint = (props: Partial<{ onask: (prompt: string) => void }> = {}) => {
+  mounted = mount(FlowsEmpty, { target: document.body, props: { onask: () => undefined, ...props } });
   flushSync();
 };
 
 const logoOf = () => document.querySelector('[data-testid="flows-empty-logo"]') as HTMLElement | null;
 
 describe('the hint of an empty Flows view', () => {
-  it('floats at the top centre of the canvas', () => {
+  it('sits at the centre of the canvas', () => {
     mountHint();
 
     const hint = document.querySelector('[data-testid="flows-empty"]') as HTMLElement;
-    expect(hint.dataset.place).toBe('top-center');
+    expect(hint.dataset.place).toBe('center');
     expect(hint.textContent).toContain(FLOWS_EMPTY_TITLE);
   });
 
@@ -50,6 +50,15 @@ describe('the hint of an empty Flows view', () => {
     (document.querySelector('[data-testid="flows-empty-ask"]') as HTMLElement).click();
 
     expect(onask).toHaveBeenCalledWith(FLOWS_PROMPT);
+  });
+
+  it('hands the agent flows prompt over when the secondary button is clicked', () => {
+    const onask = vi.fn();
+    mountHint({ onask });
+
+    (document.querySelector('[data-testid="flows-ask-agent"]') as HTMLElement).click();
+
+    expect(onask).toHaveBeenCalledWith(AGENT_FLOWS_PROMPT);
   });
 
   it('shows the logo of Claude when no agent is chosen yet', () => {
@@ -79,17 +88,6 @@ describe('the hint of an empty Flows view', () => {
     mountHint();
 
     expect(logoOf()?.getAttribute('title')).toBe('Codex');
-  });
-});
-
-describe('closing the hint', () => {
-  it('has a close button that reports the dismissal', () => {
-    const ondismiss = vi.fn();
-    mountHint({ ondismiss });
-
-    (document.querySelector('[data-testid="flows-empty-dismiss"]') as HTMLElement).click();
-
-    expect(ondismiss).toHaveBeenCalledTimes(1);
   });
 });
 

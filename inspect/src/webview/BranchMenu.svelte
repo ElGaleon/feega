@@ -1,19 +1,22 @@
 <script lang="ts">
-  import { Popover } from 'bits-ui';
+    import { Popover } from 'bits-ui';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Check from '@lucide/svelte/icons/check';
   import FolderGit2 from '@lucide/svelte/icons/folder-git-2';
   import GitBranch from '@lucide/svelte/icons/git-branch';
   import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';
   import Plus from '@lucide/svelte/icons/plus';
-  import { BranchOutcome, ToHost } from '../messages';
+  import { BranchOutcome, ToHost, ToView } from '../messages';
   import { branch } from './branch-state.svelte';
   import { BranchLabel, commitLine, dirtyLabel, filterBranches, newBranchName, triggerOf, worktreeLabel } from './branch-view';
-  import { toHost } from './host';
+  import { request, toHost } from './host';
+  import { pending } from './pending';
 
-  let { edits, oncommit, label = BranchLabel.Name }: { edits: number; oncommit: () => void; label?: BranchLabel } = $props();
+  let { edits, oncommit, open = $bindable(false), label = BranchLabel.Name }: { edits: number; oncommit: () => void; open?: boolean; label?: BranchLabel } = $props();
 
-  let open = $state(false);
   let query = $state('');
+  let anchor = $state<HTMLElement | null>(null);
+  let anchorWidth = $state(0);
 
   const view = $derived(branch.view);
   const trigger = $derived(view ? triggerOf(view) : null);
@@ -40,6 +43,7 @@
     if (!next) {
       return;
     }
+    anchorWidth = anchor?.getBoundingClientRect().width ?? 0;
     branch.result = null;
     query = '';
     toHost({ kind: ToHost.GitBranches });
@@ -53,17 +57,17 @@
 
   function act(message: Parameters<typeof toHost>[0]) {
     branch.result = null;
-    toHost(message);
+    return request(message, [ToView.GitBranchResult]);
   }
 </script>
 
 {#if trigger && view}
   <Popover.Root bind:open onOpenChange={opened}>
-    <Popover.Trigger class="branch-trigger" title="Branch, worktree and commit" aria-label={`Branch ${trigger.text}`} data-detached={trigger.detached} data-dirty={trigger.dirty} data-testid="branch-button">
-      <GitBranch size={12} />{#if label === BranchLabel.Name}<span class="branch-name" data-testid="branch-name">{trigger.text}</span>{/if}{#if trigger.dirty}<span class="branch-dot" title={dirtyLabel(view.dirty)} data-testid="branch-dirty"></span>{/if}
+    <Popover.Trigger bind:ref={anchor} class="branch-trigger" title="Branch, worktree and commit" aria-label={`Branch ${trigger.text}`} data-detached={trigger.detached} data-dirty={trigger.dirty} data-testid="branch-button">
+      <GitBranch size={12} />{#if label === BranchLabel.Name}<span class="branch-name" data-testid="branch-name">{trigger.text}</span>{/if}{#if trigger.dirty}<span class="branch-dot" title={dirtyLabel(view.dirty)} data-testid="branch-dirty"></span>{/if}{#if label === BranchLabel.Name}<ChevronDown size={12} class="branch-chevron" />{/if}
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content class="review-popover branch-popover" align="start" sideOffset={10} data-testid="branch-popover">
+      <Popover.Content class="review-popover branch-popover" align="start" sideOffset={4} style={anchorWidth ? `width:${anchorWidth}px` : undefined} data-testid="branch-popover">
         <p class="state" data-dirty={trigger.dirty} data-testid="branch-state">{dirtyLabel(view.dirty)}</p>
         {#if trigger.detached}
           <p class="notice" data-testid="branch-detached">HEAD is detached at {trigger.text}. New commits belong to no branch until you create one.</p>
@@ -84,7 +88,7 @@
         <ul class="list" data-testid="branch-list">
           {#each shown as row (row.name)}
             <li>
-              <button type="button" class="row" class:current={row.current} disabled={row.current} data-testid="branch-item" data-branch={row.name} onclick={() => act({ kind: ToHost.GitSwitch, name: row.name })}>
+              <button type="button" class="row" class:current={row.current} disabled={row.current} data-testid="branch-item" data-branch={row.name} use:pending={() => act({ kind: ToHost.GitSwitch, name: row.name })}>
                 <span class="mark">{#if row.current && !trigger.detached}<Check size={12} />{/if}</span><span class="grow">{row.name}</span>
               </button>
             </li>
@@ -93,7 +97,7 @@
           {/each}
           {#if creatable}
             <li>
-              <button type="button" class="row" data-testid="branch-create" onclick={() => act({ kind: ToHost.GitBranchNew, name: creatable })}>
+              <button type="button" class="row" data-testid="branch-create" use:pending={() => act({ kind: ToHost.GitBranchNew, name: creatable })}>
                 <span class="mark"><Plus size={12} /></span><span class="grow">Create {creatable} from {from}</span>
               </button>
             </li>
@@ -105,7 +109,7 @@
           {#each view.worktrees as tree (tree.path)}
             {@const label = worktreeLabel(tree)}
             <li>
-              <button type="button" class="row" class:current={tree.current} disabled={tree.current || !view.canOpenWorktree} title={tree.path} data-testid="worktree-item" data-path={tree.path} onclick={() => act({ kind: ToHost.GitOpenWorktree, path: tree.path })}>
+              <button type="button" class="row" class:current={tree.current} disabled={tree.current || !view.canOpenWorktree} title={tree.path} data-testid="worktree-item" data-path={tree.path} use:pending={() => act({ kind: ToHost.GitOpenWorktree, path: tree.path })}>
                 <span class="mark">{#if tree.current}<Check size={12} />{:else}<FolderGit2 size={12} />{/if}</span><span class="grow">{label.folder}</span><span class="meta">{label.branch}</span>
               </button>
             </li>
@@ -118,7 +122,7 @@
           {#each view.commits as commit (commit.sha)}
             {@const line = commitLine(commit, now)}
             <li>
-              <button type="button" class="row two" title={`Check out ${commit.short} (detached HEAD)`} data-testid="commit-item" data-sha={commit.sha} onclick={() => act({ kind: ToHost.GitCheckoutCommit, sha: commit.sha })}>
+              <button type="button" class="row two" title={`Check out ${commit.short} (detached HEAD)`} data-testid="commit-item" data-sha={commit.sha} use:pending={() => act({ kind: ToHost.GitCheckoutCommit, sha: commit.sha })}>
                 <span class="mark"><GitCommitHorizontal size={12} /></span><span class="grow"><span class="subject">{line.subject}</span><span class="meta">{commit.short} · {line.meta}</span></span>
               </button>
             </li>
@@ -136,24 +140,34 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 20px;
-    max-width: 160px;
-    flex: none;
-    padding: 0 6px;
-    border: 0;
-    border-radius: var(--ui-radius-full);
-    background: transparent;
-    color: var(--ui-text-3);
+    box-sizing: border-box;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--ui-field-border);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-input);
+    color: var(--ui-text);
     font: inherit;
-    font-size: var(--ui-text-xs);
-    font-weight: 600;
+    font-size: var(--ui-text-sm);
     cursor: pointer;
   }
 
   :global(.branch-trigger:hover),
   :global(.branch-trigger[data-state='open']) {
-    background: var(--ui-hover, rgba(127, 127, 127, 0.18));
-    color: var(--ui-text);
+    border-color: var(--ui-field-border-hover);
+    background: var(--ui-input-hover);
+  }
+
+  :global(.branch-trigger:focus-visible) {
+    outline: 1px solid var(--ui-accent);
+    outline-offset: 1px;
+  }
+
+  :global(.branch-chevron) {
+    flex: none;
+    margin-left: auto;
+    color: var(--ui-text-3);
   }
 
   :global(.branch-trigger[data-detached='true']) {
@@ -161,6 +175,7 @@
   }
 
   .branch-name {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -175,7 +190,11 @@
   }
 
   :global(.branch-popover) {
-    width: 320px;
+    box-sizing: border-box;
+    width: 360px;
+    max-width: calc(100vw - 16px);
+    max-height: min(640px, calc(100vh - 80px));
+    overflow-y: auto;
     gap: 4px;
   }
 

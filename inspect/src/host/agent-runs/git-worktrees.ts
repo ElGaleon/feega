@@ -1,16 +1,41 @@
-import { access } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { access, lstat, mkdir, readdir, rm, symlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { runnerOf, type Run } from '../git-runner';
+import { MCP_FILES } from '../ai/mcp/mcp-paths';
+import { PROPOSED_DIR, SKILL_DIRS } from '../ai/skills/skill-paths';
 import { WORKTREE_KINDS, WorktreeKind, type Checkout, type Delta, type Leftover, type Worktrees } from './worktrees';
 
 const HOME_DIR = '.feega-worktrees';
 const FALLBACK_IDENTITY = { GIT_AUTHOR_NAME: 'Feega', GIT_AUTHOR_EMAIL: 'noreply@feega.app', GIT_COMMITTER_NAME: 'Feega', GIT_COMMITTER_EMAIL: 'noreply@feega.app' };
+const COMMIT_FALLBACK = 'Agent changes';
 const HEAD_ROW = 'worktree ';
 const BRANCH_ROW = 'branch ';
+const DEPENDENCIES = 'node_modules';
+const OWN_CACHES = new Set(['.vite']);
+
+enum Source {
+  Found = 'found',
+  Made = 'made'
+}
+
+const SHARED = [...[...SKILL_DIRS, ...MCP_FILES].map((path) => ({ path, source: Source.Found })), { path: PROPOSED_DIR, source: Source.Made }];
 
 const nul = (run: Run) => run.out.toString('utf8').split('\0').filter(Boolean);
 
 const exists = (path: string) => access(path).then(() => true, () => false);
+
+export async function linkedShared(home: string, where: string): Promise<string[]> {
+  const bases = where ? ['', where] : [''];
+  const found: string[] = [];
+  for (const path of bases.flatMap((base) => SHARED.map((entry) => join(base, entry.path)))) {
+    const stat = await lstat(join(home, path)).catch(() => null);
+    if (stat?.isSymbolicLink()) {
+      found.push(path);
+    }
+  }
+
+  return found;
+}
 
 export function gitWorktrees(root: string, base: NodeJS.ProcessEnv = process.env, kind: WorktreeKind = WorktreeKind.Agent): Worktrees {
   const { run, must, text } = runnerOf('git', base);
@@ -31,19 +56,74 @@ export function gitWorktrees(root: string, base: NodeJS.ProcessEnv = process.env
 
   const homeOf = async (id: string) => join(dirname(await top()), HOME_DIR, id);
 
+  async function dependencyDirs(): Promise<string[]> {
+    const listed = nul(await must(await top(), ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory']));
+
+    return listed.map((path) => path.replace(/\/$/, '')).filter((path) => basename(path) === DEPENDENCIES);
+  }
+
+  async function linkDependencies(from: string, to: string, path: string) {
+    const source = join(from, path);
+    const target = join(to, path);
+    if (await exists(target)) {
+      return;
+    }
+
+    await mkdir(target, { recursive: true });
+    const entries = (await readdir(source)).filter((entry) => !OWN_CACHES.has(entry));
+    await Promise.all(entries.map((entry) => symlink(join(source, entry), join(target, entry))));
+    if ((await run(to, ['check-ignore', '-q', path])).code !== 0) {
+      await rm(target, { recursive: true });
+    }
+  }
+
+  async function linkShared(from: string, to: string) {
+    for (const { path, source } of SHARED) {
+      if (source === Source.Made) {
+        await mkdir(join(from, path), { recursive: true });
+      }
+      const taken = await lstat(join(to, path)).then(() => true, () => false);
+      if (taken || !(await exists(join(from, path)))) {
+        continue;
+      }
+
+      await mkdir(dirname(join(to, path)), { recursive: true });
+      await symlink(join(from, path), join(to, path));
+    }
+  }
+
+  const sharedLinks = async (home: string) => linkedShared(home, await prefix());
+
+  async function linkSiblings(origin: string, shelf: string) {
+    const skipped = new Set([HOME_DIR, basename(origin)]);
+    const siblings = (await readdir(dirname(origin))).filter((entry) => !skipped.has(entry));
+    await Promise.all(siblings.map((entry) => symlink(join(dirname(origin), entry), join(shelf, entry)).catch(() => undefined)));
+  }
+
   async function add(id: string, rev: string): Promise<Checkout> {
     const home = await homeOf(id);
     const branch = `${branchRoot}${id}`;
     await must(root, ['worktree', 'add', '-q', '-b', branch, home, rev]);
+    const dir = join(home, await prefix());
+    const origin = await top();
+    await linkSiblings(origin, dirname(home));
+    await linkShared(origin, home);
+    if (dir !== home) {
+      await linkShared(join(origin, await prefix()), dir);
+    }
+    for (const path of await dependencyDirs()) {
+      await linkDependencies(origin, home, path);
+    }
 
-    return { id, home, dir: join(home, await prefix()), branch, base: rev };
+    return { id, home, dir, branch, base: rev };
   }
 
-  async function delta({ home, dir, base: rev }: Checkout): Promise<Delta[]> {
+  async function delta({ home, dir, base: rev }: Checkout, summary?: string): Promise<Delta[]> {
     const env = await identity(home);
-    await must(home, ['add', '-A']);
+    const linked = (await sharedLinks(home)).map((path) => `:(exclude)${path}`);
+    await must(home, ['add', '-A', '--', '.', ...linked]);
     if ((await run(home, ['diff', '--cached', '--quiet'])).code !== 0) {
-      await must(home, ['-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'Agent changes'], env);
+      await must(home, ['-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', summary?.trim() || COMMIT_FALLBACK], env);
     }
 
     const where = await prefix();

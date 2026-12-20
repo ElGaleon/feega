@@ -11,10 +11,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const arrow = (key: string, extra: Partial<Arrow> = {}): Arrow => ({ key, from: { x: 0, y: 0 }, to: { x: 10, y: 0 }, d: 'M 0 0 C 5 0 5 0 10 0', head: 'M 10 0 L 0 2 L 0 -2 Z', dot: { x: 0, y: 0 }, source: null, target: key.split('>')[1], nav: null, tree: false, links: [], ...extra });
+const arrow = (key: string, extra: Partial<Arrow> = {}): Arrow => ({ key, from: { x: 0, y: 0 }, to: { x: 10, y: 0 }, d: 'M 0 0 C 5 0 5 0 10 0', heading: { x: 1, y: 0 }, dot: { x: 0, y: 0 }, source: null, target: key.split('>')[1], nav: null, tree: false, links: [], ...extra });
 
 const show = (arrows: Arrow[], props: Partial<{ active: Arrow | null; ring: { x: number; y: number; w: number; h: number } | null; onhover: (arrow: Arrow | null) => void; ontoggle: (id: string) => void }> = {}) => {
-  mounted = mount(FlowArrows, { target: document.body, props: { arrows, active: null, ring: null, onhover: () => undefined, ontoggle: () => undefined, ...props } });
+  mounted = mount(FlowArrows, { target: document.body, props: { arrows, scale: 1, active: null, ring: null, onhover: () => undefined, ontoggle: () => undefined, ...props } });
   flushSync();
 };
 
@@ -32,6 +32,20 @@ describe('flow arrows', () => {
 
     const dot = document.querySelector('[data-testid="flow-dot"]')!;
     expect([dot.getAttribute('cx'), dot.getAttribute('cy')]).toEqual(['40', '50']);
+  });
+
+  it('rings the element an anchored arrow starts from, and only then', () => {
+    show([arrow('a>b', { anchored: true, source: { x: 10, y: 20, w: 80, h: 30 } }), arrow('b>c', { source: { x: 1, y: 2, w: 3, h: 4 } }), arrow('c>d', { anchored: true, source: null })]);
+
+    const rings = [...document.querySelectorAll('[data-testid="flow-ring"]')];
+    expect(rings.map((ring) => [ring.getAttribute('x'), ring.getAttribute('y'), ring.getAttribute('width'), ring.getAttribute('height')])).toEqual([['10', '20', '80', '30']]);
+  });
+
+  it('colours the dot of an anchored arrow, so it reads as the origin', () => {
+    show([arrow('a>b', { anchored: true, source: { x: 0, y: 0, w: 4, h: 4 } }), arrow('b>c')]);
+
+    const dots = [...document.querySelectorAll('[data-testid="flow-dot"]')];
+    expect(dots.map((dot) => dot.classList.contains('anchored'))).toEqual([true, false]);
   });
 
   it('reports the arrow under the pointer and when it leaves', () => {

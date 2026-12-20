@@ -11,7 +11,7 @@ const panel = await openPanel(process.env.INSPECT_APP_ROOT!);
 const { page } = panel;
 const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
 
-await page.locator('[data-testid="pages-tab"]').click();
+await page.locator('[data-testid="layers-tab"]').click();
 await page.locator('[data-testid="page-row"]').first().waitFor();
 assert.equal(await page.locator('[data-testid="page-example"], [data-testid="custom-row"], [data-testid="not-found-badge"]').count(), 0, 'no sub-rows in the list');
 await page.locator('[data-testid="new-page"]').waitFor();
@@ -40,9 +40,11 @@ assert.match(await page.locator('[data-testid="param-chip"]').innerText(), /my-c
 await shot('after-pages-custom');
 
 await page.locator('[data-testid="new-page"]').click();
+await page.locator('[data-testid="new-page-blank"]').click();
 await page.locator('[data-testid="new-page-route"]').waitFor();
 await shot('after-pages-new-page');
 await page.locator('[data-testid="new-page"]').click();
+await page.locator('[data-testid="new-page-blank"]').click();
 
 await page.locator('[data-testid="components-tab"]').click();
 await page.locator('[data-testid="component-folder"]').first().waitFor();

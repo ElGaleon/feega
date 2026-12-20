@@ -4,25 +4,25 @@ export enum BottomItem {
   DesignSwitch = 'design-switch',
   Undo = 'undo',
   Redo = 'redo',
-  QuickAsk = 'quick-ask',
-  Variant = 'variant',
-  Runtime = 'runtime',
-  Focus = 'focus',
-  Comments = 'comments',
+  Talk = 'talk',
+  AskAgent = 'ask-agent',
   Motion = 'motion',
+  Warnings = 'warnings',
   Logs = 'logs'
 }
 
 const EVERY_TOOL = Object.values(BottomItem);
 const CONTENT = [BottomItem.Undo, BottomItem.Redo];
+const FLOWS = EVERY_TOOL.filter((item) => ![BottomItem.DesignSwitch, ...CONTENT, BottomItem.Motion, BottomItem.Logs].includes(item));
 
 const TABLE: Record<EditorMode, BottomItem[]> = {
   [EditorMode.Design]: EVERY_TOOL,
-  [EditorMode.Flows]: EVERY_TOOL,
+  [EditorMode.Flows]: FLOWS,
   [EditorMode.Cms]: CONTENT,
   [EditorMode.DesignSystem]: EVERY_TOOL,
-  [EditorMode.Personas]: EVERY_TOOL,
   [EditorMode.Changes]: EVERY_TOOL
 };
+
+export const PAGE_VIEW_ITEMS = [BottomItem.Talk, BottomItem.AskAgent, BottomItem.DesignSwitch, BottomItem.Undo, BottomItem.Redo, BottomItem.Motion, BottomItem.Warnings, BottomItem.Logs];
 
 export const bottomItemsOf = (mode: EditorMode): BottomItem[] => TABLE[mode];

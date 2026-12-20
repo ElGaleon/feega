@@ -6,11 +6,10 @@ import { diskTree } from './app-tree';
 import { startCli, type CliOptions } from './cli-process';
 import { type PidFile } from './pid-file';
 import { OpenStep, openStep } from './open-plan';
-import { frameworkOf } from './project-info';
 import { ViewKind } from '../../../inspect/src/webview/views';
 import { TAB_BAR_HEIGHT } from './platform';
 import { FrameDecision, frameAfterFailure, frameDecision } from './frame-nav';
-import { Channel, TabStatus, type AppOption, type TabInfo, type ViewInfo } from './types';
+import { Channel, TabStatus, type TabInfo, type ViewInfo } from './types';
 
 export const CHROME_HEIGHT = TAB_BAR_HEIGHT;
 const MAX_LOG_LINES = 200;
@@ -20,7 +19,7 @@ const PAINT_TIMEOUT_MS = 250;
 const AFTER_TWO_FRAMES = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))';
 const NO_APP = 'no web app (package.json) found in this folder';
 
-type Tab = { info: TabInfo; view: WebContentsView; stop: () => Promise<void>; pick: ((app: string | null) => void) | null; origins: Origins | null };
+type Tab = { info: TabInfo; view: WebContentsView; stop: () => Promise<void>; origins: Origins | null };
 
 const NAVIGATIONS = new Set(['mainFrame', 'subFrame']);
 
@@ -31,13 +30,15 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
   let active: string | null = null;
   let next = 0;
   let overlay = false;
+  let immersive = false;
   let quitting = false;
 
   const layout = () => {
     const [width, height] = window.getContentSize();
+    const top = immersive ? 0 : CHROME_HEIGHT;
     for (const [id, tab] of tabs) {
       tab.view.setVisible(!overlay && id === active && tab.info.status === TabStatus.Ready);
-      tab.view.setBounds({ x: 0, y: CHROME_HEIGHT, width, height: Math.max(0, height - CHROME_HEIGHT) });
+      tab.view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
     }
   };
 
@@ -61,6 +62,10 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
   };
 
   window.on('resize', layout);
+  window.on('leave-full-screen', () => {
+    immersive = false;
+    layout();
+  });
 
   const returnToPreview = (url: string) => [...tabs.values()].map((tab) => (tab.origins ? inPreview(url, tab.origins) : null)).find(Boolean) ?? null;
 
@@ -82,7 +87,6 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
     }
     tabs.delete(id);
     config.closed(id);
-    tab.pick?.(null);
     window.contentView.removeChildView(tab.view);
     tab.view.webContents.close();
     if (active === id) {
@@ -93,17 +97,6 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
     changed();
     await tab.stop();
   };
-
-  const ask = (id: string, apps: AppOption[]) =>
-    new Promise<string | null>((resolve) => {
-      const tab = tabs.get(id);
-      if (!tab) {
-        resolve(null);
-        return;
-      }
-      tab.pick = resolve;
-      patch(id, { status: TabStatus.Choosing, apps });
-    });
 
   const open = async (dir: string) => {
     const plan = openStep([...tabs.values()].map((tab) => tab.info), dir);
@@ -141,15 +134,15 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
       }
       void parent.executeJavaScript(`document.querySelector('iframe[data-testid="app-frame"]')?.setAttribute('src', ${JSON.stringify(next)})`);
     });
-    const info: TabInfo = { id, dir, name: basename(dir), status: TabStatus.Starting, message: 'looking for the app', log: [], url: '', apps: [], views: [], view: ViewKind.Editor };
-    tabs.set(id, { info, view, stop: async () => undefined, pick: null, origins: null });
+    const info: TabInfo = { id, dir, name: basename(dir), status: TabStatus.Starting, message: 'looking for the app', log: [], url: '', views: [], view: ViewKind.Editor };
+    tabs.set(id, { info, view, stop: async () => undefined, origins: null });
     window.contentView.addChildView(view);
     active = id;
     remember();
     layout();
     changed();
 
-    const root = await chosenApp(dir, dir, diskTree, (apps) => ask(id, apps.map((a) => ({ ...a, framework: frameworkOf(a.app) }))));
+    const root = await chosenApp(dir, dir, diskTree);
     if (!tabs.has(id)) {
       return;
     }
@@ -157,7 +150,7 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
       patch(id, { status: TabStatus.Failed, message: NO_APP });
       return;
     }
-    patch(id, { status: TabStatus.Starting, name: basename(root), message: 'starting dev server', apps: [] });
+    patch(id, { status: TabStatus.Starting, name: basename(root), message: 'starting dev server' });
 
     const cli = await startCli(root, pids, config.options(), {
       onLine: (line) => patch(id, { message: line.replace(/^feega:\s*/, ''), log: [...(tabs.get(id)?.info.log ?? []), line].slice(-MAX_LOG_LINES) }),
@@ -225,13 +218,17 @@ export function tabHost(window: BrowserWindow, changed: () => void, pids: PidFil
     send: (id: string, channel: string, ...args: unknown[]) => tabs.get(id)?.view.webContents.send(channel, ...args),
     open,
     close,
-    choose: (id: string, app: string) => tabs.get(id)?.pick?.(app),
     retry: async (id: string) => {
       const dir = tabs.get(id)?.info.dir;
       await close(id);
       if (dir) {
         await open(dir);
       }
+    },
+    immersive: (on: boolean) => {
+      immersive = on;
+      window.setFullScreen(on);
+      layout();
     },
     overlay: async (open: boolean) => {
       overlay = open;

@@ -1,52 +1,59 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import Mic from '@lucide/svelte/icons/mic';
   import { DictationState, ToHost, type HostMessage } from '../messages';
   import { dictation } from './dictation.svelte';
   import { withDictated } from './dictation-text';
+  import { clearLive, live } from './live-text.svelte';
 
   type Props = { text: string; tohost: (message: HostMessage) => void };
 
   let { text = $bindable(), tohost }: Props = $props();
 
-  const TIP = 'Dictation runs on your computer';
+  const TIP = 'Dictation runs on your computer, in any language';
 
   const NOTICES: Partial<Record<DictationState, string>> = {
     [DictationState.Preparing]: 'Preparing dictation…',
     [DictationState.Listening]: 'Listening…',
+    [DictationState.Transcribing]: 'Transcribing…',
     [DictationState.Denied]: 'Microphone or speech access is off. Allow "Feega Dictation" in System Settings, Privacy & Security.',
     [DictationState.Failed]: 'Dictation could not start.'
   };
 
   let before = '';
-  let dictating = $state(false);
+  let waiting = false;
 
-  const active = $derived(dictation.state === DictationState.Preparing || dictation.state === DictationState.Listening);
+  const active = $derived(dictation.state === DictationState.Preparing || dictation.state === DictationState.Listening || dictation.state === DictationState.Transcribing);
   const listening = $derived(dictation.state === DictationState.Listening);
 
   onMount(() => tohost({ kind: ToHost.DictateProbe }));
 
   $effect(() => {
-    dictation.heard;
-    if (untrack(() => dictating)) {
-      text = withDictated(before, dictation.text);
+    const { text: spoken, final } = live;
+    if (waiting && spoken) {
+      waiting = !final;
+      text = withDictated(before, spoken);
     }
   });
 
   $effect(() => {
     if (!active) {
-      dictating = false;
+      waiting = false;
     }
   });
 
   function toggle() {
+    if (dictation.state === DictationState.Transcribing) {
+      return;
+    }
     if (active) {
       tohost({ kind: ToHost.DictateStop });
       return;
     }
     before = text;
     dictation.text = '';
-    dictating = true;
+    clearLive();
+    waiting = true;
     tohost({ kind: ToHost.DictateStart });
   }
 

@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   env: {} as Record<string, string | undefined>,
-  subscription: { itemId: 'si_1', quantity: 1, perEditor: true, status: 'active' } as Record<string, unknown>,
+  subscribed: false,
+  subscription: { itemId: 'si_1', quantity: 1, perEditor: true, status: 'active', paid: true } as Record<string, unknown>,
   setQuantity: vi.fn(async () => {}),
   told: vi.fn(async () => {})
 }));
 
 vi.mock('$env/dynamic/private', () => ({ env: mocks.env }));
-vi.mock('$lib/server/stripe', () => ({ cloudSeatCount: async () => 0, seatSubscription: async () => mocks.subscription, setSeatQuantity: mocks.setQuantity }));
+vi.mock('$lib/server/stripe', () => ({ setSeatQuantity: mocks.setQuantity }));
+vi.mock('$lib/server/subscription/store', () => ({ subscriptionStore: () => ({ ofOrg: async () => (mocks.subscribed ? { id: 'sub_1' } : null) }) }));
+vi.mock('$lib/server/subscription/synced-subscription', async (original) => ({ ...(await original<object>()), seatSubscriptionOf: () => mocks.subscription, cloudSeatsOf: () => 0 }));
 vi.mock('$lib/server/db/client', () => ({ createServiceRoleDb: () => ({ rpc: async (name: string) => ({ data: name === 'claim_seat_sync' ? true : null, error: null }) }) }));
 vi.mock('$lib/server/core-usage', () => ({ orgIdentify: async () => {}, capture: async () => {} }));
 vi.mock('$lib/server/team/seat-mail', () => ({ tellOwnerOfSeat: mocks.told }));
@@ -23,6 +26,8 @@ const TOKEN = 'plain-token';
 const FUTURE = new Date(Date.now() + 86_400_000).toISOString();
 
 function seeded(invite: { role: string; email?: string }, org: Record<string, unknown> = { id: ORG }) {
+  mocks.subscribed = org.stripe_subscription_id != null;
+
   return fakeDb({
     orgs: [org],
     orgs_members: [{ org_id: ORG, user_id: 'owner-1', role: 'owner' }],
@@ -41,7 +46,7 @@ beforeEach(() => {
   mocks.env.FREE_CLOUD_UNTIL = '';
   mocks.setQuantity.mockClear();
   mocks.told.mockClear();
-  mocks.subscription = { itemId: 'si_1', quantity: 1, perEditor: true, status: 'active' };
+  mocks.subscription = { itemId: 'si_1', quantity: 1, perEditor: true, status: 'active', paid: true };
 });
 
 describe('accepting an editor invite', () => {
@@ -52,8 +57,8 @@ describe('accepting an editor invite', () => {
     expect(joinedRole(db)).toBe('viewer');
   });
 
-  it('joins as a viewer when the subscription is past due', async () => {
-    mocks.subscription = { ...mocks.subscription, status: 'past_due' };
+  it('joins as a viewer when the subscription is past due beyond its grace window', async () => {
+    mocks.subscription = { ...mocks.subscription, status: 'past_due', paid: false };
     const db = seeded({ role: 'developer' }, { id: ORG, stripe_subscription_id: 'sub_1' });
 
     expect(await accept(db)).toMatchObject({ role: 'viewer' });

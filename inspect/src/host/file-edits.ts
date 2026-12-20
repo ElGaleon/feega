@@ -17,6 +17,8 @@ import { seoWritten, type SeoAsk } from './content/seo';
 import type { Edit as TextEdit } from '@feega/site-text/apply';
 import type { CellWrite } from '@feega/site-text/i18n-table';
 import { literalText } from '@feega/live-edit/literal-text';
+import { rangeOf } from '@feega/live-edit/breakpoints';
+import { textVariant, type RuleWriter } from '@feega/live-edit/text-variant';
 import { moveNode, type Place } from '@feega/live-edit/move-node';
 import { detachComponent, type Which } from '@feega/live-edit/detach-component';
 import { globalSheetOf, googleFontImport, googleFontLink } from '@feega/live-edit/font-wiring';
@@ -36,6 +38,7 @@ import { scanMotion } from '@feega/live-edit/motion-scan';
 import { planDesign, scanDesign, type DesignEdit, type Item } from '@feega/live-edit/design-system';
 import { scanTypography } from '@feega/live-edit/type-styles';
 import { scanButtons } from '@feega/live-edit/detached-buttons';
+import { isSettings } from './settings-safe/settings-path';
 import { scanUnlinkedText } from '@feega/live-edit/unlinked-text';
 import { planLink, scanUnlinked, type Exception, type Occurrence } from '@feega/live-edit/unlinked-colours';
 import { planImport, type ImportRow, type Skipped as ImportSkipped } from '@feega/live-edit/token-import';
@@ -44,7 +47,7 @@ import { pageRule } from '@feega/live-edit/page-rule';
 import { ElementState } from '@feega/live-edit/element-state';
 import { markupFirst } from '@feega/live-edit/markup-first';
 import { classRule } from '@feega/live-edit/class-rule';
-import { scopedRule, type Scope } from '@feega/live-edit/scoped-rule';
+import { Scope, scopedRule } from '@feega/live-edit/scoped-rule';
 import { styleAttr, type Css } from '@feega/live-edit/style-attr';
 import { targetOf } from '@feega/live-edit/breakpoints';
 import { DEFAULT_THEME, combinedMedia, themeTarget } from '@feega/live-edit/themes';
@@ -66,6 +69,7 @@ import { ownsStyles, withComponentRules } from './figma-paste/style-block';
 import { Styling, type ApplyAsk, type EditAsk, type ImpactAsk } from '../messages';
 import { StylingChoice } from '../settings';
 import { stylingOf } from './styling';
+import { textStyleOf } from './text-style';
 import { breakpointsOf } from './breakpoints';
 import { themesOf } from './themes';
 import { proposalChanges } from './proposal';
@@ -81,6 +85,8 @@ export type DetachAsk = { at: string; usage: string; which: Which };
 export type ManyAsk = { op: StructureOp; targets: { at: string; instance?: number }[]; wrap?: WrapTag } & HandoffAsk;
 
 export type Written = { ok: true; path: string; written: string; note?: string; created?: boolean; selected?: LiveAt; changes?: FileChange[]; touched?: FileChange[] } | { ok: false; reason: string; at?: LiveAt };
+
+export type DesignPass = { items: Item[]; colour: ReturnType<typeof scanUnlinked>; text: ReturnType<typeof scanUnlinkedText>; buttons: ReturnType<typeof scanButtons>; types: ReturnType<typeof scanTypography> };
 
 type Changes = { ok: true; changes: FileChange[] } | { ok: false; reason: string; at?: LiveAt };
 
@@ -171,7 +177,7 @@ const MOTION_SCOPE = 'motion';
 const NO_TAILWIND_SHEET = 'no stylesheet that imports Tailwind to hold the animation';
 const FONT_CONFIGS = ['tailwind.config.mjs', 'tailwind.config.cjs'];
 
-export type Snapshot = { steps: { step: Step; change: Change }[]; undone: { step: Step; change: Change }[] };
+export type Snapshot = { root?: string; steps: { step: Step; change: Change }[]; undone: { step: Step; change: Change }[] };
 
 const FIGMA_LABEL = 'Figma';
 
@@ -293,7 +299,10 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     if (ask.prop === LiveProp.Text) {
       const formatted = ask.format ? await formatWritten(root, ask.at, ask.format) : null;
       const translated = formatted ?? (ask.locale ? await translatedText(root, ask.at, ask.value ?? '', ask.locale, ask.was) : null);
-      const out = translated ?? (await callSiteText(view, callers, at, ask.value ?? '', ask.was)) ?? (await literalText(view, at, ask.value ?? '', ask.was, ask.instance));
+      const range = ask.breakpoint === undefined ? null : rangeOf(ask.breakpoint);
+      const rules: RuleWriter = (read, where, css, mediaText) => cssWriterOf(where.file).write(read, where, css, undefined, Scope.Class, undefined, undefined, mediaText ?? null);
+      const variant = range && !translated ? await textVariant(view, { at, value: ask.value ?? '', was: ask.was ?? '', range, set: await breakpointsOf(root), style: textStyleOf(await stylingOf(root, choice())), rules }) : null;
+      const out = variant ?? translated ?? (await callSiteText(view, callers, at, ask.value ?? '', ask.was)) ?? (await literalText(view, at, ask.value ?? '', ask.was, ask.instance));
       if (!out.ok) {
         return out;
       }
@@ -363,12 +372,22 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     return out.ok && wiring.unloaded ? { ...out, note: FONT_NOT_LOADED } : out;
   }
 
-  async function projectSources(): Promise<{ path: string; text: string }[]> {
+  async function projectSources(signal?: AbortSignal): Promise<{ path: string; text: string }[]> {
     const scan = await scanProject(root, Infinity);
     const paths = [...new Set([...scan.sheets, ...scan.sources].map((full) => relative(root, full)).concat(FONT_CONFIGS))];
-    const read = readNow();
+    const live = readNow();
+    const read: ReadFile = async (path) => (signal?.aborted ? null : live(path));
     const files = await Promise.all(paths.map(async (path) => ({ path, text: await read(path) })));
     return files.filter((f): f is { path: string; text: string } => f.text !== null);
+  }
+
+  async function designPassed(exceptions: Exception[], signal: AbortSignal): Promise<DesignPass | null> {
+    const sources = await projectSources(signal);
+    if (signal.aborted) {
+      return null;
+    }
+
+    return { items: scanDesign(sources), colour: scanUnlinked(sources, []), text: scanUnlinkedText(sources, []), buttons: scanButtons(sources, exceptions), types: scanTypography(sources) };
   }
 
   async function designApplied(edit: DesignEdit): Promise<Written> {
@@ -652,11 +671,23 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
       return { ok: false, reason: CHANGED_SINCE };
     }
     from.pop();
-    await Promise.all(step.map((s) => staged(s.full, s[expect], s[write], s.encoding, s.variant)));
-    await Promise.all(step.map((s) => put(s.full, s[write], s.encoding, s.variant)));
+    const touched = step.filter((s) => !(keepSettings && isSettings(relative(root, s.full))));
+    await Promise.all(touched.map((s) => staged(s.full, s[expect], s[write], s.encoding, s.variant)));
+    await Promise.all(touched.map((s) => put(s.full, s[write], s.encoding, s.variant)));
     to.push(step);
     await checkpointed(kind, step, paths.get(step)!, expect, write);
     return { ok: true, path: step[0]?.full ?? '', written: '' };
+  }
+
+  let keepSettings = false;
+
+  async function undoKeepingSettings(): Promise<Written> {
+    keepSettings = true;
+    try {
+      return await undoStep();
+    } finally {
+      keepSettings = false;
+    }
   }
 
   async function undoStep(): Promise<Written> {
@@ -822,7 +853,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
   async function sessionDiscarded(): Promise<Written> {
     meta = { at: '', prop: 'discard', value: 'session', scope: '' };
     const plan = await checkpoints!.discardPlan();
-    const changes = plan.restore.map((r) => {
+    const changes = plan.restore.filter((r) => !isSettings(r.path)).map((r) => {
       const before = textOf(r.before);
       const after = textOf(r.after);
 
@@ -894,6 +925,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     edit: (ask: EditAsk) => inTurn(() => edited(ask)),
     editMany: (asks: EditAsk[], google: boolean) => inTurn(() => editedMany(asks, google)),
     designScan: (): Promise<Item[]> => inTurn(async () => scanDesign(await projectSources())),
+    designPass: (exceptions: Exception[], signal: AbortSignal) => inTurn(() => designPassed(exceptions, signal)),
     motionScan: () => inTurn(motionScanned),
     motion: (edit: MotionEdit) => inTurn(() => motionWritten(edit)),
     motionAdd: (at: string) => inTurn(() => motionAdded(at)),
@@ -927,6 +959,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     go: (at: string, ask: GoAsk) => inTurn(() => goWritten(at, ask)),
     discardSession: () => inTurn(sessionDiscarded),
     undo: () => inTurn(undoStep),
+    undoKeepingSettings: () => inTurn(undoKeepingSettings),
     redo: () => inTurn(redoStep),
     undoThrough: (id: number) => inTurn(() => undoThroughStep(id)),
     later: (id: number): Change[] => {
@@ -936,6 +969,9 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     history: (): Change[] => log.map((c) => ({ ...c })),
     canUndo: () => steps.length > 0,
     canRedo: () => undone.length > 0,
+    nextUndo: (): Change | null => (steps.length ? { ...paths.get(steps.at(-1)!)! } : null),
+    nextRedo: (): Change | null => (undone.length ? { ...paths.get(undone.at(-1)!)! } : null),
+    forgetRedo: () => void (undone.length = 0),
     latest: () => log[0]?.id ?? null,
     beforeOf: (id: number): { full: string; before: string }[] => {
       const step = [...paths].find(([, c]) => c.id === id)?.[0];
@@ -945,6 +981,6 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
       const entry = [...paths].find(([, c]) => c.id === id);
       return entry ? entry[0].map((s, i) => ({ path: entry[1].files[i] ?? s.full, before: s.before, after: s.after, encoding: s.encoding })) : [];
     },
-    snapshot: (): Snapshot => ({ steps: steps.map((step) => ({ step, change: paths.get(step)! })), undone: undone.map((step) => ({ step, change: paths.get(step)! })) })
+    snapshot: (): Snapshot => ({ root, steps: steps.map((step) => ({ step, change: paths.get(step)! })), undone: undone.map((step) => ({ step, change: paths.get(step)! })) })
   };
 }

@@ -28,7 +28,15 @@ A project whose media queries are mostly `max-width` is desktop-first: its break
 The badge at the top of Properties shows where the next edit is written, for example
 `editing: md ≥ 768px`. Click it to choose:
 
-- **Follow the preview**: the breakpoint that matches the preview width. Pick a size in the
+- **Follow the preview**: on the page canvas the scope follows the frame of the selection, and
+  the badge names the device. A Desktop frame (1440) writes the base value, for all sizes. A
+  Tablet frame writes only between its breakpoint and the next one up, for example
+  `editing: Tablet · 768–1023px` (`md:max-lg:` in Tailwind, `@media (min-width: 768px) and
+  (max-width: 1023px)` in CSS). A Phone frame writes only below the tablet breakpoint, for
+  example `editing: Phone · <768px` (`max-md:`, `@media (max-width: 767px)`). A frame as wide as
+  the first breakpoint above Desktop writes only from there up, `editing: XL · ≥1536px`.
+  Selecting in another frame switches the scope, so a Tablet, Phone or XL edit never changes
+  another device. Outside the page canvas it is: the breakpoint that matches the preview width. Pick a size in the
   device menu, or drag the frame edge, and the badge follows. Below the smallest breakpoint the
   edit is written as the base value. On the **Full** size the preview is not a device, so an edit
   keeps going to the breakpoint where the value already applies, and the badge reads
@@ -49,9 +57,33 @@ cannot hold a breakpoint rule and the edit is refused with the reason.
 
 ## Overrides
 
-With Tailwind, a small blue dot on a property means a class sets it at a breakpoint. Hover the
-dot to see which ones. Values shown in the controls are the ones the page computes at the
-current preview width, so they already include the overrides that apply there.
+A small blue dot next to a property label means the value on the frame you are editing comes from
+an override, not from the base: a Tailwind prefix such as `max-md:` or a media query rule in the
+component's stylesheet. Hover it to read `Override for Tablet`. Click the dot to remove the
+override. The property goes back to the base value.
+
+On the Desktop frame a hollow dot marks a property that is overridden on another device. Hover it
+to read `Overridden on Phone`.
+
+## Different text per device
+
+Double-click a text in the Desktop frame and the new text applies to every device. Double-click in
+a Tablet, Phone or XL frame and the new text applies to that device only. Feega Inspect writes
+sibling spans inside the element, each shown on its own range:
+
+```html
+<h1><span class="max-md:hidden">Plan your launch</span><span class="hidden max-md:inline">Plan fast</span></h1>
+```
+
+In a project with a stylesheet it writes classes such as `title-base` and `title-phone` and the
+matching media queries in the component's `<style>` block. Editing a device again updates its own
+span. Editing on Desktop changes the base text and keeps the other devices. A device text that
+becomes equal to the base text is removed. The right bar shows a blue dot next to **Text** on a
+frame that has its own text; click it to go back to the base text.
+
+The text must be plain text in the source. Text that comes from an expression, a translation or
+a component prop is not split. CSS-based device text needs a `.svelte`, `.vue` or `.astro` file
+with a `<style>` block.
 
 ## Hidden layers
 
@@ -60,4 +92,4 @@ in the Layers panel.
 
 ## Not covered yet
 
-Overrides written in CSS rules are not marked with a dot, and container queries are not read.
+Overrides in global stylesheets and CSS modules are not marked with a dot, and container queries are not read.

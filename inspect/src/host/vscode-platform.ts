@@ -1,3 +1,4 @@
+import { runsDirOf } from './agent-runs/detached/run-files';
 import { publishLocal } from './local-bridge/publish';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -17,6 +18,7 @@ import { catalogFile } from './library';
 import { pluginsRoot } from '@feega/plugin-store/registry';
 import { machineAgents } from './agents';
 import { deviceOnboardingStore, globalStateOnboardingStore } from './onboarding';
+import { fileProfileStore } from './profile-store';
 import { globalStateSupportStore } from './support';
 import { WATCHED, relativeOf, type Watch } from './file-watch';
 import { AlertKind, type AlertPort } from './ai/agent-alert';
@@ -213,14 +215,17 @@ export function vsCodePlatform(host: VsCodeHost, panel: PanelLike, befores: Map<
     projects: accountApi,
     teams: accountApi,
     onboarding: deviceOnboardingStore(globalStateOnboardingStore(context.globalState)),
+    profile: fileProfileStore(),
     notices: { store: globalStateNoticeStore(context.globalState), entries: changelogFile(join(dirname(host.launcher), 'changelog.json')), subscribe: subscribeAt(process.env[WEB_URL_VAR] ?? CLOUD_BASE) },
     support: globalStateSupportStore(context.globalState),
     localBridge: publishLocal,
     secrets: context.secrets,
     iconsDir: join(context.globalStorageUri.fsPath, 'browser-icons'),
     adapterDir: join(context.globalStorageUri.fsPath, 'adapters'),
+    runsDir: runsDirOf(),
     chatImagesDir: join((context.storageUri ?? context.globalStorageUri).fsPath, 'chat-images'),
     dictationDir: join(context.globalStorageUri.fsPath, 'dictation'),
+    backupHome: homedir(),
     flowsCacheDir: join((context.storageUri ?? context.globalStorageUri).fsPath, 'flows-cache'),
     agents: () => machineAgents(vscode.env.appName, vscode.extensions.all.map((extension) => extension.id.toLowerCase())),
     usage: vsCodeUsage(context),

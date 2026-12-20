@@ -1,47 +1,148 @@
-import { StepKind, type Flow } from '../host/flow-record';
+import { Reveal, StepKind, boxOf, labelOf, type Flow, type Inserted, type Step, type StepBox } from '../host/flow-record';
+import { scrollNeeded } from './flow-fold';
 import { Fault, type Failure } from './flow-status';
+import { isLoginPath } from '../login-page';
+import { hostedRoute } from './external-pages';
 
-export type ReplayAction = { kind: StepKind; src: string | null; value?: string };
+export enum ReplayKind {
+  Peek = 'peek'
+}
+
+export type ReplayAction = { kind: StepKind | ReplayKind; src: string | null; value?: string; nth?: number; name?: string; until?: string; scroll?: number };
 
 export type PageRect = { x: number; y: number; w: number; h: number };
 
-export type ActResult = { ok: boolean; url?: string; error?: string; rect?: PageRect; title?: string; text?: string; elements?: unknown[] };
+export type Toggle = { src: string | null; name: string; hit?: PageRect };
+
+export type ActResult = { ok: boolean; url?: string; error?: string; rect?: PageRect; hit?: PageRect; toggle?: Toggle; scrollY?: number; title?: string; text?: string; elements?: unknown[] };
+
+export type ExternalPicture = { png: string } | { error: string };
 
 export type ReplayDriver = {
-  open: (url: string) => Promise<void>;
+  open: (url: string) => Promise<string | void>;
   act: (step: ReplayAction) => Promise<ActResult>;
   shot: () => Promise<string | null>;
+  external?: (url: string) => Promise<ExternalPicture>;
 };
 
-export type Replayed = { images: Record<number, string>; failure: Failure | null };
+export type Replayed = { images: Record<number, string>; failure: Failure | null; external?: number[]; boxes?: Record<number, StepBox>; inserted?: Inserted[] };
+
+export const NO_EXTERNAL_BROWSER = 'No browser found. Install Chrome or Edge to picture pages on other sites.';
+
+const ACTED = new Set([StepKind.Click, StepKind.Submit, StepKind.Input]);
+
+const MAX_PREPARATIONS = 3;
+
+const arrives = (step: Step) => step.kind === StepKind.Navigate || (step.kind === StepKind.Open && !nameOf(step));
 
 const QUERY_OR_HASH = /[?#].*$/;
 
+const QUOTED_NAME = /'(.+)'/;
+
+const TRUNCATION_MARK = /\u2026$/;
+
+const nameOf = (step: Flow['steps'][number]) => step.name ?? QUOTED_NAME.exec(step.label)?.[1]?.replace(TRUNCATION_MARK, '');
+
 const pathOf = (url: string) => url.replace(QUERY_OR_HASH, '');
 
-export async function replayFlow(flow: Flow, driver: ReplayDriver): Promise<Replayed> {
-  const images: Record<number, string> = {};
-  await driver.open(flow.start);
+const ANOTHER_SITE = /^https?:\/\//;
 
+function neededStep(look: ActResult, viewport: Flow['viewport'], step: Step): Step | null {
+  if (look.toggle) {
+    const { src, name, hit } = look.toggle;
+
+    return { url: step.url, kind: StepKind.Open, label: labelOf(StepKind.Open, name), src, name, box: boxOf(hit, viewport), image: '' };
+  }
+  const scroll = look.hit ? scrollNeeded(look.hit, look.scrollY ?? 0, viewport) : null;
+
+  return scroll === null ? null : { url: step.url, kind: StepKind.Scroll, label: labelOf(StepKind.Scroll, nameOf(step) ?? 'element'), src: null, box: null, scroll, image: '' };
+}
+
+export async function replayFlow(recorded: Flow, driver: ReplayDriver, stopAt = recorded.steps.length, hosted = hostedRoute, reveal = Reveal.Hidden): Promise<Replayed> {
+  const flow = { ...recorded, start: hosted(recorded.start) ?? recorded.start, steps: recorded.steps.map((step) => ({ ...step, url: hosted(step.url) ?? step.url })) };
+  const images: Record<number, string> = {};
+  const external: number[] = [];
+  const boxes: Record<number, StepBox> = {};
+  const inserted: Inserted[] = [];
+  const result = (failure: Failure | null): Replayed => ({ images, external, boxes, inserted, failure });
+  const landed = await driver.open(flow.start);
+  if (landed && isLoginPath(landed) && !isLoginPath(flow.start)) {
+    return result({ index: 0, fault: Fault.WrongRoute, expected: pathOf(flow.start), got: pathOf(landed) });
+  }
+
+  let current = flow.start;
   for (let i = 0; i < flow.steps.length; i++) {
-    const picture = await driver.shot();
-    if (picture === null) {
-      return { images, failure: { index: Math.max(i - 1, 0), fault: Fault.Error } };
-    }
-    images[i] = picture;
-    const step = flow.steps[i];
-    if (step.kind === StepKind.Navigate) {
+    const own = flow.steps[i].url;
+    if (ANOTHER_SITE.test(own)) {
+      const picture = await (driver.external?.(own) ?? { error: NO_EXTERNAL_BROWSER });
+      if ('error' in picture) {
+        return result({ index: i + inserted.length, fault: Fault.External, got: own, detail: picture.error });
+      }
+      images[i + inserted.length] = picture.png;
+      external.push(i + inserted.length);
+      current = own;
+      if (i === stopAt) {
+        break;
+      }
       continue;
     }
-    const done = await driver.act({ kind: step.kind, src: step.src, value: step.value });
+    if (i > 0 && pathOf(own) !== pathOf(current)) {
+      current = (await driver.open(own)) || own;
+    }
+    current = own;
+    const step = flow.steps[i];
+    let lastScroll: number | undefined;
+    let waiting: PageRect | undefined;
+    for (let round = 0; reveal === Reveal.Step && ACTED.has(step.kind) && round < MAX_PREPARATIONS; round++) {
+      const look = await driver.act({ kind: ReplayKind.Peek, src: step.src, nth: step.nth, name: nameOf(step) });
+      const extra = neededStep(look, flow.viewport, step);
+      waiting = look.hit;
+      const place = i + inserted.length;
+      if (extra?.kind === StepKind.Scroll && extra.scroll === lastScroll) {
+        break;
+      }
+      lastScroll = extra?.scroll;
+      const shown = extra ? await driver.shot() : null;
+      if (!extra || shown === null) {
+        break;
+      }
+      images[place] = shown;
+      const done = await driver.act({ kind: extra.kind, src: extra.src, name: extra.name, scroll: extra.scroll });
+      if (!done.ok) {
+        return result({ index: place, fault: Fault.NotFound });
+      }
+      if (extra.box) {
+        boxes[place] = extra.box;
+      }
+      inserted.push({ index: place, step: extra });
+    }
+    const at = i + inserted.length;
+    const picture = await driver.shot();
+    if (picture === null) {
+      return result({ index: Math.max(at - 1, 0), fault: Fault.Error });
+    }
+    images[at] = picture;
+    if (i === stopAt) {
+      break;
+    }
+    if (arrives(step)) {
+      continue;
+    }
+    const done = await driver.act({ kind: step.kind, src: step.src, value: step.value, nth: step.nth, name: nameOf(step), scroll: step.scroll, until: flow.steps[i + 1]?.url });
+    const box = boxOf(done.hit ?? waiting, flow.viewport);
+    if (box) {
+      boxes[at] = box;
+    }
     if (!done.ok) {
-      return { images, failure: { index: i, fault: done.error ? Fault.Error : Fault.NotFound } };
+      return result({ index: at, fault: done.error ? Fault.Error : Fault.NotFound });
     }
     const expected = flow.steps[i + 1]?.url;
-    if (done.url && expected && pathOf(done.url) !== pathOf(expected)) {
-      return { images, failure: { index: i, fault: Fault.WrongRoute, expected: pathOf(expected), got: pathOf(done.url) } };
+    current = done.url ?? expected ?? current;
+    const reachable = flow.steps.slice(i + 1).map((later) => pathOf(later.url));
+    if (done.url && expected && !reachable.includes(pathOf(done.url))) {
+      return result({ index: at, fault: Fault.WrongRoute, expected: pathOf(expected), got: pathOf(done.url) });
     }
   }
 
-  return { images, failure: null };
+  return result(null);
 }

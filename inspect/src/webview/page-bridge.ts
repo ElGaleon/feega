@@ -4,12 +4,14 @@ import type { PropControl, Variant } from './prop-controls';
 import { frameIsExternal, routeFromFrame } from './external-pages';
 import type { ElementState } from '@feega/live-edit/element-state';
 import type { Apply } from '@feega/live-edit/themes';
-import { HEAD, HEAD_RESULT, BRIDGE_READY, CAPTURE, CAPTURED, INSPECT, INSPECT_RESULT, KEY, LINKS, OPEN_EXTERNAL, OPEN_PATH, RECORD, STEP, STEP_QUIET, LOCAL_ORIGIN, LOCATION, MODE, PREVIEW, PREVIEW_CLEAR, PREVIEW_CLEAR_ALL, PREVIEW_SETTLE, PREVIEW_SETTLED, SCROLL, SCROLLED, REVEAL, FOCUS, FOCUS_CANVAS, FOCUS_ZOOM, FOCUS_ZOOMED, FOCUSED, MOUNT_PROPS, MOUNT_STATUS, HIDE, PALETTE, PALETTE_RESULT, type Palette, TREE, TREE_RESULT, type LayerNode, TEXT_CANCEL, TEXT_DONE, TEXT_EDIT, SET_COOKIE, PAGE_STATE, TEXT_REMOVE, TEXT_RESTORE, TEXT_SLASH, TRACK, TRACKED, LEAVE, FORCE, THEME, TOKEN, TOKEN_SETTLE, MOTION_READ, MOTION_STATE, MOTION_SEEK, MOTION_PLAY, MOTION_REPLAY, MOTION_CATCH, MOTION_EASE, MOTION_HOVER, type MotionState, type Slot, type Mode, type Move, type Pick, type Source } from '../messages';
+import { HEAD, HEAD_RESULT, BRIDGE_READY, CAPTURE, CAPTURED, INSPECT, INSPECT_RESULT, KEY, LINKS, OPEN_EXTERNAL, EXTERNAL_LINK, OPEN_PATH, RECORD, STEP, STEP_QUIET, LOCAL_ORIGIN, LOCATION, MODE, PREVIEW, PREVIEW_CLEAR, PREVIEW_CLEAR_ALL, PREVIEW_SETTLE, PREVIEW_SETTLED, SCROLL, SCROLLED, REVEAL, FOCUS, FOCUS_CANVAS, FOCUS_ZOOM, FOCUS_ZOOMED, FOCUSED, MOUNT_PROPS, MOUNT_STATUS, HIDE, PALETTE, PALETTE_RESULT, type Palette, TREE, TREE_RESULT, type LayerNode, TEXT_CANCEL, TEXT_DONE, TEXT_EDIT, SET_COOKIE, PAGE_STATE, TEXT_REMOVE, TEXT_RESTORE, TEXT_SLASH, TRACK, TRACKED, LEAVE, FORCE, THEME, TOKEN, TOKEN_SETTLE, MOTION_READ, MOTION_STATE, MOTION_SEEK, MOTION_PLAY, MOTION_REPLAY, MOTION_CATCH, MOTION_EASE, MOTION_HOVER, type MotionState, type Slot, type Mode, type Move, type Pick, type Source } from '../messages';
 
 export enum FocusMode {
   Mount = 'mount',
   Snapshot = 'snapshot'
 }
+
+export type CanvasSurface = { base: string; dot: string };
 
 export type ZoomRequest = { mode: 'fit' } | { mode: 'set' | 'by'; value: number };
 
@@ -33,15 +35,16 @@ function httpUrl(value: unknown): string | null {
   return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null;
 }
 
-const pickOf = (r: Inspected | null): Pick | null =>
+export const pickOf = (r: Inspected | null): Pick | null =>
   r ? { source: r.source, component: r.component, tag: r.html.match(TAG)?.[1] ?? '', rect: r.rect, styles: r.styles, inherited: r.inherited, classes: r.classes, rem: r.rem, viewport: r.viewport, ownText: r.ownText, inlineText: r.inlineText, elements: r.elements, name: r.name, parentWidth: r.parentWidth, instances: r.instances, instanceIndex: r.instanceIndex, usage: r.usage, classCount: r.classCount, ancestors: r.ancestors, inner: r.inner, rendered: r.rendered, page: r.page, attributes: r.attributes, variables: r.variables, states: r.states, markup: r.html.startsWith('<svg') ? r.html : undefined } : null;
 
 export const sourceText = (s: Source) => `${s.file}:${s.line}:${s.col}`;
 
-export type StepEvent = { kind: StepKind; text: string; src: string | null; rect: StepRect | null; url: string; value?: string };
+export type StepEvent = { kind: StepKind; text: string; src: string | null; rect: StepRect | null; url: string; value?: string; nth?: number };
 
 export type PageEvents = {
   ready: (path: string, restored: boolean) => void;
+  adopted: (path: string) => void;
   moved: (path: string) => void;
   links: (paths: string[]) => void;
   step?: (step: StepEvent) => void;
@@ -62,6 +65,7 @@ export type PageEvents = {
   focusReady: () => void;
   motion: (state: MotionState) => void;
   openExternal?: (url: string) => void;
+  externalLink?: (url: string) => void;
 };
 
 enum Target {
@@ -69,19 +73,44 @@ enum Target {
   Focus
 }
 
-export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents) {
+export enum Hearing {
+  Anyone,
+  ActiveFrameOnly
+}
+
+enum Reach {
+  Active,
+  Every
+}
+
+export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents, hearing = Hearing.Anyone, siblings: () => HTMLIFrameElement[] = () => []) {
   const waiting = new Map<number, (pick: Pick | null) => void>();
   const drawing = new Map<number, (png: string | null) => void>();
   let next = 0;
   let inFocus = false;
   let lang = '';
   let heardFrom: string | null = null;
+  const remembered = new Map<string, Record<string, unknown>>();
 
   window.addEventListener('message', (event) => {
     if (!LOCAL_ORIGIN.test(event.origin) && event.origin !== location.origin) {
       return;
     }
+    if (event.data?.type === BRIDGE_READY && siblings().some((other) => other.contentWindow === event.source)) {
+      remembered.forEach((message) => (event.source as Window).postMessage(message, event.origin));
+      return;
+    }
     const mine = frame()?.contentWindow;
+    if (event.data?.type === EXTERNAL_LINK && ((mine && event.source === mine) || siblings().some((other) => other.contentWindow === event.source))) {
+      const safe = httpUrl(event.data.url);
+      if (safe) {
+        on.externalLink?.(safe);
+      }
+      return;
+    }
+    if (!mine && hearing === Hearing.ActiveFrameOnly) {
+      return;
+    }
     if (mine && event.source && event.source !== mine) {
       return;
     }
@@ -193,12 +222,23 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
     waiting.delete(event.data.id);
   });
 
-  function send(message: Record<string, unknown>, to: Target = inFocus ? Target.Focus : Target.Page) {
-    const target = frame();
+  function deliver(target: HTMLIFrameElement | null, message: Record<string, unknown>) {
     const origin = heardFrom ?? (target?.src ? new URL(target.src).origin : null);
     if (target?.contentWindow && origin) {
-      target.contentWindow.postMessage(to === Target.Focus ? { ...message, focus: true } : message, origin);
+      target.contentWindow.postMessage(message, origin);
     }
+  }
+
+  function send(message: Record<string, unknown>, to: Target = inFocus ? Target.Focus : Target.Page, reach = Reach.Active) {
+    deliver(frame(), to === Target.Focus ? { ...message, focus: true } : message);
+    if (reach === Reach.Every) {
+      siblings().filter((other) => other !== frame()).forEach((other) => deliver(other, message));
+    }
+  }
+
+  function sticky(message: Record<string, unknown>, to?: Target) {
+    remembered.set(String(message.type), message);
+    send(message, to, Reach.Every);
   }
 
   function inspect(query: { x: number; y: number } | { selector: string; index?: number } | { from: string; move: Move }): Promise<Pick | null> {
@@ -209,41 +249,48 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
     });
   }
 
-  function capture(source: Source | null, index = 0): Promise<string | null> {
+  function capture(source: Source | null, index = 0, shape: { selector?: string; fit?: { width: number; height: number } } = {}): Promise<string | null> {
     const id = ++next;
     return new Promise((resolve) => {
       const timer = setTimeout(() => (drawing.delete(id), resolve(null)), CAPTURE_TIMEOUT_MS);
       drawing.set(id, (png) => (clearTimeout(timer), resolve(png)));
-      send({ type: CAPTURE, id, selector: source ? selectorOf(source) : undefined, index });
+      send({ type: CAPTURE, id, selector: shape.selector ?? (source ? selectorOf(source) : undefined), index, fit: shape.fit });
     });
   }
 
   return {
     capture,
+    appearance: () => [...remembered.values()],
+    adopt: (target: HTMLIFrameElement) => {
+      const where = new URL(target.dataset.url ?? target.src);
+      heardFrom = where.origin;
+      on.adopted(routeFromFrame(where.origin, where.pathname + where.search));
+    },
     at: (x: number, y: number) => inspect({ x, y }),
     move: (from: Source, move: Move) => inspect({ from: sourceText(from), move }),
     find: (selector: string, index = 0) => inspect({ selector, index }),
     again: (source: Source, index?: number) => inspect({ selector: selectorOf(source), index }),
-    preview: (source: Source, style: Record<string, string>, inner?: string, state?: ElementState) => send({ type: PREVIEW, source: sourceText(source), inner, style, state }),
+    preview: (source: Source, style: Record<string, string>, inner?: string, state?: ElementState) => send({ type: PREVIEW, source: sourceText(source), inner, style, state }, undefined, Reach.Every),
+    previewActive: (source: Source, style: Record<string, string>, inner?: string, state?: ElementState) => send({ type: PREVIEW, source: sourceText(source), inner, style, state }, undefined, Reach.Active),
     previewText: (source: Source, text: string) => send({ type: PREVIEW, source: sourceText(source), text }),
     previewSrc: (source: Source, src: string) => send({ type: PREVIEW, source: sourceText(source), src }),
-    clear: (source: Source, state?: ElementState) => send({ type: PREVIEW_CLEAR, source: sourceText(source), state }),
-    clearAll: () => send({ type: PREVIEW_CLEAR_ALL }),
+    clear: (source: Source, state?: ElementState) => send({ type: PREVIEW_CLEAR, source: sourceText(source), state }, undefined, Reach.Every),
+    clearAll: () => send({ type: PREVIEW_CLEAR_ALL }, undefined, Reach.Every),
     token: (name: string, value: string | null) => send({ type: TOKEN, name, value }),
     settleToken: (name: string, value: string) => send({ type: TOKEN_SETTLE, name, value }),
-    settle: (source: Source, state?: ElementState) => send({ type: PREVIEW_SETTLE, source: sourceText(source), state }),
+    settle: (source: Source, state?: ElementState) => send({ type: PREVIEW_SETTLE, source: sourceText(source), state }, undefined, Reach.Every),
     force: (source: Source | null, state: ElementState) => send({ type: FORCE, source: source ? sourceText(source) : '', state }),
-    theme: (themes: Apply[], active: Apply[]) => send({ type: THEME, themes, active: active[0] ?? null, also: active.slice(1) }),
+    theme: (themes: Apply[], active: Apply[]) => sticky({ type: THEME, themes, active: active[0] ?? null, also: active.slice(1) }),
     tree: () => send({ type: TREE }),
     head: () => send({ type: HEAD }),
     record: (on: boolean) => send({ type: RECORD, on }, Target.Page),
     openPath: (steps: PathStep[]) => send({ type: OPEN_PATH, steps: steps.map(({ act, ...rest }) => ({ ...rest, kind: act })) }, Target.Page),
     palette: () => send({ type: PALETTE }),
     hide: (source: Source, hidden: boolean) => send({ type: HIDE, source: sourceText(source), hidden }),
-    mode: (mode: Mode) => send({ type: MODE, mode }),
+    mode: (mode: Mode) => sticky({ type: MODE, mode }),
     reveal: (source: Source, index = 0) => send({ type: REVEAL, source: sourceText(source), index }),
     focus: (source: Source | null, shown = true, index?: number, alone?: boolean) => send({ type: FOCUS, source: source ? sourceText(source) : null, shown, index, alone }, Target.Page),
-    canvas: (scheme: string | null, transparent: boolean) => send({ type: FOCUS_CANVAS, scheme, transparent }, Target.Page),
+    canvas: (scheme: string | null, transparent: boolean, surface: CanvasSurface) => sticky({ type: FOCUS_CANVAS, scheme, transparent, ...surface }, Target.Page),
     zoom: (request: ZoomRequest) => send({ type: FOCUS_ZOOM, ...request }, Target.Page),
     mountProps: (props: Record<string, unknown>, variants: Variant[] | null) => send({ type: MOUNT_PROPS, props, variants }, Target.Focus),
     useFocus: (on: boolean) => (inFocus = on),

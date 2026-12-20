@@ -47,3 +47,17 @@ describe('the chip without a selection', () => {
     expect(chipView('Feega page\npage: /pricing\npreview: 1280px')).toMatchObject({ name: 'Page', place: '/pricing' });
   });
 });
+
+describe('the proposal chip', () => {
+  it('shows Proposal and the short title from the first line', () => {
+    const text = ['Proposal: Made the hero bigger', 'agent: OpenCode', 'route: /'].join('\n');
+
+    expect(chipOf(text)).toBe('Made the hero bigger');
+    expect(chipView(text)).toEqual({
+      icon: ChipIcon.Box,
+      name: 'Proposal',
+      place: 'Made the hero bigger',
+      title: 'Made the hero bigger'
+    });
+  });
+});

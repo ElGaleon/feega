@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { skipOnboarding } from './intro.mjs';
+import { skipOnboarding, openDesign, pageFrame } from './intro.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const APP = process.env.FEEGA_E2E_APP ? resolve(process.env.FEEGA_E2E_APP) : here('../../inspect/test/fixtures/vite-vanilla');
@@ -58,26 +58,27 @@ let second;
 let browser;
 try {
   const tools = (await client.listTools()).tools.map((tool) => tool.name);
-  for (const name of ['feega_editors', 'feega_selection', 'feega_changes']) {
+  for (const name of ['feega_team', 'feega_selection', 'feega_changes']) {
     assert.ok(tools.includes(name), `${name} is listed`);
   }
 
   const none = await call(client, 'feega_selection');
   assert.ok(none.error && /No Feega editor is running/.test(none.text), `no editor message: ${none.text}`);
-  assert.deepEqual(JSON.parse((await call(client, 'feega_editors')).text).editors, []);
+  assert.deepEqual(JSON.parse((await call(client, 'feega_team', { action: 'editors' })).text).editors, []);
 
   first = await started(FIRST_PORT);
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(first.url);
-  await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().waitFor({ timeout: READY_MS });
+  await openDesign(page);
+  await pageFrame(page).locator('h1').first().waitFor({ timeout: READY_MS });
   await page.getByTestId('preview-loading').waitFor({ state: 'detached', timeout: READY_MS });
   await page.getByRole('alertdialog').waitFor({ timeout: 3000 }).then(() => skipOnboarding(page), () => undefined);
 
   const empty = JSON.parse((await call(client, 'feega_selection')).text);
   assert.equal(empty.context, null, 'nothing selected yet');
 
-  await page.frameLocator('[data-testid="app-frame"]').locator('h1').first().click();
+  await pageFrame(page).locator('h1').first().click();
   await page.waitForTimeout(1000);
 
   const selection = JSON.parse((await call(client, 'feega_selection')).text);
@@ -87,12 +88,12 @@ try {
   const changes = JSON.parse((await call(client, 'feega_changes')).text);
   assert.deepEqual(changes.changes, [], 'no edits yet');
 
-  const editors = JSON.parse((await call(client, 'feega_editors')).text).editors;
+  const editors = JSON.parse((await call(client, 'feega_team', { action: 'editors' })).text).editors;
   assert.equal(editors.length, 1);
   assert.equal(editors[0].project, APP);
 
   second = await started(SECOND_PORT);
-  const both = JSON.parse((await call(client, 'feega_editors')).text).editors;
+  const both = JSON.parse((await call(client, 'feega_team', { action: 'editors' })).text).editors;
   assert.equal(both.length, 2, 'two editors on the same root');
   const stillFirst = JSON.parse((await call(client, 'feega_selection')).text);
   assert.equal(stillFirst.context, null, 'the most recently started editor answers');

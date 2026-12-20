@@ -1,11 +1,14 @@
 import { publish, publishInfo } from './deploy/publish';
 import { heldOf, holdField } from './content/field-locks';
 import { flowsHost } from './flows-host';
+import { browserTargets, externalShot } from './external-shot';
+import { bundledLauncher } from './bundled-launcher';
+import { replayVia } from './flow-agent';
 import { Place as OpPlace } from '@feega/plugin-api/protocol';
 import { redactorOf } from './redact';
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
-import { readFile, rm } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, posix, relative, resolve } from 'node:path';
 import { Framework, appsIn } from '@feega/dev-run/run-plan';
@@ -52,6 +55,21 @@ import { startRouteOf, statusOf } from './start-route';
 import { Attach, LAUNCHER_DIR, Launch, StartCause, attachDev, factsOf, startDev, type Refused, type Running } from './dev-server';
 import { PageBridge } from './dev-proxy';
 import { pageVariants, variantsSupported } from './page-variants';
+import { listVariants } from '../../../packages/source-map/src/variants-store';
+import { proposalInbox } from './proposals/inbox';
+import { PROPOSALS_DIR, listProposals } from './proposals/proposal-store';
+import { ghHost } from './agent-runs/gh-host';
+import { gitEditTrees } from './edit-destination/git-edit-trees';
+import { reviewNote } from './proposals/review-note';
+import { watchUnder } from './variants-watch';
+import { Reason } from './settings-safe/settings-backup';
+import { settingsGuard, type SettingsGuard } from './settings-safe/settings-guard';
+import { settingsUntracked } from './settings-safe/settings-tracking';
+import { runnerOf } from './git-runner';
+import { scan } from './signals/scan';
+import { chatProposals } from './proposals/chat-route';
+import { overviewOf } from './proposals/overview';
+import { projectFacts } from './signals/signal-facts';
 import { externalOffers } from './external-offers';
 import { externalPages } from './external-pages';
 import { externalFront } from './external-front';
@@ -71,19 +89,25 @@ import { Access, protectedPath } from '../../../packages/share-protocol/src/file
 import { AskKind, Asker } from '../../../packages/share-protocol/src/ask';
 import { appStateOf } from './share/page-answers';
 import { SignedIn, shareSession } from './share/share-session';
+import { shareActionOf } from './share/p2p/transport';
 import { copyImage, previewImage } from './image-copy';
 import { viewOf } from './design-view';
 import { driftHost } from './drift-host';
+import { driftExceptions } from './design-config';
 import { ignoredProblems } from './ignored-config';
 import { sessions, type Saved } from './git-session/sessions';
 import { AgentCheckout, checkoutOf } from './agent-runs/checkout';
 import { agentEntry } from './agent-runs/entry';
-import { RunStatus } from './agent-runs/run-view';
+import { detachedHost } from './agent-runs/detached/host';
+import { KeepRunning, keepRunningOf } from './agent-runs/detached/keep-running';
+import { fileRunStore, savedProjects } from './agent-runs/run-store';
+import { RunStatus, type RunView } from './agent-runs/run-view';
 import { agentEdit } from './edit-destination/agent-edit';
 import { editDestination, type Saved as SavedDestination } from './edit-destination/controller';
 import { userAsk } from './edit-destination/user-ask';
 import { DEFAULT_DESTINATION, EditOutcome, type EditReply, isDestination } from './edit-destination/destination';
 import { appliedText } from './git-session/view';
+import { Direction, nextOf, noteOf, type Reach } from './history-order';
 import { fileEdits, type Change, type Snapshot, type Written } from './file-edits';
 import { editQueue } from './edit-queue';
 import { classOf, classesAt, classIndex } from './classes';
@@ -95,10 +119,13 @@ import { reviewOf } from './change-diff';
 import { captureRegistry, diskShotStore } from './visual/capture-registry';
 import { reviewHost } from './visual/review-host';
 import { blastOf, tokenImpactOf } from './blast';
-import type { KeptServers } from './kept-servers';
+import { keptServers, type KeptServers } from './kept-servers';
+import { detectWorkspace } from './workspace';
+import { Layout, type Workspace } from './workspace-model';
 import { forget, remember, type Memo } from './orphans';
-import { Stored, type Platform } from './platform';
+import { ProjectChoice, Stored, type Platform } from './platform';
 import { stylingOf } from './styling';
+import { textStyleOf } from './text-style';
 import { breakpointsOf } from './breakpoints';
 import { scalesOf } from './scales';
 import { themesOf } from './themes';
@@ -107,7 +134,8 @@ import { projectMetaOf } from './project-meta';
 import { nodeProjectPorts } from './project-ports';
 import { EditKind, UsageKind, usageSession, type EditDetails } from './usage';
 import { runContextOf } from './run-context';
-import { acpAgents, type AcpId } from './ai/acp-agents';
+import { acpAgents, AcpId } from './ai/acp-agents';
+import { codexListed } from './ai/listed-models';
 import { aiUsage } from './ai/ai-usage';
 import { viewBlock } from './ai/view-block';
 import { breakpointOf, editCategoryOf, fileExtOf, identifierOf, linesOf, propCategoryOf, stateOf, targetOf, webviewDimsOf } from './usage-dims';
@@ -125,22 +153,42 @@ import { Recovery, devCommandOf, friendlyReason, recoveryOf } from './first-run'
 import { appSwitch, plannedRoot } from './app-root';
 import { appOffers } from './app-offers';
 import { InstallPolicy, installPolicyOf } from './install-policy';
+import { agentWarm } from './agent-runs/warm';
+import type { TreeSwitch } from './tree-switch';
 import { HintSurface, SKILL_COMMAND, hintDue, installedAfterHint } from './skill-hint';
 import { install } from './dev-server';
 import { terminalLine } from '../source-missing';
 import { SUPPORT_ITEMS } from '../support';
 import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
+import { talkHost } from './talk/talk-host';
+import { partialOf, transcriberOf, type WhisperPort } from './dictation/whisper';
+import { machineBinding, machineSetup, machineSpawn, pcmOfRecording, recordingExtOf } from './dictation/voice-machine';
+import { recognizerOf } from './dictation/recognizer';
+import { streamerOf } from './dictation/streamer';
 import { dictation } from './dictation/dictation';
-import { machinePort, macSpawn, macSupported } from './dictation/dictation-macos';
+import { machinePort, macTranscribe } from './dictation/dictation-macos';
+import { cloudOf, cloudProviderOf } from './dictation/cloud';
+import { Engine, enginesFor, transcribeIn } from './dictation/engine-order';
+import type { LiveTakes } from './dictation/capture';
 import { loadAgents, removeAgent, saveAgent, withTeam } from './agent-files';
 import { rolePrompt } from '../agents/agent-def';
+import { agentImportHost, NO_STATE, type ImportState } from './agent-import/host';
+import { watchAgentSources } from './agent-import/watching';
 import { teamRoster } from '../agents/team-roster';
 import { imageStore } from './ai/image-store';
 import { alerts } from './ai/agent-alert';
 import { reportNudge, type NudgeRecord } from './report-nudge';
 import { policyOf } from './ai/permission-policy';
 import { openAcpAgent } from './ai/acp-session';
+import { briefFor } from './ai/skills/skill-index';
+import { skillInbox } from './ai/skills/skill-inbox';
+import { agentTools } from './ai/agent-tools';
+import { loadMcpOf } from './ai/mcp/mcp-sources';
+import { briefOf, projectRootOf, rootsOf } from './ai/workspace-brief';
+import { runRouter } from './agent-runs/run-router';
+import { applyDelta } from './agent-runs/apply-delta';
+import { planMcp } from './ai/mcp/mcp-plan';
 import { editorMcp } from './ai/editor-mcp';
 import { agentRuns, type Applied, type Authorship } from './agent-runs/runs';
 import type { Delta, Worktrees } from './agent-runs/worktrees';
@@ -149,10 +197,11 @@ import { mailbox } from '../swarm/mailbox';
 import { personasHost } from './personas-host';
 import { swarmCommands } from './swarm-commands';
 import { machineEnv } from './agents';
-import { listRoutes, listedFiles } from './project-routes';
+import { listRoutes, listRoutesFast, listedFiles } from './project-routes';
 import { pageRenderer, realRender } from './render-page';
 import { generatorPages, routeRuntime } from './route-runtime';
 import { listComponents, scanComponents } from './component-list';
+import { componentPreviews, diskPreviewStore } from './component-previews';
 import { projectLive } from './project-live';
 import { execGit } from './review-link';
 import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './projects-sync';
@@ -160,6 +209,8 @@ import { githubHost } from './github-account';
 import { figmaHost } from './figma-import';
 import { appsHost } from './apps-host';
 import { profileHost } from './onboarding-profile';
+import { memoryProfileStore } from './profile-store';
+import { profileChoices } from './profile-usage';
 import { teamsHost } from './teams-host';
 import { CLOUD_BASE } from './cloud-api';
 import { diskFiles } from './invite/disk-files';
@@ -178,11 +229,17 @@ import { answerEmail, noticesFor } from './whats-new';
 import { sessionLoop } from './agent-loop/session-loop';
 import { AuditScope } from './design-audit/design-audit';
 import { impeccableAudit, installImpeccable } from './design-audit/impeccable';
+import { pageGrader } from './design-audit/page-grade';
+import { withScore } from './design-audit/score-audit';
+import { scoreHost } from './design-audit/score-host';
+import { WhereField } from '../webview/editor-mode';
 
 const ADAPTER_DIR = 'feega-adapters';
 const CHAT_IMAGES_DIR = 'feega-chat-images';
 const VISUAL_DIR = '.feega/visual';
 const DICTATION_DIR = 'feega-dictation';
+const STREAM_EVERY_MS = 400;
+const WARM_UP_SAMPLES = 16_000;
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
 const PICK_TIMEOUT_MS = 3000;
@@ -199,6 +256,12 @@ const RUN_ID_CHARS = 8;
 const NOT_ISOLATED = 'This folder is not a git repository: the agent works in your files directly, not in an isolated copy.';
 const INVITE_AGENT = 'Feega invite';
 const VIEW_CONTEXT_MS = 4000;
+const SOURCES_MS = 6000;
+const REPLAY_FLOW_MS = 300000;
+const HOME_ROUTE = '/';
+const CANVAS_SHOT_MS = 30000;
+const NO_PANEL = 'The Feega panel did not answer. Open the Feega panel and wait for the page to load.';
+
 const FILE_ASKS = { [AgentAsk.Read]: AskKind.ReadFile, [AgentAsk.Write]: AskKind.WriteFile };
 enum Install {
   Ask = 'ask',
@@ -208,10 +271,12 @@ enum Install {
 const CACHE_DIRS = ['.svelte-kit', 'node_modules/.vite', '.next', '.nuxt', '.astro'];
 const ERROR_LINES = 6;
 const MINUTE_MS = 60_000;
+const PARKED_MS = 12 * 60 * MINUTE_MS;
 const ERROR = /error|failed|cannot|exception/i;
 
 const tailOf = (kept: string, line: string) => [...kept.split('\n'), ...line.trim().split('\n')].filter(Boolean).slice(-ERROR_LINES).join('\n');
 const COMPILE_TIMEOUT_MS = 5000;
+const WARM_COMPILE_TIMEOUT_MS = 60_000;
 const WATCHER_SEES_WRITE_MS = 400;
 
 enum History {
@@ -273,6 +338,8 @@ const guessedRefusal = (server: Running | null): string | null => {
 };
 
 const EDIT_ID_CHARS = 4;
+const NO_RUNS = 'Agent worktrees are not available in this editor.';
+const MONOREPO_WORKTREE = 'A monorepo is one checkout: edit the other project inside your own worktree.';
 
 const destinationOf = (value: unknown) => (isDestination(value) ? value : DEFAULT_DESTINATION);
 
@@ -322,6 +389,14 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let app = startApp;
   const rootOf = () => (app === null ? workspace : join(workspace, app));
   let root = rootOf();
+  const guardAt = (dir: string): Promise<SettingsGuard | null> => (platform.backupHome ? settingsGuard({ root: dir, home: platform.backupHome }).catch(() => null) : Promise.resolve(null));
+  let settingsNow = guardAt(root);
+  const guarded = async <T>(reason: Reason, run: () => Promise<T> | T): Promise<T> => {
+    const guard = await settingsNow;
+
+    return guard ? guard.before(reason, run) : run();
+  };
+  const safeTrees = (trees: Worktrees): Worktrees => ({ ...trees, remove: (checkout) => guarded(Reason.Worktree, () => trees.remove(checkout)) });
   let starts = 0;
   let cancel: AbortController | null = null;
   let signing: AbortController | null = null;
@@ -361,9 +436,25 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     });
   };
   let book = bookAt(root);
-  const editsAt = (dir: string, history: History) => fileEdits(dir, stylingChoice, history === History.Restore ? platform.stored<Snapshot>(Stored.History) : undefined, pageCompiled, () => pageVariantsNow?.active() ?? null, book);
+  const keptHistory = (dir: string) => {
+    const kept = platform.stored<Snapshot>(Stored.History);
+
+    return kept && (kept.root === undefined || kept.root === dir) ? kept : undefined;
+  };
+  const editsAt = (dir: string, history: History) => fileEdits(dir, stylingChoice, history === History.Restore ? keptHistory(dir) : undefined, pageCompiled, () => pageVariantsNow?.active() ?? null, book);
   let pageVariantsNow: ReturnType<typeof pageVariants>;
-  let edits = editsAt(root, History.Restore);
+  const histories = new Map<string, { app: string | null; edits: ReturnType<typeof editsAt> }>();
+  const historyHere = (history: History) => {
+    const kept = histories.get(root);
+    if (kept && history === History.Restore) {
+      return kept.edits;
+    }
+    const made = editsAt(root, history);
+    histories.set(root, { app, edits: made });
+
+    return made;
+  };
+  let edits = historyHere(History.Restore);
   const queue = editQueue();
   const agentAlerts = alerts({
     port: platform.alerts,
@@ -381,6 +472,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     : () => undefined;
   const firstProvider = (): string | null => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).find((agent) => agent.installed)?.id ?? null;
   const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withTeam(root, firstProvider()) });
+  const importStates = () => platform.stored<Record<string, ImportState>>(Stored.AgentImports) ?? {};
+  const agentImporting = agentImportHost({
+    root: () => root,
+    home: homedir(),
+    installed: () => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).filter((agent) => agent.installed).map((agent) => agent.id),
+    fallback: () => firstProvider() ?? AcpId.Claude,
+    state: { load: () => importStates()[root] ?? NO_STATE, save: (state) => platform.store(Stored.AgentImports, { ...importStates(), [root]: state }) },
+    post: (message) => post(message),
+    sendDefs: sendAgentDefs
+  });
+  let agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
     const agents = await loadAgents(root);
     const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
@@ -388,19 +490,40 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     return agent ? { slug: agent.slug, prompt: rolePrompt(agent, agents), team: teamRoster(agents, agent.slug) } : null;
   };
 
-  const worktreesNow = (): Worktrees => {
-    const at = () => platform.agentWorktrees!(root);
+  const worktreesAt = (project: string): Worktrees => {
+    const at = () => platform.agentWorktrees!(project);
 
-    return { add: (id, base) => at().add(id, base), delta: (checkout) => at().delta(checkout), remove: (checkout) => at().remove(checkout), leftovers: () => at().leftovers() };
+    return { add: (id, base) => at().add(id, base), delta: (checkout, summary) => at().delta(checkout, summary), remove: (checkout) => guarded(Reason.Worktree, () => at().remove(checkout)), leftovers: () => at().leftovers() };
   };
+  const tipAt = async (project: string): Promise<string | null> => (project === root ? ((await book?.tip()) ?? null) : ((await execGit(['rev-parse', 'HEAD'], project).catch(() => '')).trim() || null));
+  const parked = keptServers<Running>();
+  const served = new Map<string, Promise<Running | null>>();
+  const warm = agentWarm<Running>({ start: (dir) => warmServer(dir), stop: (server) => server.stop() });
+  const warmable = (runs: RunView[]) => runs.flatMap((run) => {
+    const found = runsNow?.enterable(run.id);
+
+    return found ? [{ dir: found.dir, working: run.status === RunStatus.Working }] : [];
+  });
+  const detached = platform.runsDir ? detachedHost(platform.launcher, platform.runsDir) : undefined;
+  const keepRunning = () => keepRunningOf(platform.settings()[SettingKey.KeepRunning]);
+  const outlivesEditor = (view: RunView) => detached !== undefined && keepRunning() === KeepRunning.Always && (view.status === RunStatus.Working || view.status === RunStatus.Review);
   const runsNow = platform.agentWorktrees
-    ? agentRuns({
-        worktrees: worktreesNow(),
-        base: async () => (await book?.tip()) ?? null,
-        working: (path) => readFile(join(root, path)).catch(() => null),
-        apply: (changes, by) => agentApplied(changes, by),
-        post: (runs) => void (post({ kind: ToView.AgentRuns, runs }), entry.listed(runs.map((run) => ({ id: run.id, working: run.status === RunStatus.Working })))),
-        newId: () => randomUUID().slice(0, EDIT_ID_CHARS)
+    ? runRouter({
+        current: () => root,
+        saved: () => (platform.runsDir ? savedProjects(platform.runsDir) : []),
+        post: (runs) => void (post({ kind: ToView.AgentRuns, runs }), warm.listed(warmable(runs)), entry.listed(runs.map((run) => ({ id: run.id, working: run.status === RunStatus.Working })))),
+        make: (project, publish) =>
+          agentRuns({
+            worktrees: worktreesAt(project),
+            store: platform.runsDir ? fileRunStore(platform.runsDir, project) : undefined,
+            host: ghHost(project),
+            branch: async () => (await gitEditTrees(project).probe()).branch,
+            base: () => tipAt(project),
+            working: (path) => readFile(join(project, path)).catch(() => null),
+            apply: (changes, by) => guarded(Reason.Apply, () => (project === root ? agentApplied(changes, by) : applyDelta(project, changes))),
+            post: publish,
+            newId: () => randomUUID().slice(0, EDIT_ID_CHARS)
+          })
       })
     : undefined;
   void runsNow?.sweep();
@@ -408,12 +531,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     find: (id) => runsNow?.enterable(id) ?? null,
     where: () => workspace,
     useRoot: useTree,
-    post: (entered) => void post({ kind: ToView.AgentEntered, entered })
+    post: (entered) => void post({ kind: ToView.AgentEntered, entered }),
+    moving: (state: TreeSwitch) => void post({ kind: ToView.TreeSwitch, state })
   });
   const destination = platform.editWorktrees && platform.editTrees
     ? editDestination({
         trees: platform.editTrees(project),
-        worktrees: platform.editWorktrees(project),
+        worktrees: safeTrees(platform.editWorktrees(project)),
         stored: {
           load: () => {
             const kept = platform.stored<{ project: string; saved: SavedDestination }>(Stored.EditDestination);
@@ -434,15 +558,39 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       })
     : undefined;
 
+  const userHome = platform.ai?.home ?? homedir();
+
+  const projectRoots = async (): Promise<string[]> => rootsOf(await workspaceNow(), workspace, root);
+  const serverUrlOf = async (path: string): Promise<string | null> => (path === app ? (running?.url ?? null) : ((await Promise.race([served.get(path) ?? null, null]))?.url ?? null));
+
+  async function worktreeFor(chat: string, wanted: string): Promise<{ dir: string; branch: string } | { error: string }> {
+    const found = await workspaceNow();
+    const target = projectRootOf(found, workspace, wanted);
+    if (!target || !runsNow) {
+      return { error: target ? NO_RUNS : `No project ${wanted} in this workspace.` };
+    }
+    if (found?.layout === Layout.Monorepo) {
+      return { error: MONOREPO_WORKTREE };
+    }
+
+    const checkout = await runsNow.extend(chat, target);
+
+    return checkout ? { dir: checkout.dir, branch: checkout.branch } : { error: NO_RUNS };
+  }
+
+  const skillsAsked = skillInbox({ root: () => root, show: (skills) => void post({ kind: ToView.SkillProposals, skills }), fail: (text) => void platform.notify(text) });
+
   const ai = aiChat({
     idleMs: IDLE_AGENT_MS,
     alerts: agentAlerts,
     root: () => root,
     env: platform.ai?.env ?? (() => machineEnv()),
-    open: platform.ai?.open ?? openAcpAgent,
+    open: platform.ai?.open ?? ((launch, deps) => (detached && keepRunning() === KeepRunning.Always ? detached.open : openAcpAgent)(launch, deps)),
+    detached,
+    listed: platform.ai ? undefined : (agent) => (agent === AcpId.Codex ? codexListed() : null),
     confirm: (question, yes) => platform.confirm(question, yes),
     view: () => (viewNow ? viewBlock(viewNow) : null),
-    where: () => [`project: ${root}`, running ? `dev server: ${running.url}` : null].filter(Boolean).join('\n'),
+    where: (dir) => [`project: ${dir}`, running ? `dev server: ${running.url}` : null].filter(Boolean).join('\n'),
     adapters: platform.ai?.adapters ?? adapters({ dir: platform.adapterDir ?? join(tmpdir(), ADAPTER_DIR), node: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } }, npm: runNpm }),
     post: (message) => (message.kind === ToView.AiEvent && aiStats?.heard(message.event), platform.send(message)),
     store: { load: () => platform.stored<ChatRecord[]>(Stored.AiChats) ?? [], save: (records) => void platform.store(Stored.AiChats, records) },
@@ -451,7 +599,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     newId: randomUUID,
     created: (chats, liveCount) => usage?.track(UsageKind.AiChatCreated, { chat_count: chats, live_count: liveCount }),
     configured: (category, value) => aiStats?.configured(category, value),
-    mcp: (chat) => [editorMcp(platform.launcher, runsNow?.dirOf(chat) ?? root, chat)],
+    projects: projectRoots,
+    workspace: (dir) => workspaceNow().then((found) => briefOf(found, { folder: workspace, app, dir, urlOf: serverUrlOf })),
+    reviewSkills: () => void skillsAsked.refresh(),
+    skills: async (agent, project) => briefFor(agent, userHome, [project, ...(await projectRoots()).filter((each) => each !== project)]),
+    mcp: async (chat, agent) => {
+      const workdir = runsNow?.dirOf(chat) ?? null;
+      const roots = await projectRoots();
+      const loaded = await loadMcpOf(userHome, roots);
+
+      return [editorMcp(platform.launcher, workdir ?? root, chat, roots), ...planMcp(agent, loaded.entries, loaded.approvals)];
+    },
     runs: runsNow,
     agents: () => loadAgents(root),
     policy: {
@@ -459,6 +617,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       set: (policy) => void platform.store(Stored.AiPolicy, policy)
     },
     write: agentWrote,
+    review: async () => reviewNote(await listProposals(root), sessionStart, toldDecisions, (runsNow?.list() ?? []).filter((run) => run.status === RunStatus.Review)),
+    propose: { write: (chat, agent, path, content) => chatProposalsNow.write(chat, agent, path, content).finally(() => void proposalsShown()), settle: (chat) => chatProposalsNow.settle(chat) },
     record: async (path, before, after, agent) => {
       const out = await edits.agentRecord(path, before, after, agent);
       if (!out.ok) {
@@ -468,7 +628,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await postHistory();
     }
   });
-  const authors = new Map<number, string>();
+  detached && void ai.reattach();
   const approvals = new Map<string, Author>();
   let author: Author | undefined;
   const usagesOf = (dir: string) => usageIndex(dir, { watch: platform.watchFiles ?? fsWatch });
@@ -483,7 +643,25 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const showServer = () => (running || !lastServer ? undefined : post(lastServer));
   const viewAsks = viewAsker(post);
   const dictationPort = machinePort(platform.dictationDir ?? join(tmpdir(), DICTATION_DIR));
-  const voice = dictation({ supported: () => macSupported(dictationPort), locale: () => Intl.DateTimeFormat().resolvedOptions().locale, spawn: macSpawn(dictationPort), post });
+  const whisperPort: WhisperPort = { home: homedir(), env: process.env, exists: (path) => access(path).then(() => true, () => false), list: (dir) => readdir(dir).catch(() => []), exec: (command, args) => dictationPort.exec(command, args), read: (path) => readFile(path, 'utf8'), remove: (path) => rm(path, { force: true }) };
+  const liveTakes: LiveTakes = new Map();
+  const binding = machineBinding(whisperPort);
+  const recognizer = recognizerOf({ binding, readPcm: (audio) => pcmOfRecording(dictationPort, liveTakes, audio), cli: { transcribe: transcriberOf(whisperPort), partial: partialOf(whisperPort) } });
+  const cloudProvider = cloudProviderOf(process.env);
+  const engines = enginesFor({ platform: process.platform, cloud: cloudProvider !== null });
+  const runners = {
+    [Engine.Apple]: macTranscribe(dictationPort, Intl.DateTimeFormat().resolvedOptions().locale),
+    [Engine.Cloud]: cloudProvider ? cloudOf({ provider: cloudProvider, readPcm: (audio) => pcmOfRecording(dictationPort, liveTakes, audio), fetch }) : async () => null,
+    [Engine.Whisper]: recognizer.transcribe
+  };
+  const transcribe = (audio: string) => transcribeIn(engines, runners, audio);
+  const stream = streamerOf({ partial: recognizer.partial, every: (run) => { const timer = setInterval(run, STREAM_EVERY_MS); return () => clearInterval(timer); }, clock: () => Date.now() });
+  const recordingPath = () => join(dictationPort.dir, `take-${Date.now()}.${recordingExtOf(dictationPort.platform)}`);
+  const captureOf = machineSpawn(dictationPort, whisperPort, liveTakes);
+  const voiceSetupNow = machineSetup(whisperPort, dictationPort, post, binding);
+  void voiceSetupNow.auto().then(() => binding.transcribe(new Int16Array(WARM_UP_SAMPLES)));
+  const voice = dictation({ readiness: voiceSetupNow.readiness, recordingPath, spawn: captureOf, transcribe, stream, post });
+  const talk = talkHost({ root: () => root, audioFile: `audio.${recordingExtOf(dictationPort.platform)}`, clock: () => new Date(), spawn: captureOf, transcribe, stream, files: { ensure: (dir) => mkdir(dir, { recursive: true }), write: (path, text) => writeFile(path, text), remove: (path) => rm(path, { recursive: true, force: true }) }, post });
   const personasNow = personasHost({ root: () => root, post });
   let personasWatching = personasNow.watch();
   const swarmCmds = swarmCommands({ send: (id, cmd) => void post({ kind: ToView.SwarmCmd, id, cmd }), waitMs: SWARM_WAIT_MS });
@@ -502,7 +680,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     device: deviceNameOf(hostname())
   });
   const teams = teamsHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (list) => post({ kind: ToView.Teams, teams: list, manageUrl: platform.teams?.teamUrl ?? null }), openExternal: platform.openExternal, reseen: projects.reseen });
-  const profile = profileHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (view) => post({ kind: ToView.Profile, profile: view }), invited: (results) => post({ kind: ToView.TeamInvited, results }) });
+  const profile = profileHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), store: platform.profile ?? memoryProfileStore(), now: Date.now, shown: (view) => post({ kind: ToView.Profile, profile: view }), invited: (results) => post({ kind: ToView.TeamInvited, results }), onanswered: (answers) => profileChoices(answers).forEach((choice) => usage?.track(UsageKind.OnboardingStep, { step: OnboardingStep.Profile, outcome: 'completed', choice })), onskipped: () => usage?.track(UsageKind.OnboardingStep, { step: OnboardingStep.Profile, outcome: 'skipped' }) });
   const github = githubHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (menu) => post({ kind: ToView.Github, menu }), openExternal: platform.openExternal });
   let lastImpact: string | undefined;
   let onboardingStep: string | undefined;
@@ -535,43 +713,86 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     return !out ? { outcome: EditOutcome.Failed, text: 'There is no session.' } : out.ok ? { outcome: EditOutcome.Done, text: appliedText(out) } : { outcome: EditOutcome.Failed, text: out.reason };
   }
 
-  async function discardSession() {
-    reverted();
-    await edited(await edits.discardSession(), null, Replay.History);
+  const settingsNoticeSeen = () => platform.stored<boolean>(Stored.SettingsNotice) === true;
+
+  async function showSettings() {
+    const guard = await settingsNow;
+    const unsafe = guard !== null && !settingsNoticeSeen() && (await settingsUntracked(root));
+    await post({ kind: ToView.SettingsBackups, snapshots: guard ? await guard.list() : [], unsafe });
   }
 
-  const reviews = new Map<number, { summary: string; diffs: FileDiff[] }>();
-  const blasts = new Map<number, Blast>();
+  async function restoreSettings(id: string) {
+    const guard = await settingsNow;
+    await guard?.restore(id);
+    await platform.notify('Feega settings restored.');
+    await showSettings();
+  }
+
+  async function dismissSettingsNotice() {
+    await platform.store(Stored.SettingsNotice, true);
+    await showSettings();
+  }
+
+  async function discardSession() {
+    reverted();
+    await edited(await guarded(Reason.Discard, () => edits.discardSession()), null, Replay.History);
+  }
+
   let blastNext: Blast | null = null;
   let lastRows: ChangeRow[] = [];
-  const texts = new Map<number, TextChange>();
-  const shots = captureRegistry({ store: diskShotStore(join(root, VISUAL_DIR)) });
-  const shotsLoaded = shots.load();
-  const reviewing = reviewHost({
-    row: (id) => lastRows.find((row) => row.id === id),
-    shot: async (id) => (await shotsLoaded, shots.get(id)),
-    ask: async (prompt, images) => ai.send(prompt, null, images),
-    changed: () => void postHistory()
-  });
+  type Ledger = { authors: Map<number, string>; reviews: Map<number, { summary: string; diffs: FileDiff[] }>; blasts: Map<number, Blast>; texts: Map<number, TextChange>; shots: ReturnType<typeof captureRegistry>; shotsLoaded: Promise<unknown>; reviewing: ReturnType<typeof reviewHost> };
+  const ledgers = new Map<string, Ledger>();
+
+  function ledgerAt(dir: string): Ledger {
+    const shots = captureRegistry({ store: diskShotStore(join(dir, VISUAL_DIR)) });
+
+    return {
+      authors: new Map<number, string>(),
+      reviews: new Map<number, { summary: string; diffs: FileDiff[] }>(),
+      blasts: new Map<number, Blast>(),
+      texts: new Map<number, TextChange>(),
+      shots,
+      shotsLoaded: shots.load(),
+      reviewing: reviewHost({
+        row: (id) => lastRows.find((row) => row.id === id),
+        shot: async (id) => (await ledger.shotsLoaded, shots.get(id)),
+        ask: async (prompt, images) => ai.send(prompt, null, images),
+        changed: () => void postHistory()
+      })
+    };
+  }
+
+  const ledgerHere = (history: History) => {
+    const kept = ledgers.get(root);
+    if (kept && history === History.Restore) {
+      return kept;
+    }
+    const made = ledgerAt(root);
+    ledgers.set(root, made);
+
+    return made;
+  };
+  let ledger = ledgerHere(History.Restore);
 
   function reviewed(change: Change): { summary: string; diffs: FileDiff[]; blast?: Blast } {
-    if (!reviews.has(change.id)) {
-      reviews.set(change.id, reviewOf(change, edits.changesOf(change.id)));
+    if (!ledger.reviews.has(change.id)) {
+      ledger.reviews.set(change.id, reviewOf(change, edits.changesOf(change.id)));
     }
-    const blast = blasts.get(change.id);
-    const text = texts.get(change.id);
-    const review = reviewing.of(change.id);
+    const blast = ledger.blasts.get(change.id);
+    const text = ledger.texts.get(change.id);
+    const review = ledger.reviewing.of(change.id);
 
-    return { ...reviews.get(change.id)!, ...(blast ? { blast } : {}), ...(shots.has(change.id) ? { shots: true } : {}), ...(text ? { text } : {}), ...(review ? { review } : {}) };
+    return { ...ledger.reviews.get(change.id)!, ...(blast ? { blast } : {}), ...(ledger.shots.has(change.id) ? { shots: true } : {}), ...(text ? { text } : {}), ...(review ? { review } : {}) };
   }
 
   async function postHistory() {
     await platform.store(Stored.History, edits.snapshot());
     await postSession();
     await post({ kind: ToView.Ignored, entries: await ignoredProblems(root) });
-    await shotsLoaded;
-    lastRows = edits.history().map((change) => ({ ...change, ...reviewed(change), by: authors.get(change.id), agent: change.prop === AGENT_PROP }));
-    await post({ kind: ToView.History, changes: lastRows, canUndo: edits.canUndo(), canRedo: edits.canRedo() });
+    await ledger.shotsLoaded;
+    lastRows = edits.history().map((change) => ({ ...change, ...reviewed(change), project: app ?? undefined, by: ledger.authors.get(change.id), agent: change.prop === AGENT_PROP }));
+    const reached = reaches();
+    await post({ kind: ToView.History, changes: lastRows, canUndo: reached.some((r) => r.undo !== null), canRedo: reached.some((r) => r.redo !== null) });
   }
 
   async function editDetails(out: Written & { ok: true }, ask: EditAsk | null, replay: Replay): Promise<EditDetails> {
@@ -613,6 +834,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
     agentEdited(out);
     await postHistory();
+    await live.reported(changes.map(({ path }) => posix.relative(running?.plan.appDir ?? '', path)));
 
     return { ok: true };
   }
@@ -620,13 +842,15 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   async function rejectedRun(id: string) {
     await entry.leave();
     const chat = runsNow?.list().find((run) => run.id === id)?.chat;
-    await (chat ? ai.cancel(chat) : undefined);
+    await (chat ? ai.halt(chat) : undefined);
     await runsNow?.reject(id);
   }
 
   const checkoutNow = () => checkoutOf(platform.settings()[SettingKey.AgentCheckout]);
 
   const authored = ({ origin, task }: { origin?: MessageOrigin; task?: TaskCard }): Sender | undefined => (origin === MessageOrigin.Feega ? { origin, task } : undefined);
+
+  let notIsolatedTold = false;
 
   async function sentFromPanel(m: Extract<HostMessage, { kind: ToHost.AiSend }>) {
     const asked = m.run && !m.chat ? m.run : null;
@@ -638,6 +862,10 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
     if (asked && !isolate) {
       await ai.start(asked, role);
+    }
+    if (!asked && checkoutNow() === AgentCheckout.Worktree && runsNow && !(await ai.isolate(m.chat, m.text)) && !notIsolatedTold) {
+      notIsolatedTold = true;
+      void platform.notify(NOT_ISOLATED);
     }
     if (!started) {
       await ai.send(m.text, m.context, m.images, m.chat, authored(m));
@@ -683,24 +911,30 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     if (out.ok) {
       projects.edited();
       void personasNow.edited(out.path);
-      usage?.edit(editKind, usage ? await editDetails(out, ask, replay) : {});
+      if (usage) {
+        const tracker = usage;
+        void editDetails(out, ask, replay).then((details) => tracker.edit(editKind, details));
+      }
     }
     const written = edits.latest();
     if (out.ok && replay === Replay.Fresh && author && written !== null) {
-      authors.set(written, author.name);
+      ledger.authors.set(written, author.name);
     }
     if (out.ok && replay === Replay.Fresh && blastNext && written !== null) {
-      blasts.set(written, blastNext);
+      ledger.blasts.set(written, blastNext);
     }
     if (out.ok && replay === Replay.Fresh && written !== null && ask?.prop === LiveProp.Text && ask.was !== undefined && ask.value !== undefined) {
-      texts.set(written, { was: ask.was, now: ask.value });
+      ledger.texts.set(written, { was: ask.was, now: ask.value });
     }
     blastNext = null;
+    if (out.ok && replay === Replay.Fresh && written !== null) {
+      [...histories.values()].forEach((other) => other.edits !== edits && other.edits.forgetRedo());
+    }
     usages.invalidate();
     classes.invalidate();
-    await postHistory();
     const saved = ask ? (liveAtOf(ask.at) ?? undefined) : undefined;
     await post(out.ok ? { kind: ToView.Edited, ok: true, change: replay === Replay.Fresh ? (written ?? undefined) : undefined, fromHistory: replay === Replay.History, written: out.written, saved, note: out.note, select: out.selected, inject: out.created ? ask?.css : undefined } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
+    void postHistory();
     return out;
   }
 
@@ -779,9 +1013,39 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     write: (route, changes) => edits.page(route, changes)
   });
   const pageVariantsShown = async (refused?: string) => post({ kind: ToView.PageVariants, view: await pageVariantsNow.view(), refused });
+  const proposalsNow = proposalInbox(() => root, { has: async (id) => (await listVariants(root)).some((m) => m.id === id), apply: (id) => pageVariantsNow.apply(id), discard: (id) => pageVariantsNow.discard(id) });
+  const proposalsShown = async (refused?: string) => {
+    const proposals = await proposalsNow.ready();
+    post({ kind: ToView.Proposals, proposals, refused, overview: await overviewOf(root, proposals, await proposalsNow.decided()) });
+  };
+  const sessionStart = new Date().toISOString();
+  const toldDecisions = new Set<string>();
+  const chatProposalsNow = chatProposals({ root: () => root, route: () => route, supported: () => running !== null && variantsSupported(running.plan.framework), newId: () => randomUUID().slice(0, RUN_ID_CHARS), now: () => new Date().toISOString() });
+  const proposalAccepted = async (id: string) => {
+    const out = await proposalsNow.accept(id);
+    if (out.ok) {
+      await postHistory();
+    }
+    await showApp();
+    await pageVariantsShown();
+    await proposalsShown(out.ok ? undefined : out.reason);
+  };
+  const proposalDiscarded = async (id: string) => {
+    await proposalsNow.discard(id);
+    await showApp();
+    await pageVariantsShown();
+    await proposalsShown();
+  };
+  const SIGNAL_SCAN_MS = 60_000;
+  const signalsScanned = () => void scan(root, (baseline) => projectFacts({ root, routes: async () => (await routesNow()).map((r) => r.route), git: runnerOf('git'), now: Date.now }, baseline)).catch(() => undefined);
+  signalsScanned();
+  const signalsTimer = setInterval(signalsScanned, SIGNAL_SCAN_MS);
+  signalsTimer.unref();
+  let proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
   const pageVariantsMoved = async () => {
     const before = pageVariantsNow.active();
     await pageVariantsShown();
+    await proposalsShown();
     if (pageVariantsNow.active() !== before) {
       await showApp();
     }
@@ -844,8 +1108,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let componentScans = 0;
   const live = projectLive({ appRoot: appRootNow, routes: routesNow, components: componentsNow, post, touched: (files) => void runtime.touched(files).catch(() => undefined) });
 
-  async function routesShown() {
+  async function routesShown(): Promise<void> {
+    const at = root;
+    const fast = runtime.overlay(await listRoutesFast(appRootNow()));
+    if (root !== at) {
+      return routesShown();
+    }
+    await post({ kind: ToView.Routes, routes: fast });
     const routes = await routesNow();
+    if (root !== at) {
+      return routesShown();
+    }
     live.routesSent(routes);
     live.watch();
     await post({ kind: ToView.Routes, routes });
@@ -866,6 +1139,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await post({ kind: ToView.ComponentExamples, file: row.file, name: row.name, examples });
     }
   }
+
+  const previewsNow = () => componentPreviews({ root: appRootNow(), store: diskPreviewStore(appRootNow()) });
 
   async function libraryShown() {
     const catalog = (await platform.library?.()) ?? null;
@@ -1021,8 +1296,11 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       today: () => new Date().toISOString().slice(0, DATE_CHARS),
       author: (by) => ({ name: by?.name ?? author?.name ?? CONTENT_AUTHOR, email: CONTENT_EMAIL })
     });
-  const flowsNow = flowsHost({ root: () => root, post, cacheDir: platform.flowsCacheDir });
-  const externalsNow = externalPages({ bridgeDir: () => join(appRootNow(), LAUNCHER_DIR) });
+  const EXTERNAL_SHOT_MS = 30000;
+  const shootExternal = externalShot({ launch: bundledLauncher(platform.launcher), targets: browserTargets(), timeoutMs: EXTERNAL_SHOT_MS });
+  const flowsNow = flowsHost({ root: () => root, post, replay: replayVia((slug) => viewAsks.ask(AgentAsk.ReplayFlow, false, REPLAY_FLOW_MS, undefined, undefined, slug)), cacheDir: platform.flowsCacheDir, bridgeDir: () => join(appRootNow(), LAUNCHER_DIR) });
+  let flowsWatching = flowsNow.watch();
+  const externalsNow = externalPages({ bridgeDir: () => join(appRootNow(), LAUNCHER_DIR), upstreamOf: (origin) => hostedUpstream(origin) });
   const externalsFront = externalFront({ served: () => running, bridgeDir: () => join(appRootNow(), LAUNCHER_DIR), wanted: () => externalsNow.count() > 0 });
   const externalsShown = async (urls: string[]) => {
     const synced = await externalsNow.sync(urls);
@@ -1039,7 +1317,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const agencyNow = () => agencyContent({ root, edits: { structure: (ask) => edits.structure(ask), attribute: (at, name, value) => edits.attribute(at, name, value) } });
   const agentSteps = agentLog({ post, now: Date.now });
   const NOT_APPROVED = 'The host has not approved this change.';
-  const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
+  const agentFiles = contained(() => root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
   const approvedWrite = async (path: string, content: string, by: Asker) => {
     if (by !== Asker.Host && (await platform.remoteWrite?.(path)) !== true) {
       throw new Error(NOT_APPROVED);
@@ -1065,7 +1343,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     agent: agentSteps
   });
   const forgetOauth = onOauthReady(() => (usage?.track(UsageKind.PreviewSignedIn, { action: SignedVia.Page }), void post({ kind: ToView.Reload })));
-  const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
+  const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, onTransport: (transport) => usage?.track(UsageKind.ShareAction, { action: shareActionOf(transport) }), post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
 
   let accountEpoch = 0;
   let accountShown = '';
@@ -1227,7 +1505,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function wiringShown(at: string, instance?: number) {
-    await post({ kind: ToView.Wiring, at, instance, wiring: await wiringOf(root, at, instance) });
+    await post({ kind: ToView.Wiring, at, instance, wiring: await wiringOf(root, at, instance, { set: await breakpointsOf(root), style: textStyleOf(await stylingOf(root, stylingChoice())) }) });
   }
 
   const syncSelection = selectionSync({
@@ -1239,6 +1517,14 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let agentContext: string | null = null;
   let viewNow: ViewContext | null = null;
   const designLoop = sessionLoop({ root: () => root, appUrl: () => running?.url ?? null, variants: () => pageVariantsNow.view(), pages: routesNow });
+  const designScore = scoreHost({
+    audit: () => withScore(impeccableAudit(root), pageGrader(__dirname)),
+    base: () => running?.url ?? null,
+    shown: () => viewNow?.[WhereField.Page] ?? HOME_ROUTE,
+    post,
+    sources: async (selectors) => JSON.parse((await viewAsks.ask(AgentAsk.Sources, false, SOURCES_MS, selectors))?.text ?? '{}'),
+    nameOf: ai.nameOf
+  });
   const userAsks = userAsk({ post: (id, confirm) => void post({ kind: ToView.EditAsk, id, confirm }) });
   const agentEditing = destination
     ? agentEdit({
@@ -1260,12 +1546,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       changes: () => edits.history(),
       screenshot: async (selection) => (await viewAsks.ask(AgentAsk.Screenshot, selection))?.png ?? null,
       context: async () => (await viewAsks.ask(AgentAsk.Context, false))?.text ?? null,
+      canvasShot: async (canvas) => {
+        const reply = await viewAsks.ask(AgentAsk.CanvasShot, false, CANVAS_SHOT_MS, undefined, canvas);
+
+        return { png: reply?.png ?? null, note: reply ? reply.text : NO_PANEL };
+      },
+      flows: { save: flowsNow.saveForAgent },
       swarm: { next: swarmBox.next, act: swarmBox.act, command: swarmCmds.ask },
       team: { list: ai.team, message: ai.message, reply: ai.reply },
+      worktree: { add: worktreeFor },
       apps: platform.teams?.apps,
       loop: designLoop.loop,
+      score: designScore.ask,
       git: branchesNow,
-      drift: { apply: (ask) => drift.apply(ask) }
+      drift: { apply: (ask) => drift.apply(ask) },
+      point: { agentOf: ai.nameOf, show: (point) => void post({ kind: ToView.AgentPoint, point }) }
     })
     ?.catch(() => null);
 
@@ -1294,21 +1589,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await post({ kind: ToView.Impact, id, impact: await impact(ask) });
   }
 
-  async function held(ask: EditAsk): Promise<boolean> {
+  async function held(ask: EditAsk): Promise<{ blocked: boolean; found: Impact | null }> {
     const asked = platform.settings()[SettingKey.PreviewUnknown] !== false && ask.prop !== LiveProp.Text;
     const found = asked ? await impact(ask) : null;
     const reason = found && holdReason(found);
     if (!reason) {
-      return false;
+      return { blocked: false, found };
     }
     const preview = await edits.preview(ask);
     const files = preview.ok ? diffOf(preview.changes ?? []) : [];
     if (!files.length) {
-      return false;
+      return { blocked: false, found };
     }
     author && approvals.set(askKey(ask), author);
     await post({ kind: ToView.Preview, ask, reason, files, by: author });
-    return true;
+    return { blocked: true, found };
   }
 
   async function propsHeld(ask: ApplyAsk): Promise<boolean> {
@@ -1350,11 +1645,18 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function edit(ask: EditAsk, gate = Gate.Ask): Promise<Written | null> {
-    if (gate === Gate.Ask && (await held(ask))) {
-      return null;
+    let found: Impact | null = null;
+    if (gate === Gate.Ask) {
+      const check = await held(ask);
+      if (check.blocked) {
+        return null;
+      }
+      found = check.found;
     }
-    blastNext = blastOf(await impactFound(ask));
-    return edits.edit(ask).then((out) => edited(out, ask));
+    const blastPending = found ? Promise.resolve(found) : impactFound(ask);
+    const out = await edits.edit(ask);
+    blastNext = blastOf(await blastPending);
+    return edited(out, ask);
   }
   const showMotion = () => edits.motionScan().then((model) => post({ kind: ToView.Motion, model }));
 
@@ -1393,16 +1695,52 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       return written.ok ? { ok: true, count: rows.length - skipped.length, skipped } : { ok: false, reason: written.reason };
     }
   });
-  const drift = driftHost({ root, edits, post, written: (out) => edited(out, null), designShown: () => showDesign() });
+  const drift = driftHost({ root: () => root, edits: () => edits, post, written: (out) => edited(out, null), designShown: () => showDesign() });
   let designRead = false;
-  const showDesign = () => ((designRead = true), edits.designScan().then((items) => post({ kind: ToView.Design, items: viewOf(items) })).then(drift.show));
-  const undo = () => undone().then((out) => edited(out, null, Replay.History));
+  let designPass = new AbortController();
+
+  async function showDesign() {
+    designRead = true;
+    designPass.abort();
+    const mine = (designPass = new AbortController());
+    const pass = await edits.designPass(await driftExceptions(root), mine.signal);
+    if (!pass || mine.signal.aborted) {
+      return;
+    }
+
+    post({ kind: ToView.Design, items: viewOf(pass.items) });
+    await drift.show(pass, mine.signal);
+  }
+  const undoHere = () => undone().then((out) => edited(out, null, Replay.History));
+  const reaches = (): Reach[] => [...histories].map(([key, one]) => ({ key, undo: one.edits.nextUndo()?.time ?? null, redo: one.edits.nextRedo()?.time ?? null }));
+
+  async function stepShared(direction: Direction) {
+    const target = histories.get(nextOf(reaches(), root, direction) ?? root)!;
+    const undoing = direction === Direction.Undo;
+    const change = undoing ? target.edits.nextUndo() : target.edits.nextRedo();
+    if (change && target.app !== null && target.app !== app) {
+      await pickApp(target.app).catch(() => undefined);
+    }
+    const place = { route: change?.page, viewport: change?.viewport, selector: change?.selector };
+    if (change) {
+      void post({ kind: ToView.Located, ...place });
+    }
+    const out = await (undoing ? (reverted(), target.edits.undo()) : target.edits.redo());
+    if (change && out.ok) {
+      void post({ kind: ToView.Undone, redo: !undoing, label: noteOf(direction, change, target.app), project: target.app ?? undefined, ...place });
+    }
+    await edited(out, null, Replay.History);
+  }
+
+  const undo = () => stepShared(Direction.Undo);
 
   async function revert(id: number | null) {
+    await guarded(Reason.Discard, () => undefined);
     if (id === null) {
       let last: Written | null = null;
       while (edits.canUndo()) {
-        last = await undone();
+        reverted();
+        last = await edits.undoKeepingSettings();
         if (!last.ok) {
           break;
         }
@@ -1420,7 +1758,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await post({ kind: ToView.RevertNeeds, id, ...revertPlan(later) });
       return;
     }
-    await undo();
+    await undoHere();
   }
 
   async function revertThrough(id: number) {
@@ -1469,7 +1807,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     const prefs = platform.stored<Prefs>(Stored.Prefs) ?? null;
     await externalsNow.sync(prefs?.flowsView?.externals ?? []);
     const origin = shown.url;
-    const start = await startRouteOf(route ?? '/', await routesNow().catch(() => []), (path) => statusOf(origin, path));
+    const start = await startRouteOf(route ?? '/', routesNow, (path) => statusOf(origin, path));
     if (running !== shown) {
       return;
     }
@@ -1479,22 +1817,34 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await post({ kind: ToView.Server, state: ServerState.Running, info: infoOf(shown) });
     await browserSession.attach();
     await postSettings();
-    void routesNow().then(runtime.run).catch(() => undefined);
+    const at = root;
+    void routesNow().then((routes) => root === at && runtime.run(routes)).catch(() => undefined);
     void showOnboarding();
   }
 
   function rebind(history: History) {
     root = rootOf();
+    runtime.reset();
+    void settingsNow.then((guard) => guard?.dispose());
+    settingsNow = guardAt(root);
     book = bookAt(root);
-    edits = editsAt(root, history);
+    edits = historyHere(history);
+    ledger = ledgerHere(history);
     usages.dispose();
     usages = usagesOf(root);
     classes.dispose();
     classes = classesOf(root);
     variantsWatching.dispose();
     variantsWatching = pageVariantsNow.watch(() => void pageVariantsMoved());
+    proposalsWatching.dispose();
+    proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
+    agentSourcesWatching.dispose();
+    agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
+    void agentImporting.changed();
     personasWatching.dispose();
     personasWatching = personasNow.watch();
+    flowsWatching.dispose();
+    flowsWatching = flowsNow.watch();
   }
 
   async function useApp(next: string) {
@@ -1503,16 +1853,33 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await platform.store(Stored.App, next);
   }
 
+  async function warmServer(dir: string): Promise<Running | null> {
+    const hooks = { log: () => undefined, installing: () => undefined, waiting: () => undefined, spawned: (pid: number) => remember(pids, pid, dir), declined: () => undefined, install: InstallPolicy.Skip, signal: new AbortController().signal };
+    const started = await startDev(dir, platform.launcher, hooks, String(platform.settings()[SettingKey.DevCommand]), Attach.Never, app);
+    if ('refused' in started) {
+      return null;
+    }
+
+    await fetch(new URL('/', started.upstream), { signal: AbortSignal.timeout(WARM_COMPILE_TIMEOUT_MS) }).then((page) => page.text(), () => undefined);
+
+    return started;
+  }
+
   async function useTree(dir: string | null) {
+    const serving = running !== null;
+    if (running && !running.attached) {
+      warm.keep(workspace, running);
+      running = null;
+    }
     workspace = dir ?? project;
-    reviews.clear();
-    blasts.clear();
+    histories.clear();
+    ledgers.clear();
     rebind(History.Fresh);
-    running && (await startServer(Attach.Never));
-    designRead && (await showDesign());
+    serving && (await startServer(Attach.Never));
     await Promise.all([personasNow.show(), flowsNow.show()]);
     await postHistory();
     await destination?.show();
+    designRead && void showDesign();
   }
 
   const rememberedApp = (apps: string[]): string | null => {
@@ -1528,14 +1895,86 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await post(offered);
   }
 
-  async function pickApp(picked: string) {
+  let workspaceRead: { dir: string; found: Promise<Workspace | null> } | null = null;
+
+  function workspaceNow(): Promise<Workspace | null> {
+    if (workspaceRead?.dir !== workspace) {
+      workspaceRead = { dir: workspace, found: platform.projectChoice === ProjectChoice.Host ? Promise.resolve(null) : factsOf(workspace).then((facts) => detectWorkspace(workspace, facts)) };
+    }
+
+    return workspaceRead.found;
+  }
+
+  async function showProjects() {
+    const found = await workspaceNow();
+    if (found) {
+      await post({ kind: ToView.Workspace, layout: found.layout, projects: found.projects, hosts: found.hosts, current: app });
+    }
+  }
+
+  async function openFirstProject() {
+    const found = await workspaceNow();
+    if (app !== null || !found) {
+      return;
+    }
+    const paths = found.projects.map((project) => project.path);
+    await useApp(rememberedApp(paths) ?? paths[0]);
+  }
+
+  function parkRunning() {
+    if (running && !running.attached) {
+      served.set(app ?? '', Promise.resolve(running));
+      parked.park(root, running, PARKED_MS);
+      running = null;
+    }
+  }
+
+  async function startHosted(path: string): Promise<Running | null> {
+    const dir = join(workspace, path);
+    const hooks = { log: () => undefined, installing: () => undefined, waiting: () => undefined, spawned: (pid: number) => remember(pids, pid, dir), declined: () => undefined, install: InstallPolicy.Skip, signal: new AbortController().signal };
+    const started = await startDev(workspace, platform.launcher, hooks, String(platform.settings()[SettingKey.DevCommand]), Attach.Never, path);
+    if ('refused' in started) {
+      return null;
+    }
+    started.exited(() => void served.delete(path));
+    parked.park(dir, started, PARKED_MS);
+
+    return started;
+  }
+
+  async function hostedUpstream(origin: string): Promise<string | null> {
+    const path = (await workspaceNow())?.hosts[new URL(origin).host];
+    if (path === undefined) {
+      return null;
+    }
+    if (path === (app ?? '')) {
+      return running?.upstream ?? null;
+    }
+    if (!served.has(path)) {
+      served.set(path, startHosted(path));
+    }
+    const server = await served.get(path)!;
+    server === null && served.delete(path);
+
+    return server?.upstream ?? null;
+  }
+
+  const routeAt = new Map<string, string>();
+
+  async function pickApp(picked: string, leftAt?: string) {
     if (!appsIn(await factsOf(workspace)).includes(picked)) {
       return;
     }
+    leftAt && routeAt.set(app ?? '', leftAt);
+    route = routeAt.get(picked);
     offered = null;
     await post({ kind: ToView.Apps, apps: [], current: picked });
+    parkRunning();
     await useApp(picked);
+    await showProjects();
     await startServer();
+    await Promise.all([routesShown(), componentsShown(), flowsNow.show(), postHistory(), personasNow.show()]);
+    designRead && void showDesign();
   }
 
   async function chooseApp(apps: string[]) {
@@ -1585,14 +2024,24 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   async function startServer(attach = Attach.IfRunning, install = Install.Ask, port: number | null = null): Promise<Running | Refused> {
     destination && (await resumed);
-    const parked = attach === Attach.IfRunning && !running ? (kept?.take(root) ?? null) : null;
+    await openFirstProject();
+    await showProjects();
+    const resumable = attach === Attach.IfRunning && !running ? (parked.take(root) ?? kept?.take(root) ?? null) : null;
     const mine = ++starts;
-    if (parked) {
-      adopt(parked, () => starts === mine);
+    if (resumable) {
+      adopt(resumable, () => starts === mine);
       await showApp();
-      return parked;
+      return resumable;
     }
     const current = () => starts === mine;
+    const warmed = warm.has(workspace) ? await warm.take(workspace) : null;
+    if (warmed) {
+      running?.stop();
+      running = null;
+      adopt(warmed, current);
+      await showApp();
+      return warmed;
+    }
     const restarting = running !== null;
     running?.stop();
     running = null;
@@ -1736,6 +2185,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   function close() {
+    void warm.stopAll();
+    parked.stopAll();
     projects.stop();
     cancel?.abort();
     starts++;
@@ -1806,7 +2257,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (entry.show(), showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboardingAgain(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
+    [ToHost.Ready]: () => (entry.show(), showApp(), showServer(), showProjects(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboardingAgain(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), void agentImporting.changed(), showSkillHint(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -1850,9 +2301,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.Font]: (m) => edits.font(m.ask, m.google).then((out) => edited(out, m.ask)),
     [ToHost.FontReplace]: (m) => edits.replaceFont(m.from, m.to, m.google).then((out) => edited(out, null)),
     [ToHost.FontLoad]: (m) => edits.loadFont(m.family).then((out) => edited(out, null)),
-    [ToHost.Redo]: () => edits.redo().then((out) => edited(out, null, Replay.History)),
+    [ToHost.Redo]: () => stepShared(Direction.Redo),
     [ToHost.SessionApply]: applySession,
     [ToHost.SessionDiscard]: discardSession,
+    [ToHost.SettingsList]: showSettings,
+    [ToHost.SettingsRestore]: (m) => restoreSettings(m.id),
+    [ToHost.SettingsNoticeDismiss]: dismissSettingsNotice,
     [ToHost.EditDestination]: (m) => destination?.choose(m.destination),
     [ToHost.EditEnd]: (m) => destination?.end(m.ending),
     [ToHost.EditAnswer]: (m) => userAsks.answer(m.id, m.yes),
@@ -1879,7 +2333,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.ChooseTeam]: (m) => teams.choose(m.id),
     [ToHost.ManageTeam]: teams.manage,
     [ToHost.ManageGithub]: github.open,
-    [ToHost.ProfileAnswer]: (m) => profile.answer({ role: m.role, audience: m.audience, other: m.other }),
+    [ToHost.ProfileAnswer]: (m) => profile.answer({ role: m.role, setting: m.setting, teamSize: m.teamSize, foundVia: m.foundVia }),
     [ToHost.ProfileSkip]: profile.skip,
     [ToHost.TeamInvite]: (m) => profile.invite({ emails: m.emails, role: m.role }),
     [ToHost.OnboardingStep]: (m) => ((onboardingStep = m.step), usage?.track(UsageKind.OnboardingStep, { step: m.step, outcome: 'viewed' }), m.step === OnboardingStep.Agents && void ai.prepare()),
@@ -1916,15 +2370,16 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.GitIdentity]: (m) => gitChanges.identity(m.name, m.email),
     [ToHost.GitFix]: (m) => agentFixes(m.agent),
     [ToHost.GitBranches]: () => branchesNow.show(),
-    [ToHost.GitSwitch]: (m) => branchesNow.switchBranch(m.name),
-    [ToHost.GitBranchNew]: (m) => branchesNow.createBranch(m.name),
-    [ToHost.GitCheckoutCommit]: (m) => branchesNow.checkoutCommit(m.sha),
+    [ToHost.GitSwitch]: (m) => guarded(Reason.Switch, () => branchesNow.switchBranch(m.name)),
+    [ToHost.GitBranchNew]: (m) => guarded(Reason.Switch, () => branchesNow.createBranch(m.name)),
+    [ToHost.GitCheckoutCommit]: (m) => guarded(Reason.Switch, () => branchesNow.checkoutCommit(m.sha)),
     [ToHost.GitOpenWorktree]: (m) => branchesNow.openWorktree(m.path),
     [ToHost.GitOpen]: (m) => platform.store(Stored.Prefs, { ...platform.stored<Prefs>(Stored.Prefs), gitOpen: m.open }).then(() => gitChanges.refresh()),
     [ToHost.Usage]: (m) => usage?.track(WEBVIEW_USAGE[m.event], webviewDimsOf(m.dims)),
     [ToHost.Comments]: comments.show,
     [ToHost.FlowsShow]: flowsNow.show,
     [ToHost.FlowSave]: (m) => flowsNow.save(m.flow, m.images),
+    [ToHost.ExternalShot]: async (m) => post({ kind: ToView.ExternalShot, id: m.id, shot: await shootExternal(m.url, m.viewport) }),
     [ToHost.FlowsCacheShow]: flowsNow.showCache,
     [ToHost.FlowsCacheSave]: (m) => flowsNow.saveCache(m.entries),
     [ToHost.Externals]: (m) => externalsShown(m.urls),
@@ -1964,7 +2419,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await post({ kind: ToView.Translations, table: await translationTable(root, m.locale) });
     },
     [ToHost.AuditPaths]: async () => post({ kind: ToView.AuditPaths, paths: auditedPaths(await filesIn(root)) }),
-    [ToHost.DesignAudit]: async (m) => post({ kind: ToView.DesignFindings, scope: m.scope, ...(await impeccableAudit(root).run(m.scope, m.url)) }),
+    [ToHost.DesignAudit]: async (m) => void (await designScore.run(m.scope, m.url)),
     [ToHost.DesignAuditInstall]: async () => {
       await installImpeccable(root);
       await post({ kind: ToView.DesignFindings, scope: AuditScope.Source, ...(await impeccableAudit(root).run(AuditScope.Source)) });
@@ -1996,6 +2451,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,
     [ToHost.Components]: componentsShown,
+    [ToHost.ComponentPreviews]: async (m) => post({ kind: ToView.ComponentPreviews, previews: await previewsNow().cached(m.files) }),
+    [ToHost.ComponentPreviewSave]: (m) => (m.label === undefined ? previewsNow().save(m.file, m.png, m.variants ?? []) : previewsNow().saveVariant(m.file, m.label, m.png)),
     [ToHost.LibraryInsert]: libraryInserted,
     [ToHost.FigmaPaste]: (m) => edits.figma(m.at, m.html, OpPlace.After).then((out) => edited(out, null)),
     [ToHost.NewPage]: pageCreated,
@@ -2006,12 +2463,15 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.PageVariantToPage]: (m) => pageVariantSaved(m.id, m.route, m.shared, m.dynamic),
     [ToHost.PageVariantDiscard]: (m) => pageVariantChosen(() => pageVariantsNow.discard(m.id)),
     [ToHost.PageVariantShare]: (m) => pageVariantShared(m.id, m.shared),
+    [ToHost.ProposalsList]: () => proposalsShown(),
+    [ToHost.ProposalAccept]: (m) => proposalAccepted(m.id),
+    [ToHost.ProposalDiscard]: (m) => proposalDiscarded(m.id),
     [ToHost.Plugin]: async (m) => post({ kind: ToView.Plugin, id: m.id, result: await pluginRun(m.ask) }),
     [ToHost.PluginEnable]: (m) => pluginList?.enable(m.id, m.enabled),
     [ToHost.PluginRemove]: (m) => pluginList?.remove(m.id),
     [ToHost.PluginInstall]: (m) => pluginList?.install(m.source),
     [ToHost.PreviewReady]: () => (phases.finish(), usage?.previewReady()),
-    [ToHost.PickApp]: (m) => pickApp(m.app),
+    [ToHost.PickApp]: (m) => pickApp(m.app, m.route),
     [ToHost.PreviewStalled]: (m) => usage?.track(START_FAILURES[m.cause], { error_class: m.cause }),
     [ToHost.NoSource]: () => logLine(terminalLine(running?.plan.framework ?? null)),
     [ToHost.Tags]: (m) => void (tagsGuessed = m.guessed),
@@ -2023,6 +2483,11 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentDefsList]: () => void sendAgentDefs(),
     [ToHost.AgentDefSave]: async (m) => (await saveAgent(root, m.agent), sendAgentDefs()),
     [ToHost.AgentDefRemove]: async (m) => (await removeAgent(root, m.slug), sendAgentDefs()),
+    [ToHost.AgentsFoundList]: () => void agentImporting.changed(),
+    [ToHost.AgentImportAdd]: (m) => agentImporting.add(m.refs),
+    [ToHost.AgentImportIgnore]: (m) => agentImporting.ignore(m.refs),
+    [ToHost.AgentImportAsked]: () => agentImporting.answered(),
+    [ToHost.AgentImportRescan]: () => agentImporting.rescan(),
     [ToHost.AgentTasks]: (m) => void Promise.all(m.tasks.map((each) => ai.task(each.slug, each.text, each.connect))),
     [ToHost.ConnectApp]: connectApp,
     [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),
@@ -2033,13 +2498,13 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AiPickImage]: aiImagePicked,
     [ToHost.AiImageGet]: (m) => void ai.image(m.image),
     [ToHost.AgentAnswer]: viewAsks.answer,
-    [ToHost.VisualShots]: async (m) => (await shotsLoaded, await shots.record(m.change, { before: m.before, after: m.after }), postHistory()),
+    [ToHost.VisualShots]: async (m) => (await ledger.shotsLoaded, await ledger.shots.record(m.change, { before: m.before, after: m.after }), postHistory()),
     [ToHost.VisualGet]: async (m) => {
-      await shotsLoaded;
-      const shot = await shots.get(m.change);
+      await ledger.shotsLoaded;
+      const shot = await ledger.shots.get(m.change);
       await post({ kind: ToView.Visual, change: m.change, before: shot?.before ?? null, after: shot?.after ?? null });
     },
-    [ToHost.ReviewAsk]: (m) => reviewing.run(m.change),
+    [ToHost.ReviewAsk]: (m) => ledger.reviewing.run(m.change),
     [ToHost.SwarmBegin]: (m) => swarmBox.begin(m.personas),
     [ToHost.SwarmTurn]: (m) => swarmBox.offer(m.turn),
     [ToHost.SwarmFinish]: (m) => swarmBox.finish(m.result),
@@ -2055,8 +2520,11 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     },
     [ToHost.AiCancel]: (m) => (aiStats?.cancelled(), ai.cancel(m.chat)),
     [ToHost.DictateProbe]: () => void voice.probe(),
-    [ToHost.DictateStart]: () => void voice.start(),
+    [ToHost.DictateStart]: () => void voiceSetupNow.ready().then((ready) => ready && voice.start()),
     [ToHost.DictateStop]: voice.stop,
+    [ToHost.TalkStart]: () => void voiceSetupNow.ready().then((ready) => ready && talk.start()),
+    [ToHost.TalkStop]: (m) => talk.stop(m.events),
+    [ToHost.TalkCancel]: talk.cancel,
     [ToHost.AiAnswer]: (m) => (aiStats?.answered(m.id, m.optionId), ai.answer(m.id, m.optionId, m.chat)),
     [ToHost.AiMode]: (m) => void ai.setMode(m.id, m.chat),
     [ToHost.AiConfig]: (m) => void ai.setConfig(m.id, m.value, m.chat),
@@ -2065,7 +2533,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AiDelete]: (m) => void ai.remove(m.chat),
     [ToHost.AiRetry]: (m) => void ai.retry(m.chat),
     [ToHost.AiRelease]: (m) => ai.release(m.chat),
-    [ToHost.AiPolicy]: (m) => ai.setPolicy(m.policy)
+    [ToHost.AiPolicy]: (m) => ai.setPolicy(m.policy),
+    [ToHost.AgentToolsAsk]: (m) => void projectRoots().then((roots) => agentTools(m.agent as AcpId, userHome, roots)).then((tools) => post({ kind: ToView.AgentTools, tools })),
+    [ToHost.SkillDecide]: (m) => void skillsAsked.decide(m.name, m.decision)
   };
 
   const askKey = (ask: EditAsk) => JSON.stringify(ask);
@@ -2094,7 +2564,26 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   }
 
+  function peerSignalled(by: Author, message: HostMessage): boolean {
+    switch (message.kind) {
+      case ToHost.Selected:
+        sharing.peerSelected(by.userId, message.at);
+        return true;
+      case ToHost.Cursor:
+        sharing.peerPointed(by.userId, message.at);
+        return true;
+      case ToHost.View:
+        sharing.peerViewed(by.userId, message.at);
+        return true;
+      default:
+        return false;
+    }
+  }
+
   platform.receive((message: Authored) => {
+    if (message.by && peerSignalled(message.by, message)) {
+      return;
+    }
     const refusal = tagsGuessed && editsElement(message) ? guessedRefusal(running) : null;
     if (refusal) {
       return post({ kind: ToView.Edited, ok: false, reason: refusal });
@@ -2142,16 +2631,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     attachUrl,
     addPlugin: installPlugin,
     stop: async () => {
+      void settingsNow.then((guard) => guard?.dispose());
       stopAccountWatch?.();
       forgetOauth();
       close();
       ai.close();
-      await runsNow?.closeAll();
+      await runsNow?.closeAll(outlivesEditor);
       live.dispose();
       usages.dispose();
       classes.dispose();
       variantsWatching.dispose();
+      proposalsWatching.dispose();
+      agentSourcesWatching.dispose();
+      clearInterval(signalsTimer);
       personasWatching.dispose();
+      flowsWatching.dispose();
       externalsNow.stop();
       externalsFront.stop();
       pluginList?.stop();

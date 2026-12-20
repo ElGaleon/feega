@@ -1,8 +1,10 @@
+import { waitQuiet } from './quiet.js';
 import { stampSources } from './framework-meta.js';
 import { SOURCE_ATTR, GHOST_ATTR, rectOf, deepestAt, clearPreview, clearPreviews, hidePreview, paletteOf, relativeOf, treeOf, inspectElement, keepPreviews, previewEdit, previewToken, settleToken, settlePreview } from './runtime.js';
 import { FOCUSED, focusTab } from './focus.js';
 import { missingFontsOf } from './missing-fonts.js';
 import { trackRects } from './track.js';
+import { PAGE_HEIGHT, PAINTED, geometryOf, whenPainted } from './paint-signal.js';
 import { motionBridge } from './motion.js';
 import { keepScroll } from './reload-restore.js';
 import { applyTheme, keepTheme, themeNow, watchScheme } from './theme-switch.js';
@@ -16,15 +18,25 @@ import { HEAD, HEAD_RESULT, headOf } from './head-read.js';
 import { branchesOf } from './branches.js';
 import { installDataStates } from './data-states.js';
 import { RECORD, STEP, STEP_QUIET, recorderOf } from './recorder.js';
+import { HOLD_RELEASE, holdOpen, releaseHold } from './hold.js';
+import { LOGGED_IN, LOGIN, fillLogin } from './login-form.js';
 import { OPEN_PATH, PATH_OPENED, REPLAY, REPLAYED, openPath, replayStep } from './replay.js';
-import { FREEZE, freezePage } from './freeze.js';
+import { FREEZE, THAW, freezePage, thawPage } from './freeze.js';
+import { REST, restable } from './rest.js';
+import { LinkKind, classifyLink } from './link-guard.js';
+import { NAVIGATE, NAVIGATED, navigateTo, steered } from './client-route.js';
 import { CAPTURE, CAPTURED, captureFull, captureTab, loadRenderer } from './capture.js';
 import { applyPageState } from './page-state.js';
 import { FORCED_REBUILD_MS, forceState, forcedNow, keepForced, settleForced, statesOf } from './forced-state.js';
 
+const HEIGHT_POLL_MS = 500;
+const HEIGHT_POLL_COUNT = 120;
+
 export const INSPECT = 'feega:inspect';
 export const INSPECT_RESULT = 'feega:inspect:result';
 const COOKIE_SECONDS = 31536000;
+const held = new WeakMap();
+
 export const READY = 'feega:source-map:ready';
 export const PREVIEW = 'feega:preview';
 export const PREVIEW_CLEAR = 'feega:preview:clear';
@@ -63,6 +75,7 @@ export const THEME = 'feega:theme';
 export const TOKEN = 'feega:token';
 export const TOKEN_SETTLE = 'feega:token:settle';
 export const LINKS = 'feega:links';
+export const EXTERNAL_LINK = 'feega:external-link';
 export const KEY = 'feega:key';
 export { RECORD, STEP, STEP_QUIET, REPLAY, REPLAYED, OPEN_PATH, PATH_OPENED, CHECK, CHECKED, CHECK_LINKS, LINKS_CHECKED };
 
@@ -107,6 +120,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   const siteErrors = nested ? null : watchErrors(win, () => refreshChecked());
   const recorder = nested ? { start: () => undefined, stop: () => undefined } : recorderOf(win, (message) => toParent(message));
   const motion = nested ? {} : motionBridge(win, (message) => (stampSources(doc), toParent(message)));
+  const resting = restable(win);
   const tracker = trackRects(win, (slot, rect) => reply({ type: TRACKED, slot, rect }));
 
   function checkedNow(answer) {
@@ -122,6 +136,14 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
       checkedTimer = null;
       checkedNow(toParent);
     }, CHECKED_REFRESH_MS);
+  }
+
+  function arrived(id, result) {
+    if (result.ok) {
+      toParent({ type: READY, path: result.path, restored: false, lang: doc.documentElement.lang });
+      toParent({ type: PAINTED, geometry: geometryOf(win), documentHeight: doc.documentElement.scrollHeight });
+    }
+    toParent({ type: NAVIGATED, id, ...result });
   }
 
   function sendTree() {
@@ -199,6 +221,14 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     },
     [HEAD]: () => reply({ type: HEAD_RESULT, head: headOf(doc) }),
     [FREEZE]: () => freezePage(doc),
+    [THAW]: () => thawPage(doc),
+    [REST]: (request) => resting.rest(request.on === true),
+    [NAVIGATE]: (request) => {
+      const was = mode;
+      mode = Mode.Navigate;
+      navigateTo(win, request.path, (result) => arrived(request.id, result));
+      mode = was;
+    },
     [CAPTURE]: (request) => {
       const answer = reply;
       captured(win, request, render).then(
@@ -218,8 +248,27 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
       replayStep(win, request.step, (result) => answer({ type: REPLAYED, id: request.id, ...result }));
     },
     [OPEN_PATH]: (request) => {
+      const answer = (result) => reply({ type: PATH_OPENED, id: request.id, ...result });
+      const run = request.hold ? held.get(win) : null;
+      if (run) {
+        run.result ? answer(run.result) : run.waiting.push(answer);
+        return;
+      }
+      const mine = { result: null, waiting: [answer] };
+      request.hold && (holdOpen(win), held.set(win, mine));
+      waitQuiet(win, () => mine.started || ((mine.started = true), openPath(win, request.steps, (result) => {
+        if (mine.result) {
+          return;
+        }
+        result.ok || (releaseHold(win), held.delete(win));
+        mine.result = result;
+        mine.waiting.forEach((send) => send(result));
+      })));
+    },
+    [HOLD_RELEASE]: () => releaseHold(win),
+    [LOGIN]: (request) => {
       const answer = reply;
-      openPath(win, request.steps, (result) => answer({ type: PATH_OPENED, ...result }));
+      fillLogin(win, request.account, (result) => answer({ type: LOGGED_IN, id: request.id, ...result }));
     },
     [RECORD]: (request) => (request.on ? recorder.start({ quiet: true }) : recorder.stop()),
     [TRACK]: (request) => tracker.follow(request.slot, request.source, request.index),
@@ -251,7 +300,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   };
 
   if (!nested) {
-    win.addEventListener('keydown', (e) => forwardUndo(win, e, toParent));
+    win.addEventListener('keydown', (e) => forwardKey(win, e, toParent));
   }
 
   win.addEventListener('message', (event) => {
@@ -274,32 +323,55 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   new win.MutationObserver(() => (keepPreviews(doc), refreshTree(), refreshForced(), refreshTheme(), refreshLinks(), tab.changed())).observe(doc.documentElement, { childList: true, subtree: true });
   new win.MutationObserver(() => (refreshTree(), tab.changed())).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: TREE_ATTRIBUTES, characterData: true });
 
-  doc.addEventListener('click', (e) => keepOnPage(e, mode), true);
+  doc.addEventListener('click', (e) => keepOnPage(e, mode, win.location.href, toParent), true);
 
   if (!nested) {
     reportRoutes(win);
     refreshLinks();
   }
   toParent({ type: READY, path: win.location.pathname + win.location.search, restored: scroll.restored, lang: doc.documentElement.lang });
+  if (!nested) {
+    let reported = 0;
+    let polls = 0;
+    const timer = win.setInterval(() => {
+      const documentHeight = doc.documentElement.scrollHeight;
+      documentHeight !== reported && toParent({ type: PAGE_HEIGHT, documentHeight });
+      reported = documentHeight;
+      ++polls >= HEIGHT_POLL_COUNT && win.clearInterval(timer);
+    }, HEIGHT_POLL_MS);
+  }
+  if (!nested) {
+    whenPainted(win, () => toParent({ type: PAINTED, geometry: geometryOf(win), documentHeight: doc.documentElement.scrollHeight }));
+  }
 }
 
-function keepOnPage(e, mode) {
-  if (mode !== Mode.Design || !e.target?.closest?.('a[href]')) {
+function keepOnPage(e, mode, baseUrl, send) {
+  const link = e.target?.closest?.('a[href]');
+  if (!link) {
     return;
   }
-  e.preventDefault();
+  if (mode === Mode.Design) {
+    e.preventDefault();
+    return;
+  }
+  const verdict = classifyLink(link.getAttribute('href'), baseUrl);
+  if (verdict.kind === LinkKind.External) {
+    e.preventDefault();
+    send({ type: EXTERNAL_LINK, url: verdict.url });
+  }
 }
 
 const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const EDITABLE_SELECTOR = '[contenteditable]:not([contenteditable=false])';
 
-function forwardUndo(win, e, send) {
+function forwardKey(win, e, send) {
   const target = e.target;
   const typing = FIELDS.has(target?.tagName) || target?.isContentEditable || target?.closest?.(EDITABLE_SELECTOR);
-  if (typing || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') {
+  const escape = e.key === 'Escape';
+  if (typing || (!escape && (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z'))) {
     return;
   }
-  e.preventDefault();
+  escape || e.preventDefault();
   send({ type: KEY, key: e.key, code: e.code, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey });
 }
 
@@ -315,7 +387,7 @@ async function captured(win, request, render) {
 }
 
 function reportRoutes(win) {
-  const report = () => win.parent?.postMessage({ type: LOCATION, path: win.location.pathname + win.location.search }, '*');
+  const report = () => steered(win) || win.parent?.postMessage({ type: LOCATION, path: win.location.pathname + win.location.search }, '*');
   for (const name of ['pushState', 'replaceState']) {
     const original = win.history[name].bind(win.history);
     win.history[name] = (...args) => {
@@ -351,7 +423,7 @@ function editText(win, target, request, reply, unsaved) {
   const wasHtml = element.innerHTML;
   element.setAttribute('contenteditable', EDITABLE);
   element.focus?.();
-  request.select ? selectAll(win, element) : placeCaret(win, element, request);
+  selectAll(win, element);
 
   const release = () => {
     element.removeEventListener('keydown', onKey);

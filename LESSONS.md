@@ -1803,6 +1803,28 @@ prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/
 **Signal:** a panel resets its draft, sort or open sheet each time the host re-posts the same view; or the page freezes (an `$effect` that reads and writes the same `$state` through a function that returns a fresh object each time). **Cause:** `result.id` inside `$effect` tracks `result`, and so does anything else the body reads from it, so a refresh with the same id still re-runs the effect. **Move:** read the id through a `$derived` (it only changes when the value does), wrap the body in `untrack`, and make a settling function return its input when nothing changed.
 ## Inspect harness
 
+### A landing run where no page frame ever hears the bridge
+
+- **Signal:** on `landing/` copies the bridge never answers (no READY, no PAINTED), and the page has no client JS: `@fs/.../node_modules/.feega-inspect/bridge.js` returns 500.
+- **Move:** a new module imported by `bridge.js` is missing from `inspect/src/host/bridge-files.json`; add it (`bridge-files.test.ts` names it).
+
+### A device frame that navigated in place reports the old page
+
+- **Signal:** after a page switch the panel jumps back to the previous page, or a frame shows the old page under the new key.
+- **Move:** the iframe `src` stays the first page it loaded; read the page it shows from `data-url`, never from `src`.
+
+### An edit that never shows in a page frame
+
+**Signal:** after an edit the device frames keep the element missing or old, while the dev server serves the new code and a plain tab updates. **Cause:** `feega:freeze` pauses CSS animations; an element remounted by HMR with an entrance animation stays at its first keyframe (often `opacity: 0`). **Move:** the page editor never freezes (`Freezing.Never`) and thaws frames on entry; the Flows map thaws a frame when its files change. Reproduce with `inspect/test/page-frames-live.mts`, which adds an entrance animation to the fixture.
+
+### Undo shows in Desktop and not in Tablet or Phone
+
+**Signal:** after a right-bar edit, undo or redo updates Desktop while the other device frames keep the edited value. **Cause:** the style preview reached every frame but `settle` only the active one, so the preview stayed inline in the others. **Move:** a preview message and the message that removes it must have the same reach in `page-bridge.ts`.
+
+### A canvas frame off screen never says it painted
+
+**Signal:** a live frame beside the viewport (the phone in the page view) shows only after `PAINT_FALLBACK_MS`, while the visible ones show at once. **Move:** Chromium throttles `requestAnimationFrame` in off-screen cross-origin iframes, so the bridge's `feega:painted` never fires there. A frame without a trusted picture is revealed on `load`; time page switches with `inspect/test/page-frames-perf.mts`, which marks off-screen frames with `*`.
+
 ### Gli shots dell'harness girano con vite-node e un toast copre l'hover
 Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppure `add-handle` non compare mai dopo una modifica. Cause: gli enum richiedono `npx vite-node test/x.mts` (con `PANEL_PORT` libero e `FEEGA_TELEMETRY=0`); il toast "Saved" sta in basso a sinistra sulla pagina e intercetta il puntatore su quell'elemento. Mossa: passa sopra un elemento in alto, o chiudi il toast; e in Content `Enter` a fine testo apre un nuovo blocco, per salvare e basta usa `Escape`. Le pagine HTML piatte non compaiono tra le route: il sidebar le prende dai link della pagina.
 
@@ -1964,3 +1986,145 @@ bersaglio del primo clic (`FEEGA_E2E_ARTIFACTS`), non allungare le attese.
 ## L'import di Figma Sites salva una sola variante per percorso, e vince l'ultima catturata
 
 **Segnale:** nel sito importato un'immagine è sfocata o non si carica, ma `verify` passa: il CDN serve `/_assets/v11/x.png`, `x.png?w=512` e `x.png?h=821` come file diversi, e il mirror li scrive tutti su `public/_assets/v11/x.png`; l'ultimo catturato (il thumbnail del contesto phone) sovrascriveva l'originale. **Mossa:** `mirror` scrive prima le varianti peggiori (con query, più piccole) e per ultima la migliore. `audit` conta come `broken` anche le immagini con risposta 200 ma non decodificabili, che prima non erano un errore.
+
+## La canvas Flows scatta in pan e zoom e si accusano gli iframe
+
+**Segnale:** su un progetto pesante il pan a 4x CPU sta a 12 fps con decine di long task e `BeginMainFrame` domina la traccia. **Mossa:** gli iframe dello stesso sito (stesso site, origin diversa) girano nel thread principale del pannello, quindi la traccia li confonde con l'app. Misurare prima di nasconderli: con `display:none` su tutti gli iframe l'fps non cambiava; il costo era `arrowsOf` ricalcolato a ogni passo di zoom perché prendeva `scale` solo per la testa delle frecce. Ora la geometria si calcola una volta e la testa si disegna con `headPath(arrow, scale)`. Il profilo si prende con `PROFILE=1` in `inspect/test/flows-perf.mts`, headed (`HEADED=1`), mai headless.
+
+## Un iframe rimesso con `display:none` lampeggia di bianco
+
+**Segnale:** nel probe `flows-perf.mts` una sola cornice bianca (media 255) tra la snapshot e la pagina live, nessuna con la sola `visibility:hidden`. **Mossa:** `display:none` scarta le tile dell'iframe, e il segnale `PAINTED` (due rAF nella pagina) arriva prima che il compositor le abbia ridisegnate. Per fermare un iframe si usa `visibility:hidden`, non `display:none`.
+
+## La canvas Pages mostra una pagina spostata a sinistra, colonna stretta, banda vuota a destra
+
+**Segnale:** la figura di una cornice è sfasata ma la pagina live e uno screenshot Chromium alla stessa larghezza sono giusti, e la cattura odierna (`captureFull` in un iframe 768 o 390 o 1440) riproduce pixel per pixel la pagina. **Mossa:** è una figura vecchia, presa con il codice di cattura prima di #3624 (margini `auto` congelati a 0) e riletta dalla cache su disco. La cache ora si invalida con l'hash di `capture.js`, `capture-lib.js`, `freeze.js` del bridge servito, con il file sorgente più recente del progetto e con la misura del frame; ogni modifica di un file non-pagina ritaglia tutte le pagine. Prima di toccare la cattura, ricatturare con la versione vecchia di `capture.js` (`git show <sha>:packages/source-map/src/capture.js`) e confrontare.
+
+## Una decisione in attesa non sparisce mai dalla lista (Svelte `$state` e identita)
+
+**Segnale:** nel deck di review il pulsante "Undo" resta per sempre e la carta non torna. **Causa:** `decisions` era `$state([])`: gli oggetti messi dentro diventano proxy, quindi `filter((d) => d !== decision)` non trova mai l'originale. **Mossa:** liste di oggetti confrontati per identita sono `$state.raw`, riassegnate e mai mutate. Gli e2e dell'inspect con fixture SvelteKit senza `@sveltejs/adapter-auto` installato: riscrivi `svelte.config.js` della copia in `export default { kit: {} }` e lancia con `PROBE=1` (senza, l'avvio e piu instabile).
+
+## Flows on a real app
+
+- Signal: a menu click records 0 steps. Move: Radix modal menus retarget the click to html; read the pointerdown target.
+- Signal: a step picture shows the page before a navigation. Move: wait for the URL to change before the quiet window.
+- Signal: replay pictures are all the login page. Move: replay signs in with the test account, then runs again.
+- Signal: replay clicks the wrong repeated element. Move: keep its index among elements with the same source.
+- Signal: dev proxy crashes with ERR_HTTP_HEADERS_SENT. Move: destroy the reply when the upstream errors after headers.
+- Signal: replay of a menu click does nothing. Move: press pointerdown, mousedown, pointerup, mouseup before click; Radix opens on pointerdown.
+- Signal: replayed click hits a layout container. Move: record the control name and find the named control inside the source element.
+- Signal: login replay fails with masked fields. Move: type the test account email and password where the recording masked them.
+
+## Agent chat
+
+- Signal: a message to an agent chat gets no reply and a new chat appears in the list. Move: a send to an existing chat answers in that chat; only a send with no chat may start a worktree run. The harness skips `sentFromPanel`, so cover it in `session-agent-runs.test.ts`.
+- Signal: isolating agents by sending each message to a new chat in a new worktree makes replies vanish. Move: a chat keeps its id when it gets a worktree: bind the worktree to the existing chat (`isolate` in `ai-chat.ts`), reopen the agent session in it, never create a second chat.
+- Signal: an agent error says "exited with code null". Move: null means a signal killed it; the message now names the signal. A kill with no signal named is an external one, not an in-app close.
+
+## Native addons
+
+- Signal: a prebuilt `.node` fails with "code signature invalid" inside a hardened Electron binary. Move: run it in a host with `disable-library-validation` (the VS Code `Code Helper (Plugin)` has it, the main `Code` binary does not); the Feega desktop signed build needs `build/entitlements.mac.plist`. Test with `ELECTRON_RUN_AS_NODE=1` on the helper.
+- Signal: `@fugood/whisper.node` loads but `initWhisper` says "fallback to local build". Move: the platform package failed to dlopen and the error was swallowed; require `@fugood/node-whisper-<platform>-<arch>` directly to see why.
+
+## Agents never start on their own in the page editor
+
+**Signal:** project shows "N to fix" but no agent runs and Swipe stays empty. **Move:** the proactive run waits for a complete report (every page checked); the page editor only probed the focused page, so it never completed. Probe `rowsIn` always (`page-checks.dom.test.ts`); onboarding `Pending` also holds runs on purpose.
+
+## Selection on the canvas device frames
+
+- Signal: selecting gets slow on a page with many issue badges, and a CPU profile shows `follow` → `observeSizes` → `querySelectorAll` in `track.js` as the top cost. Move: the three device frames share the panel's main thread, and every followed slot used to re-query every other slot on each follow and each DOM mutation (N² lookups per sync). Element lookups belong only in the per-frame `measure`. Measure click to outline and to right bar with `inspect/test/select-perf.mts` (`APP_ROOT`, `PROFILE=1`, `COUNT=1` for bridge messages per frame).
+- Signal: a CPU profile of the page editor is dominated by the app's own animation loops, three times over. Move: frames that are neither active nor hovered rest (`feega:rest`): the bridge holds the page's `requestAnimationFrame` callbacks and the bridge itself uses `nextFrame(win)`. Never pause CSS animations to save work: an element HMR remounts stays at its first keyframe.
+
+### Follow lento: il worktree riparte da zero a ogni clic
+Segnale: clic su Follow, nessun feedback e 10-60 s prima della vista del worktree. Cause: il worktree non ha
+`node_modules` (ignorata da git), quindi ogni Follow lancia install e un vite freddo, e `useTree` aspetta il dev
+server prima di rispondere. Mossa: `git-worktrees` collega `node_modules` del progetto nel worktree (solo se git
+la ignora, `check-ignore`), la sessione avvia il dev server del worktree appena il run parte (`agent-runs/warm.ts`)
+e parcheggia quello principale invece di fermarlo, così Follow e Back lo riprendono già acceso. La misura vera sta in
+`inspect/test/follow-real-timing.mts` (sessione reale); l'harness con `useRoot` finto non vede nulla.
+
+## Impostazioni di progetto cancellate da Discard all
+
+- Segnale: dopo "Discard all" spariscono `.feega/agents`, `.feega/swarm.json`, `.feega/flows`. Causa: i file `.feega/**` creati da un agente o da Feega entrano nella sessione come file nuovi, e il discard (`discardPlan`) e l'undo (`replay`) rimuovono i file nuovi; essendo untracked, git non ne ha copia. Mossa: `isSettings` esclude `.feega/**` da discard e undo in `file-edits.ts`, e `settingsGuard` salva una copia in `.git/feega-backup/` e in `~/.feega/backups/<progetto>/` prima di ogni azione distruttiva (discard, revert, cambio branch, rimozione worktree, apply) e a ogni modifica, con debounce. Test: `file-edits-settings.test.ts`, `session-settings.test.ts`.
+- Segnale: file in `.feega` troncato dopo un crash. Mossa: le scritture passano da `writeAtomic` (temp + rename), mai da `writeFile` diretto.
+- Un recupero dopo il fatto non esiste per i file untracked: `git fsck` non trova nulla. La copia va fatta prima, e `.feega/` va committata.
+
+### Il cambio branch aspetta la scansione delle rotte, non il git
+Segnale: dopo il cambio branch il velo "Switching…" resta 10-30 s su un progetto con molte rotte, mentre git ha finito in
+meno di un secondo. Causa: `showApp` elencava tutte le rotte (`listRoutes`, legge ogni file) prima di postare l'app, per
+decidere una rotta di partenza che serve solo se `/` risponde 404. Mossa: `startRouteOf` riceve l'elenco come funzione e lo
+chiama solo a `/` mancante. Misura nell'app vera con Playwright `_electron` sul desktop buildato (`desktop/dist/main.cjs`, `--user-data-dir`, `settings.json` con `openDirs`),
+non con l'harness. Resta: il primo Follow aspetta ~25 s la prima compilazione di vite nel worktree, perché `node_modules`
+condiviso porta con sé la stessa `.vite` e ogni radice la riottimizza.
+
+### Il worktree condivide la cache di vite con il progetto
+Segnale: il primo Follow aspetta ~25 s, il log dice "Re-optimizing dependencies because vite config has changed". Causa: `node_modules` linkato per intero porta con sé `node_modules/.vite`; l'hash della config include la radice, quindi progetto e worktree si invalidano a vicenda. Mossa: `linkDependencies` crea un `node_modules` vero con un link per voce, tranne `.vite` (`OWN_CACHES`). Una riga in più in quella tabella per ogni altra cache da non condividere. Anche: `release` del warm toglie la voce da `held` subito, altrimenti un run che torna in lista durante lo stop perdeva il server nuovo. E `.feega/**` non conta come modifica per il cambio branch (`FEEGA_OWN` in `git-branches.ts`). Misura su `landing/` (piccolo): riottimizzazioni nel worktree 1 -> 0; il guadagno in secondi si vede solo su progetti con molte dipendenze client.
+
+### Il replay dei flow sul sito vero
+Segnale: flow rotti con "Element not found" o fermi sullo stesso passo. Cause trovate su `landing/`: (1) un passo `open`/`click` con url diverso dalla pagina corrente non navigava mai (`replayFlow` riapre `step.url`); (2) il nome accessibile esatto non basta (`byContained`, parola intera a sinistra); (3) un'etichetta punta al suo campo (`targetOf`); (4) l'idratazione di Svelte azzera il valore scritto troppo presto (`keepTyped` riscrive finché è stabile); (5) una navigazione lato client non manda `feega:source-map:ready` ma solo `feega:location` (`isArrivalMessage`); (6) il recorder tronca le etichette con `…` (`nameOf` lo toglie). Un link a un altro sito non si fotografa: `Fault.External` lo dice. Mossa: l'harness `inspect/test/flows-landing-replay.mts` copia `landing/` in `<worktree>/landing-run` (stessa profondità, altrimenti gli import `../../../../../packages` danno 500) e aspetta che `pictureFiller` finisca prima di leggere i risultati.
+
+### Follow aspetta la scansione del design, non il worktree
+Segnale: nell'app desktop il velo "Switching…" resta 6-15 s dopo che il frame del worktree è già visibile, su un progetto grande (radice di questo repo); l'harness con sessione reale non lo vede perché `designRead` è falso. Causa: `useTree` attendeva `showDesign` (una scansione completa del progetto più quattro scansioni di drift) prima di postare `AgentEntered`. Mossa: `useTree` non attende più `showDesign`; il test `shows the worktree before the design scan of the new tree is done` usa 4000 sorgenti perché la scansione sia sempre più lenta del resto. Misura nell'app vera (`desktop/dist`, Playwright `_electron`, `userData` con `settings.json`: `openDirs`, `skipped`): le run proattive partono quando l'onboarding è Seen (report assestato, `fixesHeld` falso), che coincide con la comparsa del pannello profilo: "skip" non le avvia (il clic va a `profile.skip`, che non tocca gli agenti) ma la misura va presa con le run proattive già finite o con `openDirs` e onboarding impostati; un Follow subito dopo un Back sente ancora la scansione in corso (2 s con 25 s di pausa, 5-8 s senza).
+
+### playwright-core impacchettato cerca package.json e browsers.json accanto al bundle
+Segnale: `Cannot find module '.../dist/package.json'` al primo require del bundle. Il pacchetto calcola la
+radice come `__dirname/..`. Mossa: il bundle sta in `launcher/playwright/lib/shot.cjs`, con `package.json` e
+`browsers.json` copiati in `launcher/playwright/` da `build.mjs`. Il binario di Electron non e un Chromium per
+Playwright: `executablePath` verso Electron si blocca, niente fallback.
+
+### Un cambio di albero legge il progetto una volta sola
+Segnale: dopo ogni Follow, Back o cambio di branch la scansione del design resta occupata 6-12 s e un Follow subito dopo un Back la sente ancora. Causa: `showDesign` lanciava `designScan` più quattro scansioni di drift, ciascuna con la propria `projectSources` (5 letture dell'intero progetto), e una scansione di un albero già lasciato continuava a girare. Mossa: `designPass` legge i sorgenti una volta e calcola design e drift insieme; `showDesign` annulla il passaggio precedente con un `AbortController` e scarta quello obsoleto. I test `reads the project once for the whole design view of a new tree` e `drops the design view of a tree that was left before it finished` (4000 sorgenti) lo tengono. Misura con 4000 sorgenti da 60 righe: Follow 3,6 s a 2,9 s, Back 3,4 s a 2,7 s, Follow-Back-Follow a raffica 8,5 s a 3,2 s, letture da 5 a 1 per passaggio.
+
+### `openPanel` resta appeso in un worktree nuovo
+Segnale: lo script dell'harness non stampa nulla per 240 s (attesa di `pages-canvas`) e poi cade; il server sulla `PANEL_PORT` risponde 200. Causa: `inspect/dist/webview` manca perché `node build.mjs` è fallito (nessun `.svelte-kit/tsconfig.json`), e il codice d'uscita di `npm run build | tail` nasconde l'errore. Non è una regressione di dev. Mossa: nel worktree `npx svelte-kit sync`, poi `node inspect/build.mjs`, controlla che `inspect/dist/webview/panel.js` esista; `node_modules` va collegato alla radice del worktree (`ln -s ../../../node_modules node_modules`).
+
+### Il service worker non può sostituire una richiesta che dipende dai cookie
+Segnale: un trasporto p2p che serve anche documenti e `fetch` rompe il login dell'app condivisa. Causa: una risposta fabbricata da un service worker non può impostare cookie, e il worker non può allegare i cookie `HttpOnly` a una richiesta. Mossa: il worker prende solo `GET` statici (`script`, `style`, `image`, `font`, media); documenti, fetch, XHR, form e socket restano sul relay. `routable` in `packages/share-visitor/src/worker.ts` è la tabella, con il suo test.
+
+### Il budget di un tentativo WebRTC parte dalla risposta, non dall'offerta
+Segnale: nell'e2e con uno STUN irraggiungibile il visitatore segnalava `fallback` anche se ICE sarebbe riuscito. Causa: la raccolta dei candidati (visitatore 1,5 s, host 3 s) consumava i 4 s. Mossa: il budget dei 4 s parte quando la risposta è applicata; la firma ha un suo limite. Il test `offers what it has gathered when candidate gathering drags on` e l'e2e `relay/e2e/p2p.e2e.test.ts` lo tengono.
+
+### Due agenti numerano lo stesso ADR
+Segnale: `docs/adr/0002-*` esiste due volte dopo due merge paralleli. Mossa: prima di numerare un ADR, `git fetch` e `ls docs/adr` su `origin/dev`; se c'è già, rinomina con `git mv` nello stesso PR.
+
+### `extraResources` di electron-builder scarta ogni cartella `node_modules`
+Segnale: nell'app impacchettata una risorsa extra manca delle sue dipendenze native, anche con `filter: ["**/*"]`; `Resources/npx` ha il CLI ma non `node_modules`. Mossa: non copiarla come risorsa; scrivila in `afterPack` dentro `getResourcesDir(appOutDir)` (`desktop/scripts/after-pack.cjs`). Prima di firmare, perché il binario nativo entra nella firma.
+
+### Un VSIX per piattaforma: il binario nativo va in `dist/node_modules`, non nella root
+Segnale: l'addon nativo va dentro un VSIX per piattaforma e `.vscodeignore` ha `node_modules/**`. Mossa: `scripts/package-vsix.mjs` mette l'addon in `inspect/dist/node_modules`, che il bundle `dist/extension.cjs` risolve da solo e che `.vscodeignore` non tocca, poi lo rimuove dopo ogni target. Un VSIX universale senza addon resta pubblicato per le piattaforme senza binario.
+
+## Workspace con più progetti
+
+### Una cache chiave per `change.id` mostra la modifica di un altro progetto
+Segnale: dopo aver cambiato progetto, Changes mostra il diff dell'altro progetto, o le miniature prima/dopo sono sbagliate; ogni progetto numera le sue modifiche da 1. Mossa: tutto ciò che è indicizzato per id (`reviews`, `blasts`, `texts`, autori, shot) vive in un `ledger` per root, non in una `Map` della sessione. Lo stesso vale per lo stato del webview che accumula ciò che vede (`seen`, `linked`): per progetto, o una pagina di un progetto compare nell'elenco dell'altro. Un `const` che cattura `root` al momento della creazione (`contained(root, ...)`, `captureRegistry(join(root, ...))`) resta sul primo progetto: passare `() => root`.
+
+### Un risultato lento di un progetto lasciato atterra in quello nuovo
+Segnale: dopo il cambio progetto l'elenco Pages mostra le route del progetto di prima (la scansione ci mette ~25 s e il cambio avviene prima). Mossa: ogni risultato asincrono per progetto confronta la `root` (o l'epoca del `routeRuntime`, azzerata da `rebind`) prima di pubblicare; se è cambiata lo scarta e, per l'elenco, lo rifà sulla root attuale. Non confrontare `appRootNow()`: cambia da solo quando parte il server.
+
+### Un file importato dal bridge e non in `bridge-files.json` rompe l'editing senza errori
+Segnale: nel preview Layers resta vuoto, il doppio clic non rende il testo editabile, `pageerror: Failed to fetch dynamically imported module`, e in rete `500` su `.feega-inspect/replay.js`. Mossa: `bridge-files.test.ts` lo prende (ogni `./x.js` importato va nella lista); lanciarlo prima di dare la colpa all'ambiente. Il test e2e dei workspace stampa le richieste fallite (`NET`).
+
+### Undo e redo sono uno solo, ma lo stack è per progetto
+Segnale: `Cmd+Z` dopo un cambio progetto non fa niente o scrive nel progetto sbagliato (lo snapshot salvato era dell'altro). Mossa: una `fileEdits` per root, scelta da `nextOf` (undo: l'ultima modifica per `time`; redo: la più vecchia tra quelle annullate); lo snapshot porta la `root` e si ripristina solo nella sua.
+
+### Un campo nuovo della risposta del replay sparisce prima di arrivare al flusso
+Segnale: il test del replay passa con un driver finto, ma nel pannello il campo (`toggle`, `scrollY`) non c'è mai. Mossa: la risposta della pagina passa da `replayOnFrame` in `canvas-shot.ts`, che ricopia solo i campi che conosce; aggiungi il campo lì con un test, e ogni modulo nuovo di `packages/source-map` va anche in `inspect/src/host/bridge-files.json` (`bridge-files.test.ts` lo controlla).
+
+## Agenti che sopravvivono all'editor
+
+### Due `connect` sulla stessa chat duplicano il transcript
+Segnale: alla riapertura il testo dell'agente compare due volte e la chat mostra "the agent supervisor
+stopped". Il supervisor serve un solo host: il secondo `attach` espelle il primo, e il primo ha già
+riprodotto il log. Causa: `list()` scalda la chat (`warm`) mentre `reattach` aspetta il ripristino dei
+worktree. Mossa: `reattach` marca `opening` sulle chat con un run vivo prima di ogni `await`, così
+`warm` e `send` aspettano; il test `replays the run once even when the panel asks to list chats` lo tiene.
+
+
+## Every click in `/app` waits on the layout gate again
+**Signal:** a click between dashboard pages fetches `/app/__data.json?x-sveltekit-invalidated=01x` and the page waits one Supabase round trip per sequential `await` in `src/routes/app/+layout.server.ts`. **Cause:** a server layout load that reads `url.pathname` reruns on every navigation, and the client universal loads start only after it answers. **Move:** read `url` inside `untrack`, run the independent gate reads in one `Promise.all`, and warm the client API calls at module load so they overlap the gate. Measure with a prod build and Playwright (`vite build` + `vite preview`), not `vite dev`. A path that is unreachable is refused on hard load only.
+
+## The Stripe Sync Engine tables are invisible to the app roles
+**Signal:** `permission denied for schema stripe`, or PostgREST `PGRST106`, on a read of `stripe.subscriptions`. **Cause:** the `stripe` schema grants nothing to `anon`, `authenticated` or `service_role`, and is not exposed to PostgREST. **Move:** read it through a `public` view owned by `postgres` (`billing_subscriptions`, filtered by `auth_org_ids()`), never by granting the schema. The mirror lags Stripe: check `_last_synced_at` before trusting a row, and keep Stripe calls only for the invoice preview and for changes.
+
+
+## Talk always ends "Could not read your words"
+**Signal:** every Talk on a Mac ends Unheard, `.catch(() => null)` hides the error, the recording is intact. **Cause:** the live partial pass and the final pass converted the same `audio.caf` to the same `audio.wav`/`audio.json`; the one that finished first deleted the other's copy and whisper-cli failed. **Move:** every read gets its own temp names, and a transcription error is shown, never swallowed; `a partial read and the final one on the same recording` holds it.

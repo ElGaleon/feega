@@ -99,7 +99,7 @@ function pageTargetOf(element) {
   return element === element.ownerDocument[tag === 'html' ? 'documentElement' : 'body'] && PAGE_SOURCES[tag] ? tag : null;
 }
 
-function pageElementOf(doc, source) {
+export function pageElementOf(doc, source) {
   return { [PAGE_SOURCE]: doc.body, [HTML_SOURCE]: doc.documentElement }[source] ?? null;
 }
 
@@ -239,18 +239,33 @@ const selectorOf = (key) => {
 
 const ruleOf = (key, css) => `${selectorOf(key)}{${Object.entries(css).map(([n, v]) => `${n}:${v} !important`).join(';')}}`;
 
-function render(doc) {
-  sheetOf(doc).textContent = [...previewsOf(doc)].map(([source, css]) => ruleOf(source, css)).join('\n');
+function render(doc, updatedKey, updatedCss) {
+  const style = sheetOf(doc);
+  if (updatedKey && updatedCss && style.sheet) {
+    const selector = selectorOf(updatedKey);
+    const rules = style.sheet.cssRules;
+    for (let i = 0; i < rules.length; i++) {
+      if (rules[i].selectorText === selector) {
+        for (const [n, v] of Object.entries(updatedCss)) {
+          rules[i].style.setProperty(n, v, 'important');
+        }
+        return;
+      }
+    }
+  }
+  style.textContent = [...previewsOf(doc)].map(([source, css]) => ruleOf(source, css)).join('\n');
 }
 
 export function previewEdit(doc, { source, inner, text, src, style, state }) {
-  for (const element of sourcedIn(doc, source)) {
-    if (typeof text === 'string') {
-      element.textContent = text;
-    }
-    if (typeof src === 'string') {
-      element.removeAttribute('srcset');
-      element.setAttribute('src', src);
+  if (typeof text === 'string' || typeof src === 'string') {
+    for (const element of sourcedIn(doc, source)) {
+      if (typeof text === 'string') {
+        element.textContent = text;
+      }
+      if (typeof src === 'string') {
+        element.removeAttribute('srcset');
+        element.setAttribute('src', src);
+      }
     }
   }
   const css = Object.fromEntries(Object.entries(style ?? {}).map(([name, value]) => [kebab(name), value]));
@@ -260,7 +275,7 @@ export function previewEdit(doc, { source, inner, text, src, style, state }) {
   const all = previewsOf(doc);
   const key = keyOf(source, inner, state);
   all.set(key, { ...all.get(key), ...css });
-  render(doc);
+  render(doc, key, css);
 }
 
 const HIDDEN_STYLE_ID = 'feega-hidden';
@@ -691,9 +706,90 @@ function colourVariables(element) {
     .filter((v) => isColour(element.ownerDocument, v.value));
 }
 
+const authoredCache = new WeakMap();
+const AUTHORED_CACHE_MS = 400;
+
+function hasAuthoredLength(element, prop) {
+  const inline = element.style?.getPropertyValue(prop)?.trim();
+  if (inline) {
+    return inline !== 'auto';
+  }
+  const now = Date.now();
+  let cached = authoredCache.get(element);
+  if (!cached || now - cached.at > AUTHORED_CACHE_MS) {
+    cached = { at: now, width: false, height: false };
+    const sheets = element.ownerDocument.styleSheets ?? [];
+    for (let s = 0; s < sheets.length; s++) {
+      let rules;
+      try {
+        rules = sheets[s].cssRules;
+      } catch {
+        continue;
+      }
+      if (!rules) {
+        continue;
+      }
+      collectAuthored(element, rules, cached);
+      if (cached.width && cached.height) {
+        break;
+      }
+    }
+    authoredCache.set(element, cached);
+  }
+  return Boolean(cached[prop]);
+}
+
+function collectAuthored(element, rules, out) {
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (rule.cssRules) {
+      const media = rule.media?.mediaText;
+      if (!media || element.ownerDocument.defaultView.matchMedia(media).matches) {
+        collectAuthored(element, rule.cssRules, out);
+        if (out.width && out.height) {
+          return;
+        }
+      }
+      continue;
+    }
+    if (!rule.selectorText || !rule.style) {
+      continue;
+    }
+    const w = !out.width ? rule.style.getPropertyValue('width')?.trim() : '';
+    const h = !out.height ? rule.style.getPropertyValue('height')?.trim() : '';
+    const hasW = Boolean(w && w !== 'auto');
+    const hasH = Boolean(h && h !== 'auto');
+    if (!hasW && !hasH) {
+      continue;
+    }
+    try {
+      if (element.matches(rule.selectorText)) {
+        if (hasW) {
+          out.width = true;
+        }
+        if (hasH) {
+          out.height = true;
+        }
+        if (out.width && out.height) {
+          return;
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+}
+
 function designStyles(element) {
   const computed = element.ownerDocument.defaultView.getComputedStyle(element);
-  return Object.fromEntries(DESIGN_PROPERTIES.map((name) => [name, computed.getPropertyValue(name)]));
+  const styles = Object.fromEntries(DESIGN_PROPERTIES.map((name) => [name, computed.getPropertyValue(name)]));
+  if (!hasAuthoredLength(element, 'width')) {
+    styles['width-mode'] = 'auto';
+  }
+  if (!hasAuthoredLength(element, 'height')) {
+    styles['height-mode'] = 'auto';
+  }
+  return styles;
 }
 
 function truncate(text, max) {

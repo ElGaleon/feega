@@ -4,6 +4,7 @@ import { HostKind } from './views';
 import { activityAnnouncer } from './activity';
 import { reconnectingLink } from './socket-link';
 import { embedderOf, embeddedLink, type Link } from './embedder';
+import { requester } from './host-request';
 import type { ReportSummary } from '../host/report-nudge';
 
 declare const acquireVsCodeApi: undefined | (() => { postMessage: (message: HostMessage) => void });
@@ -39,7 +40,7 @@ export const inVscode = typeof acquireVsCodeApi === 'function';
 
 export type ShellViews = { tabs: { id: string; title: string; closable: boolean }[]; active: string };
 
-export type DesktopShell = { report: (summary: ReportSummary) => void; openSettings: () => void; views: (state: ShellViews) => void; onShow: (handle: (id: string) => void) => void; onClose: (handle: (id: string) => void) => void };
+export type DesktopShell = { report: (summary: ReportSummary) => void; openSettings: () => void; views: (state: ShellViews) => void; immersive: (on: boolean) => void; onShow: (handle: (id: string) => void) => void; onClose: (handle: (id: string) => void) => void };
 
 export const desktopShell = (window as unknown as { feegaDesktop?: Partial<DesktopShell> }).feegaDesktop as DesktopShell | undefined;
 
@@ -75,3 +76,9 @@ export const toHost = (message: HostMessage) => {
 };
 
 export const fromHost = (handle: (message: ViewMessage) => void) => link.listen(handle);
+
+const asker = requester({ send: toHost });
+
+link.listen(asker.heard);
+
+export const request = asker.request;

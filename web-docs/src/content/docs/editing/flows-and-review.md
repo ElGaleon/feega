@@ -7,21 +7,19 @@ sidebar:
 
 ## Flows
 
-Choose Flows in the mode rail at the far left, below Design, press `G` when you are not typing, or choose Show in flows from the right-click menu. `G` switches between Design and Flows. Every page of the project is one desktop card, and an arrow joins two pages when one links to the other.
+The editor opens on the page editor: the page you are on, laid out as desktop, tablet and phone frames on the canvas. Opening a page, or leaving a component, always returns there. Flows is the map of your screens and is one click away in the mode rail.
 
-Pages sit in columns by how far they are from the home page: the home page first, then the pages it links to, then the pages those link to, so arrows run left to right. Pages nothing links to are in the last column. Hover a page name to show tablet and phone cards for that page. Click a frame to select it, drag it to move it, drag a side or corner to resize it, and press Edit under it or double-click it to open the page in the editor. The buttons on each frame add a tablet or phone frame or snap it to a size, `Delete` removes it, `Esc` deselects, and Reset layout in the sidebar puts every frame back in its place. Positions and sizes are saved in `.feega/flows/layout.json`.
+Choose Flows in the mode rail at the far left, below Design, press `G` when you are not typing, or choose Show in flows from the right-click menu. `G` switches between Design and Flows.
 
-Arrows come from a static scan of each page file, the script next to it and the layouts above it: `href`, `to`, `action` and `url` values, `goto(...)`, `push(...)`, `redirect(...)` and Markdown links that point to a path. A link to a dynamic page such as `/blog/hello` points to `/blog/[slug]`. Navigation calls count only when the path is a literal string.
+The Flows page shows recorded flows only, not every page. Each flow is a panel with an id and its name, such as `F1 Sign up`, and its screens run left to right with the step under each card. Arrows are thin and grey and carry the step that leads to the next screen. The editor top bar, while Flows is open, has a Phone and Desktop switch that picks which flows to show by the size they were recorded at, a legend of step results (Passed, Broken, Not run) and a Record flow button. A project with no recorded flow shows a short note and Record a flow.
 
-An arrow starts at a dot on the element that holds the link, found through its source file and line. Hover the dot to outline that element and the page the arrow points to. When the element cannot be found, for example a `goto(...)` call or an element below the part of the page shown, the arrow starts at the edge of the card.
+Page problems moved to the Pages list in the left bar: a page with problems carries a count badge, a click on it opens the first problem, and With problems shows only those pages.
 
-A link that sits in a shared layout, such as the main navigation, is drawn once as a dashed nav arrow with the number of pages that carry it. Click its dot to draw it from every page, and click again to fold it.
-
-Two more ways in: right-click an element and choose Show in flows to land on the arrows that leave it, and click a comment pinned to a snapshot to land on that snapshot. A project without a recorded flow shows one button, Record your first flow. Saving a recording lands on its new row.
+Click a screen in a flow to open its page in Design. Right-click an element and choose Show in flows to see its page on its own, with the arrows that leave it. Arrows there come from a static scan of the page files: `href`, `to`, `action` and `url` values, `goto(...)`, `push(...)`, `redirect(...)` and Markdown links that point to a path.
 
 ## Where you left it
 
-Flows reopens as you left it, per project: the zoom and position, the tablet and phone cards you showed, the pages you opened or folded and the value you picked for a dynamic page. This holds when you switch to Design or CMS and back, and after you restart VS Code. The pictures on the cards are kept too, so they show at once and the live pages replace them as they load. A picture is taken again when a file of its page changes. Zoom to fit, or a project you never moved around in, starts fitted to all pages. The pictures are kept in the extension's storage, not in your project.
+Flows reopens as you left it, per project: the zoom and position (scroll or pinch to zoom, press `0` to fit) and the Phone or Desktop choice. This holds when you switch to Design or CMS and back, and after you restart VS Code. The pictures on the cards are kept too, so they show at once and the live pages replace them as they load. A picture is taken again when a file of its page changes. Zoom to fit, or a project you never moved around in, starts fitted to all pages. The pictures are kept in the extension's storage, not in your project.
 
 ## States and branches under a page
 
@@ -33,6 +31,18 @@ A page that fetches its data needs no library. For loading, error and empty, Fee
 
 Branches come from the page itself. Feega finds the buttons that open something, such as menus (`aria-expanded`, `aria-haspopup`), `<details>`, tabs and buttons that open a dialog, clicks each one in a hidden copy of the page, draws the result and puts the page back. Each result is a card under the page, with an arrow from the element that opened it. A submenu is one level further down, and no branch goes deeper. Links and form buttons are never clicked, and at most eight branches are drawn per page.
 
+### Live states and branches
+
+A state or branch card that is on screen is the real page, not a picture. Feega opens the page, repeats the path that led to the state, such as `Click 'Add'` then `Click 'New event'`, and holds the result open: clicking outside, losing focus or pressing `Escape` does not close it until you click inside the card. Loading, error and empty cards use the same data answers as their pictures. One click on an element inside selects it and, when the chat is open, attaches it, like on a page card. Cards off screen stay pictures, and a file change repeats the path, so the state survives your edits.
+
+Each step is found by its source line first, then by role and accessible name, then by its text. After a file change Feega looks for branches again: new menus appear and removed ones disappear.
+
+When a card cannot reach its state, it shows an alert naming the step, such as `button 'Add' not found` or `menu 'New event' no longer opens`, and never a half-opened state. The alert has `Update flow`, which finds the path again, and `Remove`. A count of broken flows, such as `2 broken flows`, sits at the top right of the canvas, and a click on it goes to the first.
+
+### Before and after login
+
+When a page redirects to the login page without a session, Flows splits into `Before login` and `After login`, with the login step as a labelled arrow between them, such as `Log in at /login`. Signed out cards run in a separate browser storage with no cookies, and signed in cards use the session from browser sign-in. Without a session, a card shows `Sign in to see this`, which opens that sign in. Or add a test account to `.env.example`, such as `TEST_USER_EMAIL` and `TEST_USER_PASSWORD`: Feega fills your login form with it in a hidden frame and keeps the session only in the open editor. Feega never types a password you did not put there.
+
 ## Problems
 
 Flows checks every page for what is broken, without recording anything. The checks run in the live cards already on the canvas. A page with no live card is loaded once in a hidden phone-sized frame, one page at a time and only while the canvas is not moving.
@@ -43,9 +53,7 @@ Three things are checked:
 - **Errors.** Console errors, uncaught errors and unhandled promise rejections, images and scripts that fail to load, and `fetch` or `XMLHttpRequest` calls that answer 4xx or 5xx or never answer.
 - **Phone problems.** In a phone-width page, a page that scrolls sideways, elements that stick out past the screen, and text cut off by a box with `overflow: hidden`. Menus waiting off screen, fixed elements, boxes that scroll and text with an ellipsis are left out.
 
-Each page name on the canvas carries a badge with its number of problems, red when one is an error and orange when all are warnings. A page that was checked and has none shows a quiet check.
-
-The Problems list sits at the top of the Flows list on the left. It lists the pages with problems, the page with most problems first. Click a page to see its problems, with the file and line of the element when Feega knows it. Click a problem to open that page in Design with the element selected; a phone problem opens at phone size. Fix with agent writes a prompt in the agent panel with the page, the problem and the file and line. It is not sent. Sort pages, in the Problems header, orders the Pages list by problems instead of by the canvas.
+In the Pages list on the left, a page with problems carries a badge with its number of problems. Click the badge to open the first problem in Design with the element selected; a phone problem opens at phone size. With problems, above the list, shows only those pages.
 
 When you save a page file, that page is marked changed and checked again. The mark stays until you open one of its problems.
 
@@ -68,15 +76,27 @@ When you resolve a comment, tick Save as design rule. Feega appends one line to 
 
 ## Recorded flows
 
-A recorded flow is a storyboard of a real journey, such as onboarding. Click the record button in the Flows toolbar. Feega returns to the page in navigate mode and shows a bar with the number of steps. Use the page as a visitor would: click, open menus, type, submit a form. Feega notes each step and takes a picture of the screen once the page has stopped changing. Typing in password, email, phone and card fields is recorded with its value masked. Press Stop, name the flow and save it.
+A recorded flow is a storyboard of a real journey, such as onboarding. Click Record flow in the top bar. Feega returns to the page in navigate mode and shows a bar with the number of steps. Use the page as a visitor would: click, open menus, type, submit a form. Feega notes each step and takes a picture of the screen once the page has stopped changing. Typing in password, email, phone and card fields is recorded with its value masked. Press Stop, name the flow and save it.
 
-Each flow is a row on the canvas, left to right. Every snapshot has its step number and a label such as `Click 'Get started'` above it, and an arrow runs from the element that was used to the next snapshot. Click a snapshot to open its page in the preview.
+Each flow is a row on the canvas, left to right. Every snapshot has its step number and a label such as `Click 'Get started'` above it, and an arrow runs from the element that was used to the next snapshot. That element has a thin blue ring and a dot on its edge, where the arrow starts. A step with no known element, such as opening a URL, starts its arrow at the edge of the card. The picture always shows the element. When it sits below the part of the page a snapshot shows, the flow gets its own step, `Scroll to 'Get started'`, with a small down arrow near the top of the snapshot, and the next snapshot is taken at that scroll position with the arrow starting from the element. A menu, tab or accordion the element hides in is a step of its own too, with its own snapshot. Replay scrolls and opens the same way, and adds a missing scroll or menu step to older flows the next time they run. Flows recorded before this keep working: Feega converts the element position they saved. Click a snapshot to open its page in the preview.
 
 Flows are plain files, so a team shares them through git: `.feega/flows/<name>.json` holds the steps (address, kind of action, source file and line of the element, label, position, picture) and `.feega/flows/<name>/01.webp` and the following files hold the pictures.
 
+A flow always has a picture on every step, and the picture must be a real image of the page: a file that is missing, empty, unreadable or one flat colour is not kept, and its card says **Needs picture** with a **Retake** button that takes only that step again. `feega_flow_save` fails while any step lacks a valid picture. When an agent creates one with `feega_flow_save`, Feega replays it and takes the pictures before the call returns. When a flow file without pictures lands in `.feega/flows`, for example written by an agent or pulled from git, Feega gives its steps their picture paths and replays it once to capture them.
+
+## Branch a flow
+
+A journey rarely has one road. Hover a snapshot and click **Branch from here** under it. Feega replays the flow up to that step in the preview, opens that state, and starts a recording. Do the other thing, such as opening Forgot password instead of signing in, press Stop and name the branch like any flow.
+
+A branch is drawn inside the panel of its flow, in its own row below it. Its first snapshot sits in the column after the fork, and an elbow arrow comes out of the element you used on the fork snapshot. The panel grows with its branches.
+
+A branch file stores only its own steps and the place it forks from, as `"from": { "flow": "login", "step": 1 }` in `.feega/flows/<name>.json`. Flows recorded before branches stay valid. A branch can fork from a main flow only: branching from a branch is refused for now.
+
+Replaying the main flow replays the shared steps once, then every branch from its fork. If a shared step breaks, each branch shows `Broken at shared step N` and is not run again. Replay on a branch alone replays the shared steps up to the fork first.
+
 ## Web pages from other apps
 
-A journey often crosses apps: the landing on one dev server, the web app on another. In the Pages list, or beside the flows list, choose **Add web page**. Type an address or pick a dev server Feega found running:
+A journey often crosses apps: the landing on one dev server, the web app on another. In the Pages list, click **New page** and choose **Web page from URL**. Type an address or pick a dev server Feega found running:
 
 - another local dev server, on any port (`localhost:4001`)
 - a sibling app of the same workspace that is running
@@ -90,21 +110,36 @@ Cookies of an added origin stay inside Feega, one jar per origin, and nothing is
 
 ## Replay a flow
 
-Replay runs the recorded steps again in a hidden copy of your running app and refreshes the pictures. Click Replay next to a flow name to replay that flow, or Replay all in the zoom bar to replay every flow, one after the other.
+Replay runs the recorded steps again in a hidden copy of your running app and refreshes the pictures. Click Replay next to a flow name to replay that flow.
+
+When the control a step clicks is hidden behind a menu button, as on a phone, replay opens that menu as its own step, with its own snapshot, and then clicks the control. Replay waits for a link or form to land on its page before it judges the step, and finds a clicked control by its name when the recorded element belongs to a component library. If the replay is sent to your login page and the project has a test account in `.env.example`, Feega signs in with it and replays again. A password field is recorded masked, and replay types the test account password there. Without a test account the flow stays broken at the login step.
 
 Each step ends as passed, broken or not run. A broken step has a red outline, and hovering it shows why:
 
 - `Element not found`: the element the step used is no longer on the page.
 - `Reached /a instead of /b`: the step opened another address than the one recorded.
 - `The page did not answer`: the hidden copy could not be drawn or reached.
+- `<address> is on another site and cannot be pictured`: Feega could not open a step's other site, with the reason after it, such as `No browser found. Install Chrome or Edge to picture pages on other sites.`
+
+### Steps on another site
+
+When a step is on another site, for example your landing linking to `https://app.example.com/login`, replay opens that address in a headless copy of Chrome or Edge, signed out, at the flow's device size, and keeps the picture as the step's picture. The step passes and carries an **external** mark. Feega never uses your own browser profile, only `http` and `https` addresses are opened, and a page that takes more than 30 seconds to load breaks the step. Replay does not click inside the other site. If the next step is back on your app, replay carries on from there. Feega does not install a browser: it needs Chrome or Edge on the machine.
 
 The replay stops at the first broken step, and the steps after it stay not run. A flow row carries a badge: Passed, Broken, or Needs recheck. Results are kept until you close the editor.
 
-When you save a change to a page a flow passes through, or to a file holding an element the flow clicked, that flow gets a Needs recheck badge, in the canvas and in the Flows list on the left. Nothing is replayed for you: the badge stays until you replay the flow.
+When you save a change to a page a flow passes through, or to a file holding an element the flow clicked, that flow gets a Needs recheck badge and Feega replays it for you in the background.
+
+### Automatic replay
+
+Feega waits a second and a half after your last change, then replays the flows that need a recheck, one at a time. A flow that goes stale again while it replays is cancelled and started over. Nothing replays while the dev server reloads or while you record a flow. A removed button a flow clicks turns that flow Broken, with the broken step and the reason.
+
+When a flow that was passing breaks because of an edit, a small notice appears in the editor, in any view: `Flow 'Sign up' broke at step 2`, with a Show button that opens Flows on that flow. The notice clears by itself when the flow passes again.
+
+Turn it off with the setting `feegaInspect.autoReplayFlows`, or Replay flows after edits in the editor settings. The badge then stays until you replay the flow.
 
 Click a step to open its page in Design.
 
-Sticky notes are free text on the canvas. Press `N`, double-click empty space, or use the note button in the zoom bar. Drag a note by its top edge, resize it from the bottom right corner, and click the round button to cycle its colour between neutral, orange and blue. Notes are saved in `.feega/flows/notes.json`.
+Sticky notes are free text on the canvas. Press `N` or double-click empty space. Drag a note by its top edge, resize it from the bottom right corner, and click the round button to cycle its colour between neutral, orange and blue. Notes are saved in `.feega/flows/notes.json`.
 
 ## Menus on hover and click
 
@@ -114,4 +149,4 @@ Click a card, and the preview opens the page in that same state, replaying the h
 
 ## Comments on snapshots
 
-In a shared session, press `C` (or the comment button in the canvas bar), then drag an area or click a point on a recorded step or a branch card. Write the comment; a numbered pin stays on the snapshot. Click the pin to open its thread. Sending it to your agent includes the step, the page URL, the area and the source file under it.
+In a shared session, press `C`, then drag an area or click a point on a recorded step or a branch card. Write the comment; a numbered pin stays on the snapshot. Click the pin to open its thread. Sending it to your agent includes the step, the page URL, the area and the source file under it.

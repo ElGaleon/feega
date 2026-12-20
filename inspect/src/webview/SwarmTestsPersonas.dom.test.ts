@@ -39,16 +39,6 @@ function show(source: DockSource | null, list: BuyerPersona[], notes: ReviewNote
 const all = (testid: string) => [...document.querySelectorAll(`[data-testid="${testid}"]`)] as HTMLElement[];
 
 describe('the tests tab with personas', () => {
-  it('opens the personas screen from Manage personas', () => {
-    const { personas } = show(base(), [], []);
-    const revealed: string[] = [];
-    personas.connect({ save: () => undefined, remove: () => undefined, update: () => undefined, removeNote: () => undefined, reveal: () => void revealed.push('personas') });
-
-    all('personas-manage')[0].click();
-
-    expect(revealed).toEqual(['personas']);
-  });
-
   it('runs Try without agent with the saved personas, with their mood and brief', () => {
     const starts: Parameters<DockSource['start']>[] = [];
     show(base({ start: (...args) => void starts.push(args) }), [mia], []);
@@ -100,7 +90,7 @@ describe('the tests tab with personas', () => {
     all('finding-fix')[0].click();
 
     expect(asked[0]).toContain('Hero too busy');
-    expect(asked[0]).toContain('feega_review_screen');
+    expect(asked[0]).toContain('feega_review screen');
   });
 
   it('asks the agent to fix a test note', () => {
@@ -118,7 +108,7 @@ describe('the tests tab with personas', () => {
 
     all('finding-rereview')[0].click();
 
-    expect(asked[0]).toMatch(/feega_review_screen/);
+    expect(asked[0]).toMatch(/feega_review screen/);
     expect(asked[0]).toContain('Hero too busy');
   });
 

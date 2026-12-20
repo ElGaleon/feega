@@ -5,7 +5,7 @@ sidebar:
   order: 12
 ---
 
-Test with agents runs a few personas on the real pages of your project. Each has a goal, such as "Sign up for the product", a device and a start page. You see a cursor per persona moving on the Flows canvas, and a note wherever one struggles.
+Test with agents runs a few personas on the real pages of your project. Agents create the personas themselves when they run a test: there is no personas screen to fill in. Each has a goal, such as "Sign up for the product", a device and a start page. You see a cursor per persona moving on the Flows canvas, and a note wherever one struggles.
 
 Feega spends no model credits. The thinking is done by your own coding agent (Claude Code, Codex, Cursor) over Feega's MCP.
 
@@ -19,7 +19,7 @@ Ask your agent. In the agent panel or in Claude Code, say for example:
 
 > Test the signup with 3 personas: a skeptical founder on desktop, a designer on phone, a PM in a hurry.
 
-The agent starts the run with `feega_swarm_start`. Click **Test with agents** in Flows to open the test panel on the right of Flows. Close it with the cross, and bring it back with **Results** in the bottom bar. Until a run exists it shows a short prompt, **Copy prompt** with that example, and **Try without agent**.
+The agent starts the run with `feega_swarm start`. The test panel opens on the right of Flows. Close it with the cross. Until a run exists it shows a short prompt, **Copy prompt** with that example, and **Try without agent**.
 
 Up to six people run at the same time. Each one stops at 12 steps.
 
@@ -29,13 +29,13 @@ Feega must be open in the project and your agent connected to Feega's MCP. Tell 
 
 > Run the Feega swarm test.
 
-The agent can start the test itself with `feega_swarm_start`, or play one you started. It then calls two tools in a loop until the test is finished.
+The agent can start the test itself with `feega_swarm start`, or play one you started. It then calls two actions of `feega_swarm` in a loop until the test is finished.
 
-- `feega_swarm_start` starts a run: a list of personas, each with a `goal` and optionally a `name`, a `device` (desktop or phone) and a `start` route, `slugs` of saved [personas](/editing/personas/), and a `pilot` (agent by default, or demo). Flows must be open in the editor, and the Agents side panel shows the run.
-- `feega_swarm_stop` stops the run, like **Stop test** in the tab.
-- `feega_swarm_report` returns the finished run as markdown, the same text as **Copy report** in the test panel in Flows.
-- `feega_swarm_next` returns the next person that needs a decision: the goal, the step, a screenshot of their card, the URL and the links, buttons and inputs on the page, each with a ref. People are served in turn.
-- `feega_swarm_act` sends one action for that person: `click` (ref), `type` (ref, text), `scroll` (dy), `go` (url), `note` (text, severity) or `done` (success, summary).
+- `feega_swarm start` starts a run: a list of personas, each with a `goal` and optionally a `name`, a `device` (desktop or phone) and a `start` route, `slugs` of saved personas (`.feega/personas/<slug>.md`), and a `pilot` (agent by default, or demo). Flows must be open in the editor, and the Agents side panel shows the run.
+- `feega_swarm stop` stops the run, like **Stop test** in the tab.
+- `feega_swarm report` returns the finished run as markdown, the same text as **Copy report** in the test panel in Flows.
+- `feega_swarm next` returns the next person that needs a decision: the goal, the step, a screenshot of their card, the URL and the links, buttons and inputs on the page, each with a ref. People are served in turn.
+- `feega_swarm act` sends one action for that person: `click` (ref), `type` (ref, text), `scroll` (dy), `go` (url), `note` (text, severity) or `done` (success, summary).
 
 The cursor moves to the element on the card and acts. The result shows in the next turn.
 
@@ -51,7 +51,7 @@ The camera stays where you put it. Turn on **Follow** next to **Stop test** and 
 
 Each person has four meters from 0 to 100: patience, satisfaction, frustration and confusion. They start from a trait, so a skeptical visitor starts with less patience. A tiny bar for each meter shows next to the name on the canvas, and hovering it shows the exact values.
 
-The meters change in two ways. Feega applies fixed rules from what it sees: a slow page costs patience, an error or a 404 raises frustration, going back to the same page raises confusion, a step with no progress costs patience, and reaching a page that matches the goal, or finishing, raises satisfaction. The agent also reports its own judgement with the `mood` field of `feega_swarm_act`, at most 20 per meter per step, with a short reason.
+The meters change in two ways. Feega applies fixed rules from what it sees: a slow page costs patience, an error or a 404 raises frustration, going back to the same page raises confusion, a step with no progress costs patience, and reaching a page that matches the goal, or finishing, raises satisfaction. The agent also reports its own judgement with the `mood` field of `feega_swarm act`, at most 20 per meter per step, with a short reason.
 
 When patience reaches 0 or frustration reaches 100, the person gives up: "abandoned at /pricing, step 4" with the last reason.
 
@@ -61,7 +61,7 @@ When a person is done or gives up, the agent sends `done` with a `verdict`, answ
 
 ## Try without an agent
 
-**Try without agent** in the test panel in Flows runs your saved [personas](/editing/personas/), or three default people when you have none, with a built-in pilot that follows the goal words and fills forms with fake data. It is free. Use it to see how the test looks.
+**Try without agent** in the test panel in Flows runs your saved personas, or three default people when you have none, with a built-in pilot that follows the goal words and fills forms with fake data. It is free. Use it to see how the test looks.
 
 ## Read the results
 

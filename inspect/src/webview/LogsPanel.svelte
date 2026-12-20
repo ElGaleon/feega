@@ -40,11 +40,9 @@
 
 <style>
   .logs {
-    flex: none;
     height: 240px;
     display: flex;
     flex-direction: column;
-    border-top: 1px solid var(--ui-divider);
     background: var(--ui-panel);
     color: var(--ui-text);
     font-size: var(--ui-text-sm);

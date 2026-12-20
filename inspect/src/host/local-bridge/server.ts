@@ -6,6 +6,7 @@ import { CmdKind, parseStart, type Cmd, type CmdReply } from '../../swarm/comman
 import type { ActReply, NextReply } from '../../swarm/mailbox';
 import type { AgentLoop } from '../agent-loop/loop-host';
 import { loopRoutes } from '../agent-loop/loop-routes';
+import type { ScoreAsk } from '../design-audit/score-host';
 import { gitRoutes } from '../branches/git-routes';
 import { deployRoutes } from '../deploy/deploy-routes';
 import type { AgentEdit } from '../edit-destination/agent-edit';
@@ -13,8 +14,12 @@ import { editRoutes } from '../edit-destination/edit-routes';
 import { driftRoutes, type DriftBridge } from '../drift-routes';
 import type { BranchHost } from '../branches/branch-host';
 import { teamRoutes, type TeamState } from './team-routes';
+import { worktreeRoutes, type WorktreeState } from './worktree-routes';
 import { appsRoutes } from './apps-routes';
 import type { AppToolsApi } from '../apps-host';
+import { pointRoutes, type PointState } from './point-routes';
+import { canvasRoutes, type CanvasShotState } from './canvas-routes';
+import { flowRoutes, type FlowState } from './flow-routes';
 
 const HOST = '127.0.0.1';
 const HTTP_OK = 200;
@@ -28,7 +33,7 @@ const NO_SWARM = 'Feega is not running a swarm test. Click Test with agents in t
 
 export type SwarmState = { next: () => Promise<NextReply>; act: (persona: string, action: NonNullable<ReturnType<typeof parseAction>>) => ActReply; command: (cmd: Cmd) => Promise<CmdReply> };
 
-export type BridgeState = { root?: () => string; selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; swarm?: SwarmState; team?: TeamState; apps?: AppToolsApi; git?: BranchHost; edit?: AgentEdit; drift?: DriftBridge };
+export type BridgeState = { root?: () => string; selection: () => string | null; where?: () => Record<string, string> | null; changes: () => ChangeRow[]; screenshot: (selection: boolean) => Promise<string | null>; context: () => Promise<string | null>; session?: () => Record<string, unknown>; loop?: AgentLoop; score?: (ask: ScoreAsk) => Promise<Record<string, unknown>>; swarm?: SwarmState; team?: TeamState; worktree?: WorktreeState; apps?: AppToolsApi; git?: BranchHost; edit?: AgentEdit; drift?: DriftBridge; point?: PointState; canvasShot?: CanvasShotState; flows?: FlowState };
 
 export type Bridge = { host: string; port: number; token: string; close: () => Promise<void> };
 
@@ -73,12 +78,17 @@ export async function startBridge(state: BridgeState): Promise<Bridge> {
     '/swarm/stop': async () => (state.swarm ? state.swarm.command({ kind: CmdKind.Stop }) : { ok: false, error: NO_SWARM }),
     '/swarm/report': async () => (state.swarm ? state.swarm.command({ kind: CmdKind.Report }) : { ok: false, error: NO_SWARM }),
     ...(state.loop ? loopRoutes(state.loop) : {}),
+    ...(state.score ? { '/score': (query: URLSearchParams) => state.score!({ route: query.get('route') ?? undefined, chat: query.get('chat') ?? undefined, agent: query.get('agent') ?? undefined }) } : {}),
     ...teamRoutes(state.team),
+    ...(state.worktree ? worktreeRoutes(state.worktree) : {}),
     ...(state.apps ? appsRoutes(state.apps) : {}),
     ...(state.git ? gitRoutes(state.git) : {}),
     ...(state.root ? deployRoutes(state.root) : {}),
     ...(state.edit ? editRoutes(state.edit) : {}),
-    ...(state.drift ? driftRoutes(state.drift) : {})
+    ...(state.drift ? driftRoutes(state.drift) : {}),
+    ...(state.point ? pointRoutes(state.point) : {}),
+    ...(state.canvasShot ? canvasRoutes(state.canvasShot) : {}),
+    ...(state.flows ? flowRoutes(state.flows) : {})
   };
 
   const server = createServer(async (request, response) => {

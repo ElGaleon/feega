@@ -38,8 +38,14 @@ describe('verdictOf', () => {
     expect(verdictOf(report(low))).toBe(Verdict.Failed);
   });
 
-  it('fails when the built site still asks another host for something', () => {
-    const leaky = { ...clean, network: [{ ...clean.network[0], audit: { requests: 3, external: ['GET https://cdn.figma.com/x.js'], missing: [] } }] };
+  it('passes when the page matches and only lazy requests go to other hosts', () => {
+    const lazy = { ...clean, network: [{ ...clean.network[0], audit: { requests: 3, external: ['GET https://framerusercontent.com/x.framercms'], missing: [] } }] };
+
+    expect(verdictOf(report(lazy))).toBe(Verdict.Passed);
+  });
+
+  it('fails when the page differs and also asks another host for something', () => {
+    const leaky = { ...clean, fidelity: [{ ...clean.fidelity[0], ssim: 0.8 }], network: [{ ...clean.network[0], audit: { requests: 3, external: ['GET https://cdn.figma.com/x.js'], missing: [] } }] };
 
     expect(verdictOf(report(leaky))).toBe(Verdict.Failed);
   });
@@ -78,6 +84,16 @@ describe('summaryLines', () => {
     const leaky = { ...clean, network: [{ ...clean.network[0], audit: { requests: 3, external: ['GET https://cdn.figma.com/x.js'], missing: [] } }] };
 
     expect(summaryLines(report(leaky)).join('\n')).toContain('GET https://cdn.figma.com/x.js');
+  });
+
+  it('warns once per host with the count of files still loaded at runtime', () => {
+    const external = ['GET https://framerusercontent.com/a.js', 'GET https://framerusercontent.com/b.js', 'GET https://framer.com/m/i.js'];
+    const lazy = { ...clean, network: [{ ...clean.network[0], audit: { requests: 3, external, missing: [] } }] };
+
+    const lines = summaryLines(report(lazy));
+
+    expect(lines).toContain('warning: still loads 2 files from framerusercontent.com at runtime');
+    expect(lines).toContain('warning: still loads 1 file from framer.com at runtime');
   });
 
   it('says the check was skipped', () => {

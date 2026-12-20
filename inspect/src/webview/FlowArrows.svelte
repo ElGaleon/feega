@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { countLabelsOf, navLabelsOf, sourcesOf, type Arrow, type Rect } from './flows';
+  import { countLabelsOf, ArrowMark, headPath, navLabelsOf, scrollMarkPath, sourcesOf, type Arrow, type Rect } from './flows';
 
-  type Props = { lit?: Record<string, string[]>; arrows: Arrow[]; active: Arrow | null; ring: Rect | null; quiet?: boolean; onhover: (arrow: Arrow | null) => void; ontoggle: (id: string) => void };
+  type Props = { lit?: Record<string, string[]>; arrows: Arrow[]; scale: number; active: Arrow | null; ring: Rect | null; quiet?: boolean; onhover: (arrow: Arrow | null) => void; ontoggle: (id: string) => void };
 
-  let { lit = {}, arrows, active, ring, quiet = false, onhover, ontoggle }: Props = $props();
+  let { lit = {}, arrows, scale, active, ring, quiet = false, onhover, ontoggle }: Props = $props();
   const navLabels = $derived(navLabelsOf(arrows));
   const countLabels = $derived(countLabelsOf(arrows));
   const byKey = (key: string | undefined) => arrows.find((arrow) => arrow.key === key) ?? null;
@@ -12,16 +12,22 @@
   const hidden = $derived(active ? active.links.length - listed.length : 0);
   const sources = $derived(active ? sourcesOf(active) : []);
   const CROWDED_ARROWS = 12;
-  const CROWDED_ALPHA = 0.28;
-  const CALM_ALPHA = 0.55;
+  const CROWDED_ALPHA = 0.5;
+  const CALM_ALPHA = 0.8;
   const alpha = $derived(arrows.length > CROWDED_ARROWS ? CROWDED_ALPHA : CALM_ALPHA);
 </script>
 
 <svg class="flows" style={`--line-alpha:${alpha}`} class:quiet class:focus={active !== null && !quiet} data-testid="flow-arrows" aria-hidden="true">
   {#each arrows as arrow (arrow.key)}
     <g data-testid="flow-arrow" data-edge={arrow.key} class:nav={arrow.nav !== null} class:tree={arrow.tree} class:cross={arrow.cross} class:active={arrow.key === active?.key} class:lit={lit[arrow.key] !== undefined} style={lit[arrow.key] ? `--lit:${lit[arrow.key].at(-1)}` : undefined}>
+      {#if arrow.anchored && arrow.source}
+        <rect class="ring" data-testid="flow-ring" x={arrow.source.x} y={arrow.source.y} width={arrow.source.w} height={arrow.source.h} />
+      {/if}
+      {#if arrow.mark === ArrowMark.Scroll}
+        <path class="scroll-mark" data-testid="flow-scroll-mark" d={scrollMarkPath(arrow.from, scale)} />
+      {/if}
       <path class="line" d={arrow.d} />
-      <path class="head" d={arrow.head} />
+      <path class="head" d={headPath(arrow, scale)} />
       <path class="hit" data-testid="flow-hit" d={arrow.d} role="presentation" onmouseenter={() => onhover(arrow)} onmouseleave={() => onhover(null)} />
     </g>
   {/each}
@@ -34,7 +40,7 @@
   {/if}
 
   {#each arrows as arrow (arrow.key)}
-    <circle class="dot" class:nav={arrow.nav !== null} data-testid="flow-dot" cx={arrow.dot.x} cy={arrow.dot.y} role="presentation" onmouseenter={() => onhover(arrow)} onmouseleave={() => onhover(null)} onclick={() => arrow.nav && ontoggle(arrow.nav.id)} />
+    <circle class="dot" class:anchored={arrow.anchored === true} class:nav={arrow.nav !== null} data-testid="flow-dot" cx={arrow.dot.x} cy={arrow.dot.y} role="presentation" onmouseenter={() => onhover(arrow)} onmouseleave={() => onhover(null)} onclick={() => arrow.nav && ontoggle(arrow.nav.id)} />
   {/each}
   {#each navLabels as label (`${label.x},${label.y}`)}
     <text class="count" data-testid="flow-nav" x={label.x} y={label.y}>{label.text}</text>
@@ -64,7 +70,7 @@
   .line {
     fill: none;
     stroke: var(--ui-accent);
-    stroke-width: 1.5px;
+    stroke-width: 2.5px;
     stroke-linecap: round;
     stroke-opacity: var(--line-alpha);
     vector-effect: non-scaling-stroke;
@@ -96,13 +102,13 @@
   }
 
   .active .line {
-    stroke-width: 2px;
+    stroke-width: 3.5px;
     stroke-opacity: 1;
   }
 
   .lit .line {
     stroke: var(--lit);
-    stroke-width: 3px;
+    stroke-width: 4px;
     stroke-opacity: 1;
   }
 
@@ -113,7 +119,12 @@
 
   .head {
     fill: var(--ui-accent);
-    fill-opacity: 0.75;
+    fill-opacity: 0.9;
+    stroke: var(--ui-accent);
+    stroke-opacity: 0.9;
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
   }
 
   .active .head {
@@ -122,12 +133,34 @@
 
   .dot {
     r: calc(3px / var(--zoom));
-    fill: var(--ui-accent);
+    fill: var(--ui-text-3, var(--ui-text-2));
     stroke: var(--ui-panel);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
     pointer-events: all;
     cursor: default;
+  }
+
+  .scroll-mark {
+    fill: none;
+    stroke: var(--ui-accent);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .dot.anchored {
+    fill: var(--ui-accent);
+  }
+
+  .ring {
+    rx: calc(4px / var(--zoom));
+    fill: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+    stroke: var(--ui-accent);
+    stroke-opacity: 0.85;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
   }
 
   .dot.nav {
@@ -140,7 +173,7 @@
 
   .count {
     transform: translate(0, calc(-16px / var(--zoom)));
-    fill: var(--ui-accent-text, var(--ui-accent));
+    fill: var(--ui-text-2);
     font-size: calc(11px / var(--zoom));
     paint-order: stroke;
     stroke: var(--ui-backdrop);
@@ -168,7 +201,7 @@
     rx: calc(3px / var(--zoom));
     fill: color-mix(in srgb, var(--ui-accent) 12%, transparent);
     stroke: var(--ui-accent);
-    stroke-width: 1.5px;
+    stroke-width: 2.5px;
     vector-effect: non-scaling-stroke;
   }
 

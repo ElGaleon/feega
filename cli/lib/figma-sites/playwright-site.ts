@@ -1,5 +1,4 @@
 import type { Browser, BrowserContext, Page } from 'playwright';
-import { ANNOTATE_SCRIPT } from './keep-text';
 import { VIEWPORT, Screen, type Asset, type Audit, type Crawler, type Judge, type Visit } from './ports';
 import type { Luma } from './ssim';
 
@@ -101,7 +100,6 @@ export class PlaywrightSite implements Crawler, Judge {
       }
       const served = await response.text();
       await settle(page);
-      await page.evaluate(ANNOTATE_SCRIPT);
 
       return {
         ok: true,

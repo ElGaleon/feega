@@ -1,16 +1,15 @@
 <script lang="ts">
-  import { GitAfter, GitFix, GitHost, GitScope, GitState, ToHost, type ChangeRow } from '../messages';
+  import { GitAfter, GitFix, GitScope, GitState, ToHost, ToView, type ChangeRow, type HostMessage } from '../messages';
   import { ai } from './ai-state.svelte';
   import { git } from './git-state.svelte';
   import { copyOf, expandedOf, fixLabel, gitUi } from './git-view';
-  import { toHost } from './host';
+  import { request, toHost } from './host';
+  import { pending, reportFailure } from './pending';
   import Segmented from './Segmented.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import GitBranch from '@lucide/svelte/icons/git-branch';
 
   let { changes, onai, onscm }: { changes: ChangeRow[]; onai: () => void; onscm: () => void } = $props();
 
-  const GITHUB_MARK = 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z';
 
   const SCOPES = [
     { value: GitScope.Feega, label: 'Feega edits' },
@@ -27,6 +26,7 @@
   const failed = $derived(git.result !== null && !git.result.ok);
   const forced = $derived(ui !== null && (ui.attention || failed));
   const expanded = $derived(git.view !== null && ui !== null && expandedOf(git.view.open, ui.attention, failed));
+  const idleNotice = $derived(ui?.notice && ui.notice.fix !== GitFix.None ? ui.notice : null);
   const others = $derived(git.view?.others.length ?? 0);
   const agent = $derived(ai.agents.find((a) => a.installed && a.id === ai.agent) ?? ai.agents.find((a) => a.installed) ?? null);
 
@@ -54,10 +54,12 @@
     git.result = null;
   }
 
+  const settled = () => void (git.pending = false);
+
   function commit(after: GitAfter) {
     begin();
     typed = false;
-    toHost({ kind: ToHost.GitCommit, message, scope, after });
+    return request({ kind: ToHost.GitCommit, message, scope, after }, [ToView.GitResult]).finally(settled);
   }
 
   function fix(kind: GitFix) {
@@ -72,13 +74,18 @@
     }
     begin();
     if (kind === GitFix.Pull) {
-      toHost({ kind: ToHost.GitPull });
-    } else if (kind === GitFix.PullAndPush) {
-      toHost({ kind: ToHost.GitPullPush });
-    } else if (kind === GitFix.Identity) {
-      toHost({ kind: ToHost.GitIdentity, name, email });
+      return gitRequest({ kind: ToHost.GitPull });
     }
+    if (kind === GitFix.PullAndPush) {
+      return gitRequest({ kind: ToHost.GitPullPush });
+    }
+    if (kind === GitFix.Identity) {
+      return gitRequest({ kind: ToHost.GitIdentity, name, email });
+    }
+    settled();
   }
+
+  const gitRequest = (message: HostMessage) => request(message, [ToView.GitResult]).finally(settled);
 
   function agentFix() {
     if (agent) {
@@ -98,26 +105,14 @@
         <input bind:value={email} placeholder="you@example.com" aria-label="Git user email" data-testid="git-email" />
       </div>
     {/if}
-    {#if label}<button type="button" class="fix" data-testid="git-fix" disabled={git.pending} onclick={() => fix(kind)}>{label}</button>{/if}
+    {#if label}<button type="button" class="fix" data-testid="git-fix" disabled={git.pending} use:pending={() => fix(kind)}>{label}</button>{/if}
   </div>
 {/snippet}
 
 {#if ui && git.view && git.view.state !== GitState.Off}
   <section class="git" data-testid="git-commit">
-    {#if expanded}
+    {#if expanded && !ui.idle}
       <div class="body">
-        <div class="branchline">
-          <span class="mark" data-testid="git-mark" data-host={git.view.host} aria-hidden="true">
-            {#if git.view.host === GitHost.GitHub}
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d={GITHUB_MARK} /></svg>
-            {:else}
-              <GitBranch size={14} />
-            {/if}
-          </span>
-          <span class="branch" data-testid="git-branch" title={ui.branchLine}>{git.view.branch ?? ui.notice?.text ?? ui.branchLine}</span>
-          {#if git.view.ahead}<span class="count" title="{git.view.ahead} ahead">↑{git.view.ahead}</span>{/if}
-          {#if git.view.behind}<span class="count" title="{git.view.behind} behind">↓{git.view.behind}</span>{/if}
-        </div>
         {#if git.view.state === GitState.Ready}
           <h3 data-testid="git-header">{ui.header}</h3>
           <textarea bind:value={message} oninput={() => (typed = true)} rows="3" placeholder="Commit message" aria-label="Commit message" data-testid="git-message"></textarea>
@@ -129,8 +124,7 @@
             </ul>
           {/if}
           <div class="buttons">
-            {#if ui.primary === GitAfter.Push}<button type="button" data-testid="git-commit-button" disabled={!ui.canCommit || git.pending} onclick={() => commit(GitAfter.Stay)}>Commit only</button>{/if}
-            {#if ui.showPush}<button type="button" data-testid="git-push" disabled={git.pending} onclick={() => toHost({ kind: ToHost.GitPush })}>Push</button>{/if}
+            {#if ui.primary === GitAfter.Push}<button type="button" data-testid="git-commit-button" disabled={!ui.canCommit || git.pending} use:pending={() => commit(GitAfter.Stay)}>Commit only</button>{/if}
             <button type="button" class="link" data-testid="git-scm" onclick={onscm}>Open in Source Control</button>
           </div>
         {/if}
@@ -140,17 +134,22 @@
         {#if ui.notice}{@render alert(ui.notice.text, ui.notice.fix, false)}{/if}
       </div>
     {/if}
+    {#if ui.idle}
+      <p class="idle" data-testid="git-idle">No changes to commit</p>
+      {#if failed && git.result}<div class="body">{@render alert(git.result.text, git.result.fix, true)}</div>{/if}
+      {#if idleNotice}<div class="body">{@render alert(idleNotice.text, idleNotice.fix, false)}</div>{/if}
+    {/if}
     {#if git.result?.ok}<p class="ok" role="status" data-testid="git-result">{git.result.text}</p>{/if}
-    <div class="bar">
+    {#if !ui.idle}<div class="bar">
       {#if git.view.state === GitState.Ready}
-        {#if !expanded}<input class="line" bind:value={message} oninput={() => (typed = true)} onkeydown={(e) => e.key === 'Enter' && ui.canCommit && !git.pending && commit(ui.primary)} placeholder="Commit message" aria-label="Commit message" data-testid="git-message" />{:else}<span class="spacer"></span>{/if}
-        <button type="button" class="primary" data-testid="git-quick" disabled={!ui.canCommit || git.pending} onclick={() => commit(ui.primary)}>{ui.primary === GitAfter.Push ? 'Commit & push' : 'Commit'}</button>
+        {#if !expanded}<input class="line" bind:value={message} oninput={() => (typed = true)} onkeydown={(e) => e.key === 'Enter' && ui.canCommit && !git.pending && commit(ui.primary).catch(reportFailure)} placeholder="Commit message" aria-label="Commit message" data-testid="git-message" />{:else}<span class="spacer"></span>{/if}
+        <button type="button" class="primary" data-testid="git-quick" disabled={!ui.canCommit || git.pending} use:pending={() => commit(ui.primary)}>{ui.primary === GitAfter.Push ? 'Commit & push' : 'Commit'}</button>
       {:else}
         <span class="branch" data-testid="git-branch" title={ui.branchLine}>{ui.notice?.text ?? ui.branchLine}</span>
         <span class="spacer"></span>
       {/if}
       <button type="button" class="icon" class:open={expanded} aria-expanded={expanded} aria-label={expanded ? 'Collapse commit area' : 'Expand commit area'} data-testid="git-toggle" disabled={forced} onclick={toggle}><ChevronDown size={14} /></button>
-    </div>
+    </div>{/if}
   </section>
 {/if}
 
@@ -167,10 +166,11 @@
     padding: 6px 8px 6px 12px;
   }
 
-  .branchline {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  .idle {
+    margin: 0;
+    padding: 10px 12px;
+    color: var(--ui-text-3);
+    font-size: var(--ui-text-xs);
   }
 
   .line {
@@ -191,12 +191,6 @@
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .count {
-    flex: none;
-    color: var(--ui-text-3);
-    font-size: var(--ui-text-xs);
   }
 
   .spacer {

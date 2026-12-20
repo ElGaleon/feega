@@ -1,4 +1,5 @@
 import { SOURCE_ATTR } from './runtime.js';
+import { geometryOf } from './paint-signal.js';
 
 export const CAPTURE = 'feega:capture';
 export const CAPTURED = 'feega:captured';
@@ -8,6 +9,8 @@ const PAPER = '#ffffff';
 const LINK_TAGS = new Set(['A', 'BUTTON', 'FORM', 'AREA']);
 const SOURCE_FILE = /^(.*):\d+:\d+$/;
 const TRANSPARENT = new Set(['', 'transparent', 'rgba(0, 0, 0, 0)']);
+const NATURAL_SCALE = 1;
+const MAX_SHARP_SCALE = 4;
 
 export const loadRenderer = async () => (await import('./capture-lib.js')).domToPng;
 
@@ -32,11 +35,43 @@ const selected = (doc, { selector, index }) => {
   return found[index ?? 0] ?? found[0] ?? null;
 };
 
+const sharpScale = (element, fit) => {
+  const box = element.getBoundingClientRect();
+  if (!box.width || !box.height) {
+    return NATURAL_SCALE;
+  }
+
+  return Math.min(MAX_SHARP_SCALE, Math.max(NATURAL_SCALE, Math.ceil(Math.min(fit.width / box.width, fit.height / box.height))));
+};
+
+const rebuildLayout = (win) => {
+  const root = win.document.documentElement;
+  const { scrollX, scrollY } = win;
+  const shown = root.style.display;
+  root.style.display = 'none';
+  void root.offsetWidth;
+  root.style.display = shown;
+  win.scrollTo?.(scrollX, scrollY);
+};
+
+const LAZY_MEDIA = 'video[preload="none"]';
+
+async function withLoadingVideos(doc, draw) {
+  const lazy = [...doc.querySelectorAll(LAZY_MEDIA)];
+  lazy.forEach((video) => (video.preload = 'auto'));
+  try {
+    return await draw();
+  } finally {
+    lazy.forEach((video) => (video.preload = 'none'));
+  }
+}
+
 export async function captureTab(win, request, render) {
   const doc = win.document;
+  rebuildLayout(win);
   const element = selected(doc, request);
-  const options = element ? { style: { margin: '0' } } : tabOptions(win);
-  const url = await render(element ?? doc.documentElement, options);
+  const options = element ? { style: { margin: '0' }, ...(request.fit ? { scale: sharpScale(element, request.fit) } : {}) } : tabOptions(win);
+  const url = await withLoadingVideos(doc, () => render(element ?? doc.documentElement, options));
   return url.startsWith(PNG_PREFIX) ? url.slice(PNG_PREFIX.length) : url;
 }
 
@@ -90,9 +125,11 @@ export function linkAnchors(win, files, paths) {
 export async function captureFull(win, request, render) {
   const doc = win.document;
   await doc.fonts?.ready;
+  rebuildLayout(win);
   const document = doc.documentElement.scrollHeight;
   const height = Math.min(document, request.maxHeight);
-  const url = await render(doc.documentElement, { width: win.innerWidth, height, scale: request.scale, backgroundColor: backdropOf(win) });
+  const options = { width: win.innerWidth, height, scale: request.scale, backgroundColor: backdropOf(win), style: { width: `${doc.documentElement.clientWidth}px` } };
+  const url = await withLoadingVideos(doc, () => render(doc.documentElement, options));
 
-  return { png: url.startsWith(PNG_PREFIX) ? url.slice(PNG_PREFIX.length) : url, height, capped: document > height, anchors: linkAnchors(win, request.sources, request.paths), hits: win.__feegaData?.hits ?? 0 };
+  return { png: url.startsWith(PNG_PREFIX) ? url.slice(PNG_PREFIX.length) : url, height, capped: document > height, anchors: linkAnchors(win, request.sources, request.paths), hits: win.__feegaData?.hits ?? 0, geometry: geometryOf(win) };
 }

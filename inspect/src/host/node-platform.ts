@@ -1,3 +1,4 @@
+import { runsDirOf } from './agent-runs/detached/run-files';
 import { publishLocal } from './local-bridge/publish';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { pluginsRoot } from '@feega/plugin-store/registry';
 import { fileAccountStore, type AccountStore } from './account';
 import { machineAgents } from './agents';
 import { fileOnboardingStore, type OnboardingStore } from './onboarding';
+import { fileProfileStore, type ProfileStore } from './profile-store';
 import { fileSupportStore, type SupportStore } from './support';
 import { nodeGit } from './node-git';
 import { gitRepo } from './git-session/git-cli';
@@ -57,7 +59,7 @@ type Step = [command: string, args: string[]];
 
 export type Launch = (command: string, args: string[]) => Promise<boolean>;
 
-export type NodeHost = { root: string; launcher: string; version: string; transport: Transport; print: (line: string) => void; launch?: Launch; env?: NodeJS.ProcessEnv; account?: AccountStore; onboarding?: OnboardingStore; support?: SupportStore; install?: InstallStore; firstEdit?: FirstEditFlag; cloud?: Platform['cloud']; share?: Platform['share']; projects?: Platform['projects']; teams?: Platform['teams']; plugins?: PluginsHost };
+export type NodeHost = { root: string; launcher: string; version: string; transport: Transport; print: (line: string) => void; launch?: Launch; env?: NodeJS.ProcessEnv; account?: AccountStore; onboarding?: OnboardingStore; profile?: ProfileStore; support?: SupportStore; install?: InstallStore; firstEdit?: FirstEditFlag; cloud?: Platform['cloud']; share?: Platform['share']; projects?: Platform['projects']; teams?: Platform['teams']; plugins?: PluginsHost };
 
 export const launchDetached: Launch = (command, args) =>
   new Promise((resolve) => {
@@ -101,7 +103,7 @@ const nodeNotices = (launcher: string, env: NodeJS.ProcessEnv): NoticeHost => {
   return { ...base, fetchLatest: npmLatest(), updateHow: NPX_UPDATE_HOW };
 };
 
-export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding, support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
+export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding, profile = fileProfileStore(), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
   installOauthCookies({ ready: () => print(OAUTH_READY_LINE) });
   const dir = join(root, FEEGA_DIR);
   const settingsPath = env[SETTINGS_FILE_ENV] || join(dir, SETTINGS_FILE);
@@ -231,13 +233,16 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     teams,
     plugins,
     onboarding: onboardingStore,
+    profile,
     notices: nodeNotices(launcher, env),
     support,
     skillHint: nodeSkillHint(HintSurface.Terminal),
     localBridge: publishLocal,
     adapterDir: join(cacheRoot(env), ADAPTERS_DIR),
+    runsDir: runsDirOf(env),
     chatImagesDir: join(stateDir, CHAT_IMAGES_DIR),
     dictationDir: join(cacheRoot(env), DICTATION_DIR),
+    backupHome: homedir(),
     flowsCacheDir: join(stateDir, FLOWS_CACHE_DIR),
     agents: () => machineAgents(),
     usage: {

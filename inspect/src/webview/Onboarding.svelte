@@ -7,8 +7,7 @@
   import type { SupportItem } from '../support';
   import { AGENT_LOGOS } from './agent-logos';
   import { CLAUDE_CONNECTOR_LINK, CLAUDE_ROWS, LOCAL_EMPTY, LOCAL_LATER, FAQ_ANSWER, FAQ_QUESTION, MCP_COMMAND, MCP_DOCS_URL, SKILL_COMMAND, SKILL_DETAIL, SKILL_TITLE, PEERS, SLIDES, slidesShown } from './onboarding-slides';
-  import { AUDIENCES, AUDIENCE_LABEL, OTHER_MAX_CHARS, Role, ROLES, ROLE_LABEL } from '../../../src/lib/onboarding/profile';
-  import { ROLE_LABEL as ORG_ROLE_LABEL } from '../../../src/lib/org-roles';
+    import { ROLE_LABEL as ORG_ROLE_LABEL } from '../../../src/lib/org-roles';
   import type { InviteResult, ProfileView } from '../host/onboarding-profile';
   import { PROVIDER_BUTTONS, SKIP_LABEL } from './signin-providers';
   import { SNACKBAR_TEXT, copyFeedback, type Feedback } from './onboarding-copy';
@@ -17,27 +16,17 @@
   import type { AcpAgent } from '../host/ai/acp-agents';
   import SupportList from './SupportList.svelte';
 
-  let { start = OnboardingStep.Welcome, account, profile = null, invited = null, support, agents, local, adapters, onaccount, onprofile = () => {}, onskipprofile = () => {}, oninvite = () => {}, onsupport, oncopy, onlink, onstep, ondone }: { start?: OnboardingStep; account: { state: AccountState; email?: string }; profile?: ProfileView | null; invited?: InviteResult[] | null; onprofile?: (answer: { role: string; audience: string; other?: string }) => void; onskipprofile?: () => void; oninvite?: (invite: { emails: string; role: string }) => void; support: SupportItem[]; agents: AgentId[]; local: AcpAgent[]; adapters: AdapterRow[]; onaccount: (kind: ToHost.SignIn | ToHost.CancelSignIn, provider?: SignInProvider) => void; onsupport: (item: SupportItem) => void; oncopy: (text: string) => void; onlink: (url: string) => void; onstep: (step: OnboardingStep) => void; ondone: (outcome: OnboardingOutcome) => void } = $props();
+  let { start = OnboardingStep.Welcome, account, profile = null, invited = null, support, agents, local, adapters, onaccount, oninvite = () => {}, onsupport, oncopy, onlink, onstep, ondone }: { start?: OnboardingStep; account: { state: AccountState; email?: string }; profile?: ProfileView | null; invited?: InviteResult[] | null; oninvite?: (invite: { emails: string; role: string }) => void; support: SupportItem[]; agents: AgentId[]; local: AcpAgent[]; adapters: AdapterRow[]; onaccount: (kind: ToHost.SignIn | ToHost.CancelSignIn, provider?: SignInProvider) => void; onsupport: (item: SupportItem) => void; oncopy: (text: string) => void; onlink: (url: string) => void; onstep: (step: OnboardingStep) => void; ondone: (outcome: OnboardingOutcome) => void } = $props();
 
   const STATUS: Record<AdapterState, string> = { [AdapterState.Installing]: 'Downloading…', [AdapterState.Ready]: 'Ready', [AdapterState.Failed]: 'Could not download' };
 
   const MCP_KEY = 'mcp';
   const SKILL_KEY = 'skill';
 
-  let asked = $state(false);
-  let role = $state('');
-  let audience = $state('');
-  let other = $state('');
   let emails = $state('');
   let inviteRole = $state('');
 
-  $effect(() => {
-    if (profile?.pending) {
-      asked = true;
-    }
-  });
-
-  const slides = $derived(slidesShown(asked));
+  const slides = $derived(slidesShown(Boolean(profile?.canInvite)));
   let index = $state(SLIDES.findIndex((slide) => slide.step === start));
   let feedback = $state<Feedback>({ copied: null, snackbar: false });
   let faqOpen = $state(false);
@@ -58,20 +47,8 @@
   const signing = $derived(slide.step === OnboardingStep.SignIn);
   const gated = $derived(signing && account.state !== AccountState.SignedIn);
   const together = $derived(slide.step === OnboardingStep.LiveShare);
-  const asking = $derived(slide.step === OnboardingStep.Profile);
   const inviting = $derived(slide.step === OnboardingStep.Team);
   const roleChoices = $derived(profile?.roles ?? []);
-  const ready = $derived(Boolean(role && audience));
-
-  function answer() {
-    onprofile({ role, audience, other: role === Role.Other ? other : undefined });
-    index += 1;
-  }
-
-  function skipQuestions() {
-    onskipprofile();
-    index += 1;
-  }
 
   function focusables() {
     return [...(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
@@ -222,30 +199,6 @@
             {/each}
             {#if account.state === AccountState.Cancelled}<p class="hint">Sign-in cancelled or timed out.</p>{/if}
           {/if}
-        </div>
-      {/if}
-
-      {#if asking}
-        <div class="ask" data-testid="onboarding-profile">
-          <p class="question">What do you do?</p>
-          <div class="cards">
-            {#each ROLES as option (option)}
-              <button type="button" class="choice" class:on={role === option} data-testid="onboarding-role-{option}" aria-pressed={role === option} onclick={() => (role = option)}>{ROLE_LABEL[option]}</button>
-            {/each}
-          </div>
-          {#if role === Role.Other}
-            <input class="field" maxlength={OTHER_MAX_CHARS} placeholder="What do you do? (optional)" bind:value={other} />
-          {/if}
-          <p class="question">Who do you build for?</p>
-          <div class="cards">
-            {#each AUDIENCES as option (option)}
-              <button type="button" class="choice" class:on={audience === option} data-testid="onboarding-audience-{option}" aria-pressed={audience === option} onclick={() => (audience = option)}>
-                {AUDIENCE_LABEL[option].title}<span class="sub">{AUDIENCE_LABEL[option].hint}</span>
-              </button>
-            {/each}
-          </div>
-          <button type="button" class="primary" data-primary data-testid="onboarding-profile-continue" disabled={!ready} onclick={answer}>Continue</button>
-          <button type="button" class="ghost" data-testid="onboarding-profile-skip" onclick={skipQuestions}>skip</button>
         </div>
       {/if}
 

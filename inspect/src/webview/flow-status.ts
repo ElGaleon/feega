@@ -10,7 +10,9 @@ export enum StepStatus {
 export enum Fault {
   NotFound = 'not-found',
   WrongRoute = 'wrong-route',
-  Error = 'error'
+  Error = 'error',
+  Shared = 'shared',
+  External = 'external'
 }
 
 export enum FlowMark {
@@ -20,16 +22,18 @@ export enum FlowMark {
   Recheck = 'recheck'
 }
 
-export type Failure = { index: number; fault: Fault; expected?: string; got?: string };
+export type Failure = { index: number; fault: Fault; expected?: string; got?: string; shared?: number; detail?: string };
 
-export type StepResult = { status: StepStatus; reason?: string; login?: boolean };
+export type StepResult = { status: StepStatus; reason?: string; login?: boolean; external?: boolean };
 
 export type Results = Record<string, StepResult>;
 
 const REASONS: Record<Fault, (failure: Failure) => string> = {
   [Fault.NotFound]: () => 'Element not found',
   [Fault.WrongRoute]: ({ got, expected }) => `Reached ${got} instead of ${expected}`,
-  [Fault.Error]: () => 'The page did not answer'
+  [Fault.Error]: () => 'The page did not answer',
+  [Fault.Shared]: ({ shared }) => `Broken at shared step ${shared}`,
+  [Fault.External]: ({ got, detail }) => `${got} is on another site and cannot be pictured. ${detail}`
 };
 
 export const MARK_LABELS: Record<FlowMark, string> = {
@@ -41,9 +45,9 @@ export const MARK_LABELS: Record<FlowMark, string> = {
 
 export const stepKey = (slug: string, index: number) => `${slug}#${index}`;
 
-function resultAt(index: number, failure: Failure | null): StepResult {
+function resultAt(index: number, failure: Failure | null, external: number[]): StepResult {
   if (!failure || index < failure.index) {
-    return { status: StepStatus.Passed };
+    return { status: StepStatus.Passed, ...(external.includes(index) ? { external: true } : {}) };
   }
   if (index === failure.index) {
     return { status: StepStatus.Broken, reason: REASONS[failure.fault](failure), ...(failure.fault === Fault.WrongRoute && failure.got !== undefined && isLoginPath(failure.got) ? { login: true } : {}) };
@@ -52,7 +56,7 @@ function resultAt(index: number, failure: Failure | null): StepResult {
   return { status: StepStatus.NotRun };
 }
 
-export const resultsOf = (flow: Flow, failure: Failure | null): Results => Object.fromEntries(flow.steps.map((_, index) => [stepKey(flow.slug, index), resultAt(index, failure)]));
+export const resultsOf = (flow: Flow, failure: Failure | null, external: number[] = []): Results => Object.fromEntries(flow.steps.map((_, index) => [stepKey(flow.slug, index), resultAt(index, failure, external)]));
 
 const statusesOf = (flow: Flow, results: Results): StepStatus[] => flow.steps.map((_, index) => results[stepKey(flow.slug, index)]?.status ?? StepStatus.NotRun);
 

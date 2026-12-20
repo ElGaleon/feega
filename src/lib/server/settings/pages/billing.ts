@@ -5,11 +5,22 @@ import { OrgAction, can, type OrgRole } from '$lib/org-roles';
 import { seatStatus } from '$lib/server/team/seat-billing';
 import { currencyOfRequest } from '$lib/server/currency';
 import { sellableCurrencies } from '$lib/server/cloud-price-env';
+import { overviewOf, type SubscriptionOverview } from '$lib/server/subscription/manage';
+
+async function overviewOrNull(db: Db, orgId: string): Promise<SubscriptionOverview | null> {
+  try {
+    return await overviewOf(db, orgId);
+  } catch (e) {
+    console.error('[billing] subscription overview unreadable', orgId, e);
+
+    return null;
+  }
+}
 
 export const load = async ({ parent, locals, request }: SharedEvent) => {
   const { org } = await parent();
   const db = (await locals.db()) as Db;
-  const seats = await seatStatus(db, org.id);
+  const [seats, overview] = await Promise.all([seatStatus(db, org.id), overviewOrNull(db, org.id)]);
 
   return {
     plan: seats.paid ? BillingPlan.Cloud : BillingPlan.Free,
@@ -22,6 +33,7 @@ export const load = async ({ parent, locals, request }: SharedEvent) => {
     pastDue: seats.pastDue || seats.unpaid,
     currency: currencyOfRequest(request, seats.paid ? seats.currency : null),
     currencies: sellableCurrencies(),
-    billedCurrency: seats.paid ? seats.currency : null
+    billedCurrency: seats.paid ? seats.currency : null,
+    subscription: seats.paid ? overview : null
   };
 };

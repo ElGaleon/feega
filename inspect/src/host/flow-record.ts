@@ -3,7 +3,10 @@ export enum StepKind {
   Submit = 'submit',
   Navigate = 'navigate',
   Input = 'input',
-  Open = 'open'
+  Open = 'open',
+  Scroll = 'scroll',
+  Tool = 'tool',
+  Api = 'api'
 }
 
 export enum NoteTone {
@@ -12,13 +15,36 @@ export enum NoteTone {
   Blue = 'blue'
 }
 
+export enum FlowAudience {
+  Human = 'human',
+  Agent = 'agent'
+}
+
+export enum AgentProblemKind {
+  AmbiguousTarget = 'ambiguous-target',
+  UnlabelledControl = 'unlabelled-control',
+  NoFeedback = 'no-feedback',
+  SilentError = 'silent-error',
+  MissingStructure = 'missing-structure'
+}
+
+export type AgentFinding = { step: number; kind: AgentProblemKind; message: string; suggestion?: string; selector?: string; route?: string };
+
 export type StepRect = { x: number; y: number; w: number; h: number };
 
-export type Step = { url: string; kind: StepKind; label: string; src: string | null; rect: StepRect | null; image: string; value?: string };
+export type StepBox = { x: number; y: number; w: number; h: number };
+
+export type Step = { url: string; kind: StepKind; label: string; src: string | null; box: StepBox | null; image: string; value?: string; nth?: number; name?: string; scroll?: number; endpoint?: string; detail?: string };
+
+export const isHeadlessStep = (step: Pick<Step, 'kind'>): boolean => step.kind === StepKind.Tool || step.kind === StepKind.Api;
 
 export type Viewport = { w: number; h: number };
 
-export type Flow = { name: string; slug: string; start: string; viewport: Viewport; steps: Step[] };
+export type FlowFork = { flow: string; step: number };
+
+export type Flow = { name: string; slug: string; start: string; viewport: Viewport; steps: Step[]; from?: FlowFork; audience?: FlowAudience; findings?: AgentFinding[] };
+
+export type ReplayReport = { failure: { index: number; reason: string } | null; error: string | null };
 
 export type FlowImage = { path: string; data: string };
 
@@ -32,7 +58,7 @@ const FLOWS_DIR = '.feega/flows';
 const EMPTY_SLUG = 'flow';
 const LABEL_MAX = 40;
 const VALUE_MAX = 60;
-const MASK = '••••';
+export const MASK = '••••';
 const NOTE_SIZE = { w: 240, h: 160 };
 const NOTE_MIN = { w: 160, h: 112 };
 export const NOTE_CHROME = 64;
@@ -47,7 +73,10 @@ const LABELS: Record<StepKind, (text: string) => string> = {
   [StepKind.Submit]: (text) => `Submit ${text}`,
   [StepKind.Input]: (text) => `Type in ${text}`,
   [StepKind.Open]: (text) => `Open ${text}`,
-  [StepKind.Navigate]: (text) => `Go to ${text}`
+  [StepKind.Navigate]: (text) => `Go to ${text}`,
+  [StepKind.Scroll]: (text) => `Scroll to ${text}`,
+  [StepKind.Tool]: (text) => `Call ${text}`,
+  [StepKind.Api]: (text) => `Request ${text}`
 };
 
 const shorten = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}${ELLIPSIS}` : text);
@@ -79,6 +108,31 @@ export const notesFile = () => `${FLOWS_DIR}/notes.json`;
 
 export const imagePath = (slug: string, index: number) => `${slug}/${String(index + 1).padStart(2, '0')}.webp`;
 
+export const withImagePaths = (flow: Flow): Flow => ({ ...flow, steps: flow.steps.map((step, index) => ({ ...step, image: isHeadlessStep(step) ? (step.image ?? '') : (step.image || imagePath(flow.slug, index)) })) });
+
+export const withBoxes = (flow: Flow, boxes: Record<number, StepBox>): Flow => ({ ...flow, steps: flow.steps.map((step, index) => ({ ...step, box: boxes[index] ?? step.box })) });
+
+export enum Reveal {
+  Hidden = 'hidden',
+  Step = 'step'
+}
+
+export type Inserted = { index: number; step: Step };
+
+const pictureNumber = (image: string) => Number(/(\d+)\.webp$/.exec(image)?.[1] ?? 0);
+
+export function insertedFlow(flow: Flow, inserted: Inserted[]): Flow {
+  const steps = [...flow.steps];
+  for (const { index, step } of [...inserted].sort((a, b) => a.index - b.index)) {
+    const latest = Math.max(steps.length, ...steps.map((one) => pictureNumber(one.image)));
+    steps.splice(index, 0, { ...step, image: imagePath(flow.slug, latest) });
+  }
+
+  return { ...flow, steps };
+}
+
+export const stepWithoutPicture = (flow: Flow): number => flow.steps.findIndex((step) => !isHeadlessStep(step) && !step.image);
+
 export function labelOf(kind: StepKind, text: string, fallback = 'element'): string {
   const clean = text.trim();
   if (kind === StepKind.Navigate) {
@@ -98,13 +152,37 @@ export function maskedValue(field: Field, value: string): string {
 
 export const serializeFlow = (flow: Flow): string => `${JSON.stringify(flow, null, INDENT)}\n`;
 
+const BOX_PRECISION = 10000;
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+const rounded = (value: number) => Math.round(value * BOX_PRECISION) / BOX_PRECISION;
+
+export function boxOf(rect: StepRect | null | undefined, viewport: Viewport): StepBox | null {
+  if (!rect || viewport.w <= 0 || viewport.h <= 0) {
+    return null;
+  }
+  const left = clamp(rect.x / viewport.w);
+  const top = clamp(rect.y / viewport.h);
+  const right = clamp((rect.x + rect.w) / viewport.w);
+  const bottom = clamp((rect.y + rect.h) / viewport.h);
+  if (right <= left || bottom <= top) {
+    return null;
+  }
+
+  return { x: rounded(left), y: rounded(top), w: rounded(right - left), h: rounded(bottom - top) };
+}
+
 const KINDS = new Set<string>(Object.values(StepKind));
 const TONES = new Set<string>(Object.values(NoteTone));
+const AUDIENCES = new Set<string>(Object.values(FlowAudience));
+const PROBLEM_KINDS = new Set<string>(Object.values(AgentProblemKind));
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
+const isOptText = (value: unknown): value is string | undefined => value === undefined || isText(value);
 
-function isRect(value: unknown): value is StepRect | null {
-  if (value === null) {
+function isRect(value: unknown): value is StepRect | null | undefined {
+  if (value === null || value === undefined) {
     return true;
   }
   const rect = value as StepRect;
@@ -112,13 +190,52 @@ function isRect(value: unknown): value is StepRect | null {
   return typeof value === 'object' && [rect.x, rect.y, rect.w, rect.h].every(isNumber);
 }
 
+const isFraction = (value: unknown) => isNumber(value) && value >= 0 && value <= 1;
+
+function isBox(value: unknown): value is StepBox | null | undefined {
+  if (value === null || value === undefined) {
+    return true;
+  }
+  const box = value as StepBox;
+
+  return typeof value === 'object' && [box.x, box.y, box.w, box.h].every(isFraction);
+}
+
 const isViewport = (value: unknown): value is Viewport => typeof value === 'object' && value !== null && isNumber((value as Viewport).w) && isNumber((value as Viewport).h);
 
-function isStep(value: unknown): value is Step {
-  const step = value as Step;
+type SavedStep = Omit<Step, 'box' | 'url' | 'image'> & { url?: string; image?: string; box?: StepBox | null; rect?: StepRect | null };
 
-  return typeof value === 'object' && value !== null && isText(step.url) && KINDS.has(step.kind) && isText(step.label) && (step.src === null || isText(step.src)) && isRect(step.rect) && isText(step.image) && (step.value === undefined || isText(step.value));
+function isStep(value: unknown): value is SavedStep {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const step = value as SavedStep;
+  const urlValid = KINDS.has(step.kind) && isHeadlessStep(step) ? isOptText(step.url) : isText(step.url);
+
+  return urlValid && KINDS.has(step.kind) && isText(step.label) && (step.src === null || isText(step.src)) && isRect(step.rect) && isBox(step.box) && isOptText(step.image) && isOptText(step.value) && (step.nth === undefined || isNumber(step.nth)) && isOptText(step.name) && (step.scroll === undefined || isNumber(step.scroll)) && isOptText(step.endpoint) && isOptText(step.detail);
 }
+
+const isFork = (value: unknown): value is FlowFork => typeof value === 'object' && value !== null && isText((value as FlowFork).flow) && Number.isInteger((value as FlowFork).step) && (value as FlowFork).step >= 1;
+
+function isFinding(value: unknown): value is AgentFinding {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const finding = value as AgentFinding;
+
+  return Number.isInteger(finding.step) && finding.step >= 0 && PROBLEM_KINDS.has(finding.kind) && isText(finding.message) && isOptText(finding.suggestion) && isOptText(finding.selector) && isOptText(finding.route);
+}
+
+const cleanFinding = ({ step, kind, message, suggestion, selector, route }: AgentFinding): AgentFinding => ({
+  step,
+  kind,
+  message,
+  ...(suggestion === undefined ? {} : { suggestion }),
+  ...(selector === undefined ? {} : { selector }),
+  ...(route === undefined ? {} : { route })
+});
+
+const validFindings = (value: unknown): value is AgentFinding[] | undefined => value === undefined || (Array.isArray(value) && value.every(isFinding));
 
 function jsonOf(text: string): unknown {
   try {
@@ -128,13 +245,26 @@ function jsonOf(text: string): unknown {
   }
 }
 
+function migrated({ rect, box, url, image, ...step }: SavedStep, viewport: Viewport): Step {
+  return { ...step, url: url ?? '', image: image ?? '', box: box ?? boxOf(rect, viewport) };
+}
+
 export function parseFlow(text: string): Flow | null {
   const found = jsonOf(text) as Flow | null;
-  if (!found || !isText(found.name) || !isText(found.slug) || !isText(found.start) || !isViewport(found.viewport) || !Array.isArray(found.steps) || !found.steps.every(isStep)) {
+  if (!found || !isText(found.name) || !isText(found.slug) || !isText(found.start) || !isViewport(found.viewport) || !Array.isArray(found.steps) || !found.steps.every(isStep) || (found.from !== undefined && !isFork(found.from)) || (found.audience !== undefined && !AUDIENCES.has(found.audience)) || !validFindings(found.findings)) {
     return null;
   }
 
-  return { name: found.name, slug: found.slug, start: found.start, viewport: found.viewport, steps: found.steps };
+  return withImagePaths({
+    name: found.name,
+    slug: found.slug,
+    start: found.start,
+    viewport: found.viewport,
+    steps: found.steps.map((step) => migrated(step as SavedStep, found.viewport)),
+    audience: found.audience ?? FlowAudience.Human,
+    ...(found.from === undefined ? {} : { from: { flow: found.from.flow, step: found.from.step } }),
+    ...(found.findings === undefined ? {} : { findings: found.findings.map(cleanFinding) })
+  });
 }
 
 export const newNote = (id: string, at: { x: number; y: number }): Note => ({ id, x: at.x, y: at.y, ...NOTE_SIZE, text: '', tone: NoteTone.Neutral });

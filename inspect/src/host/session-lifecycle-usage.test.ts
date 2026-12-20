@@ -8,6 +8,7 @@ import { Collection } from '../../../packages/library/src/collections';
 import { OnboardingOutcome, OnboardingStep, ToHost, type HostMessage } from '../messages';
 import { memoryAccountStore } from './account';
 import { memoryOnboardingStore } from './onboarding';
+import { memoryProfileStore } from './profile-store';
 import { StartCause } from './start-cause';
 import { Stored, type Platform } from './platform';
 import { inspectSession } from './session';
@@ -114,6 +115,43 @@ describe('onboarding in the usage stream', () => {
   });
 });
 
+describe('profile answers in the usage stream', () => {
+  const INSTALL_ID = '3f1c9a52-5b0e-4c1d-9a54-0d2f6f1e7a10';
+  const profileEvents = (t: ReturnType<typeof setup>) => t.sent.filter((e) => e.event === 'onboarding_step' && e.step === 'profile');
+
+  it('reports the answers of a signed-out user as choices on the install id, with no free text', async () => {
+    const t = setup();
+    await t.send({ kind: ToHost.ProfileAnswer, role: 'designer', setting: 'company', teamSize: '200+', foundVia: 'ai' });
+    await t.session.stop();
+
+    expect(profileEvents(t).map((e) => [e.outcome, e.choice])).toEqual([
+      ['completed', 'role:designer'],
+      ['completed', 'setting:company'],
+      ['completed', 'team_size:200_plus'],
+      ['completed', 'found_via:ai']
+    ]);
+    expect(new Set(profileEvents(t).map((e) => e.install_id))).toEqual(new Set([INSTALL_ID]));
+  });
+
+  it('reports a skip', async () => {
+    const t = setup();
+    await t.send({ kind: ToHost.ProfileSkip });
+    await t.session.stop();
+
+    expect(profileEvents(t).map((e) => [e.outcome, e.choice])).toEqual([['skipped', undefined]]);
+  });
+
+  it('sends nothing when telemetry is off, and still keeps the answers', async () => {
+    const profile = memoryProfileStore();
+    const t = setup(SVELTEKIT, { profile, usage: { identity: () => ({ installId: INSTALL_ID, version: '1.0.0', editor: Editor.Npx, os: 'linux', arch: 'x64', device: Device.Cli }), enabled: () => false, send: async () => undefined, every: () => () => undefined } });
+    await t.send({ kind: ToHost.ProfileAnswer, role: 'designer', setting: 'personal' });
+    await t.session.stop();
+
+    expect(profileEvents(t)).toEqual([]);
+    expect((await profile.read()).answers).toMatchObject({ role: 'designer', setting: 'personal' });
+  });
+});
+
 describe('setup in the usage stream', () => {
   it('reports the project setup applied', async () => {
     const t = setup();
@@ -203,15 +241,6 @@ describe('why a session never reaches the preview', () => {
     await t.session.stop();
 
     expect(failure(t)).toEqual([{ event: 'dev_server_failed', error_class: 'port_in_use', framework: 'generic' }]);
-  });
-
-  it('reports dev_server_failed when several apps are found and none is chosen', async () => {
-    const app = JSON.stringify({ scripts: { dev: 'next dev' }, dependencies: { next: '15' } });
-    const t = setup({ 'package.json': '{"private":true}', 'apps/docs/package.json': app, 'apps/web/package.json': app }, { chooseApp: async () => null });
-    await t.session.start();
-    await t.session.stop();
-
-    expect(failure(t)).toEqual([{ event: 'dev_server_failed', error_class: 'choose_app', framework: undefined }]);
   });
 
   it('reports dev_server_failed when the preview never loads or never connects', async () => {

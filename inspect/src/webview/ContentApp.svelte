@@ -6,7 +6,7 @@
   import ContentOverlay from './ContentOverlay.svelte';
   import ContentPanel from './ContentPanel.svelte';
   import { AREA_SLOT, TEAM_POLL_MS, sourceOf, type Outcome } from './content-view';
-  import { fromHost, toHost } from './host';
+  import { fromHost, request, toHost } from './host';
   import { pageBridge } from './page-bridge';
 
   type Rect = Pick['rect'];
@@ -31,6 +31,7 @@
 
   const bridge = pageBridge(() => frame, {
     ready: () => (bridged = true),
+    adopted: idle,
     moved: idle,
     links: idle,
     scrolled: idle,
@@ -75,7 +76,7 @@
 
   const commit = (id: string, value: string) => toHost({ kind: ToHost.ContentSet, id, value });
 
-  const send = () => toHost({ kind: ToHost.ContentSubmit, note });
+  const send = () => request({ kind: ToHost.ContentSubmit, note }, [ToView.ContentState]);
 
   $effect(() => {
     if (!content?.team) {

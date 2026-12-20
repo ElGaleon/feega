@@ -1,10 +1,13 @@
 import { emptyFlowLayout, type FlowLayout } from '../host/flow-layout-file';
-import type { Flow, FlowImage, LoadedFlow, Note, Viewport } from '../host/flow-record';
+import { MASK, Reveal, insertedFlow, withBoxes, withImagePaths, type Flow, type FlowFork, type FlowImage, type LoadedFlow, type Note, type ReplayReport, type Viewport } from '../host/flow-record';
+import { BranchKind, branchPlan, branchesOf, parentOf, replayBranch, replayFamily, unreachable, type Outcome } from './flow-branch';
 import { begin, finish, onImage, onQuiet, onStep, type Recording } from './flow-session';
 import type { StepEvent } from './page-bridge';
-import { replayFlow, type ReplayDriver } from './flow-replay';
-import { resultsOf, type Results } from './flow-status';
+import { replayFlow, type Replayed, type ReplayDriver } from './flow-replay';
+import { Fault, resultsOf, stepKey, type Failure, type Results } from './flow-status';
+import { isLoginPath } from '../login-page';
 import { touchedFlows } from './flow-stale';
+import type { TestAccount } from '../host/test-account';
 
 export enum RecordPhase {
   Idle = 'idle',
@@ -15,15 +18,38 @@ export enum RecordPhase {
 export type FlowsDeps = {
   shot: () => Promise<string | null>;
   convert: (png: string) => Promise<string>;
+  usable: (png: string) => Promise<boolean>;
   record: (on: boolean) => void;
   save: (flow: Flow, images: FlowImage[]) => void;
   saveNotes: (notes: Note[]) => void;
   saveLayout: (layout: FlowLayout) => void;
   driver: (viewport: Viewport) => ReplayDriver & { close: () => void };
+  pageDriver: () => ReplayDriver;
+  signIn: (account: TestAccount) => Promise<boolean>;
 };
 
+const CANCELLED = 'cancelled';
+
+const CANCELLED_REPLAY = 'The replay was cancelled before it finished.';
+
+const BUSY_REPLAY = 'Feega is already replaying a flow.';
+
+function reportOf(flow: Flow, failure: Failure | null): ReplayReport {
+  if (!failure) {
+    return { failure: null, error: null };
+  }
+
+  return { failure: { index: failure.index, reason: resultsOf(flow, failure)[stepKey(flow.slug, failure.index)].reason ?? '' }, error: null };
+}
+
+const PASSWORD_FIELD = /pass/i;
+
+const secretFor = (account: TestAccount, name: string | undefined): string => (PASSWORD_FIELD.test(name ?? '') ? account.password : account.email);
+
+const sentToLogin = (failure: Failure | null): boolean => failure?.fault === Fault.WrongRoute && isLoginPath(failure.got ?? '');
+
 export function flowsState(deps: FlowsDeps) {
-  const state = $state({ phase: RecordPhase.Idle, rec: null as Recording | null, flows: [] as LoadedFlow[], notes: [] as Note[], layout: emptyFlowLayout(), results: {} as Results, stale: [] as string[], replaying: null as string | null });
+  const state = $state({ phase: RecordPhase.Idle, rec: null as Recording | null, flows: [] as LoadedFlow[], notes: [] as Note[], layout: emptyFlowLayout(), results: {} as Results, stale: [] as string[], replaying: null as string | null, account: null as TestAccount | null });
 
   async function capture(index: number) {
     const png = await deps.shot();
@@ -32,32 +58,172 @@ export function flowsState(deps: FlowsDeps) {
     }
   }
 
-  async function replay(slug: string) {
+  const typing = (driver: ReplayDriver): ReplayDriver => {
+    const account = state.account;
+
+    return account === null ? driver : { ...driver, act: (step) => driver.act(step.value === MASK ? { ...step, value: secretFor(account, step.name) } : step) };
+  };
+
+  let replayToken = 0;
+
+  const abortable = (driver: ReplayDriver, token: number): ReplayDriver => ({ ...driver, act: async (step) => (token === replayToken ? driver.act(step) : { ok: false, error: CANCELLED }) });
+
+  const hasBranches = (flow: Flow) => flow.from !== undefined || state.flows.some((one) => one.flow.from?.flow === flow.slug);
+
+  async function run(flow: Flow, token: number, stopAt?: number): Promise<Replayed> {
+    const attempt = () => {
+      const driver = deps.driver(flow.viewport);
+      const reveal = hasBranches(flow) ? Reveal.Hidden : Reveal.Step;
+
+      return replayFlow(flow, abortable(typing(driver), token), stopAt, undefined, reveal).finally(() => driver.close());
+    };
+    const result = await attempt();
+    if (state.account && sentToLogin(result.failure) && (await deps.signIn(state.account))) {
+      return attempt();
+    }
+
+    return result;
+  }
+
+  const blankPage = (index: number) => `Step ${index + 1} shows a blank page.`;
+
+  async function usablePictures(flow: Flow, taken: Record<number, string>): Promise<{ images: FlowImage[]; blank: number | null }> {
+    const images: FlowImage[] = [];
+    let blank: number | null = null;
+    for (const [key, png] of Object.entries(taken)) {
+      const index = Number(key);
+      if (await deps.usable(png)) {
+        images.push({ path: flow.steps[index].image, data: await deps.convert(png) });
+      } else {
+        blank ??= index;
+      }
+    }
+
+    return { images, blank };
+  }
+
+  async function keep({ flow: replayedFlow, replayed }: Outcome): Promise<number | null> {
+    const flow = insertedFlow(replayedFlow, replayed.inserted ?? []);
+    const slugKey = `${flow.slug}#`;
+    const kept = Object.entries(state.results).filter(([key]) => !key.startsWith(slugKey));
+    state.results = { ...Object.fromEntries(kept), ...resultsOf(flow, replayed.failure, replayed.external) };
+    state.stale = state.stale.filter((one) => one !== flow.slug);
+    const pictured = withBoxes(withImagePaths(flow), replayed.boxes ?? {});
+    const { images, blank } = await usablePictures(pictured, replayed.images);
+    deps.save(pictured, images);
+
+    return blank;
+  }
+
+  async function replayFound(found: LoadedFlow): Promise<ReplayReport> {
+    const slug = found.flow.slug;
+    state.replaying = slug;
+    const token = ++replayToken;
+    const runOne = (flow: Flow) => run(flow, token);
+    const all = state.flows.map((f) => f.flow);
+    const parent = parentOf(found.flow, all);
+    const outcomes = parent ? [{ flow: found.flow, replayed: await replayBranch(parent, found.flow, runOne) }] : await replayFamily(found.flow, branchesOf(found.flow, all), runOne);
+    const live = token === replayToken;
+    const blanks: Record<string, number | null> = {};
+    for (const outcome of live ? outcomes : []) {
+      blanks[outcome.flow.slug] = await keep(outcome);
+    }
+    state.replaying = null;
+    if (!live) {
+      return { failure: null, error: CANCELLED_REPLAY };
+    }
+    const report = reportOf(found.flow, outcomes.find((outcome) => outcome.flow.slug === slug)?.replayed.failure ?? null);
+    const blank = blanks[slug];
+
+    return report.failure || blank === null || blank === undefined ? report : { failure: null, error: blankPage(blank) };
+  }
+
+  let running: { slug: string; done: Promise<ReplayReport> } | null = null;
+
+  function replay(slug: string): Promise<ReplayReport> {
+    if (running?.slug === slug) {
+      return running.done;
+    }
     const found = state.flows.find((f) => f.flow.slug === slug);
-    if (!found || state.replaying) {
-      return;
+    if (!found) {
+      return Promise.resolve({ failure: null, error: `No flow ${slug} on the Flows map.` });
+    }
+    if (state.replaying) {
+      return Promise.resolve({ failure: null, error: BUSY_REPLAY });
+    }
+    const done = replayFound(found).finally(() => (running = null));
+    running = { slug, done };
+
+    return done;
+  }
+
+  async function retake(slug: string, index: number): Promise<ReplayReport> {
+    const found = state.flows.find((f) => f.flow.slug === slug);
+    if (!found || index < 0 || index >= found.flow.steps.length) {
+      return { failure: null, error: `No step ${index + 1} in flow ${slug}.` };
+    }
+    if (found.flow.from) {
+      return replay(slug);
+    }
+    if (state.replaying) {
+      return { failure: null, error: BUSY_REPLAY };
     }
     state.replaying = slug;
-    const driver = deps.driver(found.flow.viewport);
-    const result = await replayFlow(found.flow, driver).finally(() => driver.close());
-    const slugKey = `${slug}#`;
-    const kept = Object.entries(state.results).filter(([key]) => !key.startsWith(slugKey));
-    state.results = { ...Object.fromEntries(kept), ...resultsOf(found.flow, result.failure) };
-    state.stale = state.stale.filter((one) => one !== slug);
-    const images: FlowImage[] = [];
-    for (const [index, png] of Object.entries(result.images)) {
-      images.push({ path: found.flow.steps[Number(index)].image, data: await deps.convert(png) });
-    }
-    deps.save(found.flow, images);
+    const token = ++replayToken;
+    const flow = withImagePaths(found.flow);
+    const replayed = await run(flow, token, index);
     state.replaying = null;
+    if (token !== replayToken) {
+      return { failure: null, error: CANCELLED_REPLAY };
+    }
+    if (replayed.failure) {
+      return reportOf(flow, replayed.failure);
+    }
+    const { images, blank } = await usablePictures(flow, { [index]: replayed.images[index] });
+    if (blank !== null) {
+      return { failure: null, error: blankPage(blank) };
+    }
+    deps.save(flow, images);
+
+    return { failure: null, error: null };
+  }
+
+  async function replayWhenFree(slug: string): Promise<ReplayReport> {
+    while (running && running.slug !== slug) {
+      await running.done;
+    }
+
+    return replay(slug);
+  }
+
+  function start(path: string, viewport: Viewport, from?: FlowFork) {
+    state.rec = begin(path, viewport, from);
+    state.phase = RecordPhase.Recording;
+    deps.record(true);
+  }
+
+  async function branch(slug: string, step: number): Promise<string | null> {
+    const plan = branchPlan(state.flows.map((f) => f.flow), slug, step);
+    if (plan.kind === BranchKind.Refused) {
+      return plan.message;
+    }
+    const reached = await replayFlow(plan.shared, typing(deps.pageDriver()));
+    if (reached.failure) {
+      return unreachable(reached.failure);
+    }
+    start(plan.shared.start, plan.shared.viewport, plan.from);
+
+    return null;
   }
 
   return {
     state,
-    start(path: string, viewport: Viewport) {
-      state.rec = begin(path, viewport);
-      state.phase = RecordPhase.Recording;
-      deps.record(true);
+    start,
+    branch,
+    refusal(slug: string, step: number): string | null {
+      const plan = branchPlan(state.flows.map((f) => f.flow), slug, step);
+
+      return plan.kind === BranchKind.Refused ? plan.message : null;
     },
     resume: () => state.phase === RecordPhase.Recording && deps.record(true),
     step(step: StepEvent) {
@@ -94,10 +260,11 @@ export function flowsState(deps: FlowsDeps) {
 
       return true;
     },
-    show(flows: LoadedFlow[], notes: Note[], layout: FlowLayout = emptyFlowLayout()) {
+    show(flows: LoadedFlow[], notes: Note[], layout: FlowLayout = emptyFlowLayout(), account: TestAccount | null = null) {
       state.flows = flows;
       state.notes = notes;
       state.layout = layout;
+      state.account = account;
     },
     setLayout(layout: FlowLayout) {
       state.layout = layout;
@@ -108,10 +275,10 @@ export function flowsState(deps: FlowsDeps) {
       deps.saveNotes(notes);
     },
     replay,
-    async replayAll() {
-      for (const { flow } of [...state.flows]) {
-        await replay(flow.slug);
-      }
+    retake,
+    replayWhenFree,
+    cancel() {
+      replayToken++;
     },
     touch(files: string[]) {
       const touched = touchedFlows(state.flows.map((f) => f.flow), files);

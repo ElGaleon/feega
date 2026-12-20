@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { StepKind, type Flow } from '../host/flow-record';
 import { Fault, FlowMark, StepStatus, markOf, marksOf, resultsOf, stepKey } from './flow-status';
 
-const flow = (slug = 'f', count = 3): Flow => ({ name: slug, slug, start: '/', viewport: { w: 1, h: 1 }, steps: Array.from({ length: count }, (_, i) => ({ url: `/s${i}`, kind: StepKind.Click, label: 'l', src: null, rect: null, image: `${slug}/0${i}.webp` })) });
+const flow = (slug = 'f', count = 3): Flow => ({ name: slug, slug, start: '/', viewport: { w: 1, h: 1 }, steps: Array.from({ length: count }, (_, i) => ({ url: `/s${i}`, kind: StepKind.Click, label: 'l', src: null, box: null, image: `${slug}/0${i}.webp` })) });
 
 describe('resultsOf', () => {
   it('passes every step when nothing failed', () => {
@@ -23,6 +23,14 @@ describe('resultsOf', () => {
     expect(reason({ index: 0, fault: Fault.NotFound })).toBe('Element not found');
     expect(reason({ index: 0, fault: Fault.WrongRoute, expected: '/a', got: '/b' })).toBe('Reached /b instead of /a');
     expect(reason({ index: 0, fault: Fault.Error })).toBe('The page did not answer');
+    expect(reason({ index: 0, fault: Fault.External, got: 'https://oh.feega.app/login', detail: 'No browser found.' })).toBe('https://oh.feega.app/login is on another site and cannot be pictured. No browser found.');
+  });
+
+  it('marks the steps pictured on another site as passed and external', () => {
+    const results = resultsOf(flow(), null, [1]);
+
+    expect(results[stepKey('f', 0)]).toEqual({ status: StepStatus.Passed });
+    expect(results[stepKey('f', 1)]).toEqual({ status: StepStatus.Passed, external: true });
   });
 });
 

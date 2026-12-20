@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { snapFor, snapQueue, type Snap, type SnapJob, type StoredSnap } from './canvas-snaps';
+import type { Geometry } from './canvas-geometry';
 
 const job = (key: string, x: number, target = `/${key}`): SnapJob => ({ key, target, device: { w: 100, h: 100 }, x, y: 0, width: 100, height: 100 });
 
@@ -24,7 +25,7 @@ function setup(max = 2) {
     changed
   });
   const finish = async (key: string, height = 2000) => {
-    pending.find((p) => p.key === key)!.resolve({ url: `png:${key}`, height, capped: false });
+    pending.findLast((p) => p.key === key)!.resolve({ url: `png:${key}`, height, capped: false });
     await flush();
   };
 
@@ -32,6 +33,14 @@ function setup(max = 2) {
 }
 
 describe('snapQueue ordering', () => {
+  it('starts the urgent frames in the order given', () => {
+    const { queue, started } = setup(1);
+
+    queue.want([job('xl', 0), job('desktop', 100), job('phone', 200)], VIEW, VIEWPORT, ['desktop', 'phone', 'xl']);
+
+    expect(started).toEqual(['desktop', 'phone', 'xl']);
+  });
+
   it('starts the frames nearest the viewport centre first', () => {
     const { queue, started } = setup();
 
@@ -96,7 +105,7 @@ describe('snapQueue results', () => {
     await finish('a', 3100);
     queue.want([job('a', 0)], VIEW, VIEWPORT);
 
-    expect(queue.snaps.get('a')).toEqual({ url: 'png:a', height: 3100, capped: false, target: '/a' });
+    expect(queue.snaps.get('a')).toEqual({ url: 'png:a', height: 3100, capped: false, target: '/a', device: { w: 100, h: 100 } });
     expect(started).toEqual(['a']);
     expect(changed).toHaveBeenCalled();
   });
@@ -125,7 +134,7 @@ describe('snapQueue results', () => {
 
 describe('snapQueue store', () => {
   it('starts from the snapshots a previous queue left in the store', () => {
-    const store = new Map([['a', { url: 'png:a', height: 900, capped: false, target: '/a' }]]);
+    const store = new Map([['a', { url: 'png:a', height: 900, capped: false, target: '/a', device: { w: 100, h: 100 } }]]);
     const started: string[] = [];
     const queue = snapQueue({ max: 2, store, capture: async (j) => (started.push(j.key), null), changed: () => undefined });
 
@@ -212,3 +221,96 @@ describe('snapQueue holding', () => {
     expect(queue.snaps.has(started[0])).toBe(true);
   });
 });
+
+describe('a picture taken from the live frame', () => {
+  const GEOMETRY: Geometry = { width: 100, height: 100, dpr: 2, scrollY: 0, scheme: 'light' };
+  const live = (url: string): Snap => ({ url, height: 100, capped: false, geometry: GEOMETRY });
+
+  it('replaces the picture of the frame and tells the canvas', () => {
+    const { queue, changed } = setup();
+
+    queue.adopt(job('a', 0), live('png:live'));
+
+    expect(queue.snaps.get('a')).toMatchObject({ url: 'png:live', target: '/a', geometry: GEOMETRY });
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the branches the hidden capture found, which a live frame cannot', () => {
+    const { queue } = setup();
+    const branches = [{ id: 'b' }] as never;
+    queue.adopt(job('a', 0), { ...live('png:first'), branches });
+
+    queue.adopt(job('a', 0), live('png:live'));
+
+    expect(queue.snaps.get('a')?.branches).toBe(branches);
+  });
+
+  it('is not overwritten by a hidden capture that was already running', async () => {
+    const { queue, finish } = setup();
+    queue.want([job('a', 0)], VIEW, VIEWPORT);
+    queue.adopt(job('a', 0), live('png:live'));
+    await finish('a');
+
+    expect(queue.snaps.get('a')?.url).toBe('png:live');
+  });
+
+  it('leaves a page that changed to the hidden capture, which also redraws its branches', async () => {
+    const { queue, finish } = setup();
+    queue.adopt(job('a', 0), live('png:before'));
+    queue.invalidate(['a']);
+
+    queue.adopt(job('a', 0), live('png:stale'));
+    queue.want([job('a', 0)], VIEW, VIEWPORT);
+    await finish('a');
+
+    expect(queue.snaps.get('a')?.url).toBe('png:a');
+  });
+});
+
+describe('snapQueue stale pictures', () => {
+  const sized = (key: string, w: number): SnapJob => ({ ...job(key, 0), device: { w, h: 100 } });
+
+  it('retakes a picture whose frame changed size', async () => {
+    const { queue, started, finish } = setup();
+    queue.want([sized('a', 390)], VIEW, VIEWPORT);
+    await finish('a');
+
+    queue.want([sized('a', 768)], VIEW, VIEWPORT);
+
+    expect(started).toEqual(['a', 'a']);
+  });
+
+  it('keeps a picture taken at the same size', async () => {
+    const { queue, started, finish } = setup();
+    queue.want([sized('a', 768)], VIEW, VIEWPORT);
+    await finish('a');
+
+    queue.want([sized('a', 768)], VIEW, VIEWPORT);
+
+    expect(started).toEqual(['a']);
+  });
+
+  it('calls a picture stale from the change until its retake lands', async () => {
+    const { queue, finish } = setup();
+    queue.want([sized('a', 768)], VIEW, VIEWPORT);
+    await finish('a');
+    expect(queue.stale()).toEqual([]);
+
+    queue.invalidate(['a']);
+    expect(queue.stale()).toEqual(['a']);
+
+    await finish('a');
+    expect(queue.stale()).toEqual([]);
+  });
+
+  it('calls a picture of another size stale while the new one is taken', async () => {
+    const { queue, finish } = setup();
+    queue.want([sized('a', 390)], VIEW, VIEWPORT);
+    await finish('a');
+
+    queue.want([sized('a', 768)], VIEW, VIEWPORT);
+
+    expect(queue.stale()).toEqual(['a']);
+  });
+});
+

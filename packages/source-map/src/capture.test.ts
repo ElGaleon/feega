@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { installBridge } from './bridge.js';
 import { captureFull, captureTab } from './capture.js';
 
@@ -31,6 +31,16 @@ describe('capturing the tab', () => {
     expect(drawn[0].options).toMatchObject({ width: 390, height: 844, style: { transform: 'translate(0px, -120px)' } });
   });
 
+  it('rebuilds the layout before drawing the tab too', async () => {
+    const win = page();
+    const writes: string[] = [];
+    Object.defineProperty(win.document.documentElement.style, 'display', { get: () => '', set: (value: string) => writes.push(value) });
+
+    await captureTab(win, {}, async () => (writes.push('draw'), URL_PNG));
+
+    expect(writes).toEqual(['none', '', 'draw']);
+  });
+
   it('paints behind a transparent page with white and keeps the colour of a painted one', async () => {
     const painted = renderer();
     await captureTab(page(), {}, painted.render);
@@ -53,6 +63,46 @@ describe('capturing the tab', () => {
     expect(drawn[0].options).toEqual({ style: { margin: '0' } });
   });
 
+  const sizedCard = (win: Window, width: number, height: number) => {
+    const card = win.document.querySelector(`[data-feega-src="${CARD}"]`)!;
+    card.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+  };
+
+  it('draws a small element at the scale that fills the target, so it stays sharp when enlarged', async () => {
+    const win = page();
+    sizedCard(win, 100, 50);
+    const { drawn, render } = renderer();
+
+    await captureTab(win, { selector: `[data-feega-src="${CARD}"]`, fit: { width: 400, height: 300 } }, render);
+
+    expect(drawn[0].options).toEqual({ style: { margin: '0' }, scale: 4 });
+  });
+
+  it('is limited by the tighter axis and rounds up', async () => {
+    const win = page();
+    sizedCard(win, 100, 200);
+    const { drawn, render } = renderer();
+
+    await captureTab(win, { selector: `[data-feega-src="${CARD}"]`, fit: { width: 400, height: 300 } }, render);
+
+    expect(drawn[0].options).toMatchObject({ scale: 2 });
+  });
+
+  it('never goes below the natural size nor above the cap', async () => {
+    const big = page();
+    sizedCard(big, 2000, 1000);
+    const tiny = page();
+    sizedCard(tiny, 4, 4);
+    const drawnBig = renderer();
+    const drawnTiny = renderer();
+
+    await captureTab(big, { selector: `[data-feega-src="${CARD}"]`, fit: { width: 400, height: 300 } }, drawnBig.render);
+    await captureTab(tiny, { selector: `[data-feega-src="${CARD}"]`, fit: { width: 400, height: 300 } }, drawnTiny.render);
+
+    expect(drawnBig.drawn[0].options).toMatchObject({ scale: 1 });
+    expect(drawnTiny.drawn[0].options).toMatchObject({ scale: 4 });
+  });
+
   it('draws the whole page when the selection is not on it', async () => {
     const win = page();
     const { drawn, render } = renderer();
@@ -69,6 +119,7 @@ describe('capturing the whole document', () => {
     Object.defineProperty(win, 'innerWidth', { value: 1440 });
     Object.defineProperty(win, 'innerHeight', { value: 900 });
     Object.defineProperty(win.document.documentElement, 'scrollHeight', { value: height });
+    Object.defineProperty(win.document.documentElement, 'clientWidth', { value: 1440, configurable: true });
     return win;
   };
 
@@ -79,10 +130,44 @@ describe('capturing the whole document', () => {
 
     const shot = await captureFull(win, { full: true, scale: 0.5, maxHeight: 15000 }, render);
 
-    expect(shot).toEqual({ png: PNG, height: 4200, capped: false, anchors: [], hits: 0 });
+    expect(shot).toEqual({ png: PNG, height: 4200, capped: false, anchors: [], hits: 0, geometry: { width: 1440, height: 900, dpr: 1, scrollY: 300, scheme: 'light' } });
     expect(drawn[0].node).toBe(win.document.documentElement);
     expect(drawn[0].options).toMatchObject({ width: 1440, height: 4200, scale: 0.5 });
-    expect(drawn[0].options.style).toBeUndefined();
+    expect(drawn[0].options.style).toEqual({ width: '1440px' });
+  });
+
+  it('lays the page out at the width left by the scrollbar, so centred sections stay centred', async () => {
+    const win = tall(4200);
+    Object.defineProperty(win.document.documentElement, 'clientWidth', { value: 1425, configurable: true });
+    const { drawn, render } = renderer();
+
+    await captureFull(win, { full: true, scale: 1, maxHeight: 15000 }, render);
+
+    expect(drawn[0].options).toMatchObject({ width: 1440, style: { width: '1425px' } });
+  });
+
+  it('rebuilds the layout before drawing, so a stale auto margin is not frozen into the picture', async () => {
+    const win = tall(4200);
+    const writes: string[] = [];
+    const style = win.document.documentElement.style;
+    Object.defineProperty(style, 'display', { get: () => '', set: (value: string) => writes.push(value) });
+    const { render } = renderer();
+
+    await captureFull(win, { full: true, scale: 1, maxHeight: 15000 }, async (...args) => (writes.push('draw'), render(...args)));
+
+    expect(writes).toEqual(['none', '', 'draw']);
+  });
+
+  it('lets a lazy video load while it is drawn, so the renderer never waits on it forever', async () => {
+    const win = tall(4200);
+    win.document.body.insertAdjacentHTML('beforeend', '<video preload="none" src="/clip.webm"></video>');
+    const video = win.document.querySelector('video')!;
+    const during: string[] = [];
+
+    await captureFull(win, { full: true, scale: 1, maxHeight: 15000 }, async () => (during.push(video.preload), URL_PNG));
+
+    expect(during).toEqual(['auto']);
+    expect(video.preload).toBe('none');
   });
 
   it('cuts a page taller than the cap and says so', async () => {
@@ -164,6 +249,32 @@ describe('the bridge answering a capture', () => {
     return { up, send };
   };
 
+  it('tells the parent the geometry it painted at, once painted', async () => {
+    const { render } = renderer();
+    const { up } = bridged(render);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(up).toContainEqual({ type: 'feega:painted', documentHeight: expect.any(Number), geometry: expect.objectContaining({ dpr: 1, scrollY: 0, scheme: 'light' }) });
+  });
+
+  it('tells the parent the document height as it changes, even in a frame that never paints', async () => {
+    vi.useFakeTimers();
+    const { render } = renderer();
+    const win = page();
+    const up: Record<string, unknown>[] = [];
+    let height = 900;
+    Object.defineProperty(win, 'parent', { value: { postMessage: (data: Record<string, unknown>) => up.push(data) } });
+    Object.defineProperty(win.document.documentElement, 'scrollHeight', { configurable: true, get: () => height });
+    installBridge(win, { render } as never);
+
+    vi.advanceTimersByTime(1000);
+    height = 5400;
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+
+    expect(up.filter((m) => m.type === 'feega:height')).toEqual([{ type: 'feega:height', documentHeight: 900 }, { type: 'feega:height', documentHeight: 5400 }]);
+  });
+
   it('replies with the picture and the id it was asked for', async () => {
     const { render } = renderer();
     const { up, send } = bridged(render);
@@ -181,7 +292,7 @@ describe('the bridge answering a capture', () => {
     send({ type: 'feega:capture', id: 6, full: true, scale: 0.5, maxHeight: 15000 });
     await new Promise((resolve) => setTimeout(resolve, 10));
 
-    expect(up).toContainEqual({ type: 'feega:captured', id: 6, png: PNG, height: 0, capped: false, anchors: [], hits: 0 });
+    expect(up).toContainEqual(expect.objectContaining({ type: 'feega:captured', id: 6, png: PNG, height: 0, capped: false, anchors: [], hits: 0, geometry: expect.objectContaining({ scheme: 'light' }) }));
   });
 
   it('replies with the branches of the page and the id it was asked for', async () => {
