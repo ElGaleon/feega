@@ -1882,6 +1882,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   }
 
   async function useTree(dir: string | null) {
+    designPass.abort();
     const serving = running !== null;
     if (running && !running.attached) {
       warm.keep(workspace, running);

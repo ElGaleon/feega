@@ -1532,7 +1532,6 @@ import { canvasSurface } from './canvas-surface';
       return login ? accountLogin(url, login, account) : false;
     }
   });
-  const pictures = pictureFiller({ flows: () => flows.state.flows, replay: flows.replay, ready: () => server === ServerState.Running && flows.state.phase === RecordPhase.Idle && !hostedPending });
   const flowMarks = $derived(marksOf(flows.state.flows.map((f) => f.flow), flows.state.results, new Set(flows.state.stale)));
   const brokenFlows = $derived(
     flows.state.flows
@@ -1543,6 +1542,7 @@ import { canvasSurface } from './canvas-surface';
       })
   );
   const autoReplayOn = $derived(settings?.[SettingKey.AutoReplayFlows] !== false);
+  const pictures = pictureFiller({ flows: () => flows.state.flows, replay: flows.replay, ready: () => autoReplayOn && server === ServerState.Running && flows.state.phase === RecordPhase.Idle && !hostedPending });
   const replayFirst = $derived([
     ...(landing?.kind === FocusKind.Flow ? [landing.slug] : []),
     ...flows.state.flows.filter((one) => hostedOrigins([one.flow], hostedHosts).length > 0).map((one) => one.flow.slug)
@@ -1553,7 +1553,7 @@ import { canvasSurface } from './canvas-surface';
     untrack(() => idle && autoFlows.poke());
   });
   $effect(() => {
-    const idle = server === ServerState.Running && flows.state.phase === RecordPhase.Idle;
+    const idle = server === ServerState.Running && flows.state.phase === RecordPhase.Idle && autoReplayOn;
     untrack(() => idle && void pictures.poke());
   });
   const showBrokenFlow = (slug: string) => {
