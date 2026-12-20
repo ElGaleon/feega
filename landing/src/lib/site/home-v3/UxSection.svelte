@@ -33,7 +33,6 @@
   const STUCK_SHARE = `${(STUCK_INDEX / (SCREENS.length - 1)) * 100}%`;
   const STUCK_NOW = ramp(0.38, 14);
   const BROKEN_NOW = ramp(0.66, 14);
-  const SWIPE_TOP = 412;
   const CARD_NOW = window_(0.44, 0.8);
 </script>
 
@@ -66,13 +65,13 @@
           </figure>
         {/each}
 
-        <div class="swipe" style="left: {FIRST_X + STUCK_INDEX * STEP_X}px; top: {SWIPE_TOP}px">
-          <ClicksCard />
-        </div>
-
         <span class="walker lost" style="--path: path('{PATH}')"><Cursor name="codex" color="#ff4000" /></span>
         <span class="walker found" style="--path: path('{PATH}')"><Cursor name="claude" color="#2f6bff" /></span>
       </div>
+    </div>
+
+    <div class="swipe">
+      <ClicksCard />
     </div>
   </div>
 </Scene>
@@ -80,6 +79,7 @@
 <style>
   .canvas {
     --s: 0.55;
+    --swipe-s: 0.7;
     position: absolute;
     inset: 0;
     display: grid;
@@ -179,10 +179,12 @@
 
   .swipe {
     position: absolute;
+    right: 32px;
+    bottom: 32px;
     width: 300px;
     opacity: var(--card);
-    transform-origin: 0 0;
-    transform: scale(calc(0.74 + var(--card) * 0.1));
+    transform-origin: 100% 100%;
+    transform: scale(calc(var(--swipe-s) - 0.1 + var(--card) * 0.1));
     pointer-events: none;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     border-radius: 10px;
@@ -214,6 +216,7 @@
   @media (min-width: 900px) {
     .canvas {
       --s: 0.85;
+      --swipe-s: 0.84;
     }
 
     .legend {
