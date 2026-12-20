@@ -6,7 +6,7 @@
 
 <section class="feature site-wide" {id} aria-labelledby="{id}-title">
   <div class="copy">
-    <h2 id="{id}-title" class="site-display">{title}</h2>
+    <h2 id="{id}-title">{title}</h2>
     <ul>
       {#each points as point (point)}<li>{point}</li>{/each}
     </ul>
@@ -25,6 +25,11 @@
   }
 
   h2 {
+    font-family: var(--sx-font);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    color: #fff;
     margin: 0 0 24px;
     font-size: 44px;
     text-wrap: balance;
