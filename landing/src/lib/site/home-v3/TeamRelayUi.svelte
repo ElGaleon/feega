@@ -203,7 +203,7 @@
     display: grid;
     grid-template-rows: 24px minmax(0, 1fr);
     width: calc(100% + 120px);
-    min-height: calc(100% + 22px);
+    margin-bottom: -22px;
     overflow: hidden;
     border-radius: 12px 0 0 0;
     background: var(--ui-panel);
