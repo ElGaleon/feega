@@ -49,7 +49,9 @@ export type Proposal = {
   title: string;
   route: string;
   summary: string;
-  files: number;
+  paths: string[];
+  pr: number | null;
+  note: string | null;
   state: ProposalState;
   beforeUrl: string;
   afterUrl: string;

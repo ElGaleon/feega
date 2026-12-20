@@ -14,8 +14,8 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: color.backdrop }
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Chats', tabBarIcon: ({ color: tint, size }) => <Ionicons name="chatbubbles" color={tint} size={size} /> }} />
-      <Tabs.Screen name="swipes" options={{ title: 'Swipes', tabBarIcon: ({ color: tint, size }) => <Ionicons name="albums" color={tint} size={size} /> }} />
+      <Tabs.Screen name="index" options={{ title: 'Chats', tabBarIcon: ({ color: tint, size }) => <Ionicons name="chatbubbles" color={tint as string} size={size} /> }} />
+      <Tabs.Screen name="swipes" options={{ title: 'Swipes', tabBarIcon: ({ color: tint, size }) => <Ionicons name="albums" color={tint as string} size={size} /> }} />
     </Tabs>
   );
 }

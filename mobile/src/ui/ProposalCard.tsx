@@ -26,7 +26,7 @@ export function ProposalCard({ proposal }: Props) {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{proposal.title}</Text>
-      <Text style={styles.route}>{proposal.route} · {proposal.files} files</Text>
+      <Text style={styles.route}>{proposal.route} · {proposal.paths.length} files</Text>
       <View style={styles.pair}>
         <Thumb url={proposal.beforeUrl} title={`${proposal.route} before`} label="Before" />
         <Thumb url={proposal.afterUrl} title={`${proposal.route} after`} label="After" />
@@ -34,7 +34,7 @@ export function ProposalCard({ proposal }: Props) {
       {state === ProposalState.Ready ? (
         <View style={styles.actions}>
           <Pressable style={[styles.btn, styles.no]} onPress={() => decide(Verdict.Discard, ProposalState.Discarded)}>
-            <Ionicons name="close" size={16} color={color.red} />
+            <Ionicons name="close" size={16} color={color.orange} />
             <Text style={styles.noText}>Reject</Text>
           </Pressable>
           <Pressable style={[styles.btn, styles.yes]} onPress={() => decide(Verdict.Accept, ProposalState.Accepted)}>

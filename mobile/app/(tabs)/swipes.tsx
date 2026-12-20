@@ -1,6 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Check, Clock, RefreshCw, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTransport } from '../../src/transport/context';
 import { ProposalState, Verdict, type Proposal } from '../../src/transport/types';
 import { color, font, radius, space } from '../../src/theme';
@@ -8,9 +8,11 @@ import { SwipeCard, type CardHandle } from '../../src/ui/SwipeCard';
 
 const UNDO_WINDOW_MS = 4000;
 const STACK_SHOWN = 3;
-const BEHIND_INSET_PX = 12;
-const BEHIND_LIFT_PX = 12;
-const BEHIND_HEIGHT_PX = 380;
+const BEHIND_SCALE_STEP = 0.035;
+const BEHIND_LIFT_PX = 10;
+const STACK_FOOT_PX = 14;
+const MIN_TO_DEFER = 2;
+const ACTION_SIZE = 48;
 
 const VERDICT_LABEL: Record<Verdict, string> = {
   [Verdict.Accept]: 'accept',
@@ -71,72 +73,81 @@ export default function Swipes() {
     setLead(null);
   };
 
+  const defer = () => setQueue((current) => [...current.slice(1), current[0]]);
+
   const top = queue[0];
-  const done = total - queue.length + (queue.length > 0 ? 1 : 0);
+  const progress = total > 0 ? Math.min(100, ((total - queue.length + (queue.length > 0 ? 1 : 0)) / total) * 100) : 0;
 
   return (
-    <View style={styles.screen}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.head}>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${progress}%` }]} />
+        </View>
+        {queue.length > 0 ? <Text style={styles.count}>{queue.length} left</Text> : null}
+      </View>
       {top ? (
         <>
-          <View style={styles.progress}>
-            <View style={[styles.bar, { width: `${(done / Math.max(total, 1)) * 100}%` }]} />
-          </View>
-          <Text style={styles.count}>{done} of {total}</Text>
           <View style={styles.stack}>
             {queue
               .slice(0, STACK_SHOWN)
               .map((proposal, depth) => ({ proposal, depth }))
+              .slice(1)
               .reverse()
-              .map(({ proposal, depth }) =>
-                depth === 0 ? (
-                  <SwipeCard key={proposal.id} ref={card} proposal={proposal} onDecide={decided} />
-                ) : (
-                  <View key={proposal.id} style={[styles.behind, { left: depth * BEHIND_INSET_PX, right: depth * BEHIND_INSET_PX, top: space.s4 + depth * BEHIND_LIFT_PX }]} pointerEvents="none" />
-                )
-              )}
+              .map(({ proposal, depth }) => (
+                <View key={proposal.id} pointerEvents="none" style={[styles.behind, { transform: [{ translateY: depth * BEHIND_LIFT_PX }, { scale: 1 - depth * BEHIND_SCALE_STEP }] }]} />
+              ))}
+            <SwipeCard key={top.id} ref={card} proposal={top} onDecide={decided} />
           </View>
           <View style={styles.actions}>
-            <Pressable style={[styles.circle, { borderColor: color.red }]} onPress={() => card.current?.fling(Verdict.Discard)} accessibilityLabel="Discard">
-              <Ionicons name="close" size={26} color={color.red} />
+            <Pressable style={styles.circle} onPress={() => card.current?.fling(Verdict.Discard)} accessibilityLabel="Discard">
+              <X size={18} color={color.text2} />
             </Pressable>
-            <Pressable style={[styles.circle, { borderColor: color.orange }]} onPress={() => card.current?.fling(Verdict.Redo)} accessibilityLabel="Another version">
-              <Ionicons name="refresh" size={24} color={color.orange} />
+            <Pressable style={[styles.circle, queue.length < MIN_TO_DEFER && styles.disabled]} disabled={queue.length < MIN_TO_DEFER} onPress={defer} accessibilityLabel="Decide later">
+              <Clock size={16} color={color.text2} />
             </Pressable>
             <Pressable style={styles.primary} onPress={() => card.current?.fling(Verdict.Accept)} accessibilityLabel="Accept">
-              <Ionicons name="checkmark" size={30} color={color.accentInk} />
+              <Check size={16} color={color.panel} />
+              <Text style={styles.primaryText}>Apply changes</Text>
+            </Pressable>
+            <Pressable style={styles.circle} onPress={() => card.current?.fling(Verdict.Redo)} accessibilityLabel="Another version">
+              <RefreshCw size={16} color={color.text2} />
             </Pressable>
           </View>
         </>
       ) : (
         <View style={styles.empty}>
-          <Ionicons name="albums-outline" size={40} color={color.text3} />
           <Text style={styles.emptyTitle}>Nothing new right now</Text>
           <Text style={styles.emptyHint}>Proposals and agent runs waiting for your review show up here.</Text>
         </View>
       )}
       {lead ? (
         <Pressable style={styles.undo} onPress={undo}>
-          <Ionicons name="arrow-undo" size={14} color={color.text} />
+          <Undo2 size={12} color={color.text2} />
           <Text style={styles.undoText}>Undo {VERDICT_LABEL[lead.verdict]}</Text>
         </Pressable>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: space.s4, paddingTop: space.s3 },
-  progress: { height: 3, borderRadius: 2, backgroundColor: color.divider, overflow: 'hidden' },
-  bar: { height: 3, backgroundColor: color.accent },
-  count: { color: color.text3, fontSize: font.sm, textAlign: 'center', marginTop: space.s2 },
-  stack: { flex: 1, alignItems: 'center', paddingTop: space.s4 },
-  behind: { position: 'absolute', height: BEHIND_HEIGHT_PX, backgroundColor: color.panel, borderRadius: radius.xl, borderWidth: 1, borderColor: color.divider },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s5, paddingBottom: space.s5 },
-  circle: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: color.panel },
-  primary: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s2, paddingHorizontal: space.s8 },
-  emptyTitle: { color: color.text, fontSize: 17, fontWeight: '600' },
-  emptyHint: { color: color.text2, fontSize: font.md, textAlign: 'center' },
-  undo: { position: 'absolute', bottom: 110, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.panel, borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.full, paddingHorizontal: space.s4, paddingVertical: 10 },
-  undoText: { color: color.text, fontSize: font.md }
+  screen: { flex: 1, backgroundColor: color.panel },
+  content: { gap: space.s4, paddingHorizontal: space.s4, paddingTop: space.s1 + space.s3, paddingBottom: space.s6 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
+  track: { flex: 1, height: 4, overflow: 'hidden', borderRadius: radius.full, backgroundColor: color.divider },
+  fill: { height: 4, borderRadius: radius.full, backgroundColor: color.text },
+  count: { color: color.text2, fontSize: font.sm, fontWeight: '500' },
+  stack: { paddingBottom: STACK_FOOT_PX },
+  behind: { position: 'absolute', top: 0, left: 0, right: 0, bottom: STACK_FOOT_PX, borderRadius: radius.card, backgroundColor: color.deckBehind, borderWidth: 1, borderColor: color.divider },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingTop: space.s1 },
+  circle: { width: ACTION_SIZE, height: ACTION_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: color.panel, borderWidth: 1, borderColor: color.divider, boxShadow: '0 2px 8px rgba(0,0,0,0.1)' },
+  disabled: { opacity: 0.4 },
+  primary: { flex: 1, height: ACTION_SIZE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: space.s5, borderRadius: radius.full, backgroundColor: color.text, boxShadow: '0 4px 14px rgba(0,0,0,0.2)' },
+  primaryText: { color: color.panel, fontSize: 14, fontWeight: '600', letterSpacing: -0.14 },
+  empty: { alignItems: 'center', gap: 10, paddingVertical: 56, paddingHorizontal: 28, borderRadius: radius.card, backgroundColor: color.panel, borderWidth: 1, borderColor: color.divider },
+  emptyTitle: { color: color.text, fontSize: font.body, fontWeight: '600', letterSpacing: -0.15 },
+  emptyHint: { maxWidth: 300, color: color.text3, fontSize: font.xs, lineHeight: 16.5, textAlign: 'center' },
+  undo: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, paddingHorizontal: 10, borderWidth: 1, borderColor: color.divider, borderRadius: radius.full, backgroundColor: color.panel },
+  undoText: { color: color.text2, fontSize: font.xs }
 });

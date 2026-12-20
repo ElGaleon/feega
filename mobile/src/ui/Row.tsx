@@ -8,7 +8,7 @@ import { Thumb } from './Thumb';
 const TOOL_ICON: Record<ToolState, { name: 'sync' | 'checkmark-circle' | 'alert-circle'; tint: string }> = {
   [ToolState.Running]: { name: 'sync', tint: color.orange },
   [ToolState.Done]: { name: 'checkmark-circle', tint: color.text3 },
-  [ToolState.Failed]: { name: 'alert-circle', tint: color.red }
+  [ToolState.Failed]: { name: 'alert-circle', tint: color.orange }
 };
 
 type Props = { item: Item };
@@ -45,7 +45,7 @@ export function Row({ item }: Props) {
 }
 
 const styles = StyleSheet.create({
-  bubble: { maxWidth: '82%', paddingHorizontal: space.s3, paddingVertical: space.s2, borderRadius: radius.xl },
+  bubble: { maxWidth: '82%', paddingHorizontal: space.s3, paddingVertical: space.s2, borderRadius: radius.lg },
   user: { alignSelf: 'flex-end', backgroundColor: color.accent },
   userText: { color: color.accentInk, fontSize: font.body },
   agent: { color: color.text, fontSize: font.body, lineHeight: 22 },

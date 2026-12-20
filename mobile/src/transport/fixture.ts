@@ -35,7 +35,9 @@ const PROPOSALS: Proposal[] = [
     title: 'Why not cut the clicks from 3 to 1?',
     route: '/pricing',
     summary: 'Replaces the plan, period and seat steps with one slider and a single call to action.',
-    files: 3,
+    paths: ['src/routes/pricing.tsx', 'src/components/PriceSlider.tsx', 'src/components/PlanCard.tsx'],
+    pr: 214,
+    note: null,
     state: ProposalState.Ready,
     beforeUrl: pageUrl(Look.PricingBefore),
     afterUrl: pageUrl(Look.PricingAfter)
@@ -46,7 +48,9 @@ const PROPOSALS: Proposal[] = [
     title: 'Say what it does in the first line',
     route: '/',
     summary: 'Swaps the generic headline for "Design in your codebase" and points the button at the install.',
-    files: 2,
+    paths: ['src/components/Hero.tsx', 'src/routes/index.tsx'],
+    pr: null,
+    note: null,
     state: ProposalState.Ready,
     beforeUrl: pageUrl(Look.HeroBefore),
     afterUrl: pageUrl(Look.HeroAfter)
@@ -57,7 +61,9 @@ const PROPOSALS: Proposal[] = [
     title: 'Offer Apple Pay first',
     route: '/checkout',
     summary: 'Collapses four steps into one sheet and puts Apple Pay above the card form.',
-    files: 5,
+    paths: ['src/routes/checkout.tsx', 'src/components/ApplePay.tsx', 'src/components/CardForm.tsx', 'src/lib/pay.ts', 'src/routes/checkout.test.tsx', 'src/components/StepBar.tsx', 'src/lib/cart.ts', 'src/styles/checkout.css'],
+    pr: 218,
+    note: 'Checkout had four steps: back, next, next, pay. It is one sheet now, with Apple Pay on top and the card form folded under it.\n\nNothing about tax or shipping changed.',
     state: ProposalState.Ready,
     beforeUrl: pageUrl(Look.CheckoutBefore),
     afterUrl: pageUrl(Look.CheckoutAfter)
