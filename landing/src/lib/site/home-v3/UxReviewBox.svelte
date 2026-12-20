@@ -9,7 +9,18 @@
   import Backdrop from './Backdrop.svelte';
   import { Scene } from '../home/dither';
 
-  type Verdict = 'apply' | 'skip';
+  const Verdict = {
+    Apply: 'apply',
+    Skip: 'skip'
+  } as const;
+  type Verdict = (typeof Verdict)[keyof typeof Verdict];
+
+  const AutoPhase = {
+    Idle: 'idle',
+    Preview: 'preview',
+    Swiping: 'swiping'
+  } as const;
+  type AutoPhase = (typeof AutoPhase)[keyof typeof AutoPhase];
 
   type Proposal = {
     id: string;
@@ -84,50 +95,127 @@
     }
   ];
 
-  const SWIPE_MS = 280;
+  const SWIPE_MS = 320;
+  const AUTO_DELAY_MS = 1350;
+  const PREVIEW_MS = 420;
+  const AUTO_SWIPE_MS = 520;
+  const VISIBILITY_THRESHOLD = 0.45;
 
+  let box: HTMLElement;
   let mounted = $state(false);
   let active = $state(0);
   let leaving = $state<Verdict | null>(null);
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let autoPhase = $state<AutoPhase>(AutoPhase.Idle);
+  let interacted = false;
+  let timers: ReturnType<typeof setTimeout>[] = [];
 
   const slotOf = (index: number) => (index - active + PROPOSALS.length) % PROPOSALS.length;
 
-  const advance = (verdict: Verdict) => {
+  const clearTimers = () => {
+    for (const id of timers) {
+      clearTimeout(id);
+    }
+
+    timers = [];
+  };
+
+  const queue = (fn: () => void, ms: number) => {
+    const id = setTimeout(fn, ms);
+    timers.push(id);
+  };
+
+  const advance = (verdict: Verdict, duration = SWIPE_MS) => {
     if (leaving) {
       return;
     }
 
+    autoPhase = AutoPhase.Idle;
     leaving = verdict;
-    timer = setTimeout(() => {
+    queue(() => {
       active = (active + 1) % PROPOSALS.length;
       leaving = null;
-      timer = null;
-    }, SWIPE_MS);
+    }, duration);
+  };
+
+  const pick = (verdict: Verdict) => {
+    interacted = true;
+    clearTimers();
+    advance(verdict);
   };
 
   const resetDeck = () => {
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
-
+    interacted = true;
+    clearTimers();
+    autoPhase = AutoPhase.Idle;
     leaving = null;
     active = 0;
+  };
+
+  const scheduleFirstSwipe = () => {
+    if (interacted || active !== 0) {
+      return;
+    }
+
+    clearTimers();
+    queue(() => {
+      if (interacted || active !== 0) {
+        return;
+      }
+
+      autoPhase = AutoPhase.Preview;
+      queue(() => {
+        if (interacted || active !== 0) {
+          return;
+        }
+
+        autoPhase = AutoPhase.Swiping;
+        leaving = Verdict.Apply;
+        queue(() => {
+          active = 1;
+          leaving = null;
+          autoPhase = AutoPhase.Idle;
+        }, AUTO_SWIPE_MS);
+      }, PREVIEW_MS);
+    }, AUTO_DELAY_MS);
   };
 
   onMount(() => {
     mounted = true;
 
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      return clearTimers;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          scheduleFirstSwipe();
+          return;
+        }
+
+        if (interacted) {
+          return;
+        }
+
+        clearTimers();
+        autoPhase = AutoPhase.Idle;
+        leaving = null;
+        active = 0;
+      },
+      { threshold: VISIBILITY_THRESHOLD }
+    );
+
+    observer.observe(box);
+
     return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
+      observer.disconnect();
+      clearTimers();
     };
   });
 </script>
 
-<article class="review-box">
+<article class="review-box" bind:this={box}>
   <header class="head">
     <h3>swipe through fixes in seconds.</h3>
     <p>every finding from your flows lands as a ready diff card. swipe right to apply, left to skip, or tweak in one click.</p>
@@ -138,12 +226,16 @@
       {#each PROPOSALS as card, index (card.id)}
         {@const slot = slotOf(index)}
         {@const isLeaving = slot === 0 && leaving !== null}
+        {@const isPreview = slot === 0 && autoPhase === AutoPhase.Preview}
+        {@const isAutoSwipe = slot === 0 && autoPhase === AutoPhase.Swiping}
         {@const progress = Math.round(((active + 1) / PROPOSALS.length) * 100)}
         {@const leftCount = PROPOSALS.length - active}
         <div
           class="card slot-{slot}"
-          class:leave-apply={isLeaving && leaving === 'apply'}
-          class:leave-skip={isLeaving && leaving === 'skip'}
+          class:preview-apply={isPreview}
+          class:auto-swipe={isAutoSwipe}
+          class:leave-apply={isLeaving && leaving === Verdict.Apply}
+          class:leave-skip={isLeaving && leaving === Verdict.Skip}
         >
           <div class="pixel-top" aria-hidden="true"><Backdrop scene={card.scene} /></div>
 
@@ -185,13 +277,13 @@
           </div>
 
           <div class="actions">
-            <button type="button" class="act circle" aria-label="Skip suggestion" onclick={() => advance('skip')}>
+            <button type="button" class="act circle" aria-label="Skip suggestion" onclick={() => pick(Verdict.Skip)}>
               <X size={15} />
             </button>
-            <button type="button" class="act circle" aria-label="Snooze suggestion" onclick={() => advance('skip')}>
+            <button type="button" class="act circle" aria-label="Snooze suggestion" onclick={() => pick(Verdict.Skip)}>
               <Clock size={14} />
             </button>
-            <button type="button" class="act primary" onclick={() => advance('apply')}>
+            <button type="button" class="act primary" onclick={() => pick(Verdict.Apply)}>
               <Check size={14} />
               Apply changes
             </button>
@@ -200,9 +292,9 @@
             </button>
           </div>
 
-          {#if isLeaving}
-            <span class="stamp" class:skip={leaving === 'skip'} aria-hidden="true">
-              {leaving === 'apply' ? 'APPLY' : 'SKIP'}
+          {#if isPreview || isLeaving}
+            <span class="stamp" class:skip={isLeaving && leaving === Verdict.Skip} aria-hidden="true">
+              {isLeaving && leaving === Verdict.Skip ? 'SKIP' : 'APPLY'}
             </span>
           {/if}
         </div>
@@ -301,13 +393,22 @@
     pointer-events: none;
   }
 
+  .preview-apply {
+    transform: translateX(22px) translateY(-4px) rotate(3.5deg);
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .leave-apply {
-    transform: translateX(115%) translateY(-14px) rotate(11deg);
+    transform: translateX(118%) translateY(-16px) rotate(12deg);
     opacity: 0;
   }
 
+  .auto-swipe.leave-apply {
+    transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.44s ease;
+  }
+
   .leave-skip {
-    transform: translateX(-115%) translateY(-10px) rotate(-11deg);
+    transform: translateX(-118%) translateY(-10px) rotate(-12deg);
     opacity: 0;
   }
 
