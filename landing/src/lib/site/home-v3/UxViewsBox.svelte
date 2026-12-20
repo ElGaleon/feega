@@ -101,7 +101,7 @@
 <article class="views-box">
   <header class="head">
     <h3>custom views, built by your agents.</h3>
-    <p>agents turn your database, APIs, and analytics into live tables, charts, and dashboards right inside the editor.</p>
+    <p>live database tables, charts, and dashboards inside your editor.</p>
   </header>
 
   <div class="stage">
@@ -273,9 +273,10 @@
 
   .head {
     display: grid;
+    align-content: center;
     justify-items: center;
     gap: 10px;
-    max-width: 44ch;
+    max-width: 38ch;
     margin-inline: auto;
     padding-inline: 16px;
     text-align: center;
@@ -779,7 +780,8 @@
 
   @media (min-width: 1100px) {
     .views-box {
-      gap: 28px;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
     }
 
     .stage {

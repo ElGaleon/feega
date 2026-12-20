@@ -218,7 +218,7 @@
 <article class="review-box" bind:this={box}>
   <header class="head">
     <h3>swipe through fixes in seconds.</h3>
-    <p>every finding from your flows lands as a ready diff card. swipe right to apply, left to skip, or tweak in one click.</p>
+    <p>ready diff cards. swipe right to apply, left to skip.</p>
   </header>
 
   <div class="stage">
@@ -313,9 +313,10 @@
 
   .head {
     display: grid;
+    align-content: center;
     justify-items: center;
     gap: 10px;
-    max-width: 44ch;
+    max-width: 38ch;
     margin-inline: auto;
     padding-inline: 16px;
     text-align: center;
@@ -651,7 +652,8 @@
 
   @media (min-width: 1100px) {
     .review-box {
-      gap: 28px;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
     }
 
     .stage {

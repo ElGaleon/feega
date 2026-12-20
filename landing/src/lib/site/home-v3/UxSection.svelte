@@ -139,8 +139,10 @@
     }
 
     .row.bottom {
+      grid-template-rows: auto minmax(0, 1fr);
       margin-top: 84px;
-      row-gap: 12px;
+      row-gap: 28px;
+      column-gap: 12px;
     }
 
     .mockup {

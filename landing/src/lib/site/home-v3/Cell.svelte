@@ -27,6 +27,7 @@
 
   header {
     display: grid;
+    align-content: center;
     gap: 6px;
   }
 
@@ -59,6 +60,10 @@
     .cell {
       gap: 20px;
       padding: 26px;
+    }
+
+    header {
+      min-height: 76px;
     }
 
     h3 {
