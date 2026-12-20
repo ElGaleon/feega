@@ -1,6 +1,5 @@
 <script lang="ts">
   import Hero from '$lib/site/home/Hero.svelte';
-  import HeroTitle from '$lib/site/home/HeroTitle.svelte';
   import Compare from '$lib/site/home/Compare.svelte';
   import Codebase from '$lib/site/home/Codebase.svelte';
   import EditorGuide from '$lib/site/home/EditorGuide.svelte';
@@ -34,9 +33,7 @@
 </svelte:head>
 
 <div class="site-home">
-<Hero>
-  {#snippet title()}<HeroTitle />{/snippet}
-</Hero>
+<Hero />
 <Compare />
 <div class="chapters">
   <Codebase />
