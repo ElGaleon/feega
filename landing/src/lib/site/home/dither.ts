@@ -262,17 +262,16 @@ export const nightCell =
     return ramp(NIGHT_SKY, Math.pow(depth, NIGHT_SKY_CURVE), x, y);
   };
 
-export const CLEAR = 'transparent';
-
 const CITY_SEED = 67;
 const CITY_BLOCK = 6;
 const CITY_MIN_ROWS = 6;
 const CITY_SIDE_ROWS = 34;
 const CITY_CENTRE_ROWS = 9;
 const CITY_CLEAR_WIDTH = 0.28;
-const CITY_SKY_SHARE = 0.6;
+const CITY_SKY_SHARE = 1;
+const NIGHT = '#000b2e';
 const CITY_WINDOW_ODDS = 0.55;
-const CITY_SKY = [CLEAR, DEEP, NAVY, BLUE, ORANGE, AMBER];
+const CITY_SKY = [NIGHT, DEEP, NAVY, BLUE, ORANGE, AMBER];
 
 const smooth = (t: number): number => {
   const clamped = Math.min(Math.max(t, 0), 1);

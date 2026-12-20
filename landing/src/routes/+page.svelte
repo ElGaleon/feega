@@ -94,7 +94,7 @@
   .wrap {
     display: grid;
     gap: 12px;
-    width: min(100% - 40px, var(--site-max, 1320px));
+    width: min(100% - 40px, var(--site-max));
     margin: 0 auto;
     padding: var(--rhythm) 0;
   }
@@ -113,13 +113,13 @@
     }
 
     .wrap {
-      width: min(100% - 48px, var(--site-max, 1320px));
+      width: min(100% - 48px, var(--site-max));
     }
   }
 
   @media (min-width: 1200px) {
     .wrap {
-      width: min(100% - 64px, var(--site-max, 1320px));
+      width: min(100% - 64px, var(--site-max));
     }
 
     .v3 :global(.hero) {

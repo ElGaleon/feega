@@ -27,13 +27,13 @@
 
   @media (min-width: 810px) {
     .scene {
-      --gutter: max(24px, calc((100vw - 1320px) / 2));
+      --gutter: max(24px, calc((100vw - var(--site-max)) / 2));
     }
   }
 
   @media (min-width: 1200px) {
     .scene {
-      --gutter: max(32px, calc((100vw - 1320px) / 2));
+      --gutter: max(32px, calc((100vw - var(--site-max)) / 2));
     }
   }
 

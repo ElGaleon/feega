@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import Scene from './Scene.svelte';
   import { ramp } from './ramps';
-  import PersonaAvatar from '../../../../../inspect/src/webview/PersonaAvatar.svelte';
+  import Cursor from './Cursor.svelte';
 
   const FLOW_MAP = '/site/hero/flows.webp';
 
@@ -18,6 +17,7 @@
   ];
 
   const STUCK_INDEX = 2;
+  const BROKEN_INDEX = 4;
   const STEP_X = 380;
   const CARD_W = 320;
   const CARD_H = 200;
@@ -31,15 +31,12 @@
   const TRACK_W = FIRST_X * 2 + CARD_W + (SCREENS.length - 1) * STEP_X;
   const STUCK_SHARE = `${(STUCK_INDEX / (SCREENS.length - 1)) * 100}%`;
   const STUCK_NOW = ramp(0.38, 14);
-
-  let mounted = $state(false);
-
-  onMount(() => (mounted = true));
+  const BROKEN_NOW = ramp(0.66, 14);
 </script>
 
 <Scene id="ux" label="ux" height={340}>
-  <div class="canvas" style="--track: {TRACK_W}px; --stuck: {STUCK_NOW}; --stop: {STUCK_SHARE}">
-    <p class="legend">two simulated users try your app.</p>
+  <div class="canvas" style="--track: {TRACK_W}px; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --stop: {STUCK_SHARE}">
+    <p class="legend">see where users get stuck, and where the app breaks.</p>
 
     <div class="frame">
       <div class="track">
@@ -51,6 +48,7 @@
           <figure
             class="screen"
             class:stuck={i === STUCK_INDEX}
+            class:broken={i === BROKEN_INDEX}
             style="left: {FIRST_X + i * STEP_X}px; top: {centre(i).y - CARD_H / 2}px; background-image: url({FLOW_MAP}); background-size: {screen.size}%; background-position: {screen.x}% {screen.y}%"
             role="img"
             aria-label="the {screen.name} screen"
@@ -59,17 +57,14 @@
             {#if i === STUCK_INDEX}
               <span class="note">stuck. can't find the download button.</span>
             {/if}
+            {#if i === BROKEN_INDEX}
+              <span class="note broken-note">broken. the page throws an error.</span>
+            {/if}
           </figure>
         {/each}
 
-        {#if mounted}
-          <span class="walker lost" style="--path: path('{PATH}')">
-            <PersonaAvatar seed="lost" face="curious" color="#ff4000" size={44} label="simulated user" />
-          </span>
-          <span class="walker found" style="--path: path('{PATH}')">
-            <PersonaAvatar seed="found" face="happy" color="#2f6bff" size={44} label="simulated user" />
-          </span>
-        {/if}
+        <span class="walker lost" style="--path: path('{PATH}')"><Cursor name="codex" color="#ff4000" /></span>
+        <span class="walker found" style="--path: path('{PATH}')"><Cursor name="claude" color="#2f6bff" /></span>
       </div>
     </div>
   </div>
@@ -139,6 +134,14 @@
     color: rgba(255, 255, 255, 0.7);
   }
 
+  .broken {
+    border-color: color-mix(in srgb, #ff4000 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.14));
+  }
+
+  .broken figcaption {
+    color: color-mix(in srgb, #ff4000 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.7));
+  }
+
   .stuck {
     border-color: color-mix(in srgb, #ff4000 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.14));
   }
@@ -162,15 +165,20 @@
     transform: translateY(calc((1 - var(--stuck)) * 10px));
   }
 
+  .broken-note {
+    opacity: var(--broken);
+    transform: translateY(calc((1 - var(--broken)) * 10px));
+  }
+
   .walker {
     position: absolute;
     left: 0;
     top: 0;
-    width: 44px;
-    height: 44px;
+    width: 22px;
+    height: 26px;
     offset-path: var(--path);
     offset-rotate: 0deg;
-    offset-anchor: 50% 100%;
+    offset-anchor: 0 0;
   }
 
   .found {
