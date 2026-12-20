@@ -113,7 +113,7 @@
     align-items: flex-start;
     justify-content: center;
     gap: 24px;
-    padding: 40px 26px;
+    padding: 52px 26px;
     background: #111;
     color: var(--site-ink);
     text-align: left;
@@ -220,7 +220,7 @@
     .hero-band {
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      height: clamp(632px, 82svh, 772px);
+      height: clamp(720px, 94svh, 880px);
       padding: 100px 12px 12px;
     }
 
