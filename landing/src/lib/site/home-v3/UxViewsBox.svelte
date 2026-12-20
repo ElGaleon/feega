@@ -343,7 +343,6 @@
 
   .win-title {
     margin-left: 8px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(255, 255, 255, 0.42);
   }
@@ -372,7 +371,6 @@
 
   .sb-label {
     padding: 2px 8px 6px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -418,7 +416,6 @@
     padding: 1px 5px;
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.06);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 8.5px;
     font-style: normal;
     color: rgba(240, 238, 233, 0.5);
@@ -440,7 +437,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 9.5px;
     color: rgba(240, 238, 233, 0.42);
   }
@@ -452,7 +449,6 @@
     padding: 4px 8px;
     border-radius: 999px;
     background: rgba(47, 107, 255, 0.14);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: #8ab0ff;
     width: max-content;
@@ -508,13 +504,11 @@
     padding: 2px 6px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.07);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9px;
     color: rgba(240, 238, 233, 0.6);
   }
 
   .source {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     color: rgba(240, 238, 233, 0.45);
   }
@@ -523,7 +517,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
   }
 
@@ -556,7 +549,6 @@
   }
 
   .kpi span {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(240, 238, 233, 0.48);
   }
@@ -588,7 +580,6 @@
     padding: 8px 9px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     text-align: left;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 500;
     color: rgba(240, 238, 233, 0.48);
@@ -633,12 +624,10 @@
   }
 
   .num {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
   }
 
   .muted {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: rgba(240, 238, 233, 0.48);
   }
@@ -647,7 +636,6 @@
     padding: 2px 7px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.08);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(240, 238, 233, 0.78);
   }
@@ -674,7 +662,6 @@
     border-radius: 999px;
     background: rgba(255, 81, 0, 0.16);
     color: #ff8a57;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
   }
 
@@ -696,7 +683,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     color: rgba(240, 238, 233, 0.56);
   }
@@ -732,13 +718,12 @@
 
   .b-name code {
     margin-left: 4px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 10px;
     color: rgba(240, 238, 233, 0.45);
   }
 
   .b-val {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: rgba(240, 238, 233, 0.65);
   }

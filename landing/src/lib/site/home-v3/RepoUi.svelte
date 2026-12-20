@@ -91,8 +91,7 @@
     border-radius: 6px;
     background: transparent;
     color: rgba(240, 238, 233, 0.5);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: 11px;
     cursor: pointer;
   }
 
@@ -145,8 +144,7 @@
   }
 
   .repo-row a {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: 12px;
     color: #ff8a57;
     text-decoration: none;
   }
@@ -159,8 +157,7 @@
     padding: 2px 7px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: 10px;
     color: rgba(240, 238, 233, 0.6);
   }
 

@@ -95,7 +95,6 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(255, 81, 0, 0.16);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: #ff8a57;
     white-space: nowrap;
@@ -167,7 +166,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     color: rgba(240, 238, 233, 0.48);
   }
@@ -179,7 +177,6 @@
     padding: 3px 8px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(240, 238, 233, 0.6);
     white-space: nowrap;

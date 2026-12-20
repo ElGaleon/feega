@@ -231,7 +231,6 @@
 
   .win-title {
     margin-left: 8px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(255, 255, 255, 0.44);
   }
@@ -422,7 +421,6 @@
     padding: 2px 7px;
     border-radius: 999px;
     background: #eceae2;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 8px;
     color: #4b4740;
   }
@@ -485,7 +483,6 @@
   }
 
   .sf-grid span {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 8px;
     color: rgba(255, 255, 255, 0.55);
   }
@@ -520,7 +517,6 @@
     border-radius: 999px;
     background: rgba(48, 164, 108, 0.2);
     color: #4ade80;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 600;
   }
@@ -540,7 +536,6 @@
     border: 0;
     background: none;
     color: var(--ui-text);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     outline: none;
   }
@@ -589,7 +584,6 @@
     border-radius: 999px;
     background: var(--ui-input, #262626);
     color: var(--ui-text-2);
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
   }
 

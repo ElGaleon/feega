@@ -271,7 +271,6 @@
   }
 
   .label {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -415,7 +414,6 @@
   }
 
   .delta {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     color: #5b8dff;
@@ -467,7 +465,6 @@
     background: rgba(255, 81, 0, 0.18);
     color: #ff8a57;
     font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     letter-spacing: 0.04em;
     white-space: nowrap;
@@ -501,7 +498,6 @@
     top: -17px;
     right: 6px;
     font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -511,7 +507,6 @@
   .axis {
     display: flex;
     justify-content: space-between;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     letter-spacing: 0.05em;
     text-transform: uppercase;

@@ -96,7 +96,6 @@
   }
 
   .count {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: #4ade80;
   }
@@ -183,7 +182,6 @@
 
   em {
     font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9px;
     color: rgba(240, 238, 233, 0.46);
     white-space: nowrap;

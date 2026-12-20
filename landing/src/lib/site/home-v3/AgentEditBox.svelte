@@ -517,7 +517,6 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(255, 255, 255, 0.58);
   }
@@ -639,7 +638,6 @@
     border: 1px solid rgba(47, 107, 255, 0.22);
     border-radius: 999px;
     background: #eef3ff;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 600;
     color: #2457d6;
@@ -782,7 +780,6 @@
     border-radius: 999px;
     background: rgba(16, 185, 129, 0.18);
     color: #34d399;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 600;
   }
@@ -802,7 +799,6 @@
   }
 
   .kc-col span {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     color: rgba(244, 246, 251, 0.44);
   }
@@ -853,7 +849,6 @@
   }
 
   .kc-tx strong {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 12.5px;
     color: rgba(244, 246, 251, 0.78);
   }

@@ -443,7 +443,6 @@
   }
 
   .left {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: rgba(240, 238, 233, 0.5);
   }
@@ -462,7 +461,6 @@
   .stat {
     padding: 2px 8px;
     border-radius: 999px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     letter-spacing: 0.02em;
   }
@@ -489,7 +487,6 @@
 
   .meta {
     margin: 0;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
     color: color-mix(in srgb, var(--site-ink) 50%, transparent);
   }
@@ -524,7 +521,6 @@
   }
 
   .diff-tag {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
     color: rgba(240, 238, 233, 0.44);
   }
@@ -541,7 +537,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10.5px;
   }
 
@@ -569,7 +564,7 @@
     padding: 5px 8px;
     border-radius: 6px;
     background: #141414;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 10.5px;
     color: rgba(240, 238, 233, 0.58);
     text-overflow: ellipsis;
@@ -634,7 +629,6 @@
     border-radius: 8px;
     background: rgba(14, 14, 16, 0.92);
     color: #4ade80;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.08em;

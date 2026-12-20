@@ -511,7 +511,6 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 2px;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(255, 255, 255, 0.48);
   }
@@ -585,7 +584,6 @@
     border: 1px solid rgba(17, 18, 20, 0.09);
     border-radius: 999px;
     background: #fff;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9px;
     color: #4f545e;
   }
@@ -639,7 +637,6 @@
     border-radius: 5px;
     background: #2f6bff;
     color: #fff;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     white-space: nowrap;
   }
@@ -675,7 +672,6 @@
     background: #ff5100;
     color: #fff;
     font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 8px;
   }
 
@@ -721,7 +717,6 @@
 
   .dc-repo em {
     font-style: normal;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9.5px;
     color: rgba(244, 246, 250, 0.5);
   }
@@ -734,7 +729,6 @@
     border-radius: 999px;
     background: rgba(22, 163, 74, 0.18);
     color: #4ade80;
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 9px;
   }
 
@@ -768,7 +762,6 @@
   }
 
   .dc-stat strong {
-    font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 600;
     color: #fff;
