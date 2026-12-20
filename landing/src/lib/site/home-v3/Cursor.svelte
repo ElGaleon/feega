@@ -1,11 +1,19 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import AgentAvatar from '../../../../../inspect/src/webview/AgentAvatar.svelte';
+  import { Badge } from '../../../../../inspect/src/webview/agent-badge';
+
   let { name, color }: { name: string; color: string } = $props();
+
+  let mounted = $state(false);
+
+  onMount(() => (mounted = true));
 </script>
 
 <span class="cursor" style="--tone: {color}">
   <svg class="arrow" width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M2 2 L2 21 L7.2 16.4 L10.6 24 L14.2 22.4 L10.8 14.9 L17.6 14.6 Z" fill={color} stroke="#fff" stroke-width="1.6" stroke-linejoin="round" /></svg>
   <span class="click"></span>
-  <span class="tag">{name}</span>
+  <span class="tag">{#if mounted}<AgentAvatar seed={name} provider={name} label={name} size={20} badge={Badge.Hidden} busy />{/if}{name}</span>
 </span>
 
 <style>
@@ -36,7 +44,10 @@
     position: absolute;
     top: 24px;
     left: 14px;
-    padding: 3px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 3px;
     border-radius: 999px;
     background: var(--tone);
     color: #fff;

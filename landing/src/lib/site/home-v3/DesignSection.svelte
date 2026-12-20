@@ -58,7 +58,7 @@
     display: grid;
     grid-template-rows: auto 1fr auto;
     gap: 3svh;
-    padding: 0 var(--gutter) 6svh;
+    padding: 0 var(--gutter) 232px;
     background: #f4efe7;
     color: #1d1a16;
     font-family: var(--sx-font);
@@ -95,6 +95,10 @@
     align-content: center;
     justify-items: start;
     gap: 2.4svh;
+  }
+
+  .hero :global(.sel) {
+    margin-top: 34px;
   }
 
   .tag {
@@ -236,6 +240,10 @@
   }
 
   @media (min-width: 900px) {
+    .site {
+      padding-bottom: 6svh;
+    }
+
     nav {
       display: flex;
     }
