@@ -72,10 +72,10 @@
 <style>
   .talk-stage {
     position: relative;
-    display: flex;
-    align-items: flex-end;
+    display: grid;
+    place-items: center;
     min-height: 224px;
-    padding: 0 0 34px 22px;
+    padding: 20px 16px;
     overflow: hidden;
     background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
     background-size: 18px 18px;
@@ -98,8 +98,8 @@
   .zoom-bar {
     position: relative;
     z-index: 1;
-    transform: scale(1.34);
-    transform-origin: left bottom;
+    transform: scale(1.26);
+    transform-origin: center;
   }
 
   .zoom-bar :global(.rui) {
@@ -144,11 +144,5 @@
     width: 24px;
     height: 24px;
     color: rgba(240, 238, 233, 0.45);
-  }
-
-  @media (min-width: 900px) {
-    .talk-stage {
-      padding: 0 0 38px 26px;
-    }
   }
 </style>
