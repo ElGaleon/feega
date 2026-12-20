@@ -17,7 +17,7 @@ Every tool call an agent makes belongs to one action class. Each class has one a
 | `memory` | Writing to an agent's memory |
 | `approve` | An agent approving a proposal or permission. Always `block` |
 
-The preset you pick in the AI tab (**Ask every time**, **Allow edits, ask for commands**, **Allow all**) fills the whole table. A file at `.feega/governance.json` changes single rows, for the whole project or for one agent:
+The preset you pick in the AI tab (**Ask every time**, **Allow edits, ask for commands**, **Auto**) fills the whole table. A file at `.feega/governance.json` changes single rows, for the whole project or for one agent:
 
 ```json
 {
@@ -30,11 +30,11 @@ The preset you pick in the AI tab (**Ask every time**, **Allow edits, ask for co
 
 An agent's row wins over the project default, and the project default wins over the preset. Unknown classes and answers are ignored. `approve` stays `block` whatever the file says.
 
-The table applies to agents that ask Feega for permission. An agent started in its own bypass mode does not ask, so keep it out of that mode.
+The table applies to agents that ask Feega for permission. Feega starts every agent in its mode that asks, and moves one that started in its own auto mode back. An agent you put in its own auto or bypass mode does not ask: the chat header says "Rules off" while it runs that way.
 
 ## Hard blocks
 
-Some things are refused whatever the table says, even under **Allow all**:
+Some things are refused whatever the table says, even under **Auto**:
 
 - a recursive forced delete (`rm -rf`)
 - a force push

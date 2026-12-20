@@ -8,7 +8,7 @@ import type { OptionView } from './agent-session';
 export enum Policy {
   Ask = 'ask',
   Edits = 'edits',
-  All = 'all'
+  Auto = 'auto'
 }
 
 export type PolicyRow = { id: Policy; name: string; hint: string; danger: boolean };
@@ -16,13 +16,13 @@ export type PolicyRow = { id: Policy; name: string; hint: string; danger: boolea
 export const POLICY_ROWS: PolicyRow[] = [
   { id: Policy.Ask, name: 'Ask every time', hint: 'Every tool call waits for your answer.', danger: false },
   { id: Policy.Edits, name: 'Allow edits, ask for commands', hint: 'File edits and reads go through; commands and fetches ask.', danger: false },
-  { id: Policy.All, name: 'Allow all', hint: 'The agent runs anything without asking.', danger: true }
+  { id: Policy.Auto, name: 'Auto', hint: 'No prompts in normal work. Hard blocks, your rules and untrusted content still stop or ask.', danger: false }
 ];
 
 export const PRESETS: Record<Policy, PolicyTable> = {
   [Policy.Ask]: allMode(Mode.Ask),
   [Policy.Edits]: { ...allMode(Mode.Ask), [ActionClass.Read]: Mode.Allow, [ActionClass.Edit]: Mode.Allow },
-  [Policy.All]: allMode(Mode.Allow)
+  [Policy.Auto]: allMode(Mode.Allow)
 };
 
 export type Stance = Policy | Rules;
@@ -48,4 +48,8 @@ export function answerOf(stance: Stance, tool: ToolFacts, options: OptionView[],
   return { mode: Mode.Ask, optionId: null, ...(reason && { reason }) };
 }
 
-export const policyOf = (saved: unknown, configured: unknown): Policy => [saved, configured].find(isPolicy) ?? Policy.Ask;
+const LEGACY_AUTO = 'all';
+
+const current = (value: unknown): unknown => (value === LEGACY_AUTO ? Policy.Auto : value);
+
+export const policyOf = (saved: unknown, configured: unknown): Policy => [current(saved), current(configured)].find(isPolicy) ?? Policy.Ask;

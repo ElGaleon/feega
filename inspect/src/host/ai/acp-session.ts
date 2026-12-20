@@ -12,7 +12,7 @@ import { ruleReviewer } from '../governance/auto-reviewer';
 import { isPolicyFile } from '../governance/decide';
 import { taintOf, tainting, type TaintSource } from '../governance/taint';
 import { answerOf, rulesOf } from './permission-policy';
-import { AgentEventKind, ConfigCategory, ToolStatus, type AgentDeps, type AgentSession, type ConfigView, type McpServerSpec, type DiffView, type Launch, type ModeView, type OptionView, type ToolView } from './agent-session';
+import { ASKING_MODE, AgentEventKind, RULES_OFF_MODES, ConfigCategory, ToolStatus, type AgentDeps, type AgentSession, type ConfigView, type McpServerSpec, type DiffView, type Launch, type ModeView, type OptionView, type ToolView } from './agent-session';
 import { promptBlocks } from './prompt-blocks';
 import { jsonLines } from './json-lines';
 
@@ -294,6 +294,11 @@ export const openAcpAgent = async (launch: Launch, deps: AgentDeps): Promise<Age
   if (created.modes?.availableModes.length) {
     available = created.modes.availableModes.map((m) => ({ id: m.id, name: m.name, description: m.description ?? '' }));
     modeChanged(created.modes.currentModeId);
+    if (RULES_OFF_MODES.has(created.modes.currentModeId) && available.some((m) => m.id === ASKING_MODE)) {
+      await alive(connection.agent.request(methods.agent.session.setMode, { sessionId, modeId: ASKING_MODE }));
+      modeChanged(ASKING_MODE);
+      deps.leftRulesOff?.();
+    }
   }
   models = modelsOf((created as { models?: SessionModels }).models);
   configChanged(created.configOptions);

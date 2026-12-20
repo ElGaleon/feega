@@ -82,6 +82,10 @@ export type Launch = { command: string; args: string[]; env?: Record<string, str
 
 export type McpServerSpec = { name: string; command: string; args: string[]; env: Record<string, string> } | { name: string; type: 'http' | 'sse'; url: string; headers: Record<string, string> };
 
-export type AgentDeps = { chat: string; from: number; cwd: string; resume: string | null; preferred: Record<string, string>; mcp: McpServerSpec[]; directories: string[]; files: AgentFiles; policy: () => Stance; reviewer?: Reviewer; emit: (event: AgentEvent, at?: number) => void };
+export const RULES_OFF_MODES = new Set(['auto', 'bypassPermissions']);
+
+export const ASKING_MODE = 'default';
+
+export type AgentDeps = { chat: string; from: number; cwd: string; resume: string | null; preferred: Record<string, string>; mcp: McpServerSpec[]; directories: string[]; files: AgentFiles; policy: () => Stance; reviewer?: Reviewer; leftRulesOff?: () => void; emit: (event: AgentEvent, at?: number) => void };
 
 export type OpenAgent = (launch: Launch, deps: AgentDeps) => Promise<AgentSession>;

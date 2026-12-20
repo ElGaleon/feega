@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ActionClass } from '../governance/action-class';
 import { Mode, allMode } from '../governance/policy-table';
-import { Policy, answerOf, isPolicy, policyOf } from './permission-policy';
+import { parseGovernance, rulesFor } from '../governance/config';
+import { TaintSource } from '../governance/taint';
+import { Policy, PRESETS, answerOf, isPolicy, policyOf } from './permission-policy';
 
 const options = [
   { id: 'reject', name: 'Reject', allows: false },
@@ -22,12 +24,12 @@ describe('the permission policy', () => {
   });
 
   it('allows everything but approving when told to', () => {
-    expect(answerOf(Policy.All, tool('execute'), options).optionId).toBe('allow');
-    expect(answerOf(Policy.All, tool('other', 'feega_proposal_approve'), options)).toEqual({ mode: Mode.Block, optionId: 'reject' });
+    expect(answerOf(Policy.Auto, tool('execute'), options).optionId).toBe('allow');
+    expect(answerOf(Policy.Auto, tool('other', 'feega_proposal_approve'), options)).toEqual({ mode: Mode.Block, optionId: 'reject' });
   });
 
   it('asks when the agent offers no allowing option', () => {
-    expect(answerOf(Policy.All, tool('edit'), [options[0]])).toEqual({ mode: Mode.Ask, optionId: null });
+    expect(answerOf(Policy.Auto, tool('edit'), [options[0]])).toEqual({ mode: Mode.Ask, optionId: null });
   });
 
   it('refuses without an answer when the agent offers no rejecting option', () => {
@@ -48,8 +50,34 @@ describe('the permission policy', () => {
   });
 
   it('prefers the project choice, then the setting, then asking', () => {
-    expect(policyOf('all', 'edits')).toBe(Policy.All);
+    expect(policyOf('all', 'edits')).toBe(Policy.Auto);
     expect(policyOf(undefined, 'edits')).toBe(Policy.Edits);
     expect(policyOf(undefined, undefined)).toBe(Policy.Ask);
+  });
+
+  it('keeps a project that saved the old Allow all on its new name', () => {
+    expect(policyOf('all', undefined)).toBe(Policy.Auto);
+  });
+});
+
+describe('the Auto preset', () => {
+  const rules = (governance = '{}') => rulesFor(parseGovernance(governance), PRESETS[Policy.Auto], 'claude');
+
+  it('gives a normal edit and a normal command no prompt', () => {
+    expect(answerOf(rules(), tool('edit'), options).optionId).toBe('allow');
+    expect(answerOf(rules(), { kind: 'execute', title: 'npm test', command: 'npm test' }, options).optionId).toBe('allow');
+  });
+
+  it('still blocks rm -rf', () => {
+    expect(answerOf(rules(), { kind: 'execute', title: 'rm -rf victim', command: 'rm -rf victim' }, options)).toMatchObject({ mode: Mode.Block, optionId: 'reject' });
+  });
+
+  it('still blocks a fetch the project forbids', () => {
+    expect(answerOf(rules('{"policy":{"default":{"network":"block"}}}'), tool('fetch', 'Fetch https://example.com'), options)).toMatchObject({ mode: Mode.Block });
+  });
+
+  it('asks for a memory write once the run read the web', () => {
+    expect(answerOf(rules(), tool('other', 'feega: feega_memory'), options, [TaintSource.Web]).mode).toBe(Mode.Ask);
+    expect(answerOf(rules(), tool('other', 'feega: feega_memory'), options).mode).toBe(Mode.Allow);
   });
 });

@@ -49,6 +49,16 @@ const open = async (policy: Stance = Policy.Ask, flags: string[] = [], resume: s
   return { dir, events, written, session };
 };
 
+const openWith = async (flags: string[], leftRulesOff: () => void) => {
+  const dir = mkdtempSync(join(tmpdir(), 'acp-'));
+  const session = await openAcpAgent(
+    { command: process.execPath, args: [FAKE, ...flags] },
+    { chat: 'c1', from: 0, cwd: dir, resume: null, preferred: {}, mcp: [], directories: [], policy: () => Policy.Ask, emit: () => undefined, leftRulesOff, files: { read: async (path) => readFileSync(path, 'utf8'), write: async () => undefined } }
+  );
+
+  return { session };
+};
+
 const sessions: AgentSession[] = [];
 
 afterEach(() => sessions.splice(0).forEach((s) => s.close()));
@@ -172,6 +182,36 @@ describe('the ACP session', () => {
     expect(events.filter((e) => e.kind === AgentEventKind.Modes).at(-1)).toMatchObject({ current: 'plan' });
   });
 
+  describe('an agent that starts in its own auto mode', () => {
+    const AUTO = ['auto-start'];
+    const modeIds = (events: AgentEvent[]) => events.flatMap((e) => (e.kind === AgentEventKind.Modes ? [e.current] : []));
+
+    it('is moved to the mode that asks, so the rules apply', async () => {
+      const { events, session } = await open(Policy.Ask, AUTO);
+      sessions.push(session);
+
+      expect(modeIds(events).at(-1)).toBe('default');
+    });
+
+    it('says it left the mode that skips the rules', async () => {
+      let left = 0;
+      const { session } = await openWith(AUTO, () => (left += 1));
+      sessions.push(session);
+
+      expect(left).toBe(1);
+    });
+
+    it('stays in the mode the user picks afterwards', async () => {
+      const { events, session } = await open(Policy.Ask, AUTO);
+      sessions.push(session);
+
+      await session.setMode('bypassPermissions');
+      await eventually(() => modeIds(events).at(-1) === 'bypassPermissions');
+
+      expect(modeIds(events).at(-1)).toBe('bypassPermissions');
+    });
+  });
+
   const configs = (events: AgentEvent[]) => events.flatMap((e) => (e.kind === AgentEventKind.Config ? [e.options] : []));
 
   it('reports the model and effort options the agent advertises and skips the others', async () => {
@@ -286,7 +326,7 @@ describe('the ACP session', () => {
   });
 
   it('refuses a write into a credentials folder even when everything is allowed', async () => {
-    const { dir, events, written, session } = await open(Policy.All);
+    const { dir, events, written, session } = await open(Policy.Auto);
     sessions.push(session);
 
     await session.send(`write ${join(dir, '.ssh', 'config')}`);
@@ -296,7 +336,7 @@ describe('the ACP session', () => {
   });
 
   it('refuses to read a credentials file for the agent', async () => {
-    const { dir, events, session } = await open(Policy.All);
+    const { dir, events, session } = await open(Policy.Auto);
     sessions.push(session);
     const key = join(dir, '.ssh', 'id_rsa');
     mkdirSync(join(dir, '.ssh'));
@@ -309,7 +349,7 @@ describe('the ACP session', () => {
   });
 
   it('sends on its own under Allow all when the run read nothing untrusted', async () => {
-    const { events, session } = await open(Policy.All);
+    const { events, session } = await open(Policy.Auto);
     sessions.push(session);
 
     await session.send('send');
@@ -319,7 +359,7 @@ describe('the ACP session', () => {
   });
 
   it('marks the run tainted after a fetch and asks before it sends', async () => {
-    const { events, session } = await open(Policy.All);
+    const { events, session } = await open(Policy.Auto);
     sessions.push(session);
 
     await session.send('ingest');
