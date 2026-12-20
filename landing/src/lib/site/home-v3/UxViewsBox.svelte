@@ -267,18 +267,18 @@
   .views-box {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 20px;
-    padding: 24px;
-    overflow: hidden;
-    border-radius: 16px;
-    background: #111;
+    gap: 24px;
     font-family: var(--sx-font);
   }
 
   .head {
     display: grid;
-    gap: 8px;
-    max-width: 46ch;
+    justify-items: center;
+    gap: 10px;
+    max-width: 44ch;
+    margin-inline: auto;
+    padding-inline: 16px;
+    text-align: center;
   }
 
   .head h3 {
@@ -298,14 +298,15 @@
     line-height: 1.48;
     letter-spacing: -0.015em;
     color: color-mix(in srgb, var(--site-ink) 64%, transparent);
+    text-wrap: balance;
   }
 
   .stage {
     display: grid;
-    padding: 18px 0 0 18px;
+    padding: 24px 0 0 24px;
     overflow: hidden;
-    border-radius: 12px;
-    background: #0b0b0b;
+    border-radius: 16px;
+    background: #111;
   }
 
   .window {
@@ -778,11 +779,11 @@
 
   @media (min-width: 1100px) {
     .views-box {
-      padding: 32px;
+      gap: 28px;
     }
 
     .stage {
-      padding: 22px 0 0 22px;
+      padding: 32px 0 0 32px;
     }
 
     .window {

@@ -307,18 +307,18 @@
   .review-box {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 20px;
-    padding: 24px;
-    overflow: hidden;
-    border-radius: 16px;
-    background: #111;
+    gap: 24px;
     font-family: var(--sx-font);
   }
 
   .head {
     display: grid;
-    gap: 8px;
-    max-width: 46ch;
+    justify-items: center;
+    gap: 10px;
+    max-width: 44ch;
+    margin-inline: auto;
+    padding-inline: 16px;
+    text-align: center;
   }
 
   .head h3 {
@@ -338,15 +338,16 @@
     line-height: 1.48;
     letter-spacing: -0.015em;
     color: color-mix(in srgb, var(--site-ink) 64%, transparent);
+    text-wrap: balance;
   }
 
   .stage {
     display: grid;
     place-items: center;
-    padding: 24px 16px 36px;
+    padding: 36px 20px 48px;
     overflow: hidden;
-    border-radius: 12px;
-    background-color: #0b0b0b;
+    border-radius: 16px;
+    background-color: #111;
     background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
     background-size: 18px 18px;
   }
@@ -650,11 +651,11 @@
 
   @media (min-width: 1100px) {
     .review-box {
-      padding: 32px;
+      gap: 28px;
     }
 
     .stage {
-      padding: 28px 20px 40px;
+      padding: 44px 24px 56px;
     }
   }
 </style>

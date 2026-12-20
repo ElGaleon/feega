@@ -52,6 +52,11 @@
     gap: 10px;
   }
 
+  .row.bottom {
+    margin-top: 52px;
+    row-gap: 52px;
+  }
+
   .intro {
     display: flex;
     flex-direction: column;
@@ -124,6 +129,11 @@
 
     .row.top {
       min-height: clamp(580px, 74svh, 700px);
+    }
+
+    .row.bottom {
+      margin-top: 84px;
+      row-gap: 12px;
     }
 
     .intro {
