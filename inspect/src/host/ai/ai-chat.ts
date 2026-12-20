@@ -12,7 +12,7 @@ import { refusalText, vet, type Run } from '../../agents/team';
 import { PeerPrefix, peerPrompt, teamRoster, teamUpdate, type Teammate } from '../../agents/team-roster';
 import { AlertKind, alertOf, type Alert, type AlertSink } from './agent-alert';
 import { AgentErrorClass, agentErrorClass, agentErrorText } from './agent-error';
-import { DEFAULT_EXPIRY_MS, approvalKey, approvalRow, type ApprovalRow } from '../governance/approvals';
+import { DEFAULT_EXPIRY_MS, approvalKey, approvalRow, waitText, type ApprovalRow } from '../governance/approvals';
 import { ROUTINE_CHAT, type SpendGuard } from '../governance/spend';
 import { isPolicy, type Policy, type Stance } from './permission-policy';
 import { AgentEventKind, ToolStatus, type AgentEvent, type AgentFiles, type AgentSession, type ChatUsage, type ConfigView, type McpServerSpec, type ModeView, type OpenAgent, type ImageRef, type Picture } from './agent-session';
@@ -229,7 +229,7 @@ export function aiChat(deps: AiChatDeps) {
       return;
     }
     answer(permission, ask.options.find((option) => !option.allows)?.id ?? null, chat.record.id);
-    deliver(chat, { kind: AgentEventKind.Notice, text: `Nobody answered in ${Math.round((deps.approvalExpiryMs?.() ?? DEFAULT_EXPIRY_MS) / 60_000)} minutes. The approval expired and Feega denied it.` });
+    deliver(chat, { kind: AgentEventKind.Notice, text: `Nobody answered in ${waitText(deps.approvalExpiryMs?.() ?? DEFAULT_EXPIRY_MS)}. The approval expired and Feega denied it.` });
     persist();
     if (chat.record.id === active) {
       snapshot(chat);
