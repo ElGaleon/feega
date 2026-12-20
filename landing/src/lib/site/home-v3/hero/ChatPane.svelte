@@ -29,7 +29,7 @@
   });
 </script>
 
-<div class="pane" data-testid="hero-chat">
+<div class="pane" data-testid="hero-chat" inert>
   <AiPanel {store} title={AGENT.name} seed={AGENT.slug} slug={AGENT.slug} context={null} tohost={() => undefined} capture={async () => null} />
 </div>
 

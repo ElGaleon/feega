@@ -13,7 +13,7 @@
   });
 </script>
 
-<div class="slot" style:min-height="{height}px">
+<div class="slot" inert style:min-height="{height}px">
   <Ui {pad}>
     {#if Real}
       <Real {...props} />

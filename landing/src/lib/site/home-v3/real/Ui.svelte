@@ -11,7 +11,7 @@
   {@html `<style data-real-ui>${theme}</style>`}
 </svelte:head>
 
-<div class="rui" style:padding="{pad}px">{@render children()}</div>
+<div class="rui" inert style:padding="{pad}px">{@render children()}</div>
 
 <style>
   .rui {

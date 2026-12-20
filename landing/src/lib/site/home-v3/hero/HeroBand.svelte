@@ -232,7 +232,7 @@
     }
 
     .window {
-      top: 36%;
+      top: 30%;
       right: 4%;
       bottom: -10%;
       left: 7%;
