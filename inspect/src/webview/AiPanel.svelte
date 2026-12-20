@@ -51,7 +51,7 @@
   import FileIcon from '@lucide/svelte/icons/file';
   import Upload from '@lucide/svelte/icons/upload';
   import { ImageSource, imageSource, readAsBase64 } from './image-file.svelte';
-  import { BLOCK_MESSAGES, SUGGESTIONS, SendBlock, agoOf, byPreference, defaultAgent, isThinking, MenuRowId, Sheet, markOf, menuRows, modelChip, pickerOf, placeholderOf, sendBlock, statusOf, valueName } from './ai-view';
+  import { BLOCK_MESSAGES, RULES_OFF_NOTICE, SUGGESTIONS, SendBlock, agoOf, byPreference, defaultAgent, isThinking, MenuRowId, Sheet, markOf, menuRows, modelChip, pickerOf, placeholderOf, rulesOff, sendBlock, statusOf, valueName } from './ai-view';
   import { POLICY_ROWS, type Policy } from '../host/ai/permission-policy';
   import { ItemKind } from '../host/ai/transcript';
   import { DETAIL_RULES, ToolRows } from '../chat-detail';
@@ -571,6 +571,7 @@
     <RailTip label="History" side="bottom"><button type="button" class="agent-trigger history" class:on={chatsOpen} aria-label="History" aria-pressed={chatsOpen} data-testid="ai-history" onclick={() => (chatsOpen = !chatsOpen)}><History size={14} /></button></RailTip>
     {@render actions?.()}
   </header>
+  {#if rulesOff(store.mode)}<div class="rules-off" role="status" data-testid="ai-rules-off">{RULES_OFF_NOTICE}</div>{/if}
   </Tooltip.Provider>
 
   {#if panelOpen && panel}
@@ -960,6 +961,15 @@
     height: var(--rail-top, 40px);
     margin: 0 -12px;
     padding: 0 12px;
+    border-bottom: 1px solid var(--ui-divider);
+  }
+
+  .rules-off {
+    margin: 0 -12px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--ui-warning, #e8a33d);
+    background: color-mix(in srgb, var(--ui-warning, #e8a33d) 10%, transparent);
     border-bottom: 1px solid var(--ui-divider);
   }
 
