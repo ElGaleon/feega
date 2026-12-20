@@ -79,6 +79,7 @@ import { scan } from './signals/scan';
 import { chatProposals } from './proposals/chat-route';
 import { overviewOf } from './proposals/overview';
 import { projectFacts } from './signals/signal-facts';
+import { auditRecorded, recordAnalytics, replayRecorded } from './signals/record-sources';
 import { externalOffers } from './external-offers';
 import { externalPages } from './external-pages';
 import { externalFront } from './external-front';
@@ -1042,7 +1043,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await proposalsShown();
   };
   const SIGNAL_SCAN_MS = 60_000;
-  const signalsScanned = () => void scan(root, (baseline) => projectFacts({ root, routes: async () => (await routesNow()).map((r) => r.route), git: runnerOf('git'), now: Date.now }, baseline)).catch(() => undefined);
+  const ANALYTICS_REFRESH_MS = 6 * 3600_000;
+  let analyticsTriedAt = 0;
+  const analyticsRead = async () => {
+    const run = platform.teams?.apps?.runTool;
+    if (!run || Date.now() - analyticsTriedAt < ANALYTICS_REFRESH_MS) {
+      return;
+    }
+    analyticsTriedAt = Date.now();
+    await recordAnalytics(root, (await routesNow()).map((r) => r.route), run, Date.now());
+  };
+  const signalsScanned = () => void analyticsRead().catch(() => undefined).then(() => scan(root, (baseline) => projectFacts({ root, routes: async () => (await routesNow()).map((r) => r.route), git: runnerOf('git'), now: Date.now }, baseline))).catch(() => undefined);
   signalsScanned();
   const signalsTimer = setInterval(signalsScanned, SIGNAL_SCAN_MS);
   signalsTimer.unref();
@@ -1326,7 +1337,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     });
   const EXTERNAL_SHOT_MS = 30000;
   const shootExternal = externalShot({ launch: bundledLauncher(platform.launcher), targets: browserTargets(), timeoutMs: EXTERNAL_SHOT_MS });
-  const flowsNow = flowsHost({ root: () => root, post, replay: replayVia((slug) => viewAsks.ask(AgentAsk.ReplayFlow, false, REPLAY_FLOW_MS, undefined, undefined, slug)), cacheDir: platform.flowsCacheDir, bridgeDir: () => join(appRootNow(), LAUNCHER_DIR) });
+  const flowsNow = flowsHost({ root: () => root, post, replay: replayRecorded(root, replayVia((slug) => viewAsks.ask(AgentAsk.ReplayFlow, false, REPLAY_FLOW_MS, undefined, undefined, slug))), cacheDir: platform.flowsCacheDir, bridgeDir: () => join(appRootNow(), LAUNCHER_DIR) });
   let flowsWatching = flowsNow.watch();
   const externalsNow = externalPages({ bridgeDir: () => join(appRootNow(), LAUNCHER_DIR), upstreamOf: (origin) => hostedUpstream(origin) });
   const externalsFront = externalFront({ served: () => running, bridgeDir: () => join(appRootNow(), LAUNCHER_DIR), wanted: () => externalsNow.count() > 0 });
@@ -1547,7 +1558,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let viewNow: ViewContext | null = null;
   const designLoop = sessionLoop({ root: () => root, appUrl: () => running?.url ?? null, variants: () => pageVariantsNow.view(), pages: routesNow });
   const designScore = scoreHost({
-    audit: () => withScore(impeccableAudit(root), pageGrader(__dirname)),
+    audit: () => auditRecorded(root, withScore(impeccableAudit(root), pageGrader(__dirname))),
     base: () => running?.url ?? null,
     shown: () => viewNow?.[WhereField.Page] ?? HOME_ROUTE,
     post,

@@ -5126,7 +5126,7 @@ import { canvasSurface } from './canvas-surface';
       </section>
     {/snippet}
     {#snippet summary()}
-      <AgentSummary rows={agentRows} period={summaryPeriod} now={Date.now()} onperiod={(next) => (summaryPeriod = next)} onopen={summaryOpened} />
+      <AgentSummary rows={agentRows} sources={proposalOverview?.sources ?? []} period={summaryPeriod} now={Date.now()} onperiod={(next) => (summaryPeriod = next)} onopen={summaryOpened} />
     {/snippet}
   </SwipeOverlay>
 {/if}
