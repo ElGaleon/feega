@@ -21,6 +21,8 @@
 
     canvas.width = cols;
     canvas.height = rows;
+    canvas.style.width = `${cols * pixel}px`;
+    canvas.style.height = `${rows * pixel}px`;
 
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
@@ -44,9 +46,9 @@
 <style>
   canvas {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
     image-rendering: pixelated;
   }
 </style>

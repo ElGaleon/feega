@@ -16,7 +16,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    padding: 56px 20px 110px;
+    min-height: 420px;
+    padding: 40px 20px 150px;
     overflow: hidden;
     background: #000;
   }
@@ -43,7 +44,8 @@
 
   @media (min-width: 900px) {
     .closing {
-      padding: 72px 40px 130px;
+      min-height: 540px;
+      padding: 60px 40px 190px;
     }
 
     h2 {
