@@ -7,10 +7,12 @@
   let box = $state({ w: 0, h: 0 });
 
   const scale = $derived(box.w === 0 ? 0 : fit === Fit.Width ? box.w / width : Math.min(box.w / width, box.h / height));
+
+  const stageHeight = $derived(fit === Fit.Width && scale > 0 ? box.h / scale : height);
 </script>
 
 <div class="box" bind:clientWidth={box.w} bind:clientHeight={box.h}>
-  <div class="stage" class:top={fit === Fit.Width} style="width: {width}px; height: {height}px; --scale: {scale}; opacity: {scale === 0 ? 0 : 1}">
+  <div class="stage" class:top={fit === Fit.Width} style="width: {width}px; height: {stageHeight}px; --scale: {scale}; opacity: {scale === 0 ? 0 : 1}">
     {@render children()}
   </div>
 </div>

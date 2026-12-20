@@ -10,7 +10,7 @@
   import { selfAvatar } from '../../../../../../inspect/src/webview/avatars';
   import { ShareItem } from '../../../../../../inspect/src/webview/share-menu';
   import { NO_PUBLISH } from '../../../../../../inspect/src/webview/publish-button';
-  import { Side } from '../../../../../../inspect/src/webview/quick-ask';
+  import { Side } from '../../../../../../inspect/src/webview/side-toggle';
   import FlowsDeviceSwitch from '../../../../../../inspect/src/webview/FlowsDeviceSwitch.svelte';
   import { DeviceMode } from '../../../../../../inspect/src/webview/flow-devices.svelte';
   import { SwitchMode } from '../../../../../../inspect/src/webview/editor-mode';
@@ -113,7 +113,7 @@
         <button type="button" class="tb-play" aria-label="Play"><Play size={14} /></button>
         <ShareMenu items={[ShareItem.Share]} onpick={() => undefined} />
         <PublishButton publish={NO_PUBLISH} oninfo={() => undefined} ondeploy={async () => undefined} onagent={() => undefined} oncopy={() => undefined} onopen={() => undefined} />
-        <SideToggle side={Side.Above} on={true} title="Sidebar" testid="bar-toggle" onclick={() => undefined} />
+        <SideToggle side={Side.Right} on={true} title="Sidebar" testid="bar-toggle" onclick={() => undefined} />
       </div>
     </header>
 
@@ -184,6 +184,19 @@
     align-items: center;
     gap: 4px;
     --topbar-control-h: 28px;
+  }
+
+  .tb-right :global(.review-trigger) {
+    height: var(--topbar-control-h);
+    flex: none;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-accent);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
   }
 
   .tb-play {
