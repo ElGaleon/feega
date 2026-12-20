@@ -62,7 +62,7 @@
   }
 </script>
 
-<div class="slot" style:height="{height}px" bind:this={root}>
+<div class="slot {scene}" style:height="{height}px" bind:this={root}>
   <Ui>
     {#if Panel}
       <Panel {...props} />
@@ -74,5 +74,28 @@
   .slot {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  .slot :global([data-testid='ai-panel']) {
+    height: 100%;
+    padding-bottom: 12px;
+  }
+
+  .slot :global([data-testid='chat-footer']) {
+    display: none;
+  }
+
+  .slot :global([data-testid='ai-thread']) {
+    padding-bottom: 10px;
+  }
+
+  .slot.attach :global([data-testid='ai-thread']) {
+    flex: 1;
+    display: grid;
+    place-items: center;
+  }
+
+  .slot.attach :global(.suggestions) {
+    display: none;
   }
 </style>

@@ -17,12 +17,13 @@
     inset: 0;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    background: #101010;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: #101012;
   }
 
   @media (min-width: 900px) {
     .editor {
-      grid-template-columns: 440px 1fr;
+      grid-template-columns: 420px 1fr;
       grid-template-rows: 1fr;
     }
   }

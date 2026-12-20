@@ -94,7 +94,7 @@
 
       <div class="row">
         {#each CARDS as card (card.title)}
-          <article class="card">
+          <article class="card" class:dashed-card={card.dashed}>
             {@render ring(card.icon, reveal(card.from, 0.5), card.dashed, card.tint)}
             <div class="text">
               <h3>{card.title}</h3>
@@ -114,57 +114,72 @@
     --orange: #ff4000;
     position: absolute;
     inset: 0;
-    background-color: #0a0a0a;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1.5px, transparent 1.5px);
-    background-size: 28px 28px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: #08080a;
+    background-image:
+      radial-gradient(ellipse 70% 50% at 50% 0%, rgba(47, 107, 255, 0.05), transparent 65%),
+      radial-gradient(rgba(255, 255, 255, 0.06) 1.25px, transparent 1.25px);
+    background-size: 100% 100%, 28px 28px;
     color: var(--ui-text);
     font-family: var(--sx-font);
   }
 
   .head {
     position: absolute;
-    top: 84px;
+    top: 76px;
     left: var(--gutter);
     right: var(--gutter);
     display: grid;
-    gap: 6px;
-    max-width: 62ch;
+    gap: 8px;
+    max-width: 58ch;
   }
 
   h2 {
     margin: 0;
     font-weight: 600;
-    letter-spacing: -0.04em;
-    font-size: 19px;
+    letter-spacing: -0.045em;
+    line-height: 1.06;
+    font-size: 24px;
     color: #fff;
+    text-wrap: balance;
   }
 
   .head p {
     margin: 0;
-    font-size: 14px;
+    font-size: 14.5px;
+    line-height: 1.45;
     letter-spacing: -0.01em;
-    color: var(--ui-text-2);
+    color: rgba(255, 255, 255, 0.58);
   }
 
   .cards {
     position: absolute;
-    inset: 176px var(--gutter) 24px;
+    inset: 164px var(--gutter) 20px;
     display: grid;
     align-content: center;
-    gap: 12px;
+    gap: 10px;
   }
 
   .card {
     display: grid;
-    gap: 8px;
+    gap: 10px;
     padding: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 20px;
-    background: var(--ui-input);
+    background: #121215;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .dashed-card {
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.025);
+    box-shadow: none;
   }
 
   .row {
     display: grid;
-    gap: 12px;
+    gap: 10px;
   }
 
   .row .card {
@@ -176,13 +191,14 @@
 
   .text {
     display: grid;
-    gap: 4px;
+    gap: 5px;
   }
 
   h3 {
     margin: 0;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.03em;
+    line-height: 1.1;
     font-size: 19px;
     color: #fff;
   }
@@ -190,29 +206,29 @@
   .label {
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 11px;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--ui-text-2);
+    color: rgba(255, 255, 255, 0.5);
   }
 
   .label.blue {
-    color: var(--blue);
+    color: #5b8dff;
   }
 
   .label.orange {
-    color: var(--orange);
+    color: #ff6230;
   }
 
   .wide .copy > .label {
-    color: var(--blue);
+    color: #5b8dff;
   }
 
   p {
     margin: 0;
-    font-size: 14px;
-    line-height: 1.35;
+    font-size: 14.5px;
+    line-height: 1.45;
     letter-spacing: -0.01em;
-    color: var(--ui-text-2);
+    color: rgba(255, 255, 255, 0.62);
   }
 
   .row p {
@@ -224,24 +240,27 @@
     padding: 1px 8px;
     border-radius: 999px;
     font-size: 12px;
+    font-weight: 500;
     line-height: 1.5;
     color: #fff;
   }
 
   .chip.blue {
-    background: color-mix(in srgb, var(--blue) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
+    background: color-mix(in srgb, var(--blue) 28%, transparent);
   }
 
   .chip.orange {
-    background: color-mix(in srgb, var(--orange) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--orange) 45%, transparent);
+    background: color-mix(in srgb, var(--orange) 28%, transparent);
   }
 
   .ring {
     position: relative;
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
   }
 
   .ring svg {
@@ -250,7 +269,7 @@
 
   .ring .track {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.12);
+    stroke: rgba(255, 255, 255, 0.1);
     stroke-width: 3;
   }
 
@@ -271,7 +290,7 @@
 
   .ring.dashed .track {
     stroke-dasharray: 4 5;
-    stroke: rgba(255, 255, 255, 0.3);
+    stroke: rgba(255, 255, 255, 0.28);
   }
 
   .glyph {
@@ -280,22 +299,23 @@
 
   .metric {
     display: grid;
-    gap: 10px;
+    gap: 12px;
   }
 
   .figure {
     display: flex;
-    align-items: baseline;
-    gap: 14px;
+    align-items: flex-end;
+    gap: 16px;
   }
 
   .big {
     position: relative;
     display: inline-grid;
-    font-size: 64px;
-    font-weight: 500;
+    font-size: 62px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     letter-spacing: -0.05em;
-    line-height: 1;
+    line-height: 0.92;
     color: #fff;
   }
 
@@ -315,12 +335,14 @@
   .unit {
     display: grid;
     gap: 4px;
+    padding-bottom: 4px;
   }
 
   .delta {
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 13px;
-    color: var(--blue);
+    font-variant-numeric: tabular-nums;
+    color: #5b8dff;
     opacity: var(--delta);
   }
 
@@ -329,14 +351,16 @@
     display: flex;
     align-items: flex-end;
     gap: 4px;
-    height: 84px;
+    height: 82px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .bars i {
     flex: 1;
     height: calc(var(--v) * var(--g) * 100%);
     border-radius: 3px 3px 0 0;
-    background: var(--blue);
+    background: linear-gradient(180deg, #4a83ff 0%, #2457d6 100%);
   }
 
   .marker {
@@ -346,6 +370,7 @@
     left: calc(var(--marker) * 100%);
     width: 2px;
     background: var(--orange);
+    box-shadow: 0 0 12px rgba(255, 64, 0, 0.55);
   }
 
   .marker em {
@@ -355,9 +380,9 @@
     font-style: normal;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--orange);
+    color: #ff6230;
   }
 
   .axis {
@@ -365,14 +390,19 @@
     justify-content: space-between;
     font-family: 'Fragment Mono', ui-monospace, monospace;
     font-size: 10px;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--ui-text-3);
+    color: rgba(255, 255, 255, 0.4);
   }
 
   @media (min-width: 900px) {
+    .head {
+      top: 84px;
+      gap: 10px;
+    }
+
     h2 {
-      font-size: 26px;
+      font-size: clamp(28px, 3vw, 38px);
     }
 
     .head p {
@@ -380,17 +410,18 @@
     }
 
     .cards {
-      inset: 190px var(--gutter) 40px;
+      inset: 196px var(--gutter) 44px;
       gap: 16px;
     }
 
     .card {
-      padding: 28px;
+      padding: 30px;
       border-radius: 24px;
     }
 
     .wide {
       grid-template-columns: 1fr 1fr;
+      align-items: center;
       gap: 48px;
     }
 
@@ -398,6 +429,11 @@
       display: grid;
       align-content: start;
       gap: 10px;
+    }
+
+    .copy p {
+      margin-top: 4px;
+      max-width: 44ch;
     }
 
     .row {
@@ -408,24 +444,30 @@
     .row .card {
       grid-template-columns: 1fr;
       align-items: start;
-      gap: 10px;
-      padding: 24px;
+      gap: 14px;
+      padding: 26px;
     }
 
     .row p {
       display: block;
+      margin-top: 4px;
+    }
+
+    .ring {
+      width: 56px;
+      height: 56px;
     }
 
     h3 {
-      font-size: 28px;
+      font-size: 26px;
     }
 
     .big {
-      font-size: 88px;
+      font-size: 84px;
     }
 
     .bars {
-      height: 120px;
+      height: 124px;
     }
   }
 

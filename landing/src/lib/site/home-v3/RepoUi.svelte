@@ -27,13 +27,14 @@
 <style>
   .repo {
     display: grid;
-    gap: 10px;
-    padding: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 10px;
-    background: #0d0d0d;
+    align-content: space-between;
+    gap: 18px;
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: #141417;
     color: #e6edf3;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    font-family: var(--sx-font);
   }
 
   .top {
@@ -46,7 +47,7 @@
     display: inline-flex;
     width: 22px;
     height: 22px;
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(255, 255, 255, 0.65);
   }
 
   .gh :global(svg) {
@@ -56,32 +57,40 @@
 
   .name {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     font-size: 16px;
+    letter-spacing: -0.02em;
   }
 
   .owner {
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(255, 255, 255, 0.54);
   }
 
   .name a {
-    color: #4493f8;
+    color: #5b8dff;
     font-weight: 600;
   }
 
+  .name a:hover {
+    text-decoration: underline;
+  }
+
   .public {
-    padding: 0 7px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 2px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 999px;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 12px;
+    color: rgba(255, 255, 255, 0.58);
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10.5px;
   }
 
   p {
     margin: 0;
-    color: rgba(255, 255, 255, 0.75);
-    font-size: 15px;
+    color: rgba(255, 255, 255, 0.76);
+    font-size: 15.5px;
+    line-height: 1.45;
   }
 
   .foot {
@@ -89,27 +98,32 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .license {
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 13px;
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    color: rgba(255, 255, 255, 0.48);
+    font-size: 11.5px;
   }
 
   .star {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.06);
+    padding: 6px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
     color: #fff;
     font-size: 13px;
     font-weight: 500;
+    transition: border-color 0.15s ease, background 0.15s ease;
   }
 
   .star:hover {
-    border-color: #2f6bff;
+    border-color: rgba(255, 255, 255, 0.36);
+    background: rgba(255, 255, 255, 0.12);
   }
 </style>

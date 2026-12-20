@@ -21,4 +21,24 @@
   const props = { cards: CARDS, base: '', variantUrl: () => null, ondecide: () => undefined };
 </script>
 
-<Lazy load={() => import('../../../../../../inspect/src/webview/ReviewDeck.svelte')} {props} height={0} />
+<div class="clicks-deck">
+  <Lazy load={() => import('../../../../../../inspect/src/webview/ReviewDeck.svelte')} {props} height={0} />
+</div>
+
+<style>
+  .clicks-deck :global(.actions) {
+    gap: 8px;
+  }
+
+  .clicks-deck :global(.act.circle) {
+    width: 38px;
+    height: 38px;
+  }
+
+  .clicks-deck :global(.act.primary) {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+</style>

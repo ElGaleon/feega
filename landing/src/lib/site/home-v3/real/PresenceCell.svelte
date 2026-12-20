@@ -12,9 +12,9 @@
   ];
 
   const ROUTE = [
-    { x: 24, y: 44 },
-    { x: 70, y: 70 },
-    { x: 96, y: 34 }
+    { x: 14, y: 16 },
+    { x: 108, y: 82 },
+    { x: 158, y: 20 }
   ];
 
   const cursorsAt = (step: number): AgentCursorView[] => [
@@ -67,7 +67,7 @@
 <style>
   .slot {
     display: grid;
-    min-height: 110px;
+    min-height: 184px;
   }
 
   .bar {
@@ -85,25 +85,27 @@
     position: relative;
     display: grid;
     align-content: center;
-    gap: 8px;
-    height: 110px;
-    padding: 0 24px;
+    gap: 10px;
+    height: 144px;
+    padding: 0 22px;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 16px 16px;
   }
 
   .headline {
-    height: 12px;
+    height: 11px;
     border-radius: var(--ui-radius-sm);
     background: var(--ui-input);
   }
 
   .short {
-    width: 60%;
+    width: 58%;
   }
 
   .button {
-    width: 72px;
+    width: 74px;
     height: 24px;
-    border-radius: var(--ui-radius-md);
+    border-radius: 999px;
     background: var(--ui-accent);
   }
 </style>

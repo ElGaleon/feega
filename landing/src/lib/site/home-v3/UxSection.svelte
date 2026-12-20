@@ -38,7 +38,10 @@
 
 <Scene id="ux" label="ux" height={340}>
   <div class="canvas" style="--track: {TRACK_W}px; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --card: {CARD_NOW}; --stop: {STUCK_SHARE}">
-    <p class="legend">see where users get stuck, and where the app breaks.</p>
+    <header class="head">
+      <h2>see where users get stuck, and where the app breaks.</h2>
+      <p>ai agents walk your real flows like customers, flag friction, and propose the fix.</p>
+    </header>
 
     <div class="frame">
       <div class="track">
@@ -78,32 +81,54 @@
 
 <style>
   .canvas {
-    --s: 0.55;
-    --swipe-s: 0.7;
+    --s: 0.56;
+    --swipe-s: 0.78;
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-    background-color: var(--site-raised, #3d3d3d);
-    background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1.5px, transparent 1.5px);
-    background-size: 28px 28px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: #151518;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 50% 45%, rgba(47, 107, 255, 0.06), transparent 70%),
+      radial-gradient(rgba(255, 255, 255, 0.1) 1.25px, transparent 1.25px);
+    background-size: 100% 100%, 28px 28px;
   }
 
-  .legend {
+  .head {
     position: absolute;
-    top: 84px;
+    top: 76px;
     left: var(--gutter);
+    right: var(--gutter);
+    z-index: 2;
+    display: grid;
+    gap: 8px;
+    max-width: 56ch;
+  }
+
+  .head h2 {
     margin: 0;
     font-family: var(--sx-font);
     font-weight: 600;
-    letter-spacing: -0.04em;
-    font-size: 19px;
+    letter-spacing: -0.045em;
+    line-height: 1.06;
+    font-size: 24px;
     color: #fff;
+    text-wrap: balance;
+  }
+
+  .head p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    color: rgba(255, 255, 255, 0.58);
   }
 
   .frame {
     width: 100%;
     height: calc(560px * var(--s));
+    margin-top: -12px;
     overflow: visible;
   }
 
@@ -118,6 +143,7 @@
   .lines {
     position: absolute;
     inset: 0;
+    opacity: 0.7;
   }
 
   .screen {
@@ -125,11 +151,11 @@
     width: 320px;
     height: 200px;
     margin: 0;
-    border-radius: 10px;
-    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
     background-repeat: no-repeat;
-    background-color: #1a1a1a;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    background-color: #141416;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   }
 
   figcaption {
@@ -137,37 +163,47 @@
     left: 0;
     top: -30px;
     font-family: 'Fragment Mono', monospace;
-    font-size: 15px;
-    color: rgba(255, 255, 255, 0.7);
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.62);
   }
 
   .broken {
     border-color: color-mix(in srgb, #ff4000 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.14));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, #ff4000 calc(var(--broken) * 45%), transparent),
+      0 24px 64px rgba(0, 0, 0, 0.55);
   }
 
   .broken figcaption {
-    color: color-mix(in srgb, #ff4000 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.7));
+    color: color-mix(in srgb, #ff5100 calc(var(--broken) * 100%), rgba(255, 255, 255, 0.62));
   }
 
   .stuck {
     border-color: color-mix(in srgb, #ff4000 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.14));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, #ff4000 calc(var(--stuck) * 45%), transparent),
+      0 24px 64px rgba(0, 0, 0, 0.55);
   }
 
   .stuck figcaption {
-    color: color-mix(in srgb, #ff4000 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.7));
+    color: color-mix(in srgb, #ff5100 calc(var(--stuck) * 100%), rgba(255, 255, 255, 0.62));
   }
 
   .note {
     position: absolute;
     left: 0;
-    top: calc(100% + 16px);
-    padding: 8px 14px;
+    top: calc(100% + 14px);
+    padding: 7px 14px;
     border-radius: 999px;
     background: #ff4000;
     color: #fff;
     font-family: var(--sx-font);
-    font-size: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     white-space: nowrap;
+    box-shadow: 0 12px 30px rgba(255, 64, 0, 0.35);
     opacity: var(--stuck);
     transform: translateY(calc((1 - var(--stuck)) * 10px));
   }
@@ -179,19 +215,23 @@
 
   .swipe {
     position: absolute;
-    right: 32px;
-    bottom: 32px;
-    width: 300px;
+    right: 16px;
+    bottom: 20px;
+    z-index: 3;
+    width: 340px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    overflow: hidden;
     opacity: var(--card);
     transform-origin: 100% 100%;
-    transform: scale(calc(var(--swipe-s) - 0.1 + var(--card) * 0.1));
+    transform: scale(calc(var(--swipe-s) - 0.08 + var(--card) * 0.08));
     pointer-events: none;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-    border-radius: 10px;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
   }
 
   .swipe :global(.rui) {
-    background: #161616;
+    background: #141416;
+    border-radius: 14px;
   }
 
   .walker {
@@ -215,12 +255,30 @@
 
   @media (min-width: 900px) {
     .canvas {
-      --s: 0.85;
-      --swipe-s: 0.84;
+      --s: 0.84;
+      --swipe-s: 0.86;
     }
 
-    .legend {
-      font-size: 26px;
+    .head {
+      top: 84px;
+      gap: 10px;
+    }
+
+    .head h2 {
+      font-size: clamp(28px, 3vw, 38px);
+    }
+
+    .head p {
+      font-size: 17px;
+    }
+
+    .frame {
+      margin-top: -28px;
+    }
+
+    .swipe {
+      right: var(--gutter);
+      bottom: 28px;
     }
   }
 </style>

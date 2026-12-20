@@ -4,7 +4,7 @@
   import { EDITOR_CLASS, EDITOR_THEME_CSS } from './design/editor-theme';
   import { itemsAt, signatureAt, stateAt } from './design/chat-script';
 
-  const CHAT_WIDTH_PX = 440;
+  const CHAT_WIDTH_PX = 420;
   const REDUCED_PROGRESS = 1;
   const AGENT = { id: 'claude', label: 'Claude', installed: true, install: '', adapter: true };
 
@@ -95,10 +95,11 @@
     z-index: 5;
     display: flex;
     min-height: 0;
-    height: 280px;
-    padding-top: 60px;
+    height: 276px;
+    padding-top: var(--site-bar-top, 56px);
+    overflow: hidden;
     background: var(--ui-panel);
-    border-bottom: 1px solid var(--ui-divider);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .dock :global(.overlay) {
@@ -114,11 +115,16 @@
     display: none;
   }
 
+  .dock :global([data-testid='ai-thread']) {
+    padding-top: 8px;
+  }
+
   @media (min-width: 900px) {
     .dock {
-      width: 440px;
+      width: 420px;
       height: auto;
-      padding-top: 72px;
+      padding-top: var(--site-bar-top, 56px);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
       border-bottom: 0;
     }
 

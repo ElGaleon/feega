@@ -61,15 +61,16 @@
 <style>
   .slot {
     display: grid;
-    min-height: 150px;
+    min-height: 184px;
   }
 
   .bar {
     display: grid;
     place-items: center;
     height: 100%;
-    min-height: 150px;
-    padding: 26px 12px 0;
+    min-height: 184px;
+    padding: 20px 14px;
     box-sizing: border-box;
+    background: radial-gradient(circle at 50% 58%, rgba(255, 64, 0, 0.12), transparent 62%);
   }
 </style>

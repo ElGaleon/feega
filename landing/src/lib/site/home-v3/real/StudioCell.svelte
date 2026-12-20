@@ -13,16 +13,17 @@
 
 <div class="studio">
   <Ui>
-  <div class="cms-bar">
-    <span class="spacer"></span>
-    <span class="chip">Invite client</span>
-    <span class="chip">Changes<span class="chip-count">1</span></span>
-    <span class="publish">Publish</span>
-  </div>
+    <div class="cms-bar">
+      <span class="doc"><i class="dot" aria-hidden="true"></i>Home / Hero</span>
+      <span class="spacer"></span>
+      <span class="chip">Invite client</span>
+      <span class="chip">Changes<span class="chip-count">1</span></span>
+      <span class="publish">Publish</span>
+    </div>
   </Ui>
 
   <div class="field">
-    <Lazy load={() => import('../../../../../../inspect/src/webview/ContentField.svelte')} props={{ ...fieldProps(AREA, true), outcome: { ok: true } }} height={150} pad={14} />
+    <Lazy load={() => import('../../../../../../inspect/src/webview/ContentField.svelte')} props={{ ...fieldProps(AREA, true), outcome: { ok: true } }} height={154} pad={16} />
   </div>
 </div>
 
@@ -36,8 +37,28 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 44px;
-    padding: 0 14px 0 20px;
+    height: 46px;
+    padding: 0 14px 0 16px;
+  }
+
+  .doc {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ui-text-sm);
+    color: var(--ui-text-2);
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: #30d158;
   }
 
   .spacer {

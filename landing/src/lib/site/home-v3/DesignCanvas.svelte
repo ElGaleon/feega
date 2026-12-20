@@ -143,7 +143,7 @@
       {#snippet titleRow(frame: Placed)}
         {@const Icon = icons[frame.icon]}
         <span class="device-name"><Icon size="1.1em" strokeWidth={1.5} /><span class="device-label">{frame.label.split(' ')[0]}</span>{#if frame.width >= SIZE_MIN_WIDTH}<em>{frame.width}×{frame.height}</em>{/if}</span>
-        {#if pick}<i class="chip">{pick}</i>{/if}
+        {#if pick && frame.width >= SIZE_MIN_WIDTH}<i class="chip">{pick}</i>{/if}
       {/snippet}
       {#snippet card()}{/snippet}
     </CanvasShell>
@@ -196,12 +196,15 @@
   }
 
   .chip {
-    margin-left: 0.6em;
-    padding: 0.1em 0.6em;
+    margin-left: auto;
+    padding: 0.14em 0.65em;
     border-radius: 999px;
     background: #2f6bff;
     color: #fff;
-    font-size: 0.85em;
+    font-size: 0.78em;
     font-style: normal;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    box-shadow: 0 2px 10px rgba(47, 107, 255, 0.35);
   }
 </style>

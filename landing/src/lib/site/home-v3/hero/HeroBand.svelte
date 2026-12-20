@@ -92,9 +92,9 @@
   .hero-band {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
-    padding: 64px 8px 8px;
+    padding: 68px 10px 12px;
     box-sizing: border-box;
     background: #000;
     font-family: var(--sx-font);
@@ -103,8 +103,10 @@
   .panel {
     position: relative;
     overflow: hidden;
-    border-radius: 20px;
-    background: #0b0b0b;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+    background: #0b0b0d;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
 
   .left {
@@ -112,14 +114,16 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 22px;
-    padding: 36px 24px;
+    gap: 24px;
+    padding: 40px 26px;
+    background: radial-gradient(circle at 12% 10%, rgba(255, 81, 0, 0.07), transparent 46%), #0b0b0d;
     color: #fff;
     text-align: left;
   }
 
   .icon {
     border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.45);
   }
 
   h1 {
@@ -127,28 +131,31 @@
     font-family: var(--sx-font);
     font-weight: 600;
     letter-spacing: -0.05em;
-    line-height: 1;
+    line-height: 1.05;
   }
 
   .hero-band h1 :global(.line) {
     font-family: var(--sx-font);
-    font-size: clamp(36px, 10.5vw, 46px);
+    font-size: clamp(34px, 10vw, 46px);
     white-space: normal;
   }
 
   .hero-band h1 :global(.quiet) {
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.52);
   }
 
   .lead {
     margin: 0;
-    max-width: 34ch;
-    line-height: 1.6;
-    color: rgba(255, 255, 255, 0.72);
+    max-width: 36ch;
+    font-size: 16px;
+    line-height: 1.5;
+    letter-spacing: -0.015em;
+    color: rgba(255, 255, 255, 0.68);
   }
 
   .left :global(.install) {
     align-items: flex-start;
+    margin-top: 2px;
   }
 
   .left :global(.buttons) {
@@ -156,38 +163,40 @@
   }
 
   .platforms {
-    color: rgba(255, 255, 255, 0.6);
+    margin-top: 2px;
+    color: rgba(255, 255, 255, 0.48);
   }
 
   .art {
-    aspect-ratio: 1;
+    aspect-ratio: 4 / 3;
   }
 
   .window {
     position: absolute;
     top: 50%;
-    left: 8%;
-    width: 130%;
+    left: 6%;
+    width: 112%;
     overflow: hidden;
     border-radius: 12px;
     background: #181818;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 40px 100px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 32px 84px rgba(0, 0, 0, 0.68);
     transform: translateY(-50%);
   }
 
   .titlebar {
     display: flex;
     flex: none;
-    gap: 7px;
+    gap: 6px;
     align-items: center;
-    height: 28px;
-    padding: 0 12px;
-    background: #232323;
+    height: 24px;
+    padding: 0 11px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: #222;
   }
 
   .titlebar i {
-    width: 11px;
-    height: 11px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
   }
 
@@ -211,16 +220,21 @@
   @media (min-width: 1100px) {
     .hero-band {
       grid-template-columns: 1fr 1fr;
-      height: min(72vh, 680px);
-      min-height: 540px;
+      gap: 12px;
+      height: clamp(600px, 78svh, 740px);
+      padding: 68px 12px 12px;
     }
 
     .left {
-      padding: 48px 56px;
+      padding: 52px 64px;
     }
 
     .hero-band h1 :global(.line) {
-      font-size: clamp(34px, 3.4vw, 52px);
+      font-size: clamp(36px, 3.4vw, 52px);
+    }
+
+    .lead {
+      font-size: 17.5px;
     }
 
     .art {
@@ -228,8 +242,21 @@
     }
 
     .window {
-      left: 10%;
-      width: 92%;
+      left: 50%;
+      width: 90%;
+      border-radius: 14px;
+      transform: translate(-50%, -50%);
+    }
+
+    .titlebar {
+      gap: 7px;
+      height: 28px;
+      padding: 0 12px;
+    }
+
+    .titlebar i {
+      width: 10px;
+      height: 10px;
     }
   }
 </style>

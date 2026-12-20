@@ -17,4 +17,29 @@
   const props = { cards: CARDS, base: '', variantUrl: () => null, ondecide: () => undefined };
 </script>
 
-<Lazy load={() => import('../../../../../../inspect/src/webview/ReviewDeck.svelte')} {props} height={380} />
+<div class="deck-cell">
+  <Lazy load={() => import('../../../../../../inspect/src/webview/ReviewDeck.svelte')} {props} height={456} />
+</div>
+
+<style>
+  .deck-cell {
+    display: grid;
+    height: 100%;
+  }
+
+  .deck-cell :global(.actions) {
+    gap: 8px;
+  }
+
+  .deck-cell :global(.act.circle) {
+    width: 38px;
+    height: 38px;
+  }
+
+  .deck-cell :global(.act.primary) {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+</style>

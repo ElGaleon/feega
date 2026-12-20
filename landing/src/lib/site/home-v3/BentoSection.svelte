@@ -31,7 +31,7 @@
 
   <Cell span="big" title="your agent fixes it. you approve." copy="it edits the page. you swipe to approve.">
     <div class="pair">
-      <PanelCell scene={Scene.Edit} height={480} />
+      <PanelCell scene={Scene.Edit} height={456} />
       <DeckCell />
     </div>
   </Cell>
@@ -39,7 +39,10 @@
   <Cell span="wide" title="works with your agent." copy="bring the one you already use.">
     <ul class="logos">
       {#each AGENTS as agent (agent.name)}
-        <li aria-label={agent.name}><span class="icon">{@html agent.icon}</span></li>
+        <li aria-label={agent.name}>
+          <span class="icon">{@html agent.icon}</span>
+          <span class="agent-name">{agent.name}</span>
+        </li>
       {/each}
     </ul>
   </Cell>
@@ -61,11 +64,11 @@
   </Cell>
 
   <Cell span="wide" title="attach files in chat." copy="drop in a screenshot or a brief.">
-    <PanelCell scene={Scene.Attach} height={230} />
+    <PanelCell scene={Scene.Attach} height={368} />
   </Cell>
 
   <Cell span="wide" title="agents keep working." copy="even when the editor is closed.">
-    <PanelCell scene={Scene.Background} height={350} />
+    <PanelCell scene={Scene.Background} height={368} />
   </Cell>
 
   <Cell span="wide" title="open source." copy="your code stays yours. no lock-in.">
@@ -93,43 +96,74 @@
   }
 
   .logos {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    align-self: end;
-    gap: 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    align-self: center;
+    gap: 10px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  @media (min-width: 600px) {
+    .logos {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
   .logos li {
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: #141417;
     color: #fff;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .logos li:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: #18181c;
   }
 
   .logos .icon,
   .logos .icon :global(svg) {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .agent-name {
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.56);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 
   .pair {
     display: grid;
-    gap: 10px;
-    align-content: center;
+    gap: 12px;
+    align-content: stretch;
   }
 
   @media (min-width: 900px) {
     .pair {
       grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-      align-items: start;
+      align-items: stretch;
     }
   }
 
   .stack {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
     gap: 8px;
     margin: 0;
     padding: 0;
@@ -139,34 +173,46 @@
   .stack li {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     padding: 10px 12px;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    background: #171717;
-    color: #fff;
-    font-size: 15px;
+    border-radius: 12px;
+    background: #141417;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .stack li:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: #19191d;
   }
 
   .stack .more {
-    color: rgba(255, 255, 255, 0.55);
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.14);
+    background: transparent;
+    color: rgba(255, 255, 255, 0.52);
   }
 
   .icon {
     display: inline-flex;
-    width: 20px;
-    height: 20px;
+    flex: none;
+    width: 18px;
+    height: 18px;
   }
 
   .icon :global(svg) {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
 
   @media (min-width: 900px) {
     .bento {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       grid-auto-rows: auto;
+      gap: 16px;
     }
   }
 </style>

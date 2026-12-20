@@ -54,16 +54,9 @@
 <style>
   .site-home {
     --rhythm: 80px;
-    padding-bottom: 60px;
+    padding-bottom: 24px;
     background: #000;
     overflow-x: clip;
-  }
-
-  .balanced {
-    display: block;
-    max-width: 60ch;
-    margin: 0 auto;
-    text-wrap: balance;
   }
 
   .v3 :global(.install) {
@@ -92,12 +85,14 @@
   }
 
   .black {
-    --surface: #121212;
+    --surface: #0e0e10;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     background: #000;
   }
 
   .grey {
     --surface: #0d0d0d;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
     background: var(--site-raised, #3d3d3d);
   }
 
@@ -120,7 +115,7 @@
   @media (min-width: 810px) {
     .site-home {
       --rhythm: 120px;
-      padding-bottom: 80px;
+      padding-bottom: 40px;
     }
 
     .wrap {

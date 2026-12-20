@@ -14,7 +14,7 @@
           <span class="meta">{machine.meta}</span>
         </div>
         <div class="state">
-          <span class="status" class:live={machine.online}>online</span>
+          <span class="status" class:live={machine.online}><i class="live-dot" aria-hidden="true"></i>online</span>
           <span class="seen">last seen {machine.seen}</span>
         </div>
       </div>
@@ -35,21 +35,21 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 16px;
-    background: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: #141417;
     list-style: none;
     color: #fff;
   }
 
   li {
     display: grid;
-    gap: 8px;
-    padding: 12px 16px;
+    gap: 10px;
+    padding: 15px 18px;
   }
 
   li + li {
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .top {
@@ -61,43 +61,61 @@
   .info {
     display: grid;
     flex: 1;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
 
   .name {
-    font-size: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15.5px;
+    font-weight: 500;
     letter-spacing: -0.02em;
   }
 
   .kind {
-    margin-left: 6px;
     padding: 2px 8px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    font-size: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.72);
+    font-family: 'Fragment Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    font-weight: 400;
   }
 
   .meta,
   .seen {
-    color: rgba(255, 255, 255, 0.5);
-    font-size: 13px;
+    color: rgba(255, 255, 255, 0.48);
+    font-size: 12.5px;
   }
 
   .state {
     display: grid;
     justify-items: end;
-    gap: 2px;
+    gap: 3px;
   }
 
   .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     color: rgba(255, 255, 255, 0.5);
     font-family: 'Fragment Mono', monospace;
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .status.live {
-    color: #2f6bff;
+    color: #5b8dff;
+  }
+
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
   }
 
   .people {
@@ -111,19 +129,21 @@
     align-items: center;
     gap: 6px;
     font-size: 13px;
+    color: rgba(255, 255, 255, 0.88);
   }
 
   .face {
     display: grid;
     place-items: center;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.12);
     font-size: 10px;
+    font-weight: 600;
   }
 
   .role {
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.46);
   }
 </style>

@@ -15,7 +15,7 @@
   ul {
     display: flex;
     align-items: center;
-    gap: 22px;
+    gap: 18px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -24,5 +24,17 @@
   li {
     display: grid;
     place-items: center;
+    opacity: 0.9;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+
+  li:hover {
+    opacity: 1;
+    color: #fff;
+  }
+
+  li :global(svg) {
+    width: 19px;
+    height: 19px;
   }
 </style>

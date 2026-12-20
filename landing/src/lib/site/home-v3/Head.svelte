@@ -10,9 +10,9 @@
 <style>
   .head {
     display: grid;
-    gap: 16px;
-    max-width: 60ch;
-    margin-bottom: 32px;
+    gap: 12px;
+    max-width: 58ch;
+    margin-bottom: 36px;
   }
 
   .head.center {
@@ -24,28 +24,32 @@
     margin: 0;
     font-family: var(--sx-font);
     font-weight: 600;
-    letter-spacing: -0.05em;
-    line-height: 1;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
     color: #fff;
-    font-size: 34px;
+    font-size: clamp(32px, 8vw, 40px);
     text-wrap: balance;
   }
 
   p {
     margin: 0;
-    font-size: 17px;
-    line-height: 1.3;
-    letter-spacing: -0.02em;
-    color: rgba(255, 255, 255, 0.55);
+    font-size: 16.5px;
+    line-height: 1.45;
+    letter-spacing: -0.015em;
+    color: rgba(255, 255, 255, 0.58);
   }
 
   @media (min-width: 900px) {
+    .head {
+      margin-bottom: 44px;
+    }
+
     h2 {
-      font-size: 46px;
+      font-size: clamp(38px, 4vw, 48px);
     }
 
     p {
-      font-size: 18px;
+      font-size: 18.5px;
     }
   }
 </style>
