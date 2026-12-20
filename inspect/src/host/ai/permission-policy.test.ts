@@ -33,14 +33,14 @@ describe('the permission policy', () => {
   });
 
   it('refuses without an answer when the agent offers no rejecting option', () => {
-    expect(answerOf({ table: allMode(Mode.Block) }, tool('edit'), [options[1]])).toEqual({ mode: Mode.Block, optionId: null });
+    expect(answerOf({ table: allMode(Mode.Block) }, tool('edit'), [options[1]])).toMatchObject({ mode: Mode.Block, optionId: null });
   });
 
   it('follows a table of rules per class', () => {
     const rules = { table: { ...allMode(Mode.Ask), [ActionClass.Edit]: Mode.Allow, [ActionClass.Run]: Mode.Block } };
 
     expect(answerOf(rules, tool('edit'), options).optionId).toBe('allow');
-    expect(answerOf(rules, tool('execute'), options)).toEqual({ mode: Mode.Block, optionId: 'reject' });
+    expect(answerOf(rules, tool('execute'), options)).toMatchObject({ mode: Mode.Block, optionId: 'reject' });
     expect(answerOf(rules, tool('fetch'), options).mode).toBe(Mode.Ask);
   });
 

@@ -8,6 +8,7 @@ export type Decision = { mode: Mode; actionClass: ActionClass; reason?: string }
 const TAINT_GATED = new Set([ActionClass.Send, ActionClass.Memory]);
 const WRITING_KINDS = new Set(['edit', 'delete', 'move']);
 const POLICY_FILE = /(^|\/)\.feega\/governance\.json$/;
+const blockedByRules = (actionClass: ActionClass): string => `Blocked by your rules: ${actionClass} is set to block.`;
 const POLICY_REASON = 'Asking because this changes the rules agents follow.';
 
 export const isPolicyFile = (path: string): boolean => POLICY_FILE.test(path.replace(/\\/g, '/'));
@@ -27,6 +28,9 @@ export function decide(rules: Rules, tool: ToolFacts, taint: TaintSource[] = [])
     return { mode: Mode.Block, actionClass };
   }
   const mode = rules.table[actionClass];
+  if (mode === Mode.Block) {
+    return { mode, actionClass, reason: blockedByRules(actionClass) };
+  }
   if (changesPolicy(tool)) {
     return { mode: mode === Mode.Block ? Mode.Block : Mode.Ask, actionClass, reason: POLICY_REASON };
   }
