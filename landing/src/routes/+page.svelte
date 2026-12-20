@@ -13,6 +13,12 @@
 
   import { HOME_META } from '$lib/site/seo';
 
+  import Stage from '$lib/site/home-v3/Stage.svelte';
+  import Layers from '$lib/site/home-v3/Layers.svelte';
+
+  const HERO_BACK = { src: '/site/hero/flows.webp', alt: 'The Feega flow map with every page of a site and the paths between them', width: 2560, height: 1680 };
+  const HERO_FRONT = { src: '/site/hero/personas.webp', alt: 'Simulated users with their goals, patience and device', width: 2560, height: 1680 };
+
   let { data } = $props();
 </script>
 
@@ -29,7 +35,9 @@
 {#snippet lead()}change any screen in a click, see where users get stuck, and let your agent handle the rest.{/snippet}
 
 {#snippet art()}
-  <img src="/site/hero/flows.webp" alt="The Feega flow map with every page of a site and the paths between them" width="2560" height="1680" />
+  <Stage tone="blue">
+    <Layers back={HERO_BACK} front={HERO_FRONT} />
+  </Stage>
 {/snippet}
 
 <div class="site-home">
@@ -40,15 +48,23 @@
   <UxSection />
   <AgentsSection />
   <TeamsSection />
-  <OpenSourceSection />
-  <PricingSection currency={data.currency} />
-  <FaqSection />
-  <FinalCta />
+  <div class="panels">
+    <OpenSourceSection />
+    <PricingSection currency={data.currency} />
+    <FaqSection />
+    <FinalCta />
+  </div>
 </div>
 
 <style>
   .site-home {
     background: linear-gradient(#161616 0%, #000 5.37446%);
     overflow-x: clip;
+  }
+
+  .panels {
+    display: grid;
+    gap: 6px;
+    padding: 6px;
   }
 </style>
