@@ -1,4 +1,4 @@
-import { BRIDGE_READY, LOCATION } from '../messages';
+import { BRIDGE_READY, LOCATION, REST } from '../messages';
 import { pageUrlOf } from './app-address';
 import { Context, urlIn } from './flow-context';
 
@@ -27,6 +27,7 @@ export function signedOutLanding(base: string, { settleMs = SETTLE_MS, timeoutMs
         if (event.source !== frame.contentWindow || !HEARD.has(event.data?.type) || event.data.focus) {
           return;
         }
+        frame.contentWindow?.postMessage({ type: REST, on: true }, new URL(frame.src).origin);
         path = String(event.data.path ?? '/').replace(QUERY, '');
         clearTimeout(settle);
         settle = setTimeout(() => finish(path), settleMs);

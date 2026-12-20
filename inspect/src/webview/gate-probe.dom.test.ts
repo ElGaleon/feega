@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { BRIDGE_READY, LOCATION } from '../messages';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BRIDGE_READY, LOCATION, REST } from '../messages';
 import { signedOutLanding } from './gate-probe';
 
 const SETTLE_MS = 20;
@@ -50,5 +50,17 @@ describe('signedOutLanding', () => {
     close();
 
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('puts the page to rest as soon as it answers, so its animations do not run unseen', async () => {
+    const { land, close } = signedOutLanding('http://127.0.0.1:5000/', { settleMs: SETTLE_MS, timeoutMs: 500 });
+    const landed = land('/dashboard');
+    const told = vi.spyOn(document.querySelector('iframe')!.contentWindow!, 'postMessage');
+
+    hear({ type: BRIDGE_READY, path: '/dashboard' });
+    await landed;
+
+    expect(told).toHaveBeenCalledWith({ type: REST, on: true }, 'http://localhost:5000');
+    close();
   });
 });
