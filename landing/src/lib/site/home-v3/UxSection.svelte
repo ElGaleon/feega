@@ -1,6 +1,7 @@
 <script lang="ts">
   import Scene from './Scene.svelte';
-  import { ramp } from './ramps';
+  import { ramp, window_ } from './ramps';
+  import ClicksCard from './real/ClicksCard.svelte';
   import Cursor from './Cursor.svelte';
 
   const FLOW_MAP = '/site/hero/flows.webp';
@@ -32,10 +33,12 @@
   const STUCK_SHARE = `${(STUCK_INDEX / (SCREENS.length - 1)) * 100}%`;
   const STUCK_NOW = ramp(0.38, 14);
   const BROKEN_NOW = ramp(0.66, 14);
+  const SWIPE_TOP = -60;
+  const CARD_NOW = window_(0.44, 0.64);
 </script>
 
 <Scene id="ux" label="ux" height={340}>
-  <div class="canvas" style="--track: {TRACK_W}px; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --stop: {STUCK_SHARE}">
+  <div class="canvas" style="--track: {TRACK_W}px; --stuck: {STUCK_NOW}; --broken: {BROKEN_NOW}; --card: {CARD_NOW}; --stop: {STUCK_SHARE}">
     <p class="legend">see where users get stuck, and where the app breaks.</p>
 
     <div class="frame">
@@ -62,6 +65,10 @@
             {/if}
           </figure>
         {/each}
+
+        <div class="swipe" style="left: {FIRST_X + STUCK_INDEX * STEP_X + CARD_W - 20}px; top: {SWIPE_TOP}px">
+          <ClicksCard />
+        </div>
 
         <span class="walker lost" style="--path: path('{PATH}')"><Cursor name="codex" color="#ff4000" /></span>
         <span class="walker found" style="--path: path('{PATH}')"><Cursor name="claude" color="#2f6bff" /></span>
@@ -168,6 +175,21 @@
   .broken-note {
     opacity: var(--broken);
     transform: translateY(calc((1 - var(--broken)) * 10px));
+  }
+
+  .swipe {
+    position: absolute;
+    width: 300px;
+    opacity: var(--card);
+    transform-origin: 0 0;
+    transform: scale(calc(0.6 + var(--card) * 0.1));
+    pointer-events: none;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    border-radius: 10px;
+  }
+
+  .swipe :global(.rui) {
+    background: #161616;
   }
 
   .walker {
