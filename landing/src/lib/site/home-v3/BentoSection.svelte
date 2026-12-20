@@ -8,10 +8,8 @@
   import TeamRelayUi from './TeamRelayUi.svelte';
   import RepoUi from './RepoUi.svelte';
   import { LOGOS } from '../surface/logos';
-  import { EDITORS, FRAMEWORKS, LEAD_AGENTS, WORKS_WITH_CLOSING } from '../home/works-with';
-  import { lower } from '../lower';
-
-  const STACK = [...EDITORS, ...FRAMEWORKS];
+  import { LEAD_AGENTS } from '../home/works-with';
+  import WorksWith from '../home/WorksWith.svelte';
 
   const GEMINI = LEAD_AGENTS.find((agent) => agent.name === 'Gemini')!.icon;
 
@@ -63,12 +61,9 @@
   </Cell>
 
   <Cell span="three" title="runs on your stack." copy="your editor, your framework, your styles — no migration required.">
-    <ul class="stack">
-      {#each STACK as item (item.name)}
-        <li><span class="icon">{@html item.icon}</span>{lower(item.name)}</li>
-      {/each}
-      <li class="more">{lower(WORKS_WITH_CLOSING)}</li>
-    </ul>
+    <div class="stack-wrap">
+      <WorksWith />
+    </div>
   </Cell>
 </section>
 
@@ -135,6 +130,11 @@
     background: #1a1a1a;
   }
 
+  .logos .icon {
+    display: inline-flex;
+    flex: none;
+  }
+
   .logos .icon,
   .logos .icon :global(svg) {
     width: 24px;
@@ -165,48 +165,30 @@
     color: color-mix(in srgb, var(--site-ink) 74%, transparent);
   }
 
-  .stack {
+  .stack-wrap {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-    align-content: space-between;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .stack li {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 10px 12px;
-    border-radius: 10px;
+    align-content: center;
+    padding: 22px 20px;
+    border-radius: 12px;
     background: #0b0b0b;
-    color: var(--site-ink);
-    font-size: 14px;
-    letter-spacing: -0.01em;
-    transition: background 0.15s ease;
   }
 
-  .stack li:hover {
-    background: #181818;
+  .stack-wrap :global(.works) {
+    margin: 0;
   }
 
-  .stack .more {
-    background: #161616;
-    color: color-mix(in srgb, var(--site-ink) 55%, transparent);
+  .stack-wrap :global(.works ul) {
+    gap: 14px 16px;
+    margin-bottom: 18px;
   }
 
-  .icon {
-    display: inline-flex;
-    flex: none;
-    width: 18px;
-    height: 18px;
+  .stack-wrap :global(.works .label) {
+    margin-bottom: 14px;
   }
 
-  .icon :global(svg) {
-    width: 18px;
-    height: 18px;
+  .stack-wrap :global(.works .label:last-child) {
+    margin-top: 2px;
+    margin-bottom: 0;
   }
 
   @media (min-width: 900px) {
