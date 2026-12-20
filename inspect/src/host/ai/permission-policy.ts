@@ -19,9 +19,11 @@ export const POLICY_ROWS: PolicyRow[] = [
   { id: Policy.Auto, name: 'Auto', hint: 'No prompts in normal work. Hard blocks, your rules and untrusted content still stop or ask.', danger: false }
 ];
 
+const ASKING: PolicyTable = { ...allMode(Mode.Ask), [ActionClass.Show]: Mode.Allow };
+
 export const PRESETS: Record<Policy, PolicyTable> = {
-  [Policy.Ask]: allMode(Mode.Ask),
-  [Policy.Edits]: { ...allMode(Mode.Ask), [ActionClass.Read]: Mode.Allow, [ActionClass.Edit]: Mode.Allow },
+  [Policy.Ask]: ASKING,
+  [Policy.Edits]: { ...ASKING, [ActionClass.Read]: Mode.Allow, [ActionClass.Edit]: Mode.Allow },
   [Policy.Auto]: allMode(Mode.Allow)
 };
 
@@ -52,4 +54,4 @@ const LEGACY_AUTO = 'all';
 
 const current = (value: unknown): unknown => (value === LEGACY_AUTO ? Policy.Auto : value);
 
-export const policyOf = (saved: unknown, configured: unknown): Policy => [current(saved), current(configured)].find(isPolicy) ?? Policy.Ask;
+export const policyOf = (saved: unknown, configured: unknown): Policy => [current(saved), current(configured)].find(isPolicy) ?? Policy.Auto;

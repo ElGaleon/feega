@@ -54,6 +54,7 @@
   import { BLOCK_MESSAGES, RULES_OFF_NOTICE, SUGGESTIONS, SendBlock, agoOf, byPreference, defaultAgent, isThinking, MenuRowId, Sheet, markOf, menuRows, modelChip, pickerOf, placeholderOf, rulesOff, sendBlock, statusOf, valueName } from './ai-view';
   import { POLICY_ROWS, type Policy } from '../host/ai/permission-policy';
   import { ItemKind } from '../host/ai/transcript';
+  import { cardTitleOf } from '../host/governance/action-class';
   import { DETAIL_RULES, ToolRows } from '../chat-detail';
   import { chatDetail } from './chat-detail.svelte';
   import { activityOf, changesAt } from './chat-activity';
@@ -647,13 +648,9 @@
         {#if rules.plans}<ul class="plan">{#each item.entries as entry, e (e)}<li data-status={entry.status}>{entry.content}</li>{/each}</ul>{/if}
       {:else if item.kind === ItemKind.Permission}
         <div class="permission" data-testid="ai-permission">
-          <div class="permission-head"><ShieldQuestion size={14} /><span>{item.tool.title}</span></div>
+          <div class="permission-head"><ShieldQuestion size={14} /><span>{cardTitleOf(item.tool.title, (slug && title) || current?.label || 'The agent')}</span></div>
           {@render diffs(item.tool.diffs)}
-          {#if item.answer}
-            <span class="answer">{item.answer}</span>
-          {:else}
-            <div class="choices">{#each [...item.options].sort((a, b) => Number(a.allows) - Number(b.allows)) as option (option.id)}<button type="button" class:allow={option.allows} data-testid="ai-option" onclick={() => answer(item.id, option.id, option.name)}>{option.name}</button>{/each}</div>
-          {/if}
+          <div class="choices">{#each [...item.options].sort((a, b) => Number(a.allows) - Number(b.allows)) as option (option.id)}<button type="button" class:allow={option.allows} data-testid="ai-option" onclick={() => answer(item.id, option.id, option.name)}>{option.name}</button>{/each}</div>
         </div>
       {:else if item.kind === ItemKind.Error}
         <p class="error">{item.text}</p>
@@ -1719,9 +1716,11 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px;
+    border: 1px solid var(--ui-accent);
     border-radius: var(--ui-radius-md);
     background: var(--ui-input);
-    box-shadow: 0 0 0 1px var(--ui-accent);
+    box-sizing: border-box;
+    min-width: 0;
   }
 
   .permission-head {
@@ -1734,11 +1733,6 @@
   .permission-head :global(svg) {
     flex: none;
     color: var(--ui-accent);
-  }
-
-  .answer {
-    color: var(--ui-text-2);
-    font-size: var(--ui-text-xs);
   }
 
   .diff {

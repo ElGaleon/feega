@@ -78,4 +78,4 @@ export const heard = (items: Item[], event: AgentEvent): Item[] => {
   }
 };
 
-export const answered = (items: Item[], id: string, answer: string): Item[] => items.map((item) => (item.kind === ItemKind.Permission && item.id === id ? { ...item, answer } : item));
+export const answered = (items: Item[], id: string, _answer: string): Item[] => items.filter((item) => !(item.kind === ItemKind.Permission && item.id === id));
