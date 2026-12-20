@@ -10,7 +10,7 @@
 </script>
 
 <div class="box" bind:clientWidth={box.w} bind:clientHeight={box.h}>
-  <div class="stage" style="width: {width}px; height: {height}px; transform: translate(-50%, -50%) scale({scale}); opacity: {scale === 0 ? 0 : 1}">
+  <div class="stage" class:top={fit === Fit.Width} style="width: {width}px; height: {height}px; --scale: {scale}; opacity: {scale === 0 ? 0 : 1}">
     {@render children()}
   </div>
 </div>
@@ -25,6 +25,13 @@
     position: absolute;
     top: 50%;
     left: 50%;
+    transform: translate(-50%, -50%) scale(var(--scale));
     transform-origin: center;
+  }
+
+  .stage.top {
+    top: 0;
+    transform: translate(-50%, 0) scale(var(--scale));
+    transform-origin: top center;
   }
 </style>
