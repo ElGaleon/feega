@@ -52,6 +52,13 @@ describe('what a tainted run may not do alone', () => {
     expect(decide(allowed, remembers, taint).mode).toBe(Mode.Ask);
   });
 
+  it('asks before the agent messages the user on Telegram once it read untrusted content', () => {
+    const telegram = tool('other', 'feega_telegram_send');
+
+    expect(decide(allowed, telegram, []).mode).toBe(Mode.Allow);
+    expect(decide(allowed, telegram, taint).mode).toBe(Mode.Ask);
+  });
+
   it('still edits and reads while tainted', () => {
     expect(decide(allowed, tool('edit', 'Edit a.ts'), taint).mode).toBe(Mode.Allow);
     expect(decide(allowed, tool('read', 'Read a.ts'), taint).mode).toBe(Mode.Allow);

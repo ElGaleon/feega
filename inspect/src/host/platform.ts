@@ -1,3 +1,4 @@
+import type { NotifyOutcome, Outgoing } from './notify/notify-host';
 import type { GitRun } from './git-panel';
 import type { SessionRepo } from './git-session/repo';
 import type { Worktrees } from './agent-runs/worktrees';
@@ -106,6 +107,7 @@ export type Platform = Transport & {
   cloud?: CommentsCloud;
   projects?: ProjectsApi;
   teams?: TeamsApi;
+  notifyUser?: (message: Outgoing) => Promise<NotifyOutcome>;
   share?: SharePort;
   onboarding: OnboardingStore;
   profile?: ProfileStore;

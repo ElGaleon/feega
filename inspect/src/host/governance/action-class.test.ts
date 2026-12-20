@@ -25,6 +25,8 @@ describe('the class of a tool call', () => {
   it('recognises messages sent outside the project', () => {
     expect(classOf(tool('other', 'mcp__composio__GMAIL_SEND_EMAIL'))).toBe(ActionClass.Send);
     expect(classOf(tool('other', 'telegram_send_message'))).toBe(ActionClass.Send);
+    expect(classOf(tool('other', 'feega_telegram_send'))).toBe(ActionClass.Send);
+    expect(classOf(tool('other', 'feega_telegram'))).toBe(ActionClass.Send);
     expect(classOf(tool('other', 'slack reply'))).toBe(ActionClass.Send);
   });
 
