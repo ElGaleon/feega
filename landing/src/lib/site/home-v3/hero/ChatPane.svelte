@@ -11,10 +11,10 @@
   let { frame }: { frame: Frame } = $props();
 
   const store = chatState();
-  const CLAUDE = 'claude' as AcpId;
+  const PROVIDER = 'gemini' as AcpId;
 
-  ai.agents = [{ id: CLAUDE, label: AGENT.name, installed: true, install: '', adapter: true }];
-  store.agent = CLAUDE;
+  ai.agents = [{ id: PROVIDER, label: 'your agent', installed: true, install: '', adapter: true }];
+  store.agent = PROVIDER;
   chatDetail.level = ChatDetail.Steps;
 
   const itemsKey = $derived(JSON.stringify(itemsAt(frame)));

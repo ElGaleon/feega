@@ -4,7 +4,7 @@
   import type { DeckCard } from '../../../../../../inspect/src/webview/review-deck';
 
   const take = (id: string, line: string, summary: string, files: string[]) => ({
-    proposal: { id, agent: 'claude', project: 'feega-site', route: '/pricing', line, variant: id, signal: { kind: 'run', fingerprint: id }, state: ProposalState.Ready, at: '2026-12-20T09:00:00Z' },
+    proposal: { id, agent: 'designer', project: 'feega-site', route: '/pricing', line, variant: id, signal: { kind: 'run', fingerprint: id }, state: ProposalState.Ready, at: '2026-12-20T09:00:00Z' },
     shape: { routes: ['/pricing'], files: files.length },
     run: { pr: { number: 142, url: '#' }, prompt: line, summary, files }
   });

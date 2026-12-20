@@ -6,7 +6,7 @@
 
   const CHAT_WIDTH_PX = 420;
   const REDUCED_PROGRESS = 1;
-  const AGENT = { id: 'claude', label: 'Claude', installed: true, install: '', adapter: true };
+  const AGENT = { id: 'codex', label: 'your agent', installed: true, install: '', adapter: true };
 
   let Overlay = $state<Component<any> | null>(null);
   let store = $state<any>(null);

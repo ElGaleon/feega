@@ -33,12 +33,12 @@
 
   <Cell span="big" title="your agent fixes it. you approve." copy="it edits the page. you swipe to approve.">
     <div class="pair">
-      <PanelCell scene={Scene.Edit} height={456} />
+      <PanelCell scene={Scene.Edit} title="Designer" seed="feega" height={456} />
       <DeckCell />
     </div>
   </Cell>
 
-  <Cell span="wide" title="works with your agent." copy="bring the one you already use.">
+  <Cell span="wide" title="works with any provider." copy="bring claude, codex, gemini, opencode, antigravity — whichever you use.">
     <div class="agent-box">
       <div class="agent-pixel" aria-hidden="true"><Backdrop scene={PixelScene.Tiles} /></div>
       <ul class="logos">
@@ -69,11 +69,11 @@
   </Cell>
 
   <Cell span="wide" title="attach files in chat." copy="drop in a screenshot or a brief.">
-    <PanelCell scene={Scene.Attach} height={368} />
+    <PanelCell scene={Scene.Attach} title="UX Agent" seed="ux-agent" height={368} />
   </Cell>
 
   <Cell span="wide" title="agents keep working." copy="even when the editor is closed.">
-    <PanelCell scene={Scene.Background} height={368} />
+    <PanelCell scene={Scene.Background} title="Growth Agent" seed="growth-agent" height={368} />
   </Cell>
 
   <Cell span="wide" title="open source." copy="your code stays yours. no lock-in.">

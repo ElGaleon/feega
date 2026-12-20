@@ -10,7 +10,7 @@ export const SITE_BEFORE = '/site/hero-demo';
 const DONE = 0.5;
 const SHOWN = 0.5;
 
-export const AGENT: AgentDef = { slug: 'claude', name: 'Claude', role: 'designer', provider: 'claude', instructions: '' };
+export const AGENT: AgentDef = { slug: 'feega', name: 'Designer', role: 'designer', provider: 'agent', instructions: '' };
 
 export const DESKTOP = { width: 1440, height: 900 };
 export const PHONE = { width: 390, height: 844 };

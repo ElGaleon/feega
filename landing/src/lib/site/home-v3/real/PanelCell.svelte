@@ -3,7 +3,7 @@
   import Ui from './Ui.svelte';
   import { Scene } from './chat-demo.svelte';
 
-  let { scene, height }: { scene: Scene; height: number } = $props();
+  let { scene, height, title = 'Designer', seed = 'feega' }: { scene: Scene; height: number; title?: string; seed?: string } = $props();
 
   const OPEN_TOOL = 'details[data-testid="ai-tool"]:has(.tool-title)';
 
@@ -53,7 +53,7 @@
     const [{ demoChat, keepWorking }, panel] = await Promise.all([import('./chat-demo.svelte'), import('../../../../../../inspect/src/webview/AiPanel.svelte')]);
     const store = demoChat(scene);
     stop = scene === Scene.Background ? keepWorking(store) : () => undefined;
-    props = { store, context: null, tohost: () => undefined, capture: async () => null };
+    props = { store, title, seed, slug: seed, context: null, tohost: () => undefined, capture: async () => null };
     Panel = panel.default;
     await settle();
     const unpin = pinToBottom();

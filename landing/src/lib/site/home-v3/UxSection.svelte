@@ -75,8 +75,8 @@
           </figure>
         {/each}
 
-        <span class="walker lost" style="--path: path('{PATH}')"><Cursor name="codex" color="#ff4000" /></span>
-        <span class="walker found" style="--path: path('{PATH}')"><Cursor name="claude" color="#2f6bff" /></span>
+        <span class="walker lost" style="--path: path('{PATH}')"><Cursor name="ux agent" seed="feega" color="#ff5100" /></span>
+        <span class="walker found" style="--path: path('{PATH}')"><Cursor name="qa agent" seed="qa-agent" color="#2f6bff" /></span>
       </div>
     </div>
 

@@ -1,11 +1,17 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Scene from './Scene.svelte';
   import Backdrop from './Backdrop.svelte';
   import { Scene as PixelScene } from '../home/dither';
   import { ramp, reveal } from './ramps';
   import { scopedTheme } from './real/scope-theme';
+  import PersonaAvatar from '../../../../../inspect/src/webview/PersonaAvatar.svelte';
+  import { Idle } from '../../../../../inspect/src/webview/avatar-motion';
 
   const theme = scopedTheme();
+  let mounted = $state(false);
+
+  onMount(() => (mounted = true));
 
   const PATHS = {
     click: 'm9 9 5 12 1.774-5.226L21 14ZM7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2',
@@ -16,12 +22,14 @@
 
   type Icon = keyof typeof PATHS;
 
-  type Card = { icon: Icon; title: string; label: string; body: string; agent: string; tint: 'blue' | 'orange'; from: number; dashed: boolean };
+  type Card = { icon: Icon; title: string; label: string; body: string; agent: string; seed: string; tint: 'blue' | 'orange'; from: number; dashed: boolean };
+
+  const COLOR = { blue: '#2f6bff', orange: '#ff5100' } as const;
 
   const CARDS: Card[] = [
-    { icon: 'alert', title: 'broken flows', label: 'flow checks', body: 're-runs every flow on each change and fixes what breaks.', agent: 'codex', tint: 'orange', from: 0.22, dashed: false },
-    { icon: 'gauge', title: 'speed', label: 'page loading', body: 'watches load time and trims whatever slows a page down.', agent: 'claude', tint: 'blue', from: 0.32, dashed: false },
-    { icon: 'plus', title: 'pick your own loop', label: 'custom metric', body: 'choose a number to watch and let an agent work on it.', agent: 'claude', tint: 'blue', from: 0.42, dashed: true }
+    { icon: 'alert', title: 'broken flows', label: 'flow checks', body: 're-runs every flow on each change and fixes what breaks.', agent: 'qa agent', seed: 'qa-agent', tint: 'orange', from: 0.22, dashed: false },
+    { icon: 'gauge', title: 'speed', label: 'page loading', body: 'watches load time and trims whatever slows a page down.', agent: 'perf agent', seed: 'perf-agent', tint: 'blue', from: 0.32, dashed: false },
+    { icon: 'plus', title: 'pick your own loop', label: 'custom metric', body: 'choose a number to watch and let an agent work on it.', agent: 'your agent', seed: 'feega', tint: 'blue', from: 0.42, dashed: true }
   ];
 
   const BAR_COUNT = 24;
@@ -63,7 +71,7 @@
     <div class="pixel-sky" aria-hidden="true"><Backdrop scene={PixelScene.Rain} /></div>
     <header class="head">
       <h2>agents that get better every day.</h2>
-      <p>they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
+      <p>powered by any provider you use — they read your analytics and user studies, fix what hurts, and learn from what you keep.</p>
     </header>
 
     <div class="cards">
@@ -72,7 +80,12 @@
           {@render ring('click', WIDE_RING, false, 'blue')}
           <h3>conversion</h3>
           <span class="label">user studies / analytics</span>
-          <p><span class="chip blue">claude</span> and <span class="chip orange">codex</span> read drop-offs and simulated user sessions, ship the fix, and learn from what you keep.</p>
+          <p>
+            <span class="chip blue">{#if mounted}<PersonaAvatar seed="growth-agent" color={COLOR.blue} label="growth agent" size={16} idle={Idle.Alive} />{/if}growth agent</span>
+            and
+            <span class="chip orange">{#if mounted}<PersonaAvatar seed="feega" color={COLOR.orange} label="ux agent" size={16} idle={Idle.Alive} />{/if}ux agent</span>
+            read drop-offs and simulated user sessions, ship the fix, and learn from what you keep.
+          </p>
         </div>
 
         <div class="metric" style="--marker: {MARKER}; --before: {BEFORE}; --after: {AFTER}; --delta: {DELTA}">
@@ -102,7 +115,7 @@
             <div class="text">
               <h3>{card.title}</h3>
               <span class="label {card.tint}">{card.label}</span>
-              <p><span class="chip {card.tint}">{card.agent}</span> {card.body}</p>
+              <p><span class="chip {card.tint}">{#if mounted}<PersonaAvatar seed={card.seed} color={COLOR[card.tint]} label={card.agent} size={16} idle={Idle.Alive} />{/if}{card.agent}</span> {card.body}</p>
             </div>
           </article>
         {/each}
@@ -249,12 +262,15 @@
   }
 
   .chip {
-    display: inline-block;
-    padding: 1px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px 2px 3px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 500;
-    line-height: 1.5;
+    line-height: 1.4;
+    vertical-align: -2px;
     color: #fff;
   }
 

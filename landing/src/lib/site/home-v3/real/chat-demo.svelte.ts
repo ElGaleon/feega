@@ -42,14 +42,25 @@ const scenes: Record<Scene, (store: ChatState) => void> = {
   }
 };
 
+const PROVIDER_OF: Record<Scene, string> = {
+  [Scene.Edit]: 'codex',
+  [Scene.Attach]: 'gemini',
+  [Scene.Background]: 'opencode'
+};
+
 export function demoChat(scene: Scene): ChatState {
   const store = chatState();
+  const provider = PROVIDER_OF[scene];
 
-  ai.agents = [{ id: 'claude', label: 'Claude', installed: true, install: '', adapter: true }] as typeof ai.agents;
+  ai.agents = [
+    { id: 'codex', label: 'your agent', installed: true, install: '', adapter: true },
+    { id: 'gemini', label: 'your agent', installed: true, install: '', adapter: true },
+    { id: 'opencode', label: 'your agent', installed: true, install: '', adapter: true }
+  ] as typeof ai.agents;
   ai.listed = true;
   chatDetail.level = ChatDetail.Full;
 
-  store.agent = 'claude';
+  store.agent = provider;
   store.state = AiState.Ready;
   scenes[scene](store);
 

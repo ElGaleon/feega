@@ -4,14 +4,16 @@
   import Clock from '@lucide/svelte/icons/clock';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import X from '@lucide/svelte/icons/x';
-  import AgentAvatar from '../../../../../inspect/src/webview/AgentAvatar.svelte';
-  import { Badge } from '../../../../../inspect/src/webview/agent-badge';
+  import PersonaAvatar from '../../../../../inspect/src/webview/PersonaAvatar.svelte';
+  import { Idle } from '../../../../../inspect/src/webview/avatar-motion';
   import Backdrop from './Backdrop.svelte';
   import { Scene } from '../home/dither';
 
   type Proposal = {
     id: string;
     agent: string;
+    seed: string;
+    color: string;
     route: string;
     pr: string;
     left: string;
@@ -28,7 +30,9 @@
   const PROPOSALS: readonly Proposal[] = [
     {
       id: 'download-cta',
-      agent: 'claude',
+      agent: 'ux agent',
+      seed: 'feega',
+      color: '#ff5100',
       route: '/download',
       pr: 'PR #143',
       left: '3 left',
@@ -46,7 +50,9 @@
     },
     {
       id: 'changelog-guard',
-      agent: 'codex',
+      agent: 'qa agent',
+      seed: 'qa-agent',
+      color: '#2f6bff',
       route: '/changelog',
       pr: 'PR #144',
       left: '2 left',
@@ -64,7 +70,9 @@
     },
     {
       id: 'pricing-cta',
-      agent: 'claude',
+      agent: 'designer',
+      seed: 'designer',
+      color: '#ff5100',
       route: '/pricing',
       pr: 'PR #145',
       left: '1 left',
@@ -111,7 +119,7 @@
         <div class="agent-row">
           <span class="who">
             {#if mounted}
-              <AgentAvatar seed={card.agent} provider={card.agent} label={card.agent} size={20} badge={Badge.Hidden} />
+              <PersonaAvatar seed={card.seed} color={card.color} label={card.agent} size={20} idle={Idle.Alive} />
             {/if}
             {card.agent}
           </span>
