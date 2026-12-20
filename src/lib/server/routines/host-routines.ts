@@ -17,14 +17,14 @@ type Clock = { now: () => number };
 
 const failure = (error: { message: string }): Error => new Error(`routines: ${error.message}`);
 
-async function hostOf(db: SupabaseClient, id: string, proof: string, now: number): Promise<HostRow | Response> {
+export async function provenHost(db: SupabaseClient, id: string, proof: string, now: number, action: HostAction = HostAction.Routines): Promise<HostRow | Response> {
   const { data, error } = isSid(id) ? await db.from('hosts').select('*').eq('id', id).maybeSingle() : { data: null, error: null };
   if (error) {
     throw failure(error);
   }
 
   const host = data as HostRow | null;
-  if (!host?.public_key || !(await verifyProof(host.public_key, proof, host.id, HostAction.Routines, now))) {
+  if (!host?.public_key || !(await verifyProof(host.public_key, proof, host.id, action, now))) {
     return reject('invalid_proof', Http.Unauthorized);
   }
   if (host.revoked_at) {
@@ -41,7 +41,7 @@ export async function registerHook({ db, key, origin, now }: RegisterDeps, id: s
     return reject('hooks_not_configured', Http.Unavailable);
   }
 
-  const host = await hostOf(db, id, proof, now());
+  const host = await provenHost(db, id, proof, now());
   if (host instanceof Response) {
     return host;
   }
@@ -76,7 +76,7 @@ export async function registerHook({ db, key, origin, now }: RegisterDeps, id: s
 type EventRow = { id: string; routine_id: string; kind: string; event: string | null; action: string | null; payload: unknown; received_at: string };
 
 export async function claimEvents({ db, now }: Clock & { db: SupabaseClient }, id: string, proof: string): Promise<Response> {
-  const host = await hostOf(db, id, proof, now());
+  const host = await provenHost(db, id, proof, now());
   if (host instanceof Response) {
     return host;
   }

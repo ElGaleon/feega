@@ -1,6 +1,6 @@
 ---
 title: Telegram
-description: Chat with your Feega agents and apply or skip proposals from Telegram.
+description: Chat with your Feega agents, answer approvals and apply or skip proposals from Telegram, and let agents message you.
 sidebar:
   order: 31
 ---
@@ -23,6 +23,7 @@ Send `/disconnect` to the bot, or choose **Disconnect Telegram** in settings, to
 |---|---|
 | `/projects` | Lists your projects. Tap one to make it active. |
 | `/agents` | Lists the chats on the active project. Tap one to continue it. |
+| `/approvals` | Lists what agents are waiting on. Tap **allow** or **deny**. |
 | `/disconnect` | Unlinks this Telegram from your account. |
 | `/help` | Shows the list. |
 
@@ -33,6 +34,18 @@ The reply arrives as one message that updates as the agent writes. If the agent 
 ## Proposals
 
 Each new proposal arrives as a message with **apply** and **skip**. Apply accepts the proposal, skip discards it. The message then shows what you chose.
+
+## Agents that write to you
+
+An agent can message you on its own, for example when a long task finishes or it needs a decision. It uses the `feega_telegram` tool with the action `send`, and only inside an agent chat.
+
+The message starts with the agent and the project, like `[Growth · my-app] the build is green`, and has an **open chat** button that makes that chat the active one. Reply and the answer goes to that agent.
+
+- Plain text only, up to 1000 characters. Markdown and HTML show as typed.
+- At most 10 messages an hour for each agent and project. The host and Feega both enforce it.
+- It needs `npx feega host` running on the computer, and Telegram connected. Otherwise the agent is told Telegram is not connected and carries on.
+- It counts as a `send` in [agent governance](/editing/agent-governance/). If the agent read a web page, an email or an issue in that run, Feega asks you before the message goes out.
+- It reaches only you, the owner of the host, and only in the org of that host. Feega logs every message.
 
 ## When your computer is off
 

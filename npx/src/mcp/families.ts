@@ -188,5 +188,12 @@ export const FAMILIES: Family[] = [
       list: { tool: 'feega_memory_list', hint: 'the notes of a scope as they are in the file now' },
       search: { tool: 'feega_memory_search', hint: 'search past chats of the project, archived ones included; each hit has the transcript file and line to read; needs query' }
     }
+  },
+  {
+    name: 'feega_telegram',
+    summary: 'Message the user on Telegram on your own initiative. Only inside a Feega agent chat. After you read the web, an email or an issue, the user approves each message first.',
+    actions: {
+      send: { tool: 'feega_telegram_send', hint: 'plain text, at most 1000 characters, 10 an hour per agent and project; shows your name and the project with a button to this chat; needs text; says when Telegram is not connected' }
+    }
   }
 ];
