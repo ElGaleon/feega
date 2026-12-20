@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ItemKind } from '../ai/transcript';
 import { ToolStatus } from '../ai/agent-session';
-import { DEFAULT_EXPIRY_MS, approvalRow } from './approvals';
+import { DEFAULT_EXPIRY_MS, approvalRow, waitText } from './approvals';
 
 const item = {
   kind: ItemKind.Permission as const,
@@ -30,5 +30,16 @@ describe('an approval card', () => {
     const row = approvalRow({ chat: 'c1', agent: 'claude', project: 'site', item: { ...item, options: [item.options[0]] }, openedAt: 0, ttlMs: 1 });
 
     expect(row.allowId).toBeNull();
+  });
+});
+
+describe('waitText', () => {
+  it.each([
+    [30_000, '30 seconds'],
+    [60_000, '1 minute'],
+    [90_000, '2 minutes'],
+    [DEFAULT_EXPIRY_MS, '30 minutes']
+  ])('says %i ms as %s', (ms, text) => {
+    expect(waitText(ms)).toBe(text);
   });
 });

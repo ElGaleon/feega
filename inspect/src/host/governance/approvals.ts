@@ -2,6 +2,13 @@ import type { ItemKind, Item } from '../ai/transcript';
 
 export const DEFAULT_EXPIRY_MS = 30 * 60_000;
 
+const MINUTE_MS = 60_000;
+const SECOND_MS = 1000;
+
+const counted = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? '' : 's'}`;
+
+export const waitText = (ms: number): string => (ms < MINUTE_MS ? counted(Math.round(ms / SECOND_MS), 'second') : counted(Math.round(ms / MINUTE_MS), 'minute'));
+
 export type ApprovalRow = {
   id: string;
   chat: string;
