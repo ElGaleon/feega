@@ -907,7 +907,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
   });
 
-  await page.goto(`http://127.0.0.1:${PANEL_PORT}/${visitor ? '?content' : ''}`);
+  await page.goto(`http://${process.env.PANEL_HOST ?? '127.0.0.1'}:${PANEL_PORT}/${visitor ? '?content' : ''}`);
   const frame = page.frameLocator('[data-testid=app-frame]');
   if (options.startupSwitch) {
     await page.locator(`[data-testid=${options.startupSwitch}-mode]`).click();
