@@ -3,7 +3,8 @@
   import CanvasShell from './CanvasShell.svelte';
   import type { Bounds } from './canvas-layout';
   import type { Placed } from './canvas-live';
-  import { BOARD_MESSAGE, BoardEvent, boardPage } from './board-page';
+  import { boardPage } from './board-page';
+  import { editText, itemEl, mark, place, rawPick, type RawPick } from './board-dom';
   import { GRIPS, Grip, dragged, type Resize } from './board-drag';
   import { boardFile, type Board, type BoardItem } from './boards-mock';
   import { pickOnBoard } from './boards-state.svelte';
@@ -38,9 +39,8 @@
   let selected = $state<string | null>(null);
   let editing = $state(false);
 
-  const pickOf = (raw: Record<string, any>, viewport: number): Pick => {
-    const line = raw.line as number;
-    const source = { file: raw.file ?? boardFile(board), line, col: 1 };
+  const pickOf = (raw: RawPick, viewport: number): Pick => {
+    const source = { file: raw.file ?? boardFile(board), line: raw.line, col: 1 };
 
     return {
       source,
@@ -64,27 +64,22 @@
     };
   };
 
-  const HEARD: Partial<Record<BoardEvent, (data: Record<string, any>) => void>> = {
-    [BoardEvent.Pick]: (data) => pickOnBoard(data.pick ? pickOf(data.pick, board.width) : null),
-    [BoardEvent.Edited]: () => (editing = false)
-  };
+  const doc = (): Document | null => frame?.contentDocument ?? null;
 
-  function heard(event: MessageEvent) {
-    const data = event.data;
-    if (event.source !== frame?.contentWindow || data?.source !== BOARD_MESSAGE) {
+  function choose(el: HTMLElement | null) {
+    const page = doc();
+    if (!page) {
       return;
     }
-    HEARD[data.event as BoardEvent]?.(data);
-  }
 
-  const post = (payload: Record<string, unknown>) => frame?.contentWindow?.postMessage({ source: BOARD_MESSAGE, ...payload }, '*');
+    mark(page, el);
+    pickOnBoard(el ? pickOf(rawPick(el), board.width) : null);
+  }
 
   function select(id: string | null) {
     selected = id;
-    post({ event: BoardEvent.Select, id });
-    if (id === null) {
-      pickOnBoard(null);
-    }
+    const page = doc();
+    choose(id && page ? itemEl(page, id) : null);
   }
 
   const scaleOf = (): number => Number(layer?.closest<HTMLElement>('[data-scale]')?.dataset.scale ?? 1);
@@ -103,10 +98,13 @@
     const from = { x: e.clientX, y: e.clientY, box: { x: item.x, y: item.y, w: item.w, h: item.h }, scale: scaleOf() };
     const move = (ev: PointerEvent) => {
       Object.assign(item, dragged(from.box, grip, (ev.clientX - from.x) / from.scale, (ev.clientY - from.y) / from.scale));
-      post({ event: BoardEvent.Place, id: item.id, x: item.x, y: item.y, w: item.w, h: item.h });
+      const page = doc();
+      if (page) {
+        place(page, item.id, item);
+      }
     };
     const end = () => {
-      post({ event: BoardEvent.Select, id: item.id });
+      select(item.id);
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', end);
       target.removeEventListener('pointercancel', end);
@@ -119,14 +117,24 @@
   }
 
   function editAt(e: MouseEvent) {
-    const box = layer!.getBoundingClientRect();
+    const page = doc();
+    if (!page || !layer) {
+      return;
+    }
+
+    const box = layer.getBoundingClientRect();
     const scale = scaleOf();
-    editing = true;
-    post({ event: BoardEvent.EditAt, x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale });
+    const el = page.elementFromPoint((e.clientX - box.left) / scale, (e.clientY - box.top) / scale) as HTMLElement | null;
+    if (!el?.closest('.item')) {
+      return;
+    }
+
+    editing = editText(el, () => (editing = false));
+    if (!editing) {
+      choose(el);
+    }
   }
 </script>
-
-<svelte:window onmessage={heard} />
 
 <CanvasShell
   frames={NO_FRAMES}

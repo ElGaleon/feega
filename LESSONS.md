@@ -2215,3 +2215,7 @@ worktree. Mossa: `reattach` marca `opening` sulle chat con un run vivo prima di 
 ## A harness shot that picks an element waits 30 s in a fresh worktree
 
 **Signal:** `locator.boundingBox: Timeout 30000ms` on `pickAt(h1)` while the fixture dev server never paints the frame. **Move:** a shot that only needs the agent panel skips `pickAt`; the rail and the chat work without a selection. In a fresh worktree the webview and launcher come from `inspect/build.mjs` (the extension bundle step fails without `@babel/preset-typescript` until dev has the externals fix).
+
+## A srcdoc iframe works in the harness and is dead in the panel
+
+**Signal:** the board canvas selects and drags in `test/harness.mts`, but in VS Code or the desktop app the item never moves and no pick reaches Properties. **Cause:** a `srcdoc` iframe inherits the panel CSP (`script-src 'nonce-…'`, `panel-html.ts`), so its inline `<script>` never runs; the harness page has no CSP. **Move:** put no script in a srcdoc page; drive it from the panel through `frame.contentDocument` (same origin). Test: `ships no script, since the panel CSP blocks inline scripts in the board frame`.

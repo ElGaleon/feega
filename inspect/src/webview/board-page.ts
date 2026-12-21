@@ -1,16 +1,6 @@
 import { markdown } from './ai-markdown';
 import { Component, boardFile, type Board, type BoardItem } from './boards-mock';
 
-export const BOARD_MESSAGE = 'feega-board';
-
-export enum BoardEvent {
-  Pick = 'pick',
-  Select = 'select',
-  Place = 'place',
-  EditAt = 'edit-at',
-  Edited = 'edited'
-}
-
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
 const escaped = (text: string): string => text.replace(/[&<>"]/g, (c) => ESCAPES[c]);
@@ -53,40 +43,6 @@ body{position:relative;background:#18181b;color:#ececf0;font:15px/1.5 -apple-sys
 [contenteditable]{outline:2px solid #ff6a1a;outline-offset:2px;cursor:text}
 `;
 
-const SCRIPT = `
-const send = (payload) => parent.postMessage({ source: '${BOARD_MESSAGE}', ...payload }, '*');
-let picked = null;
-const itemOf = (el) => el.closest('.item');
-const clear = () => { picked?.classList.remove('sel'); picked = null; };
-const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== '');
-const stylesOf = (el) => { const cs = getComputedStyle(el); const out = {}; for (const name of cs) out[name] = cs.getPropertyValue(name); return out; };
-function choose(el) {
-  if (!el || el.closest('.by')) return;
-  clear();
-  picked = el;
-  el.classList.add('sel');
-  const item = itemOf(el);
-  const box = el.getBoundingClientRect();
-  send({ event: '${BoardEvent.Pick}', pick: { tag: el.tagName.toLowerCase(), name: el.dataset.name || item?.dataset.c || el.tagName.toLowerCase(), line: Number(el.dataset.line || item?.dataset.line || 1), file: item?.dataset.file, component: item?.dataset.c, rect: { x: box.x, y: box.y, width: box.width, height: box.height }, styles: stylesOf(el), ownText: ownText(el), parentWidth: el.parentElement?.getBoundingClientRect().width ?? box.width, text: el.textContent.trim().slice(0, 200), classes: el.className.replace('sel', '').trim() } });
-}
-function editAt(x, y) {
-  const el = document.elementFromPoint(x, y);
-  if (!el?.closest('.item') || !ownText(el)) { send({ event: '${BoardEvent.Edited}' }); choose(el?.closest('.item *') ?? null); return; }
-  el.contentEditable = 'true';
-  el.focus();
-  getSelection().selectAllChildren(el);
-  el.addEventListener('blur', () => { el.removeAttribute('contenteditable'); send({ event: '${BoardEvent.Edited}' }); }, { once: true });
-}
-const place = (d) => { const el = document.querySelector('[data-id="' + d.id + '"]'); if (el) Object.assign(el.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' }); };
-const ACTIONS = {
-  '${BoardEvent.Select}': (d) => { const el = d.id && document.querySelector('[data-id="' + d.id + '"]'); el ? choose(el) : clear(); },
-  '${BoardEvent.Place}': place,
-  '${BoardEvent.EditAt}': (d) => editAt(d.x, d.y)
-};
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.activeElement?.isContentEditable) document.activeElement.blur(); });
-addEventListener('message', (e) => { if (e.data?.source === '${BOARD_MESSAGE}') ACTIONS[e.data.event]?.(e.data); });
-`;
-
 const byline = (item: BoardItem): string => (item.author ? `<div class="by"><i>${escaped(item.author.initial)}</i>${escaped(item.author.name)}<em>${escaped(item.author.ago)}</em></div>` : '');
 
 const bodyOf = (item: BoardItem): string => {
@@ -112,5 +68,5 @@ export function boardPage(board: Board): string {
   const file = boardFile(board);
   const items = board.items.map((item) => `<div class="item" data-c="${item.component}" data-id="${item.id}" data-line="${item.line}" data-file="${file}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px">${bodyOf(item)}${byline(item)}</div>`).join('');
 
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}</style></head><body>${items}<script>${SCRIPT}</script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}</style></head><body>${items}</body></html>`;
 }
