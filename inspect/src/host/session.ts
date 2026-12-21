@@ -108,7 +108,8 @@ import { AskKind, Asker } from '../../../packages/share-protocol/src/ask';
 import { appStateOf } from './share/page-answers';
 import { SignedIn, shareSession } from './share/share-session';
 import { shareActionOf } from './share/p2p/transport';
-import { copyImage, previewImage } from './image-copy';
+import { copyImage, listImages, previewImage, previewsOf } from './image-copy';
+import { propsBridge } from './prop-bridge';
 import { viewOf } from './design-view';
 import { driftHost } from './drift-host';
 import { driftExceptions } from './design-config';
@@ -1007,6 +1008,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await post(out.ok ? { kind: ToView.ImageSaved, url: out.url } : { kind: ToView.Edited, ok: false, reason: out.reason });
   }
 
+  async function imagesListed() {
+    const appRoot = join(root, running?.plan.appDir ?? '');
+    const urls = await listImages(appRoot);
+    await post({ kind: ToView.ProjectImages, urls, previews: await previewsOf(appRoot, urls) });
+  }
+
   async function contentUploaded(at: string, name: string, bytes: Uint8Array) {
     const copied = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
     if (!copied.ok) {
@@ -1676,6 +1683,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       git: branchesNow,
       sync: { sync: gitChanges.refresh, update: gitChanges.update, pr: prWatching.refresh },
       drift: { apply: (ask) => drift.apply(ask) },
+      props: propsBridge(root, (ask) => applyProps(ask, Gate.Apply)),
       point: { agentOf: ai.nameOf, show: (point) => void post({ kind: ToView.AgentPoint, point }) }
     })
     ?.catch(() => null);
@@ -2468,6 +2476,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.SkillHintDismiss]: dismissSkillHint,
     [ToHost.SkillHintNever]: neverSkillHint,
     [ToHost.ImageChoose]: imageChosen,
+    [ToHost.ImagesList]: imagesListed,
     [ToHost.ImageUpload]: (m) => imageSaved(m.name, Buffer.from(m.data, 'base64')),
     [ToHost.ImageReplace]: (m) => imageReplaced(m.at, m.name, m.data),
     [ToHost.Wiring]: (m) => wiringShown(m.at, m.instance),
