@@ -1087,6 +1087,7 @@ export enum ToView {
   EntryReply = 'entry-reply',
   BoardsReply = 'boards-reply',
   BoardsChanged = 'boards-changed',
+  BoardOpen = 'board-open',
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
@@ -1540,6 +1541,7 @@ export type ViewMessage =
   | ({ kind: ToView.EntryReply; id: number } & EntryReply)
   | ({ kind: ToView.BoardsReply; id: number } & BoardReply)
   | { kind: ToView.BoardsChanged }
+  | { kind: ToView.BoardOpen; board: string; item: string | null }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }

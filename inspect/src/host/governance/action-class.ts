@@ -32,6 +32,8 @@ export const FEEGA_TOOLS: Record<string, FeegaTool> = {
   feega_app_tools: { actionClass: ActionClass.Network, says: 'wants to use a connected app' },
   feega_variant: { actionClass: ActionClass.Edit, says: 'wants to change a design variant' },
   feega_view: { actionClass: ActionClass.Edit, says: 'wants to change a data view' },
+  feega_props: { actionClass: ActionClass.Edit, says: 'wants to change the props of a component' },
+  feega_boards: { actionClass: ActionClass.Edit, says: 'wants to change a board' },
   feega_nav: { actionClass: ActionClass.Edit, says: 'wants to change the editor navigation' },
   feega_session: { actionClass: ActionClass.Edit, says: 'wants to change the editing session' },
   feega_edit: { actionClass: ActionClass.Edit, says: 'wants to change where your edits go' },
