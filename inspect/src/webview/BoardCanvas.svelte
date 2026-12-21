@@ -23,9 +23,9 @@
   import { addItem, addLink, boards, checkpoint, duplicate, openUrl, place, redo, removeItems, undo } from './boards-state.svelte';
   import { isTyping } from './canvas-view';
 
-  type Props = { board: Board; focus: string | null; base: string | null; picked: Pick | null; onpick: (at: { x: number; y: number } | null) => void; onexport: (id: string, scale: number) => void; onedit: (at: { x: number; y: number }) => void };
+  type Props = { board: Board; focus: string | null; base: string | null; picked: Pick | null; onpick: (at: { x: number; y: number } | null) => void; onlit: (at: { x: number; y: number } | null) => void; onexport: (id: string, scale: number) => void; onedit: (at: { x: number; y: number }) => void };
 
-  let { board, focus, base, picked, onpick, onexport, onedit }: Props = $props();
+  let { board, focus, base, picked, onpick, onlit, onexport, onedit }: Props = $props();
 
   const PRIMARY_BUTTON = 0;
   const FOCUS_PAD = 220;
@@ -229,9 +229,30 @@
     made && addItem(board.id, { ...made, at });
   }
 
+  const LIT_THROTTLE_MS = 80;
+  let litAt = 0;
+  let litOn = false;
+
+  function lit(host: Tile | undefined) {
+    const inHost = host && pointer && pointer.x >= host.x && pointer.x <= host.x + host.width && pointer.y >= host.y && pointer.y <= host.y + host.height;
+    if (!inHost) {
+      litOn && onlit(null);
+      litOn = false;
+
+      return;
+    }
+    if (performance.now() - litAt < LIT_THROTTLE_MS) {
+      return;
+    }
+    litAt = performance.now();
+    litOn = true;
+    onlit({ x: pointer!.x - host.x, y: pointer!.y - host.y });
+  }
+
   function tracked(e: PointerEvent) {
     const over = e.target as HTMLElement | null;
     pointer = over?.closest?.('[data-testid=board-canvas]') && !over.closest('[data-testid=board-adder]') ? worldOf(e) : null;
+    boards.inside && lit(tileOf(boards.inside));
   }
 
   function pasted(e: ClipboardEvent) {
@@ -286,7 +307,8 @@
   $effect(() => {
     const target = boards.reveal;
     const one = target && untrack(() => board.items.find((it) => it.id === target.id));
-    one && shell?.focusOn(pad(one, FOCUS_PAD));
+    const box = target?.rect ?? one;
+    box && shell?.focusOn(pad(box, FOCUS_PAD));
   });
 
   function pick(e: Event) {
@@ -349,6 +371,12 @@
         </div>
       {/if}
     {/each}
+    {#if boards.lit && boards.inside}
+      {@const host = tileOf(boards.inside)}
+      {#if host}
+        <div class="pickbox lit" data-testid="board-frame-lit" style={`left:${host.x + boards.lit.rect.x}px;top:${host.y + boards.lit.rect.y}px;width:${boards.lit.rect.width}px;height:${boards.lit.rect.height}px`}></div>
+      {/if}
+    {/if}
     {#if picked && boards.inside}
       {@const host = tileOf(boards.inside)}
       {#if host}
@@ -479,6 +507,11 @@
     outline: calc(2px / var(--zoom)) solid var(--ui-accent);
     background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
     pointer-events: none;
+  }
+
+  .pickbox.lit {
+    outline-width: calc(1px / var(--zoom));
+    background: none;
   }
 
   .export {
