@@ -2,18 +2,20 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { Offer } from '../ask-first/starters';
 import type { Proposal } from '../proposals/proposal';
 import { DEFAULTS } from '../wake/settings';
 import type { Job, WakePorts } from '../wake/wake';
 import { routineHost } from './host';
 import { TriggerKind, type Routine } from './routine';
-import { ROUTINES_DIR, loadNext, loadRuns, saveRoutine } from './store';
+import { ROUTINES_DIR, Outcome, loadNext, loadRuns, saveRoutine } from './store';
 
 const at = (d: number, h: number) => new Date(2026, 0, d, h, 0).getTime();
 
 const daily: Routine = { id: 'daily', name: 'Daily', enabled: true, trigger: { kind: TriggerKind.Cron, schedule: '0 9 * * *' }, agent: 'growth', prompt: 'p', scope: ['/'], limits: { runsPerDay: 5, tokensPerDay: 1000 } };
 
 function host(root: string, clock: { now: number }) {
+  const offers: Offer[] = [];
   const jobs: Job[] = [];
   const wake = {
     project: 'app',
@@ -29,7 +31,7 @@ function host(root: string, clock: { now: number }) {
     settings: { load: async () => DEFAULTS, save: async () => undefined }
   } as unknown as WakePorts;
 
-  return { routines: routineHost({ root: () => root, wake: () => wake, now: () => clock.now }), jobs };
+  return { routines: routineHost({ root: () => root, wake: () => wake, ask: async (offer) => void offers.push(offer), now: () => clock.now }), jobs, offers };
 }
 
 describe('routine host', () => {
@@ -66,9 +68,11 @@ describe('routine host', () => {
     await restarted.routines.tick();
     await restarted.routines.tick();
 
-    expect(restarted.jobs).toHaveLength(1);
+    expect(restarted.offers).toHaveLength(1);
+    expect(restarted.jobs).toEqual([]);
     expect((await loadNext(root)).daily).toBe(at(10, 9));
     expect((await loadRuns(root, 'daily')).map((run) => run.trigger)).toEqual([TriggerKind.Cron]);
+    expect((await loadRuns(root, 'daily')).map((run) => run.outcome)).toEqual([Outcome.Asked]);
   });
 
   it('run now runs a routine whatever its trigger, even when it is off', async () => {

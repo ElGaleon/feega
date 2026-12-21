@@ -1,4 +1,5 @@
 import type { TalkEvent } from './talk/timeline';
+import type { Finding } from './host/ask-first/starters';
 import type { AgentDef } from './agents/agent-def';
 import type { FoundView } from './agents/agent-import/found';
 import type { AgentPoint } from './agents/agent-point';
@@ -600,6 +601,7 @@ export enum ToHost {
   AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
   AgentTasks = 'agent-tasks',
+  Propose = 'propose',
   ConnectApp = 'connect-app',
   Where = 'where',
   AiPickImage = 'ai-pick-image',
@@ -1290,7 +1292,8 @@ export type HostMessage =
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string }
   | { kind: ToHost.Where; where: ViewContext }
-  | { kind: ToHost.AgentTasks; tasks: { slug: string; text: string; connect?: ConnectAction[] }[] }
+  | { kind: ToHost.AgentTasks; tasks: { slug: string; text: string; offer: string; connect?: ConnectAction[] }[] }
+  | { kind: ToHost.Propose; agent: string; findings: Finding[]; text: string; task: TaskCard }
   | { kind: ToHost.ConnectApp; toolkit: string }
   | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; files?: Attached[]; chat?: string; run?: AcpId; slug?: string; origin?: MessageOrigin; task?: TaskCard }
   | { kind: ToHost.AiPickImage }
