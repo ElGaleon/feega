@@ -53,12 +53,14 @@ await page.locator('[data-testid=board-page]').waitFor();
 await page.waitForTimeout(SETTLE_MS);
 await shot('2-board-mixed-items');
 
-await page.locator('[data-testid=board-enter]').click();
-await board.locator('[data-id=cta-note] h2').click();
+await page.locator('[data-testid=board-box][data-item=cta-note]').click();
 await page.waitForTimeout(800);
 await shot('3-board-selection-properties');
 
-await board.locator('[data-id=cta-note] p').dblclick();
+const text = await board.locator('[data-id=cta-note] p').evaluate((el) => el.getBoundingClientRect().toJSON());
+const frameBox = (await page.locator('[data-testid=board-page]').boundingBox())!;
+const zoom = frameBox.width / 2560;
+await page.mouse.dblclick(frameBox.x + (text.x + 30) * zoom, frameBox.y + (text.y + text.height / 2) * zoom);
 await page.keyboard.type('The label says Submit. Rename it to Start free trial.');
 await page.waitForTimeout(500);
 await shot('4-board-text-editing');

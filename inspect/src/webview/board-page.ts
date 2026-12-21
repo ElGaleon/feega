@@ -5,7 +5,10 @@ export const BOARD_MESSAGE = 'feega-board';
 
 export enum BoardEvent {
   Pick = 'pick',
-  Select = 'select'
+  Select = 'select',
+  Place = 'place',
+  EditAt = 'edit-at',
+  Edited = 'edited'
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
@@ -46,6 +49,7 @@ body{position:relative;background:#18181b;color:#ececf0;font:15px/1.5 -apple-sys
 .by i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#ff6a1a;color:#fff;font-size:10px;font-style:normal;font-weight:700}
 .by em{font-style:normal;opacity:.7}
 .sel{outline:2px solid #ff6a1a;outline-offset:2px}
+.item.sel{outline:none}
 [contenteditable]{outline:2px solid #ff6a1a;outline-offset:2px;cursor:text}
 `;
 
@@ -65,17 +69,22 @@ function choose(el) {
   const box = el.getBoundingClientRect();
   send({ event: '${BoardEvent.Pick}', pick: { tag: el.tagName.toLowerCase(), name: el.dataset.name || item?.dataset.c || el.tagName.toLowerCase(), line: Number(el.dataset.line || item?.dataset.line || 1), file: item?.dataset.file, component: item?.dataset.c, rect: { x: box.x, y: box.y, width: box.width, height: box.height }, styles: stylesOf(el), ownText: ownText(el), parentWidth: el.parentElement?.getBoundingClientRect().width ?? box.width, text: el.textContent.trim().slice(0, 200), classes: el.className.replace('sel', '').trim() } });
 }
-document.addEventListener('click', (e) => { if (e.target.isContentEditable) return; const el = e.target.closest('.item, .item *'); if (el) choose(el); else { clear(); send({ event: '${BoardEvent.Pick}', pick: null }); } });
-document.addEventListener('dblclick', (e) => {
-  const el = e.target.closest('.item *');
-  if (!el || !ownText(el)) return;
+function editAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el?.closest('.item') || !ownText(el)) { send({ event: '${BoardEvent.Edited}' }); choose(el?.closest('.item *') ?? null); return; }
   el.contentEditable = 'true';
   el.focus();
   getSelection().selectAllChildren(el);
-  el.addEventListener('blur', () => el.removeAttribute('contenteditable'), { once: true });
-});
+  el.addEventListener('blur', () => { el.removeAttribute('contenteditable'); send({ event: '${BoardEvent.Edited}' }); }, { once: true });
+}
+const place = (d) => { const el = document.querySelector('[data-id="' + d.id + '"]'); if (el) Object.assign(el.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' }); };
+const ACTIONS = {
+  '${BoardEvent.Select}': (d) => { const el = d.id && document.querySelector('[data-id="' + d.id + '"]'); el ? choose(el) : clear(); },
+  '${BoardEvent.Place}': place,
+  '${BoardEvent.EditAt}': (d) => editAt(d.x, d.y)
+};
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.activeElement?.isContentEditable) document.activeElement.blur(); });
-addEventListener('message', (e) => { if (e.data?.source === '${BOARD_MESSAGE}' && e.data.event === '${BoardEvent.Select}') choose(document.querySelector('[data-id="' + e.data.id + '"]')); });
+addEventListener('message', (e) => { if (e.data?.source === '${BOARD_MESSAGE}') ACTIONS[e.data.event]?.(e.data); });
 `;
 
 const byline = (item: BoardItem): string => (item.author ? `<div class="by"><i>${escaped(item.author.initial)}</i>${escaped(item.author.name)}<em>${escaped(item.author.ago)}</em></div>` : '');
