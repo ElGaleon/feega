@@ -52,7 +52,7 @@
   import FlowsEmpty from './FlowsEmpty.svelte';
   import ExamplePicker from './ExamplePicker.svelte';
   import { cardBridge } from './card-bridge';
-  import { PickMode, askViewOf, isElement, pointInCard, slotOf, worldRect } from './flow-picks';
+  import { PickMode, askViewOf, isElement, pointInCard, slotOf, staleAgainst, worldRect } from './flow-picks';
   import { flowPicks } from './flow-picks.svelte';
   import { layoutRecorded, recordedArrows } from './recorded-layout';
   import type { FlowMark, Results } from './flow-status';
@@ -1196,7 +1196,7 @@
         return;
       }
       const first = picks.list[0];
-      if (!first || slotOf(first.pick) !== slotOf(now)) {
+      if (staleAgainst(first?.pick, now)) {
         picks.adopt([{ card: first?.card ?? focusKey(), pick: now }]);
       }
     });
