@@ -57,6 +57,7 @@ import type { CellWrite, Table as TranslationTable } from '@feega/site-text/i18n
 import type { Changes as SeoChanges, Seo } from '@feega/site-text/seo/index';
 import type { BlockKind } from './host/content/blocks';
 import type { CollectionView, EntryAsk, EntryReply } from '../../packages/md-collections/src/types';
+import type { Ask as BoardAsk, Reply as BoardReply } from '../../packages/boards/src/files';
 import type { AuditScope, DesignAuditResult } from './host/design-audit/design-audit';
 import type { ContentState } from './host/content/content-state';
 import type { PublishPolicy } from './host/content/publish-policy';
@@ -563,6 +564,7 @@ export enum ToHost {
   DesignAuditInstall = 'design-audit-install',
   CollectionsList = 'collections-list',
   Entry = 'entry',
+  Boards = 'boards',
   ContentInsert = 'content-insert',
   ContentMedia = 'content-media',
   ContentUpload = 'content-upload',
@@ -1083,6 +1085,8 @@ export enum ToView {
   DesignFindings = 'design-findings',
   Collections = 'collections',
   EntryReply = 'entry-reply',
+  BoardsReply = 'boards-reply',
+  BoardsChanged = 'boards-changed',
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
@@ -1319,6 +1323,7 @@ export type HostMessage =
   | { kind: ToHost.DesignAuditInstall }
   | { kind: ToHost.CollectionsList }
   | { kind: ToHost.Entry; id: number; ask: EntryAsk }
+  | { kind: ToHost.Boards; id: number; ask: BoardAsk }
   | { kind: ToHost.ContentInsert; at: string; block: BlockKind; placement: Placement }
   | { kind: ToHost.ContentMedia; at: string; attribute: MediaAttribute; value: string }
   | { kind: ToHost.ContentUpload; at: string; name: string; data: string }
@@ -1533,6 +1538,8 @@ export type ViewMessage =
   | ({ kind: ToView.DesignFindings; scope: AuditScope; by?: string; route?: string } & DesignAuditResult)
   | { kind: ToView.Collections; collections: CollectionView[] }
   | ({ kind: ToView.EntryReply; id: number } & EntryReply)
+  | ({ kind: ToView.BoardsReply; id: number } & BoardReply)
+  | { kind: ToView.BoardsChanged }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }

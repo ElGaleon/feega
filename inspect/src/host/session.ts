@@ -24,6 +24,8 @@ import { localeInfo, translationTable } from './content/translations';
 import { seoRead } from './content/seo';
 import { auditedPaths } from '../audit';
 import { collectionsHost } from './collections/collections-host';
+import { answer as answerBoards } from '../../../packages/boards/src/files';
+import { BOARDS_DIR } from '../../../packages/boards/src/model';
 import { WRITING_OPS } from '../../../packages/md-collections/src/types';
 import { MediaAttribute } from './content/agency-types';
 import { contentHost } from './content/content-host';
@@ -1142,6 +1144,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
   const routinesStop = routinesNow.start();
   let proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
+  const boardsMoved = () => void post({ kind: ToView.BoardsChanged });
+  let boardsWatching = watchUnder(BOARDS_DIR)(root, boardsMoved);
   let asksWatching = watchUnder(SIGNALS_DIR)(root, () => void asks.deliver().catch(() => undefined));
   void asks.deliver().catch(() => undefined);
   const pageVariantsMoved = async () => {
@@ -2063,6 +2067,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     variantsWatching = pageVariantsNow.watch(() => void pageVariantsMoved());
     proposalsWatching.dispose();
     proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
+    boardsWatching.dispose();
+    boardsWatching = watchUnder(BOARDS_DIR)(root, boardsMoved);
     routinesWatching.dispose();
     routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
     asksWatching.dispose();
@@ -2693,6 +2699,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       await post({ kind: ToView.FormMessages, items: await formMessagesIn(root) });
     },
     [ToHost.CollectionsList]: async () => post({ kind: ToView.Collections, collections: await collectionsNow.list() }),
+    [ToHost.Boards]: async (m) => post({ kind: ToView.BoardsReply, id: m.id, ...(await answerBoards(root, m.ask, fetch)) }),
     [ToHost.Entry]: async (m) => {
       const reply = await collectionsNow.answer(m.ask);
       await post({ kind: ToView.EntryReply, id: m.id, ...reply });
@@ -2930,6 +2937,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       classes.dispose();
       variantsWatching.dispose();
       proposalsWatching.dispose();
+      boardsWatching.dispose();
       agentSourcesWatching.dispose();
       clearInterval(signalsTimer);
       routinesStop();
