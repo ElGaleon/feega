@@ -1131,3 +1131,61 @@ describe('approvals', () => {
     t.chat.close();
   });
 });
+
+describe('importing a conversation', () => {
+  const HISTORY = [
+    { kind: ItemKind.User as const, text: 'Shrink the hero', context: null },
+    { kind: ItemKind.Agent as const, text: 'Done.' }
+  ];
+
+  it('binds a resumed chat to the old session and shows its history', async () => {
+    const t = setup({ flags: ['load'] });
+
+    await t.chat.importChat({ agent: AcpId.OpenCode, title: 'Hero', items: HISTORY, session: 'old-session', from: null });
+
+    expect(t.opened).toEqual(['old-session']);
+    expect(t.snapshot()?.items).toEqual(HISTORY);
+    expect(t.rows()[0]?.title).toBe('Hero');
+    t.chat.close();
+  });
+
+  it('falls back to the summary when the agent cannot load the session', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'ai-chat-log-')), 'prompts.jsonl');
+    const t = setup({ flags: [`log=${log}`] });
+    await t.chat.importChat({ agent: AcpId.OpenCode, title: 'Hero', items: HISTORY, session: 'old-session', from: null });
+
+    await t.chat.send('keep going', null);
+    await done(t, 1);
+
+    const last = readFileSync(log, 'utf8').trim().split('\n').at(-1)!;
+    expect(last).toContain('User: Shrink the hero');
+    expect(last).toContain('keep going');
+    t.chat.close();
+  });
+
+  it('starts a new session with the summary of a pasted transcript', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'ai-chat-log-')), 'prompts.jsonl');
+    const t = setup({ flags: ['load', `log=${log}`] });
+    await t.chat.importChat({ agent: AcpId.OpenCode, title: 'Pasted', items: HISTORY, session: null, from: 'ChatGPT' });
+
+    await t.chat.send('keep going', null);
+    await done(t, 1);
+
+    const last = readFileSync(log, 'utf8').trim().split('\n').at(-1)!;
+    expect(t.opened).toEqual([null]);
+    expect(last).toContain('This chat continues a conversation held with ChatGPT');
+    expect(last).toContain('User: Shrink the hero');
+    t.chat.close();
+  });
+
+  it('keeps the imported chat across a restart', async () => {
+    const first = setup({ flags: ['load'] });
+    await first.chat.importChat({ agent: AcpId.OpenCode, title: 'Hero', items: HISTORY, session: 'old-session', from: null });
+    first.chat.close();
+
+    const second = setup({ flags: ['load'], saved: first.saved() });
+    second.chat.list();
+
+    expect(second.rows().map((row) => row.title)).toEqual(['Hero']);
+  });
+});

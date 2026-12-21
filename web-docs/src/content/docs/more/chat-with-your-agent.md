@@ -118,6 +118,22 @@ You are not looking when the panel is hidden or the window is in the background.
 
 Turn them off in the Feega menu under Settings, or with [`feegaInspect.notifications`](/more/settings/). `feegaInspect.notifyFinished` and `feegaInspect.notifyPermission` switch each kind off on its own.
 
+## Import a conversation
+
+Click **+** in the message box, then **Import conversation…**. The list shows recent sessions for the open project only:
+
+- **Claude Code**, from `~/.claude/projects/`.
+- **Codex**, from `~/.codex/sessions/`, matched by the folder recorded in the session.
+
+Each row has the agent, the title or first message, the date and the message count. Feega reads these files only when the list opens, never changes them and uploads nothing.
+
+Click a row to continue it:
+
+- **Resume.** If the agent can load the session (Claude Code and Codex both can), the chat is bound to that session. The agent keeps its full context and the past messages appear in the thread.
+- **Summary.** If you pick another agent under **Continue with**, the agent is not installed, or it cannot load the session, Feega starts a new chat. The first message carries a condensed summary: what you asked, the files changed, the errors and the decisions, with the latest messages in full. The original conversation sits collapsed at the top of the thread.
+
+**Paste conversation** takes text copied from claude.ai or ChatGPT. **Import file** takes an exported `.json` or `.md` transcript. Both always use the summary.
+
 ## Chats
 
 Every chat is saved on your machine, per project, with its agent, mode and messages. Close Feega and reopen it: the chats are still there.

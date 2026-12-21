@@ -185,6 +185,7 @@ import { terminalLine } from '../source-missing';
 import { SUPPORT_ITEMS } from '../support';
 import { adapters, runNpm } from './ai/adapters';
 import { aiChat, type ChatRecord, type RoleStart } from './ai/ai-chat';
+import { importHost } from './import-chat/import-host';
 import { talkHost } from './talk/talk-host';
 import { partialOf, transcriberOf, type WhisperPort } from './dictation/whisper';
 import { machineBinding, machineSetup, machineSpawn, pcmOfRecording, recordingExtOf } from './dictation/voice-machine';
@@ -677,6 +678,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   });
   detached && void ai.reattach();
+  const chatImport = importHost({ home: () => userHome, cwd: () => root, installed: () => acpAgents((platform.ai?.env ?? (() => machineEnv()))()).filter((agent) => agent.installed).map((agent) => agent.id), start: ai.importChat, post: (message) => post(message) });
   const agentMemory = memoryHost({ root: () => root, chat: (id) => chatFacts(ai.transcripts, id), confirm: (question, yes) => platform.confirm(question, yes), now: Date.now, newId: () => randomUUID().slice(0, MEMORY_ID_CHARS), waitMs: MEMORY_ASK_MS, taintAsks: () => CAUTION[currentPolicy()].taintAsks.includes(ActionClass.Memory), changed: (slug) => void (slug && agentMemory.view(slug).then((memory) => post({ kind: ToView.Memory, memory }))) });
   const agentNotify = notifyHost({ chat: (id) => chatFacts(ai.transcripts, id), agentOf: ai.nameOf, project: () => basename(root), confirm: (question, yes) => platform.confirm(question, yes), deliver: platform.notifyUser ?? null, now: Date.now });
   const asks = askHost({
@@ -2728,6 +2730,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.Cursor]: (m) => sharing.hostPointed(m.at),
     [ToHost.View]: (m) => sharing.hostViewed(m.at),
     [ToHost.AiList]: () => (ai.list(), runsNow?.show()),
+    [ToHost.ImportList]: () => void chatImport.list(),
+    [ToHost.ImportSession]: (m) => void chatImport.session(m),
+    [ToHost.ImportText]: (m) => void chatImport.text(m),
     [ToHost.ApprovalsList]: () => post({ kind: ToView.Approvals, approvals: ai.approvals() }),
     [ToHost.AiStart]: async (m) => ((aiAgent = m.agent), aiStats?.started(m.agent), ai.start(m.agent, await roleOf(m.slug))),
     [ToHost.AiSwitch]: (m) => ((aiAgent = m.agent), void ai.switchAgent(m.agent, m.chat)),

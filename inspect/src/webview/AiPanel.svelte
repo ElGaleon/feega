@@ -20,6 +20,9 @@
   import History from '@lucide/svelte/icons/history';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
+  import Download from '@lucide/svelte/icons/download';
+  import ImportDialog from './ImportDialog.svelte';
+  import ImportedTranscript from './ImportedTranscript.svelte';
   import Blocks from '@lucide/svelte/icons/blocks';
   import { connectors, openConnectors } from './connectors.svelte';
   import { latestOf } from './agent-open';
@@ -88,7 +91,7 @@
   const PICKER_LOGO_PX = 18;
   const HEADER_LOGO_PX = 16;
   const HEADER_CHEVRON_PX = 10;
-  const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen]);
+  const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen, ToHost.ImportSession, ToHost.ImportText]);
 
   let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, onclearcontext = () => undefined, store = ai, actions, leading, agentMenu, context, focusTick = 0, tohost: host, capture, onconnect = () => undefined }: Props = $props();
 
@@ -170,6 +173,7 @@
   let attempted = $state(false);
   let autoPicked = false;
   let plus = $state(false);
+  let importOpen = $state(false);
   let plusSheet = $state(Sheet.Root);
   let chipOpen = $state(false);
   let chipSheet = $state(Sheet.Models);
@@ -629,8 +633,10 @@
         {/if}
       </div>
     {/if}
+    <ImportedTranscript items={store.items.filter((one) => 'imported' in one)} />
     {#each store.items as item, i (i)}
-      {#if item.kind === ItemKind.User && item.origin === MessageOrigin.Feega}
+      {#if 'imported' in item}
+      {:else if item.kind === ItemKind.User && item.origin === MessageOrigin.Feega}
         {#if item.connect && opensAt(i) === i}{@render cards(item.connect)}{/if}
       {:else if item.kind === ItemKind.User}
         {@const view = chipView(item.context)}
@@ -684,7 +690,7 @@
       {:else}
         {#if item.text === STOPPED}{@render runStatus(item.text, false)}{:else}<p class="note">{item.text}</p>{/if}
       {/if}
-      {@const changed = changes.get(i)}
+      {@const changed = 'imported' in item ? undefined : changes.get(i)}
       {#if changed && !(busy && i === store.items.length - 1)}
         <div class="changed">
           <button type="button" class="changed-chip" data-testid="ai-changed" aria-expanded={Boolean(changesOpen[i])} onclick={() => (changesOpen[i] = !changesOpen[i])}>Changed {changed.length} {changed.length === 1 ? 'file' : 'files'}<ChevronRight class="changed-caret" size={12} /></button>
@@ -756,6 +762,7 @@
                       <button type="button" class="row" data-testid="ai-camera" disabled={shooting} onclick={() => ((plus = false), void shoot())}><Camera size={14} /><span class="grow">Screenshot of the page</span></button>
                     {/if}
                     <button type="button" class="row" data-testid="ai-connectors" onclick={() => ((plus = false), openConnectors())}><Blocks size={14} /><span class="grow">Connectors</span><ChevronRight size={12} /></button>
+                    <button type="button" class="row" data-testid="ai-import" onclick={() => ((plus = false), (importOpen = true))}><Download size={14} /><span class="grow">Import conversation…</span></button>
                     {#if selectionOff}
                       <button type="button" class="row" data-testid="ai-add-selection" onclick={() => ((dropped = null), (plus = false))}><MousePointerClick size={14} /><span class="grow">Add selection</span></button>
                     {/if}
@@ -901,6 +908,10 @@
 
 {#if zoomed}
   <button type="button" class="zoom" data-testid="ai-zoom" aria-label="Close the image" onclick={() => (zoomed = null)}><img src="data:{zoomed.mimeType};base64,{zoomed.data}" alt="Attached" /></button>
+{/if}
+
+{#if importOpen}
+  <ImportDialog agent={store.agent} {tohost} onclose={() => (importOpen = false)} />
 {/if}
 
 {#snippet back(title: string, onback: (() => void) | null)}

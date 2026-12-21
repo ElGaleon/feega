@@ -84,7 +84,8 @@ import { generatorPages, routeRuntime } from '../src/host/route-runtime.ts';
 import { listComponents } from '../src/host/component-list.ts';
 import { buildCatalog } from '../../packages/library/src/catalog.ts';
 import type { AddPlace } from '@feega/live-edit/add-node';
-import { AcpId } from '../src/host/ai/acp-agents.ts';
+import { AcpId, acpAgents } from '../src/host/ai/acp-agents.ts';
+import { importHost } from '../src/host/import-chat/import-host.ts';
 import { agentTools } from '../src/host/ai/agent-tools.ts';
 import { agentImportHost, type ImportState } from '../src/host/agent-import/host.ts';
 import { loadAgents } from '../src/host/agent-files.ts';
@@ -144,7 +145,7 @@ const pageHtml = (theme: string) => `<!doctype html><html><head><meta charset="u
 export const DARK = ':root{--vscode-editor-background:#1f1f1f;--vscode-foreground:#cccccc;--vscode-sideBar-background:#181818;--vscode-focusBorder:#0078d4;--vscode-font-family:-apple-system,system-ui,sans-serif}';
 export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foreground:#1f1f1f;--vscode-sideBar-background:#f8f8f8;--vscode-focusBorder:#0078d4;--vscode-font-family:-apple-system,system-ui,sans-serif}';
 
-export type AiOverride = { env: () => AgentEnv; open: OpenAgent; agents?: () => Promise<AgentDef[]> };
+export type AiOverride = { env: () => AgentEnv; open: OpenAgent; agents?: () => Promise<AgentDef[]>; home?: string };
 
 export type PanelOptions = { trees?: (message: { kind: ToHost }) => Promise<boolean>; approvalExpiryMs?: number; pageShares?: PageShareApi; agentHome?: string; backupHome?: string; startupSwitch?: string; opensOnFlows?: boolean; session?: boolean; runs?: boolean; destination?: { project: string; saved?: SavedDestination; fallback?: EditDestination }; content?: 'client'; signIn?: { home: string; appDirs?: string[]; defaultBrowser?: () => Promise<Browser | null>; password: Password; icons?: (browsers: Browser[]) => Promise<Partial<Record<Browser, string>>> }; attach?: string; voiceSetup?: (post: (message: ViewMessage) => void) => ReturnType<typeof voiceSetup>; voice?: { spawn: (on: (event: HelperEvent) => void, recordTo: string) => Promise<{ stop: () => void }>; transcribe: (audio: string) => Promise<{ text: string; segments: { text: string; t: number; d: number }[] } | null>; stream: Streamer; audioFile: string } };
 
@@ -370,6 +371,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
         }
       })
     : null;
+  const chatImport = ai && aiOverride ? importHost({ home: () => aiOverride.home ?? '/nonexistent', cwd: () => appRoot, installed: () => acpAgents(aiOverride.env()).filter((agent) => agent.installed).map((agent) => agent.id), start: ai.importChat, post: reply }) : null;
   const asks = ai
     ? askHost({
         root: () => appRoot,
@@ -652,6 +654,15 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
     if (m.kind === ToHost.AiList) {
       ai?.list();
+    }
+    if (m.kind === ToHost.ImportList) {
+      await chatImport?.list();
+    }
+    if (m.kind === ToHost.ImportSession) {
+      await chatImport?.session(m as unknown as Parameters<NonNullable<typeof chatImport>['session']>[0]);
+    }
+    if (m.kind === ToHost.ImportText) {
+      await chatImport?.text(m as unknown as Parameters<NonNullable<typeof chatImport>['text']>[0]);
     }
     if (m.kind === ToHost.AiStart) {
       const slug = (m as unknown as { slug?: string }).slug;
