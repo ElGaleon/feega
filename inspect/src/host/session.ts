@@ -26,6 +26,8 @@ import { auditedPaths } from '../audit';
 import { collectionsHost } from './collections/collections-host';
 import { answer as answerBoards } from '../../../packages/boards/src/files';
 import { BOARDS_DIR } from '../../../packages/boards/src/model';
+
+const BOARD_SETTLE_MS = 1200;
 import { WRITING_OPS } from '../../../packages/md-collections/src/types';
 import { MediaAttribute } from './content/agency-types';
 import { contentHost } from './content/content-host';
@@ -1772,6 +1774,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
         return { png: reply?.png ?? null, note: reply ? reply.text : NO_PANEL };
       },
       flows: { save: flowsNow.saveForAgent },
+      boards: { show: async (board, item) => (post({ kind: ToView.BoardOpen, board, item }), void (await new Promise((done) => setTimeout(done, BOARD_SETTLE_MS)))) },
       swarm: { next: swarmBox.next, act: swarmBox.act, command: swarmCmds.ask },
       team: { list: ai.team, message: ai.message, reply: ai.reply },
       memory: { write: agentMemory.write, list: agentMemory.list, search: chatsOnDisk.search },

@@ -135,7 +135,7 @@ Images a tool returns, such as a screenshot tool, show the same way.
 
 Feega serves only the files the agent referenced in its messages, and only if the file exists, is under its size limit (images 8 MB, video 24 MB, HTML and Markdown 2 MB) and its content matches its extension. HTML previews run in a sandbox with scripts, forms and same-origin access turned off, so a page cannot reach Feega or your project. Feega also tells each agent to write the absolute path of what it creates, and to save it in the project (`.feega/` or another project folder) instead of `/tmp`.
 
-Each card has an **Add to board** button. It is disabled until boards exist.
+Each card has an **Add to board** button. For an image or a Markdown note it lists your boards and **New board**, and adds the file there as an image or a doc. Other kinds keep the button disabled.
 
 ## Notifications
 

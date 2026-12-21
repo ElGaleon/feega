@@ -222,6 +222,15 @@ export async function newBoard(title: string = DEFAULT_TITLE) {
   }
 }
 
+export async function addToBoard(boardId: string | null, fresh: Fresh) {
+  const target = boardId ?? (await newBoard(), boards.open);
+  if (!target) {
+    return;
+  }
+  addItem(target, fresh);
+  openBoard(target);
+}
+
 export function renameBoard(id: string, title: string) {
   const board = boardOf(id);
   if (!board || !title.trim()) {

@@ -54,3 +54,13 @@ A board is a folder of files in the project:
 Each item has its own content file, so two people or two agents editing different items never conflict. The layout is one line per item, so a merge stays readable. Commit `.feega/boards`: it is your team's board.
 
 An agent or a teammate that edits these files changes the open board within a second.
+
+## Agents
+
+Agents work on boards through the `feega_boards` tool, with no editor needed for reading and writing:
+
+- `list` and `read` return the boards with every item, its position, size, author and content.
+- `create` makes a board. `add` puts a text, doc, link or image on it, at a position you choose or under the existing items. `update` changes content or position. `remove` deletes items and their files.
+- `screenshot` opens a board, or one item, in the running editor and returns a picture of it.
+
+Items an agent adds show its name as the author. In a chat, a link to a board or to one item opens that board, with the item selected.
