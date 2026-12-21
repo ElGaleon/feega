@@ -1,4 +1,7 @@
 import type { TalkEvent } from './talk/timeline';
+import type { SessionRow } from './host/import-chat/list';
+import type { Origin } from './host/import-chat/plan';
+import type { ImportSource } from './host/import-chat/sources';
 import type { Finding } from './host/ask-first/starters';
 import type { AgentDef } from './agents/agent-def';
 import type { FoundView } from './agents/agent-import/found';
@@ -590,6 +593,9 @@ export enum ToHost {
   Cursor = 'cursor',
   View = 'view',
   AiList = 'ai-list',
+  ImportList = 'import-list',
+  ImportSession = 'import-session',
+  ImportText = 'import-text',
   ApprovalsList = 'approvals-list',
   AgentDefsList = 'agent-defs-list',
   AgentDefSave = 'agent-def-save',
@@ -1005,6 +1011,8 @@ export enum ToView {
   AiPolicy = 'ai-policy',
   FileRefs = 'file-refs',
   AiChats = 'ai-chats',
+  ImportSessions = 'import-sessions',
+  ImportResult = 'import-result',
   Approvals = 'approvals',
   AiChat = 'ai-chat',
   AiImagePicked = 'ai-image-picked',
@@ -1338,6 +1346,9 @@ export type HostMessage =
   | { kind: ToHost.Cursor; at: Point | null }
   | { kind: ToHost.View; at: ViewState }
   | { kind: ToHost.AiList }
+  | { kind: ToHost.ImportList }
+  | { kind: ToHost.ImportSession; source: ImportSource; id: string; picked: AcpId | null }
+  | { kind: ToHost.ImportText; text: string; name: string | null; origin: Origin; picked: AcpId | null }
   | { kind: ToHost.ApprovalsList }
   | { kind: ToHost.AgentDefsList }
   | { kind: ToHost.AgentDefSave; agent: AgentDef }
@@ -1559,6 +1570,8 @@ export type ViewMessage =
   | { kind: ToView.AgentEntered; entered: Entered | null }
   | { kind: ToView.TreeSwitch; state: TreeSwitch }
   | { kind: ToView.AiChats; chats: ChatRow[]; active: string | null }
+  | { kind: ToView.ImportSessions; rows: SessionRow[] }
+  | { kind: ToView.ImportResult; error: string | null }
   | { kind: ToView.Approvals; approvals: ApprovalRow[] }
   | { kind: ToView.Alert; alert: Alert }
   | { kind: ToView.AlertClear; chat: string }

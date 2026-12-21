@@ -91,6 +91,8 @@ const withRole = (role: string | null | undefined, items: Item[]): string | null
 
 export type ChatRecord = { id: string; agent: AcpId; slug?: string | null; role?: string | null; team?: string; title: string; createdAt: number; updatedAt: number; sessionId: string | null; mode: string | null; modes: ModeView[]; configs: ConfigView[]; chosen: Record<string, string>; items: Item[]; handoff?: string | null; usage?: ChatUsage | null; logSeen?: number; memorySeen?: string };
 
+export type ImportedChat = { agent: AcpId; title: string; items: Item[]; session: string | null; from: string | null };
+
 export type ImageStore = { save: (pictures: Picture[]) => Promise<ImageRef[]>; read: (ref: ImageRef) => Promise<Picture | null>; release: (keep: ImageRef[]) => Promise<void>; trim: (keep: ImageRef[]) => Promise<void> };
 
 export type ChatMeta = { id: string; agent: string; slug: string | null; title: string; createdAt: number; updatedAt: number };
@@ -565,6 +567,18 @@ export function aiChat(deps: AiChatDeps) {
     state(chat);
 
     return chat.record.id;
+  }
+
+  async function importChat({ agent, title, items, session, from }: ImportedChat) {
+    const chat = created(agent, null);
+    Object.assign(chat.record, { title, items, sessionId: session, handoff: session === null ? from : null });
+    active = chat.record.id;
+    snapshot(chat);
+    await connect(chat);
+    persist();
+    deps.created(chats.size, live().length);
+    postChats();
+    state(chat);
   }
 
   async function switchAgent(agent: AcpId, id?: string) {
@@ -1142,6 +1156,7 @@ export function aiChat(deps: AiChatDeps) {
     prepare,
     setMode: async (id: string, chat?: string) => void (await target(chat)?.live?.setMode(id)),
     start,
+    importChat,
     switchAgent,
     send,
     image,
