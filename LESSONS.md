@@ -4,6 +4,13 @@ Lezioni imparate lavorando a questo repo: problemi veri, il segnale che li fa ri
 
 ## Ambiente e worktree
 
+### Un bundle esbuild che arriva a `react-docgen` muore su `@babel/preset-typescript`
+Segnale: `npm run dev` in `desktop/` (o la build di `inspect/`/`npx/`) cade con `Could not resolve
+"@babel/preset-typescript/package.json"` da `@babel/core/lib/config/files/module-types.js`. `@babel/core`
+lo richiede solo per i config `.cts`, ma esbuild lo segue. Mossa: `'@babel/preset-*'` negli `external`
+di ogni bundle che importa `packages/source-map/src/component-props.ts`; le PR verso dev non hanno CI,
+quindi prova `node desktop/build.mjs` prima del merge.
+
 ### Un pacchetto nuovo in `packages/` senza lockfile rompe `npm ci` per tutti
 Segnale: dopo un pull, `npm ci` muore con `EUSAGE` e `Missing: @feega/<nome>@0.0.0 from lock file`.
 Il workspace `packages/*` raccoglie la cartella nuova, il lockfile no. Mossa: nella stessa PR che
