@@ -9,6 +9,20 @@ sidebar:
 
 It works in the VS Code extension and in `npx feega`.
 
+## Agents ask first
+
+Anything an agent starts without you typing it is a proposal, never work. That covers the problems found when the project opens, the team's first steps after onboarding, [wakeups](/editing/proactive-agents/) and [routines](/editing/routines/) that fire on a schedule, a signal, a webhook or a GitHub event.
+
+Feega only looks, with what it already has: the page checks, the cached facts, no model run. Then the agent leaves one short message in its own chat, and on Telegram if you linked it:
+
+> Found 3 things on /pricing: CTA contrast low, mobile header overflows, two different blues. Fix them? About 40k tokens.
+
+It is a normal chat message, with no card or permission prompt. Answer in plain words: `yes`, `sì`, `go`, `only the first`, `no`, `later`. A clear yes, no or later is read by Feega and costs nothing; anything else goes to the agent as a normal turn, with its own proposal attached, so it does what you named. After a yes the work stays within the stated budget and the agent warns you before it would go past it. After a no, or no answer, nothing runs.
+
+The estimate comes from your own history: the token counts of the agent's past routine runs and the usage of its chats. With no history it starts from a conservative number, and it says when the estimate is a large share of what is left of your daily token limit in `.feega/governance.json`.
+
+The same findings are not asked again. Feega waits 7 days after asking, a day after a later and 30 days after a no, and keeps one open question per agent. Things you type yourself run directly, as always.
+
 ## Supported agents
 
 Feega talks to agents over the [Agent Client Protocol](https://agentclientprotocol.com). The agent picker lists the ones it finds on your machine; the others appear dimmed under **Not installed** inside the picker, with the command to install them.

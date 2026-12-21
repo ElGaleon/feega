@@ -103,7 +103,7 @@
   import { dataEntry, humanChange, inOrder, type Entry } from './content-changes';
   import { CollectionKind, PREVIEW_MIN_PX, canTogglePreview, previewFits, previewOf as cmsPreviewOf, selectionAfterViews, togglePreview, touchesEntries, type CmsSelection, type PreviewChoice } from './cms';
   import { FormKind, Patch, Viewer, fieldItems, formItems, sectionsOf, type FormItem, type Sibling } from './page-form';
-  import { AiState, Hold, MessageOrigin, type EditAsk } from '../messages';
+  import { AiState, Hold, type EditAsk } from '../messages';
   import type { FormMessage } from '@feega/site-text/form-messages';
   import type { Layout as WorkspaceLayout, Project } from '../host/workspace-model';
   import { formMessageEdits, formMessageItems } from './form-message-items';
@@ -348,7 +348,7 @@ import { canvasSurface } from './canvas-surface';
   import { frameworkName } from '@feega/dev-run/run-plan';
   import { partialReport, projectReport, reportSummary, type ProjectReport } from './project-report';
   import { fixBatch, ledgerAfter, ledgerOf, nextRuns, providerOf, type Ledger } from './proactive';
-  import { runPrompt, taskOf } from './fix-run';
+  import { FixStart, fixMessages } from './fix-start';
   import type { Entered } from '../host/agent-runs/entry';
   import WorktreeFrame from './WorktreeFrame.svelte';
   import SwitchVeil from './SwitchVeil.svelte';
@@ -720,7 +720,7 @@ import { canvasSurface } from './canvas-surface';
   const working = $derived(ai.chats.filter((chat) => chat.running).length);
   const localDay = () => new Date().toLocaleDateString('sv');
 
-  function startFixes(source: ProjectReport | null) {
+  function startFixes(source: ProjectReport | null, start: FixStart) {
     const provider = providerOf(ai.agent, ai.agents);
     if (!source || !prefsHeard || settings === null || role === Role.Client || provider === null || fixesHeld) {
       return;
@@ -732,13 +732,11 @@ import { canvasSurface } from './canvas-surface';
     }
     ledger = ledgerAfter(ledger, runs, today);
     savePrefs();
-    for (const run of runs) {
-      toHost({ kind: ToHost.AiSend, text: runPrompt(run, fileOfRoute), context: null, images: [], run: provider as AcpId, slug: run.agent, origin: MessageOrigin.Feega, task: taskOf(run) });
-    }
+    fixMessages(runs, start, { provider: provider as AcpId, fileOfRoute }).forEach((message) => toHost(message));
   }
 
   $effect(() => {
-    startFixes(fullReport);
+    startFixes(fullReport, FixStart.Ask);
   });
 
   $effect(() => {
@@ -1382,7 +1380,7 @@ import { canvasSurface } from './canvas-surface';
     setMode(Mode.Navigate);
     fixesHeld = false;
     if (providerOf(ai.agent, ai.agents) !== null && role !== Role.Client) {
-      toHost({ kind: ToHost.AgentTasks, tasks: TASKS.map(({ slug, connect }) => ({ slug, text: taskTextOf(slug), connect })) });
+      toHost({ kind: ToHost.AgentTasks, tasks: TASKS.map(({ slug, offer, connect }) => ({ slug, text: taskTextOf(slug), offer, connect })) });
     }
     touring = true;
   }
@@ -1396,7 +1394,7 @@ import { canvasSurface } from './canvas-surface';
 
   function approveFixes() {
     fixesHeld = false;
-    startFixes(liveReport);
+    startFixes(liveReport, FixStart.Run);
     openDesigner();
   }
 

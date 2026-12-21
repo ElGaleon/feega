@@ -68,6 +68,7 @@ import { pageVariants, variantsSupported } from './page-variants';
 import { listVariants } from '../../../packages/source-map/src/variants-store';
 import { proposalInbox } from './proposals/inbox';
 import { PROPOSALS_DIR, listProposals } from './proposals/proposal-store';
+import { SIGNALS_DIR } from './signals/signal-store';
 import { ghHost } from './agent-runs/gh-host';
 import { gitEditTrees } from './edit-destination/git-edit-trees';
 import { reviewNote } from './proposals/review-note';
@@ -84,7 +85,9 @@ import { auditRecorded, recordAnalytics, replayRecorded } from './signals/record
 import { routineHost } from './routines/host';
 import { rowOf } from './routines/rows';
 import { ROUTINES_DIR } from './routines/store';
-import { wakePorts } from './wake/wake-host';
+import { approveWake, wakePorts } from './wake/wake-host';
+import { askHost } from './ask-first/ask-host';
+import { fixesOffer, panelSend, teamOffers } from './ask-first/panel';
 import { externalOffers } from './external-offers';
 import { externalPages } from './external-pages';
 import { externalFront } from './external-front';
@@ -669,6 +672,17 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   detached && void ai.reattach();
   const agentMemory = memoryHost({ root: () => root, chat: (id) => chatFacts(ai.transcripts, id), confirm: (question, yes) => platform.confirm(question, yes), now: Date.now, newId: () => randomUUID().slice(0, MEMORY_ID_CHARS), waitMs: MEMORY_ASK_MS, taintAsks: () => CAUTION[currentPolicy()].taintAsks.includes(ActionClass.Memory), changed: (slug) => void (slug && agentMemory.view(slug).then((memory) => post({ kind: ToView.Memory, memory }))) });
   const agentNotify = notifyHost({ chat: (id) => chatFacts(ai.transcripts, id), agentOf: ai.nameOf, project: () => basename(root), confirm: (question, yes) => platform.confirm(question, yes), deliver: platform.notifyUser ?? null, now: Date.now });
+  const asks = askHost({
+    root: () => root,
+    say: (agent, text) => ai.announce(agent, text),
+    notify: async (agent, text) => void (await platform.notifyUser?.({ text, agent: (await withTeam(root, firstProvider())).find((each) => each.slug === agent)?.name ?? agent, project: basename(root), chat: ai.chatIdOf(agent) ?? '' })),
+    usage: (agent) => ai.usageOf(agent),
+    run: {
+      task: async (agent, text, by) => void (await ai.task(agent, text, by.connect ?? [], by.task)),
+      wake: (request) => approveWake({ root, launcher: platform.launcher, env: process.env }, request).then(() => undefined),
+      routine: (id, event) => routinesNow.approved(id, event).then(() => undefined)
+    }
+  });
   const approvals = new Map<string, Author>();
   let author: Author | undefined;
   const usagesOf = (dir: string) => usageIndex(dir, { watch: platform.watchFiles ?? fsWatch });
@@ -900,13 +914,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   const authored = ({ origin, task }: { origin?: MessageOrigin; task?: TaskCard }): Sender | undefined => (origin === MessageOrigin.Feega ? { origin, task } : undefined);
 
-  async function sentFromPanel(m: Extract<HostMessage, { kind: ToHost.AiSend }>) {
-    if (m.run && !m.chat) {
-      await ai.start(m.run, await roleOf(m.slug));
-    }
-
-    await ai.send(m.text, m.context, m.images, m.chat, authored(m), m.files);
-  }
+  const sentFromPanel = panelSend({ asks, ai, roleOf, authored });
 
   async function agentUndid(change: number) {
     reverted();
@@ -1087,7 +1095,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     analyticsTriedAt = Date.now();
     await recordAnalytics(root, (await routesNow()).map((r) => r.route), run, Date.now());
   };
-  const routinesNow = routineHost({ root: () => root, wake: () => wakePorts({ root, launcher: platform.launcher, env: process.env }) });
+  const routinesNow = routineHost({ root: () => root, wake: () => wakePorts({ root, launcher: platform.launcher, env: process.env }), ask: (offer) => asks.propose(offer) });
   let signalsScanning = false;
   const signalsScanned = () => {
     if (signalsScanning) {
@@ -1115,6 +1123,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
   const routinesStop = routinesNow.start();
   let proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
+  let asksWatching = watchUnder(SIGNALS_DIR)(root, () => void asks.deliver().catch(() => undefined));
+  void asks.deliver().catch(() => undefined);
   const pageVariantsMoved = async () => {
     const before = pageVariantsNow.active();
     await pageVariantsShown();
@@ -1950,6 +1960,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
     routinesWatching.dispose();
     routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
+    asksWatching.dispose();
+    asksWatching = watchUnder(SIGNALS_DIR)(root, () => void asks.deliver().catch(() => undefined));
+    void asks.deliver().catch(() => undefined);
     agentSourcesWatching.dispose();
     agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
     void agentImporting.changed();
@@ -2620,7 +2633,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentImportIgnore]: (m) => agentImporting.ignore(m.refs),
     [ToHost.AgentImportAsked]: () => agentImporting.answered(),
     [ToHost.AgentImportRescan]: () => agentImporting.rescan(),
-    [ToHost.AgentTasks]: (m) => void Promise.all(m.tasks.map((each) => ai.task(each.slug, each.text, each.connect))),
+    [ToHost.AgentTasks]: (m) => void Promise.all(teamOffers(m).map((offer) => asks.propose(offer))),
+    [ToHost.Propose]: (m) => void asks.propose(fixesOffer(m)),
     [ToHost.ConnectApp]: connectApp,
     [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),
     [ToHost.AgentRunApprove]: async (m) => (await entry.leave(), runsNow?.approve(m.id)),
@@ -2791,6 +2805,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       clearInterval(signalsTimer);
       routinesStop();
       routinesWatching.dispose();
+      asksWatching.dispose();
       personasWatching.dispose();
       flowsWatching.dispose();
       externalsNow.stop();
