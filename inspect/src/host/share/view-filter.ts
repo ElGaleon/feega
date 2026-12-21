@@ -137,6 +137,8 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.DesignFindings]: Show.Editors,
   [ToView.Collections]: Show.Editors,
   [ToView.EntryReply]: Show.Editors,
+  [ToView.BoardsReply]: Show.Editors,
+  [ToView.BoardsChanged]: Show.Editors,
   [ToView.Library]: Show.Editors,
   [ToView.RevertNeeds]: Show.Editors,
   [ToView.ImageSaved]: Show.Editors,
