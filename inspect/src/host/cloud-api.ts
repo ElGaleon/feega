@@ -1,6 +1,6 @@
 import type { PresenceBody, ProjectFacts } from '../../../packages/project-sync/src/sync';
 import type { ShareVisibility } from './share-port';
-import { githubMenuOf, githubSettingsUrl } from './github-account';
+import { githubMenuOf, githubSettingsUrl, type PullState } from './github-account';
 import type { FigmaApi, FigmaStatus, ImportedTokens } from './figma-import';
 import type { AppToolsApi, AppsApi, AppsListing } from './apps-host';
 import { inviteApi } from './invite/invite-api';
@@ -168,6 +168,7 @@ export function cloudApi({ base = CLOUD_BASE, token, fetch: send = fetch }: Clou
     profileName: async () => (await call<{ name?: string }>(Verb.Get, '/me/profile')).name,
     githubUrl: githubSettingsUrl(base),
     github: async () => githubMenuOf(await call<{ state?: string; login?: string | null }>(Verb.Get, '/me/github'), base),
+    pull: async (repo: string, branch: string) => (await call<{ pull: PullState | null }>(Verb.Get, `/me/github/pull?${new URLSearchParams({ repo, branch })}`)).pull,
     teamUrl: teamPageUrl(base),
     invite: inviteApi((verb, path, body) => call(verbOf(verb), path, body), base),
     siteEdit,
@@ -196,6 +197,10 @@ export function cloudApi({ base = CLOUD_BASE, token, fetch: send = fetch }: Clou
     setMember: (id: string, userId: string, role: VisitorRole) => call<unknown>(Verb.Post, `/sessions/${id}/members/${userId}`, { role }),
     projectSeen: (facts: ProjectFacts) => call<{ id: string }>(Verb.Post, '/projects/seen', facts),
     projectPresence: (id: string, body: PresenceBody) => call<{ ok: boolean }>(Verb.Post, `/projects/${id}/presence`, body),
+    pageShares: {
+      publish: (input: { title: string; html: string }) => call<{ id: string; url: string }>(Verb.Post, '/page-shares', input),
+      revoke: async (id: string) => void (await call<unknown>(Verb.Delete, `/page-shares/${id}`))
+    },
     libraryPro: async (id: string, framework: string) => (await call<{ files: ProFile[] }>(Verb.Get, `/library/pro/${id}?framework=${framework}`)).files
   };
 }

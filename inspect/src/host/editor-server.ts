@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage } from 'node:http';
 import { join } from 'node:path';
+import { rejectsRequest } from './local-guard';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SOCKET_PATH, type HostMessage, type ViewMessage } from '../messages';
 import type { Transport } from './platform';
@@ -11,6 +12,9 @@ import { authorOf } from './content/content-role';
 import { editGate } from './share/gate';
 import { serveLanding, type Landing } from './landing-server';
 import { CONTEXT_HEADER, Standing, standingOf } from './share/visitor-registry';
+import { Pairing } from './phone/pairing';
+import { lanAddress, phoneServer } from './phone/phone-server';
+import { phoneRoutes } from './phone/phone-routes';
 
 const HOST = '127.0.0.1';
 const HTTP_OK = 200;
@@ -30,6 +34,8 @@ const DARK: PanelTheme = {
 
 export type EditorServer = { url: string; transport: Transport; close: () => Promise<void> };
 
+const PHONE_PATH = '/phone-pairing';
+
 export enum SocketOrigin {
   Own = 'own',
   Tunneled = 'tunneled'
@@ -41,6 +47,14 @@ const ORIGINS: Record<SocketOrigin, (port: number) => (string | undefined)[]> = 
   [SocketOrigin.Own]: ownOrigins,
   [SocketOrigin.Tunneled]: (port) => [...ownOrigins(port), undefined]
 };
+
+const FRAMING: Record<SocketOrigin, Record<string, string>> = {
+  [SocketOrigin.Own]: { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' },
+  [SocketOrigin.Tunneled]: { 'content-security-policy': "frame-ancestors 'self' https://oh.feega.app" }
+};
+
+const HOST_CHECKED = new Set([SocketOrigin.Own]);
+const HTTP_FORBIDDEN = 403;
 
 const allowedFrom = (origins: (string | undefined)[]) => (request: IncomingMessage) => origins.includes(request.headers.origin);
 
@@ -56,16 +70,30 @@ export async function editorServer(webview: string, port: number, origin = Socke
   const sockets = new Set<WebSocket>();
   const handlers: ((message: HostMessage) => unknown)[] = [];
   const gate = editGate();
+  let allowed: (request: IncomingMessage) => boolean = () => false;
+  const phone = phoneRoutes(phoneServer({ pairing: new Pairing(), adopt: (socket) => adopt(socket, undefined), address: lanAddress }), PHONE_PATH);
 
   const server = createServer(async (request, response) => {
+    if (HOST_CHECKED.has(origin) && rejectsRequest({ method: request.method, upgrade: false, headers: request.headers }, bound)) {
+      response.writeHead(HTTP_FORBIDDEN, feegaHeaders(FeegaServer.Editor)).end();
+      return;
+    }
     if (landing && (await serveLanding(landing, webview, request, response, { origins: ownOrigins(bound), hosts: [`${HOST}:${bound}`, `localhost:${bound}`] }))) {
       return;
     }
     const path = new URL(request.url ?? '/', 'http://x').pathname;
+    if (path.startsWith(PHONE_PATH) && (await phone.handle(request, response, allowed(request)))) {
+      return;
+    }
     const type = ASSETS[path];
     if (type) {
+      const bytes = await readFile(join(webview, path)).catch(() => null);
+      if (!bytes) {
+        response.writeHead(HTTP_NOT_FOUND, feegaHeaders(FeegaServer.Editor)).end();
+        return;
+      }
       response.writeHead(HTTP_OK, { 'content-type': type, 'cache-control': 'no-store', ...feegaHeaders(FeegaServer.Editor) });
-      response.end(await readFile(join(webview, path)));
+      response.end(bytes);
       return;
     }
     if (path !== '/') {
@@ -73,12 +101,12 @@ export async function editorServer(webview: string, port: number, origin = Socke
       return;
     }
     const html = panelHtml({ script: '/panel.js', style: '/panel.css', cspSource: "'self'", nonce: randomBytes(16).toString('base64'), theme: DARK });
-    response.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8', ...feegaHeaders(FeegaServer.Editor) }).end(html);
+    response.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8', ...FRAMING[origin], ...feegaHeaders(FeegaServer.Editor) }).end(html);
   });
 
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(port, HOST, resolve));
   const bound = (server.address() as { port: number }).port;
-  const allowed = allowedFrom(ORIGINS[origin](bound));
+  allowed = allowedFrom(ORIGINS[origin](bound));
 
   const wss = new WebSocketServer({ server, path: SOCKET_PATH, verifyClient: ({ req }: { req: IncomingMessage }) => allowed(req) });
   const heard = (context: string | string[] | undefined, message: HostMessage): HostMessage | null => {
@@ -91,8 +119,7 @@ export async function editorServer(webview: string, port: number, origin = Socke
     return gate.check(visitor, message as { kind?: string }).ok ? { ...message, by: authorOf(visitor) } : null;
   };
 
-  wss.on('connection', (socket, request) => {
-    const context = request.headers[CONTEXT_HEADER];
+  const adopt = (socket: WebSocket, context: string | string[] | undefined) => {
     const arrived = standingOf(context);
     sockets.add(socket);
     socket.on('close', () => {
@@ -104,20 +131,24 @@ export async function editorServer(webview: string, port: number, origin = Socke
       const accepted = message && heard(context, message);
       accepted && handlers.forEach((handle) => handle(accepted));
     });
-  });
+  };
+
+  wss.on('connection', (socket, request) => adopt(socket, request.headers[CONTEXT_HEADER]));
 
   const transport: Transport = {
     send: (message: ViewMessage) => sockets.forEach((socket) => socket.send(JSON.stringify(message))),
     receive: (handle) => void handlers.push(handle)
   };
 
-  const close = () =>
-    new Promise<void>((resolve) => {
+  const close = async () => {
+    await phone.close();
+    await new Promise<void>((resolve) => {
       sockets.forEach((socket) => socket.terminate());
       wss.close();
       server.close(() => resolve());
       server.closeAllConnections();
     });
+  };
 
   return { url: `http://${HOST}:${bound}/`, transport, close };
 }

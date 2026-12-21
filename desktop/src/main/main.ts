@@ -2,6 +2,12 @@ import { BrowserWindow, Notification, WebContentsView, app, clipboard, dialog, i
 import type { Alert } from '../../../inspect/src/host/ai/agent-alert';
 import { desktopAlerts } from './alerts';
 import { dockBadge } from './dock-badge';
+import { Act, type Item } from './tray-model';
+import { wakeTray } from './tray';
+import { proposalAlerts } from './proposal-alerts';
+import { proposalTargetOf } from '../../../inspect/src/host/wake/proposal-link';
+import { wakeSettingsWindow } from './wake-window';
+import { changeSettings, discardProposal, wakeView } from './wake-data';
 import { desktopReport, fileNudgeRecords } from './desktop-report';
 import type { ReportSummary } from '../../../inspect/src/host/report-nudge';
 import { SettingKey } from '../../../inspect/src/settings';
@@ -23,6 +29,7 @@ import type { SignInProvider } from '../../../inspect/src/messages';
 import { finishOnboarding } from './onboarding-done';
 import { fileOnboardingStore } from '../../../inspect/src/host/onboarding';
 import { installMenu } from './menu';
+import { applyLayerBorders, startDiagnostics } from './diagnostics';
 import { pidFile } from './pid-file';
 import { frameworkOf } from './project-info';
 import { editorSettings, editorSettingsPath } from './editor-settings';
@@ -57,11 +64,15 @@ const DEFAULT_SIZE = { width: 1440, height: 900 };
 const MIN_SIZE = { minWidth: 900, minHeight: 600 };
 const APP_NAME = 'Feega';
 const FAILURE_LINES = 3;
+const TRAY_ICON_SIZE = 18;
+const PROPOSAL_POLL_MS = 5000;
 const TRANSPARENT = '#00000000';
 const WEBSITE = 'https://feega.app';
 const ICON_PATH = join(__dirname, '..', 'build', 'icons', 'icon.png');
 
 app.setName(APP_NAME);
+applyLayerBorders(process.env);
+const toggleTrace = startDiagnostics();
 
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) {
@@ -237,6 +248,48 @@ app.whenReady().then(() => {
     void tabs.open(dir);
   };
 
+  const wakeDirs = () => tabs.list().map((info) => info.dir);
+  const showWakeSettings = wakeSettingsWindow(Date.now);
+  const pauseAll = (pause: 'resume' | '1h' | 'tomorrow') => Promise.all(wakeDirs().map((dir) => changeSettings(dir, { pause }, Date.now())));
+  const openProposal = (dir: string) => (focusWindow(), openDir(dir));
+  const announced = proposalAlerts({
+    enabled: () => editor.get()[SettingKey.Notifications] === true,
+    notify: (text, click) => {
+      const note = new Notification({ title: APP_NAME, body: text });
+      note.on('click', click);
+      note.show();
+    },
+    open: openProposal
+  });
+  const announceTimer = setInterval(() => void announced(wakeDirs()).catch(() => undefined), PROPOSAL_POLL_MS);
+  announceTimer.unref();
+  const TRAY_ACTS: Record<Act, (item: Item) => Promise<unknown> | void> = {
+    [Act.Open]: (item) => openProposal(item.dir!),
+    [Act.Discard]: (item) => discardProposal(item.dir!, item.id!),
+    [Act.Pause]: () => pauseAll('1h'),
+    [Act.PauseDay]: () => pauseAll('tomorrow'),
+    [Act.Resume]: () => pauseAll('resume'),
+    [Act.Settings]: () => {
+      const dir = tabs.list().find((info) => info.id === tabs.active())?.dir ?? wakeDirs()[0];
+      if (dir) {
+        showWakeSettings(dir);
+      }
+    },
+    [Act.Quit]: () => app.quit()
+  };
+  const wake = wakeTray({
+    icon: nativeImage.createFromPath(ICON_PATH).resize({ width: TRAY_ICON_SIZE, height: TRAY_ICON_SIZE }),
+    view: () => wakeView(wakeDirs(), Date.now()),
+    act: (item) => void Promise.resolve(TRAY_ACTS[item.act!](item)).then(() => wake.refresh())
+  });
+  window.on('close', (event) => {
+    if (!closing) {
+      event.preventDefault();
+      window.hide();
+    }
+  });
+  app.on('activate', focusWindow);
+
   const refreshProjects = async () => {
     accountProjects = account.email() ? await fetchProjects() : null;
     publish();
@@ -372,7 +425,7 @@ app.whenReady().then(() => {
   ipcMain.handle(Channel.PickView, (_event, id: string, view: string) => tabs.pickView(id, view));
   ipcMain.handle(Channel.DropView, (_event, id: string, view: string) => tabs.dropView(id, view));
   ipcMain.handle(Channel.Activate, (_event, id: string | null) => tabs.activate(id));
-  const menu = () => installMenu({ showSettings: () => window.webContents.send(Channel.ShowSettings), checkUpdates: () => void updates.check(CheckMode.Manual), cloud: settings.get().preferences.cloud, setCloud });
+  const menu = () => installMenu({ showSettings: () => window.webContents.send(Channel.ShowSettings), showWake: () => void TRAY_ACTS[Act.Settings]({}), checkUpdates: () => void updates.check(CheckMode.Manual), toggleTrace: () => void toggleTrace(), cloud: settings.get().preferences.cloud, setCloud });
   const setCloud = (on: boolean) => {
     settings.prefer({ cloud: on });
     menu();
@@ -479,6 +532,11 @@ app.whenReady().then(() => {
   void menuView.webContents.loadFile(join(__dirname, 'renderer', 'index.html'), { hash: MENU_HASH });
 
   deliverLink = (url) => {
+    const proposal = proposalTargetOf(url);
+    if (proposal) {
+      openProposal(proposal.dir);
+      return;
+    }
     const open = openRequestOf(url);
     if (open) {
       void openRequested(open);

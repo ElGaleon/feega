@@ -26,6 +26,23 @@ describe('cloud api client github line', () => {
   });
 });
 
+describe('cloud api client pull request line', () => {
+  const PULL = { number: 7, url: 'https://github.com/ada/shop/pull/7', base: 'main', mergeable: false, state: 'dirty' };
+
+  it('asks the team GitHub connection for the open pull request of a branch', async () => {
+    const { api, calls } = recorder(200, { pull: PULL });
+
+    expect(await api.pull('ada/shop', 'feat/x')).toEqual(PULL);
+    expect(calls[0]).toMatchObject({ url: 'https://oh.test/api/v1/me/github/pull?repo=ada%2Fshop&branch=feat%2Fx', method: 'GET', auth: 'Bearer jwt-1' });
+  });
+
+  it('answers null when the branch has no pull request', async () => {
+    const { api } = recorder(200, { pull: null });
+
+    expect(await api.pull('ada/shop', 'feat/x')).toBeNull();
+  });
+});
+
 describe('cloud api client team drafts', () => {
   const ORIGIN = 'https://cliente.com';
 
@@ -303,3 +320,21 @@ describe('cloud api client', () => {
     expect(error).toMatchObject({ failure: CloudFailure.Http, status: 500, message: 'boom' });
   });
 });
+
+describe('cloud api client page shares', () => {
+  it('publishes a snapshot and gets the link back', async () => {
+    const { api, calls } = recorder(201, { id: 'p1', url: 'https://oh.test/v/abc' });
+
+    expect(await api.pageShares.publish({ title: 'Q4', html: '<p>hi</p>' })).toEqual({ id: 'p1', url: 'https://oh.test/v/abc' });
+    expect(calls).toEqual([{ url: 'https://oh.test/api/v1/page-shares', method: 'POST', auth: 'Bearer jwt-1', body: { title: 'Q4', html: '<p>hi</p>' } }]);
+  });
+
+  it('revokes a link by its id', async () => {
+    const { api, calls } = recorder(200, { revoked: true });
+
+    await api.pageShares.revoke('p1');
+
+    expect(calls).toEqual([{ url: 'https://oh.test/api/v1/page-shares/p1', method: 'DELETE', auth: 'Bearer jwt-1', body: undefined }]);
+  });
+});
+

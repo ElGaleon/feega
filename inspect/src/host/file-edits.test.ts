@@ -101,7 +101,18 @@ describe('fileEdits', () => {
   it('il testo da un espressione si rifiuta e dice dove sta', async () => {
     const out = await fileEdits(app()).edit({ at: 'src/Page.svelte:3:3', prop: LiveProp.Text, value: 'x' });
 
-    expect(out).toEqual({ ok: false, reason: 'This text comes from `{subtitle}`.', at: { file: 'src/Page.svelte', line: 3, col: 6 } });
+    expect(out).toEqual({ ok: false, reason: 'This text comes from `{subtitle}`: edit it in src/Page.svelte:3', at: { file: 'src/Page.svelte', line: 3, col: 6 } });
+  });
+
+  it('il testo passato come prop si scrive dove il componente è usato', async () => {
+    const root = app();
+    writeFileSync(join(root, 'src/Head.svelte'), '<script>\n  let { title } = $props();\n</script>\n\n<h2>{title}</h2>\n');
+    writeFileSync(join(root, 'src/Home.svelte'), "<script>\n  import Head from './Head.svelte';\n</script>\n\n<Head title=\"Hello there\" />\n");
+    const out = await fileEdits(root).edit({ at: 'src/Head.svelte:5:1', prop: LiveProp.Text, value: 'Ciao', was: 'Hello there' });
+
+    expect(out.ok).toBe(true);
+    expect(readFileSync(join(root, 'src/Home.svelte'), 'utf8')).toContain('<Head title="Ciao" />');
+    expect(readFileSync(join(root, 'src/Head.svelte'), 'utf8')).toContain('<h2>{title}</h2>');
   });
 
   it('senza Tailwind scrive una regola nello <style> del componente, non uno style inline', async () => {

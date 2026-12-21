@@ -43,7 +43,7 @@ In the desktop app, the dock or taskbar badge counts the problems of your open p
 
 ## Fixes on the way
 
-Once the report is ready, your agent starts fixing the worst problems by itself: up to 3 a day per project, errors and warnings only, never the same problem twice. Each fix runs in its own copy of the project and changes nothing until you apply it. The report card shows how many are on the way, and **Review them** opens the agents panel to apply or reject each one. It uses the agent of your open chat, or the first one installed, on your own subscription. Visitors never start one.
+Once the report is ready, your agent starts fixing the worst problems by itself: up to 3 a day per project, errors and warnings only, never the same problem twice. Fixes run one at a time in your project folder and show up in **Changes**, where you can undo them. The report card shows how many are on the way, and **Review them** opens the agents panel. It uses the agent of your open chat, or the first one installed, on your own subscription. Visitors never start one.
 
 ## Design checks
 
@@ -58,8 +58,11 @@ Feega reviews each page like a designer and says why something hurts, not only t
 | Filler words | copy like "innovative", "seamless", "cutting-edge" |
 | Image without a description | an `img` with no `alt` |
 | Tap target smaller than a finger | on a phone, a link or button under 44px |
+| Height tied to the screen height | an element that grows with the screen, like a hero with `min-height: 100vh`, `100svh` or `100dvh` |
 
-Design checks are warnings or notes, never errors. They run on the page itself, without an AI model. Pick one and choose **Ask your agent** to have it fixed, with the reason included.
+Feega measures the page at two screen heights and flags the element that grows with it. On the canvas each frame is as tall as the page, so that element fills the frame and hides the rest. This check is an error, and agents fix it first: size the element by its content, use `height` with a `max-height`, or a fixed `min-height`.
+
+The other design checks are warnings or notes. They run on the page itself, without an AI model. Pick one and choose **Ask your agent** to have it fixed, with the reason included.
 
 ## Ignore a problem
 

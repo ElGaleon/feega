@@ -5,12 +5,16 @@ import { Picture, type Tool } from './tools';
 import { swarmTools } from './swarm-tools';
 import { loopTools } from './loop-tools';
 import { personaTools } from './persona-tools';
+import { viewTools } from './view-tools';
+import { navTools } from './nav-tools';
 import { teamTools } from './team-tools';
 import { appTools } from './app-tools';
 import { editTools } from './edit-tools';
 import { flowTools } from './flow-tools';
 import { gitTools } from './git-tools';
 import { worktreeTools } from './worktree-tools';
+import { memoryTools } from './memory-tools';
+import { notifyTools } from './notify-tools';
 import { deployTools } from './deploy-tools';
 import { variantTools } from './variant-tools';
 import { proposalTools } from './proposal-tools';
@@ -104,7 +108,7 @@ export function localTools({ registry, send, cwd, git, cloud, chat }: LocalDeps)
       run: async (input: Ask) => ({ context: (await answer('/context', wantOf(input))).context })
     },
     feega_where: {
-      description: 'Where the user is in the running Feega editor, live: the mode (design, design-system, flows, cms, personas, changes) and what that mode has open, such as the page, the CMS collection and entry, the Flows frame and device, or the selected persona. Call it mid-task to check the user has not moved. Needs Feega open in this project; no sign-in.',
+      description: 'Where the user is in the running Feega editor, live: the mode (design, design-system, flows, data, cms, personas, changes) and what that mode has open, such as the page, the CMS collection and entry, the Flows frame and device, or the selected persona. Call it mid-task to check the user has not moved. Needs Feega open in this project; no sign-in.',
       input: { project: PROJECT },
       run: (input: Ask) => answer('/where', wantOf(input))
     },
@@ -135,9 +139,13 @@ export function localTools({ registry, send, cwd, git, cloud, chat }: LocalDeps)
     ...signalTools(cwd),
     ...swarmTools((path, project) => answer(path, wantOf({ project })), cwd),
     ...personaTools((path, ask) => answer(path, wantOf(ask)), cwd),
+    ...viewTools((path, ask) => answer(path, wantOf(ask)), cwd),
+    ...navTools((path, ask) => answer(path, wantOf(ask)), cwd),
     ...loopTools((path, ask, body) => answer(path, wantOf(ask), body), cwd, (ask) => editorFor(registry.list(), wantOf(ask)) !== null, chat),
     ...gitTools((path, project, body) => answer(path, wantOf({ project }), body)),
     ...worktreeTools((path, project, body) => answer(path, wantOf({ project }), body), chat),
+    ...memoryTools((path, project, body) => answer(path, wantOf({ project }), body), chat),
+    ...notifyTools((path, project, body) => answer(path, wantOf({ project }), body), chat),
     ...deployTools((path, project, body) => answer(path, wantOf({ project }), body)),
     ...editTools((path, project, body) => answer(path, wantOf({ project }), body)),
     ...flowTools((path, project, body) => answer(path, wantOf({ project }), body)),

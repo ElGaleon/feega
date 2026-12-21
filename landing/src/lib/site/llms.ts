@@ -11,6 +11,7 @@ import { FIGMA_SITES_META, FIGMA_SITES_PATH } from './figma-sites';
 import { AGENTS_META, AGENTS_PATH } from './agents';
 import { CONNECTORS_META, CONNECTORS_PATH } from './connectors';
 import { MCP_META, MCP_PATH } from './mcp';
+import { VISUAL_EDITOR_PATH } from './visual-editor';
 import { CLAUDE_CODE_COMMAND, MCP_CLIENT_CONFIG, MCP_URL, PLUGIN_INSTALL_COMMAND, PLUGIN_MARKETPLACE_COMMAND, claudeConnectorLink } from '../../../../packages/connect/src/connect';
 import { LEGAL_DOCS } from './legal';
 import { ALTERNATIVES, ALTERNATIVES_INDEX, ALTERNATIVES_PATH, alternativePath } from './alternatives';
@@ -59,7 +60,7 @@ const HOW_IT_WORKS = [
   '- Run "Feega: Open from current workspace" in the command palette, or `npx feega` in the app folder. Feega starts your dev server and opens the app beside your code.',
   '- In development only, Feega tags each element with the file, line and column it came from, so a click on the page lands on a line of source.',
   '- Edit text, spacing, size, layout, colour, radius, shadows and typography in the right bar, at full, desktop, tablet or phone width.',
-  '- Every edit is a file change you can review in Changes and undo. Hand edits send nothing to a model, and the editor needs no account. Flows, personas and agent teams run on your own agent over MCP, with no credits.'
+  '- Every edit is a file change you can review in Changes and undo. Hand edits send nothing to a model, and the editor works without an account (sign in to unlock sync and sharing). Flows, personas and agent teams run on your own agent over MCP, with no credits.'
 ].join('\n');
 
 const WRITES = [
@@ -77,6 +78,7 @@ const INSTALL_LINES = EXTENSION_PUBLISHED
 
 export const PAGE_TITLES: Record<string, string> = {
   '/': HOME_META.title,
+  [VISUAL_EDITOR_PATH]: HOME_META.title,
   [PRICING_PATH]: PRICING_META.title,
   [DOWNLOAD_PATH]: DOWNLOAD_META.title,
   [AGENCIES_PATH]: AGENCIES_META.title,
