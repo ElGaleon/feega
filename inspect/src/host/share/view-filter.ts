@@ -180,6 +180,7 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.TreeResult]: Show.Nobody,
   [ToView.TreeReview]: Show.Nobody,
   [ToView.TreePreview]: Show.Nobody,
+  [ToView.TreeActivity]: Show.Nobody,
   [ToView.GitPr]: Show.Nobody,
   [ToView.Support]: Show.Nobody,
   [ToView.Agents]: Show.Nobody,
