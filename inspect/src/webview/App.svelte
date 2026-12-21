@@ -277,7 +277,8 @@ import { canvasSurface } from './canvas-surface';
   import FlowsDeviceSwitch from './FlowsDeviceSwitch.svelte';
   import BoardsBar from './BoardsBar.svelte';
   import BoardCanvas from './BoardCanvas.svelte';
-  import { boardOf, boards, boardsChanged, connectBoards, heardBoards, linkNav, openBoard, saveExport } from './boards-state.svelte';
+  import { boardOf, boards, boardsChanged, connectBoards, heardBoards, linkNav, openBoard, revealItem, saveExport } from './boards-state.svelte';
+  import type { InnerActions } from './board-tree';
   import { exportScaleFit, insideFrameOf } from './board-inside';
   import { deviceChoice, deviceModeOf, pageCommand, pageView } from './flow-devices.svelte';
   import PageModeSwitch from './PageModeSwitch.svelte';
@@ -3772,7 +3773,7 @@ import { canvasSurface } from './canvas-surface';
     }
   }
 
-  function selectRow(source: Source, instance: number, e?: MouseEvent) {
+  async function selectRow(source: Source, instance: number, e?: MouseEvent) {
     const ref = refOf(source, instance);
     const click = e ? clickOf(e, isMac, Surface.Layers) : Click.Single;
     const next: Record<Click, () => Selection | null> = {
@@ -3785,7 +3786,7 @@ import { canvasSurface } from './canvas-surface';
       applySelection(chosen);
       return;
     }
-    select(source, instance);
+    await select(source, instance);
   }
 
   async function moveSelection(move: Move) {
@@ -4320,15 +4321,87 @@ import { canvasSurface } from './canvas-surface';
     menu = { x: at.x, y: at.y, where: Where.Preview };
   }
 
+  function adoptInside(key: string): boolean {
+    const frame = insideFrameOf(key);
+    frame && bridge.adopt(frame);
+
+    return frame !== null;
+  }
+
   $effect(() => {
-    const frame = boards.inside === null ? null : insideFrameOf(boards.inside);
-    frame && untrack(() => bridge.adopt(frame));
+    const inside = boards.inside;
+    if (inside === null || untrack(() => adoptInside(inside))) {
+      return;
+    }
+    const timer = setInterval(() => adoptInside(inside) && clearInterval(timer), ADOPT_POLL_MS);
+
+    return () => clearInterval(timer);
   });
 
   async function pickInBoard(at: { x: number; y: number } | null) {
     const hit = at ? await bridge.at(at.x, at.y) : null;
     setSingle(hit);
   }
+
+  let litAsked = 0;
+  async function litInBoard(at: { x: number; y: number } | null) {
+    const asked = ++litAsked;
+    const hit = at ? await bridge.at(at.x, at.y) : null;
+    asked === litAsked && (boards.lit = hit && passThrough(hit, lockedNow) ? hit : null);
+  }
+
+  const ENTER_TIMEOUT_MS = 10000;
+
+  async function enterFrame(key: string): Promise<boolean> {
+    if (boards.inside === key && insideFrameOf(key)?.getAttribute('data-ready') === 'true') {
+      return true;
+    }
+    boards.selected = [key];
+    boards.inside = key;
+    revealItem(key);
+    const deadline = Date.now() + ENTER_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (insideFrameOf(key)?.getAttribute('data-ready') === 'true') {
+        adoptInside(key);
+
+        return true;
+      }
+      await new Promise((done) => setTimeout(done, ADOPT_POLL_MS));
+    }
+
+    return false;
+  }
+
+  const frameBox = (key: string, rect: { x: number; y: number; width: number; height: number }) => {
+    const item = boardOf(boards.open)?.items.find((one) => one.id === key);
+
+    return item ? { x: item.x + rect.x, y: item.y + rect.y, w: rect.width, h: rect.height } : null;
+  };
+
+  const innerActions: InnerActions = {
+    select: async (item, source, instance, e) => {
+      if (!(await enterFrame(item))) {
+        return;
+      }
+      await selectRow(source, instance, e);
+      const box = picked && frameBox(item, picked.rect);
+      box && revealItem(item, box);
+    },
+    hover: (item, source, instance) => {
+      if (!item || !source || boards.inside !== item) {
+        boards.lit = null;
+
+        return;
+      }
+      void hoverLayer(source, instance).then(() => (boards.lit = hover));
+    },
+    move: moveLayer,
+    remove: deleteRow,
+    toggle: toggleFlag,
+    context: async (item, source, instance, at) => {
+      (await enterFrame(item)) && (await openLayerMenu(source, instance, at));
+    }
+  };
 
   async function exportFrame(id: string, scale: number) {
     const item = boardOf(boards.open)?.items.find((one) => one.id === id);
@@ -4800,7 +4873,7 @@ import { canvasSurface } from './canvas-surface';
   </header>
   <aside class="left" class:closed={listed ? cmsLeftClosed : leftClosed}>
     {#if boardsBar}
-      <BoardsBar />
+      <BoardsBar live={layers} {picked} selected={selectedKeys} hidden={hiddenNow} locked={lockedNow} open={layersOpen} dragging={layerDrag} inner={innerActions} />
     {:else if row.left === LeftPanel.Tables}
       <DataBar lists={dataLists} selection={dataAt} onpick={pickData} onmove={(dragged, onto) => writeNav({ ...nav, views: movedBefore(dataLists.views.map((v) => v.id), dragged, onto) })} />
     {:else if row.left === LeftPanel.Collections}
@@ -4852,7 +4925,7 @@ import { canvasSurface } from './canvas-surface';
     {#snippet structureMenu()}
       {#if menu}<StructureMenu x={menu.x} y={menu.y} items={[...askItem(askDefs), ...contextMenuItems(menuFor(selection.refs.length, detachState(picked)), plugins.contextMenu, menu.where)]} onpick={pickMenu} onclose={() => (menu = null)} />{/if}
     {/snippet}
-    {#if shown === ViewKind.PagesCanvas && boardOf(boards.open)}{#key `${boards.open}|${boards.tick}`}<BoardCanvas board={boardOf(boards.open)!} focus={boards.item} base={url || null} {picked} onpick={pickInBoard} onexport={exportFrame} onedit={editInCanvas} />{/key}{:else if shown === ViewKind.PagesCanvas && url}{#key project}<PagesCanvas bind:this={flowsCanvas} flash={canvasFlash} warm={warmRoute} focus={pageFocus} warnings={warningsOn} tool={mode} {proposals} synced={sign?.synced != null} account={flows.state.account} details={flowsDetails} onselect={pickedInFlows} onmenu={menuInFlows} onpick={pickedInCanvas} onspacing={editSpacing} onspacingpreview={previewSpacing} current={picked} layerHover={hover} onedit={editInCanvas} {editing} ondrop={(pick, done) => toHost(DROP_MESSAGES[done.kind](pick, done))} onframe={replayPreview} {swarmLink} swarm={swarmScenario} pageVariants={pageVariantView} onvariant={(id) => toHost({ kind: ToHost.PageVariantUse, id })} onnewvariant={(name, route) => toHost({ kind: ToHost.PageVariantNew, name, route })} restored={flowsView} onstate={saveFlowsView} cacheStamp={flowsCacheStamp} onsnaps={(entries) => toHost({ kind: ToHost.FlowsCacheSave, entries })} landOn={landing} threads={threadsOf(cloud.comments, false)} {activePin} commentsOn={cloud.enabled} onsnapcomment={sendSnapComment} onpin={openSnapPin} flows={flows.state.flows} analyzing={ai.state === AiState.Busy} notes={flows.state.notes} results={flows.state.results} marks={flowMarks} replaying={flows.state.replaying} onask={askAiAbout} hintDismissed={flowsHintDismissed} ondismisshint={() => ((flowsHintDismissed = true), savePrefs())} onrecord={recordFlow} onreplay={(slug) => flows.replay(slug)} onretake={(slug, step) => flows.retake(slug, step)} onbranch={(slug, step) => void branchFrom(slug, step)} onsignin={() => (signInAsked = true)} signinIcon={sign ? sign.icons[sign.defaultBrowser ?? sign.installed[0]] : undefined} onnotes={flows.setNotes} layout={flows.state.layout} layoutResets={layoutResets} onlayout={flows.setLayout} rows={flowsPages} base={url} onexample={chooseExample} onlinks={(paths) => (linked = linkedRoutes(linked, paths))} onopen={openFromCanvas} onadd={typedExample} oncomment={commentOnPage} onclose={closePages} changed={filesChanged} askAgent={hides(Part.Agent) || editing ? null : askAgentAboutSelection} appearance={bridge.appearance} appearanceKey={`${userScheme}|${themeName}`} voice={toHost} />{/key}{/if}
+    {#if shown === ViewKind.PagesCanvas && boardOf(boards.open)}{#key `${boards.open}|${boards.tick}`}<BoardCanvas board={boardOf(boards.open)!} focus={boards.item} base={url || null} {picked} onpick={pickInBoard} onlit={litInBoard} onexport={exportFrame} onedit={editInCanvas} />{/key}{:else if shown === ViewKind.PagesCanvas && url}{#key project}<PagesCanvas bind:this={flowsCanvas} flash={canvasFlash} warm={warmRoute} focus={pageFocus} warnings={warningsOn} tool={mode} {proposals} synced={sign?.synced != null} account={flows.state.account} details={flowsDetails} onselect={pickedInFlows} onmenu={menuInFlows} onpick={pickedInCanvas} onspacing={editSpacing} onspacingpreview={previewSpacing} current={picked} layerHover={hover} onedit={editInCanvas} {editing} ondrop={(pick, done) => toHost(DROP_MESSAGES[done.kind](pick, done))} onframe={replayPreview} {swarmLink} swarm={swarmScenario} pageVariants={pageVariantView} onvariant={(id) => toHost({ kind: ToHost.PageVariantUse, id })} onnewvariant={(name, route) => toHost({ kind: ToHost.PageVariantNew, name, route })} restored={flowsView} onstate={saveFlowsView} cacheStamp={flowsCacheStamp} onsnaps={(entries) => toHost({ kind: ToHost.FlowsCacheSave, entries })} landOn={landing} threads={threadsOf(cloud.comments, false)} {activePin} commentsOn={cloud.enabled} onsnapcomment={sendSnapComment} onpin={openSnapPin} flows={flows.state.flows} analyzing={ai.state === AiState.Busy} notes={flows.state.notes} results={flows.state.results} marks={flowMarks} replaying={flows.state.replaying} onask={askAiAbout} hintDismissed={flowsHintDismissed} ondismisshint={() => ((flowsHintDismissed = true), savePrefs())} onrecord={recordFlow} onreplay={(slug) => flows.replay(slug)} onretake={(slug, step) => flows.retake(slug, step)} onbranch={(slug, step) => void branchFrom(slug, step)} onsignin={() => (signInAsked = true)} signinIcon={sign ? sign.icons[sign.defaultBrowser ?? sign.installed[0]] : undefined} onnotes={flows.setNotes} layout={flows.state.layout} layoutResets={layoutResets} onlayout={flows.setLayout} rows={flowsPages} base={url} onexample={chooseExample} onlinks={(paths) => (linked = linkedRoutes(linked, paths))} onopen={openFromCanvas} onadd={typedExample} oncomment={commentOnPage} onclose={closePages} changed={filesChanged} askAgent={hides(Part.Agent) || editing ? null : askAgentAboutSelection} appearance={bridge.appearance} appearanceKey={`${userScheme}|${themeName}`} voice={toHost} />{/key}{/if}
     {#snippet addMenuView()}
       {#if addMenu}<StructureMenu x={addMenu.x} y={addMenu.y} items={insertMenu({ canAdd: picked !== null, base: picked && picked.instances > 1 ? [ADD_LOOP_ITEM] : [], contributed: plugins.addMenu })} label="add" draggable={true} onpick={pickAdd} onclose={() => (addMenu = null)} />{/if}
     {/snippet}

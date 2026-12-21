@@ -1673,7 +1673,12 @@ export const TREE_RESULT = 'feega:tree:result';
 export const TREE_PATCH = 'feega:tree:patch';
 
 export type Seen = { display: string; visibility: string; width: number; height: number; ariaHidden: boolean; text: string; src?: string };
-export type LayerNode = { seen?: Seen; name: string; tag: string; display: string; direction: string; position: string; source: Source | null; guessed?: boolean; component: boolean; count: number; instance: number; children: LayerNode[] };
+export enum RowState {
+  Loading = 'loading',
+  Failed = 'failed'
+}
+
+export type LayerNode = { seen?: Seen; state?: RowState; note?: string; name: string; tag: string; display: string; direction: string; position: string; source: Source | null; guessed?: boolean; component: boolean; count: number; instance: number; children: LayerNode[] };
 export const SCROLL = 'feega:scroll';
 export const SCROLLED = 'feega:scrolled';
 export const SCROLL_SYNC = 'feega:scroll-sync';
