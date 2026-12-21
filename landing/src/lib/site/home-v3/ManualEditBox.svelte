@@ -472,8 +472,8 @@
     padding: 0 10px;
     border: 0;
     border-radius: var(--ui-radius-sm);
-    background: var(--ui-accent);
-    color: #fff;
+    background: var(--ui-input);
+    color: var(--ui-text);
     font: inherit;
     font-size: 12px;
     font-weight: 500;
