@@ -122,6 +122,8 @@ try {
     await page.mouse.click(at.x, at.y);
     await page.waitForTimeout(250);
     check((await item.getAttribute('class'))!.includes('on'), `${kind} selects on click`);
+    const shape = (await item.boundingBox())!;
+    await page.screenshot({ path: join(SHOTS, `kind-${kind}.png`), clip: { x: Math.max(0, shape.x - 60), y: Math.max(0, shape.y - 60), width: Math.min(shape.width + 120, 900), height: Math.min(shape.height + 120, 700) } });
     await alive(kind, at);
   }
 
