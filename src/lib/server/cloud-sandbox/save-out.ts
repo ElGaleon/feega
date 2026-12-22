@@ -85,6 +85,8 @@ const REFUSAL_OUTCOME: Record<GithubRefusal, Exclude<SaveOutcome, SaveOutcome.Sa
   [GithubRefusal.Other]: SaveOutcome.Failed
 };
 
+export const refusalMessage = (refusal: GithubRefusal): string => MESSAGES[REFUSAL_OUTCOME[refusal]];
+
 const notSaved = (outcome: NotSaved['outcome']): NotSaved => ({ outcome, message: MESSAGES[outcome] });
 
 const slugOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, SLUG_MAX).replace(/-+$/, '') || 'work';

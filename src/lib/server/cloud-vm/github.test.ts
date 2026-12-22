@@ -1,7 +1,8 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Grant } from './grant-cookie';
-import { AccessError, Readability, RepoRefusal, RepoRefused, authorizeUrl, github, grantOf, installUrlOf, keeperOf } from './github';
+import { GithubRefusal } from '../cloud-sandbox/save-out';
+import { AccessError, GitHubStatus, Readability, RepoRefusal, RepoRefused, authorizeUrl, github, grantOf, installUrlOf, keeperOf } from './github';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: any };
 type Answer = [string, unknown | ((call: Call) => unknown)];
@@ -194,6 +195,58 @@ test('a pull request commits the changed files on a feega branch from the base c
   assert.deepEqual(body('/git/commits'), { message: 'Edit with Feega', tree: 't1', parents: ['c0'] });
   assert.deepEqual(body('/git/refs'), { ref: 'refs/heads/feega/abc123', sha: 'c1' });
   assert.deepEqual(body('/pulls'), { title: 'Edit with Feega', head: 'feega/abc123', base: 'main', body: 'diff' });
+});
+
+const PR_FILES = { a: 'b' };
+const OPEN_PULL = { number: 7, html_url: 'https://github.com/ada/site/pull/7', base: { ref: 'main' }, mergeable: true, mergeable_state: 'clean' };
+
+function retrying(refs: () => Response, pulls: () => Response) {
+  return recorder([
+    ['GET https://api.github.com/repos/ada/site/git/commits/c0', { tree: { sha: 't0' } }],
+    ['GET https://api.github.com/repos/ada/site/pulls?state=open', () => pulls()],
+    ['GET https://api.github.com/repos/ada/site/pulls/7', OPEN_PULL],
+    ['GET https://api.github.com/repos/ada/site', { default_branch: 'main' }],
+    ['/git/blobs', { sha: 'b' }],
+    ['/git/trees', { sha: 't' }],
+    ['/git/commits', { sha: 'c' }],
+    ['POST https://api.github.com/repos/ada/site/git/refs', () => refs()],
+    ['POST https://api.github.com/repos/ada/site/pulls', { html_url: 'https://github.com/ada/site/pull/8' }]
+  ]);
+}
+
+const EXISTS = () => Response.json({ message: 'Reference already exists' }, { status: 422 });
+const NO_PULLS = () => Response.json([]);
+const retry = (send: typeof fetch) => github(fixed('gho_1'), { send }).pullRequest({ repo: 'ada/site', ref: 'main', commit: 'c0', id: 'abc123', files: PR_FILES, title: 't', body: '' });
+
+test('a retry finds its own branch and returns the pull request already open', async () => {
+  const { send } = retrying(EXISTS, () => Response.json([{ number: 7 }]));
+
+  assert.equal(await retry(send), 'https://github.com/ada/site/pull/7');
+});
+
+test('a retry finds its own branch and opens the pull request that was missing', async () => {
+  const { send } = retrying(EXISTS, NO_PULLS);
+
+  assert.equal(await retry(send), 'https://github.com/ada/site/pull/8');
+});
+
+test('a refused branch that is not ours still fails', async () => {
+  const { send } = retrying(() => Response.json({ message: 'Resource not accessible' }, { status: 422 }), NO_PULLS);
+
+  await assert.rejects(retry(send), /422/);
+});
+
+test('all pages of branches are read', async () => {
+  const names = (from: number, count: number) => Array.from({ length: count }, (_, i) => ({ name: `b${from + i}` }));
+  const { send } = recorder([['/branches?per_page=100&page=1', names(0, 100)], ['/branches?per_page=100&page=2', names(100, 3)]]);
+
+  assert.equal((await github(fixed('gho_1'), { send }).branches('ada/site')).length, 103);
+});
+
+test('a refusal carries what GitHub said about the branch', async () => {
+  const { send } = recorder([['PATCH', () => Response.json({ message: 'Update is not a fast forward' }, { status: 422 })], ['/git/commits/', { tree: { sha: 't' } }], ['/git/blobs', { sha: 'b' }], ['/git/trees', { sha: 't' }], ['/git/commits', { sha: 'c' }]]);
+
+  await assert.rejects(github(fixed('gho_1'), { send }).commitFiles({ repo: 'ada/site', branch: 'main', parent: 'p', files: PR_FILES, message: 'm' }), (error: GitHubStatus) => error.refusal === GithubRefusal.Moved);
 });
 
 test('without a known base commit the head of the base branch is used', async () => {
