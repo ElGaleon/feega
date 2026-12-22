@@ -61,7 +61,8 @@ const ALREADY_APPLIED_SHARED_VERSIONS = [
   '20261205160000',
   '20261205180000',
   '20261206150000',
-  '20261220190000'
+  '20261220190000',
+  '20261222140000'
 ];
 
 const versionOf = (file: string) => file.split('_')[0];

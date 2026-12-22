@@ -219,6 +219,11 @@ export const SERVICE_ROLE_USES: readonly ServiceRoleUse[] = [
     tables: ['hosts']
   },
   {
+    path: 'src/lib/server/telemetry/retention-handler.ts — purgeDb (cron /api/v1/telemetry/retention)',
+    why: 'Anonymous usage rows older than the retention period are deleted by a cron with no user and no JWT, and usage_events grants nothing to anon/authenticated. The route checks the CRON_SECRET bearer and does nothing unless USAGE_RETENTION_PURGE is on. It only calls purge_usage_events with a cutoff computed on the server and a fixed batch size, which deletes the oldest rows below the cutoff and returns the count. It reads nothing and takes no request value.',
+    tables: ['usage_events']
+  },
+  {
     path: 'src/lib/server/cloud/host-link-db.ts — linkDb (routes /api/v1/hosts/[id]/token and /api/v1/hosts/[id]/owner)',
     why: "A headless host (npx feega host) runs on the owner's machine for weeks and holds no Supabase session, so no JWT exists on this path. The caller proves itself with an ed25519 signature, made with the private key whose public half was registered at pairing, over the host id, the action and a timestamp that must be within a minute. The route reads the one hosts row of the id in the URL, checks the signature against that row's public_key, refuses a revoked host, an unpaired one and one with remote access off, and writes only last_seen_at, version and platform of that row. org_id and the owner come from the row, never from the request. The owner route takes the same signature and answers one question for the host that signed it: is the account named by a one-minute grant (signed with a key the relay does not hold) or by an id the owner of this host, with remote access on, the host unrevoked and the owner still in the org. It reads the hosts row of the id in the URL and one orgs_members row of that host's org and owner, and writes nothing.",
     tables: ['hosts', 'orgs_members']
