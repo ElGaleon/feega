@@ -128,4 +128,25 @@ describe.skipIf(!BROWSER)('viewportTiedOf', () => {
       expect(gated).toEqual([]);
     });
   }
+
+  it('copies the page once while it does not change', async () => {
+    await page.setContent(pageWith('<section class="screen" data-feega-src="src/lib/Hero.svelte:4:1"></section>'));
+    await page.addScriptTag({ content: script });
+
+    const copies = await page.evaluate(() => {
+      const api = (window as unknown as { feegaViewport: { viewportTiedOf: (w: Window) => unknown[] } }).feegaViewport;
+      let made = 0;
+      const create = document.createElement.bind(document);
+      document.createElement = ((tag: string, ...rest: never[]) => (tag === 'iframe' && made++, create(tag, ...rest))) as typeof document.createElement;
+      const first = api.viewportTiedOf(window);
+      const again = api.viewportTiedOf(window);
+      const unchanged = made;
+      document.body.appendChild(create('p')).textContent = 'new';
+      const changed = api.viewportTiedOf(window);
+
+      return { unchanged, after: made, same: JSON.stringify(first) === JSON.stringify(again) && JSON.stringify(first) === JSON.stringify(changed) };
+    });
+
+    expect(copies).toEqual({ unchanged: 1, after: 2, same: true });
+  });
 });

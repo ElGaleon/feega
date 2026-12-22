@@ -69,12 +69,39 @@ const inlineMayTie = (doc) => [...doc.querySelectorAll('[style]')].some((element
 
 export const viewportMayTie = (doc, css) => VIEWPORT_DEPENDENT.test(css) || inlineMayTie(doc);
 
+const HASH_SEED = 5381;
+const HASH_MIX = 33;
+
+function hashOf(text) {
+  let hash = HASH_SEED;
+  for (let i = 0; i < text.length; i++) {
+    hash = (hash * HASH_MIX) ^ text.charCodeAt(i);
+  }
+
+  return hash >>> 0;
+}
+
+let last = null;
+
 export function viewportTiedOf(win, { gated = true } = {}) {
   const doc = win.document;
   const css = cssOf(doc);
   if (gated && !viewportMayTie(doc, css)) {
     return [];
   }
+  const html = doc.documentElement.outerHTML;
+  const key = `${win.innerWidth}:${css.length}:${hashOf(css)}:${html.length}:${hashOf(html)}`;
+  if (gated && last?.key === key) {
+    return last.found;
+  }
+  const found = tiedIn(win, css);
+  last = { key, found };
+
+  return found;
+}
+
+function tiedIn(win, css) {
+  const doc = win.document;
 
   const originals = descendants(doc);
   const root = doc.documentElement.cloneNode(true);
