@@ -22,6 +22,18 @@ export const TEXT_OF_FAILURE: Record<PenpotFailure, string> = {
   [PenpotFailure.Unreachable]: 'Penpot could not be reached. Check the address and try again.'
 };
 
+export enum HostPlace {
+  Local = 'local',
+  Cloud = 'cloud'
+}
+
+const UNREACHABLE_TEXT: Record<HostPlace, string> = {
+  [HostPlace.Local]: TEXT_OF_FAILURE[PenpotFailure.Unreachable],
+  [HostPlace.Cloud]: 'Penpot could not be reached from Feega Cloud, which reaches only public addresses. For a Penpot on your own network, use the extension or npx feega.'
+};
+
+const failureTextsOf = (place: HostPlace): Record<PenpotFailure, string> => ({ ...TEXT_OF_FAILURE, [PenpotFailure.Unreachable]: UNREACHABLE_TEXT[place] });
+
 const STEP_OF_FAILURE: Record<PenpotFailure, PenpotStep> = {
   [PenpotFailure.Refused]: PenpotStep.Key,
   [PenpotFailure.NotFound]: PenpotStep.File,
@@ -35,13 +47,14 @@ const boardNote = (count: number) => (count ? `${count} left out: images and emb
 const leftOutNote = (count: number) => (count ? `${count} left out: not a colour, font, size, radius, spacing or shadow, or a value Feega cannot work out.` : undefined);
 
 export type Pasted = { ok: true } | { ok: false; reason: string };
-export type PenpotHostDeps = ReviewDeps & { credentials: PenpotCredentials; shown: (view: PenpotView) => unknown; paste: (at: string, nodes: DesignNode[]) => Promise<Pasted> };
+export type PenpotHostDeps = ReviewDeps & { place: HostPlace; credentials: PenpotCredentials; shown: (view: PenpotView) => unknown; paste: (at: string, nodes: DesignNode[]) => Promise<Pasted> };
 type Opened = { link: PenpotLink; file: unknown; boards: BoardChoice[] };
 
 const choicesOf = (file: unknown): BoardChoice[] => boardsOf(file).pages.flatMap((page) => page.boards.map((board) => ({ ...board, page: page.name })));
 
-export function penpotHost({ credentials, shown, paste, scan, write }: PenpotHostDeps) {
+export function penpotHost({ place, credentials, shown, paste, scan, write }: PenpotHostDeps) {
   const review = tokenReview({ scan, write });
+  const failureText = failureTextsOf(place);
   let typed: TypedKey | null = null;
   let pending: string | null = null;
   let opened: Opened | null = null;
@@ -107,7 +120,7 @@ export function penpotHost({ credentials, shown, paste, scan, write }: PenpotHos
         credentials.settled(link.base, chosen, Outcome.Refused);
         typed = null;
       }
-      await shown({ step: STEP_OF_FAILURE[failure], instance: link.base, keyFrom: chosen.from, error: TEXT_OF_FAILURE[failure] });
+      await shown({ step: STEP_OF_FAILURE[failure], instance: link.base, keyFrom: chosen.from, error: failureText[failure] });
     }
   }
 

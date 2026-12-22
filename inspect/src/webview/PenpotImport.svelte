@@ -14,7 +14,7 @@
   const NUMBER_OF_STEP: Record<PenpotStep, number> = { [PenpotStep.Key]: 1, [PenpotStep.File]: 2, [PenpotStep.Choose]: 3, [PenpotStep.Diff]: 4, [PenpotStep.Applied]: 4, [PenpotStep.Inserted]: 4 };
   const SOURCE_TEXT: Record<KeySource, string> = {
     [KeySource.Typed]: 'Using the token you typed.',
-    [KeySource.Env]: 'Using PENPOT_TOKEN from .env.',
+    [KeySource.Env]: 'Using PENPOT_TOKEN from .env or the Cloud variables of the project.',
     [KeySource.Local]: 'Using the token saved on this computer.'
   };
 
@@ -91,7 +91,7 @@
       <button type="submit" class="primary" data-testid="penpot-read" disabled={!file.trim() || loading}>{loading ? 'Reading' : 'Read tokens'}</button>
     </form>
     {#if view?.envFor}
-      <p class="muted" data-testid="penpot-env-for">PENPOT_TOKEN in .env is meant for {view.envFor}. Send it to {view.instance} anyway, or use another token.</p>
+      <p class="muted" data-testid="penpot-env-for">PENPOT_TOKEN is meant for {view.envFor}, as PENPOT_URL says. Send it to {view.instance} anyway, or use another token.</p>
       <button type="button" data-testid="penpot-send-anyway" disabled={loading} onclick={() => read(undefined, EnvConsent.Granted)}>Send it anyway</button>
     {/if}
     {#if view?.keyFrom}<p class="muted" data-testid="penpot-key-from">{SOURCE_TEXT[view.keyFrom]}</p>{/if}

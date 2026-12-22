@@ -307,6 +307,37 @@ describe('Penpot import through the session', () => {
     expect(page()).toBe(PAGE_SOURCE);
   });
 
+  describe('in a Feega Cloud sandbox', () => {
+    const inCloud = (vars: Record<string, string>) => {
+      vi.stubEnv('FEEGA_HOST', 'cloud-sandbox');
+      vi.stubEnv('FEEGA_APP_ENV_NAMES', Object.keys(vars).join(','));
+      for (const [name, value] of Object.entries(vars)) {
+        vi.stubEnv(name, value);
+      }
+    };
+
+    it('takes the token and the link from the Cloud variables of the project', async () => {
+      inCloud({ PENPOT_TOKEN: KEY, PENPOT_URL: link() });
+      const { last, send } = setup();
+
+      await send(open);
+      expect(last()).toEqual({ step: PenpotStep.File, instance: base, url: link(), keyFrom: KeySource.Env });
+
+      await send(read());
+      expect(last().step).toBe(PenpotStep.Choose);
+      expect(savedKeys()).not.toContain(KEY);
+    });
+
+    it('says an instance Cloud cannot reach needs the extension or npx feega', async () => {
+      inCloud({ PENPOT_TOKEN: KEY });
+      const { last, send } = setup();
+
+      await send({ kind: ToHost.PenpotRead, file: `http://127.0.0.1:1/workspace?file-id=${FILE}` });
+
+      expect(last()).toMatchObject({ step: PenpotStep.File, error: expect.stringContaining('npx feega') });
+    });
+  });
+
   it('says a link is not a Penpot file', async () => {
     const { last, send } = setup();
 

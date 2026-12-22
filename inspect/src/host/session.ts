@@ -270,8 +270,9 @@ import { githubHost } from './github-account';
 import { figmaHost } from './figma-import';
 import { fileAccessKeys } from './penpot/access-keys';
 import { penpotCredentials } from './penpot/credentials';
-import { fileVars } from './data/env-file';
-import { penpotHost } from './penpot/penpot-import';
+import { projectVars } from './data/env-file';
+import { HostPlace, penpotHost } from './penpot/penpot-import';
+import { CLOUD_SANDBOX_HOST, HOST_ENV } from '../sources';
 import { DesignTool } from './design-tool';
 import type { ReviewDeps } from './token-review';
 import { appsHost } from './apps-host';
@@ -2048,7 +2049,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   });
   const penpot = penpotHost({
     ...reviewFor(DesignTool.Penpot),
-    credentials: penpotCredentials({ vars: () => fileVars(root), keys: fileAccessKeys() }),
+    place: process.env[HOST_ENV] === CLOUD_SANDBOX_HOST ? HostPlace.Cloud : HostPlace.Local,
+    credentials: penpotCredentials({ vars: () => projectVars(root), keys: fileAccessKeys() }),
     paste: async (at, nodes) => {
       const out = await edits.penpot(at, nodes, OpPlace.After);
       await edited(out, null);
