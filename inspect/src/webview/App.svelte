@@ -178,6 +178,8 @@
   import type { GithubMenu } from '../host/github-account';
   import type { FigmaView } from '../host/figma-view';
   import FigmaImport from './FigmaImport.svelte';
+  import type { PenpotView } from '../host/penpot/penpot-view';
+  import PenpotImport from './PenpotImport.svelte';
   import ConnectorsDialog from './ConnectorsDialog.svelte';
   import ConnectorsButton from './ConnectorsButton.svelte';
   import { closeConnectors, connectors } from './connectors.svelte';
@@ -763,10 +765,17 @@ import { canvasSurface } from './canvas-surface';
   let buttons = $state<ButtonReport | null>(null);
   let figma = $state<FigmaView | null>(null);
   let figmaOpen = $state(false);
+  let penpot = $state<PenpotView | null>(null);
+  let penpotOpen = $state(false);
 
   function openFigma() {
     figmaOpen = true;
     toHost({ kind: ToHost.FigmaStatus });
+  }
+
+  function openPenpot() {
+    penpot = null;
+    penpotOpen = true;
   }
 
   let leftTab = $state<string>(LeftTab.Layers);
@@ -3248,6 +3257,7 @@ import { canvasSurface } from './canvas-surface';
     [ToView.TextDrift]: (m) => (textDrift = { styles: m.styles, excepted: m.excepted, repeated: m.repeated }),
     [ToView.Buttons]: (m) => (buttons = m.report),
     [ToView.Figma]: (m) => (figma = m.view),
+    [ToView.Penpot]: (m) => (penpot = m.view),
     [ToView.ConnectedApps]: (m) => (connectors.view = m.view),
     [ToView.Edited]: (m) => {
       const unsavedText = textPending;
@@ -5553,7 +5563,7 @@ import { canvasSurface } from './canvas-surface';
         {#if tree.length}<PluginPopover x={open.x} y={open.y} plugin={open.plugin} id={open.popover} title={open.title} {tree} {palette} onsend={(plugin, id, control, value, live) => plugins.host.control(plugin, id, control, value, live)} onclose={() => (pluginPopover = null)} />{/if}
       {/if}
       {#if shown !== ViewKind.PagesCanvas}{@render addMenuView()}{/if}
-      {#if editing}<div class="toast" role="status" data-testid="text-edit-hint"><span>{TEXT_EDIT_HINT}</span></div>{:else if toast && !figmaOpen}<div class="toast" class:acts={toastAction !== null} role="status"><span>{toast}</span>{#if toastAction}<button type="button" class="toast-action" data-testid="toast-action" onclick={() => (toastAction?.run(), (toast = null))}>{toastAction.label}</button>{/if}<CloseButton onclose={() => (toast = null)} /></div>{/if}
+      {#if editing}<div class="toast" role="status" data-testid="text-edit-hint"><span>{TEXT_EDIT_HINT}</span></div>{:else if toast && !figmaOpen && !penpotOpen}<div class="toast" class:acts={toastAction !== null} role="status"><span>{toast}</span>{#if toastAction}<button type="button" class="toast-action" data-testid="toast-action" onclick={() => (toastAction?.run(), (toast = null))}>{toastAction.label}</button>{/if}<CloseButton onclose={() => (toast = null)} /></div>{/if}
       {#if starShown}<StarPrompt onstar={() => closeStar(true)} ondismiss={() => closeStar(false)} />{/if}
 
       {#if barClosed && picked}
@@ -5646,6 +5656,7 @@ import { canvasSurface } from './canvas-surface';
   {#if appChoices}<AppPicker apps={appChoices.apps} current={appChoices.current} onpick={(app) => toHost({ kind: ToHost.PickApp, app })} onclose={() => (appChoices = null)} />{/if}
   {#if connectors.open}<ConnectorsDialog view={connectors.view} onsignin={() => toHost({ kind: ToHost.SignIn })} onlist={(filter) => toHost({ kind: ToHost.AppsList, filter })} onconnect={(toolkit) => toHost({ kind: ToHost.AppsConnect, toolkit })} ondisconnect={(toolkit, filter) => toHost({ kind: ToHost.AppsDisconnect, toolkit, filter })} onclose={closeConnectors} />{/if}
   {#if figmaOpen}<FigmaImport view={figma} onsignin={() => toHost({ kind: ToHost.SignIn })} onconnect={() => toHost({ kind: ToHost.FigmaConnect })} ondiff={(file) => toHost({ kind: ToHost.FigmaDiff, file })} onapply={(keys) => toHost({ kind: ToHost.FigmaApply, keys })} onrecheck={() => toHost({ kind: ToHost.FigmaStatus })} onclose={() => (figmaOpen = false)} />{/if}
+  {#if penpotOpen}<PenpotImport view={penpot} onread={(file, key) => toHost({ kind: ToHost.PenpotRead, file, key })} onapply={(keys) => toHost({ kind: ToHost.PenpotApply, keys })} onopen={(url) => toHost({ kind: ToHost.External, url })} onclose={() => (penpotOpen = false)} />{/if}
   {#if sign && signInOpen}<SignInDialog {sign} kind={signInShown} onsync={(browser) => ((signInAsked = false), toHost({ kind: ToHost.SignInSync, browser }))} onskip={skipSignIn} onaccess={() => toHost({ kind: ToHost.SignInOpenAccess })} />{/if}
   {#if revertNeeds}<RevertDialog needs={revertNeeds} onconfirm={(id) => (toHost({ kind: ToHost.RevertThrough, id }), (revertNeeds = null))} oncancel={() => (revertNeeds = null)} />{/if}
   {#if libraryOpen}<LibraryDialog items={libraryItems} canInsert={!!libraryAt} oninsert={insertPicked} onlink={(link) => external.link(link)} onclose={() => (libraryOpen = false)} />{/if}
@@ -5825,7 +5836,7 @@ import { canvasSurface } from './canvas-surface';
       {/if}
     </div>
   {:else if row.centre === Centre.DesignSystem}
-    <div class="agents-main" data-testid="design-system-main"><DesignPanel items={design} {palette} theme={shownScheme ?? themeName} onedit={(edit) => toHost({ kind: ToHost.DesignApply, ...edit })} onopen={(at) => toHost({ kind: ToHost.Open, at })} onpreview={bridge.token} onsettle={bridge.settleToken} onfigma={openFigma} {drift} {typography} {textDrift} {buttons} onlink={(scope, token, at) => toHost({ kind: ToHost.DriftLink, scope, token, at })} onexcept={(scope, token, at) => toHost({ kind: ToHost.DriftExcept, scope, token, at })} onrestore={(scope, token, at) => toHost({ kind: ToHost.DriftRestore, scope, token, at })} onbutton={(at) => toHost({ kind: ToHost.ButtonExcept, at })} onagent={askAiAbout} components={projectComponents} onfocus={openComponent} previews={shots} /></div>
+    <div class="agents-main" data-testid="design-system-main"><DesignPanel items={design} {palette} theme={shownScheme ?? themeName} onedit={(edit) => toHost({ kind: ToHost.DesignApply, ...edit })} onopen={(at) => toHost({ kind: ToHost.Open, at })} onpreview={bridge.token} onsettle={bridge.settleToken} onfigma={openFigma} onpenpot={openPenpot} {drift} {typography} {textDrift} {buttons} onlink={(scope, token, at) => toHost({ kind: ToHost.DriftLink, scope, token, at })} onexcept={(scope, token, at) => toHost({ kind: ToHost.DriftExcept, scope, token, at })} onrestore={(scope, token, at) => toHost({ kind: ToHost.DriftRestore, scope, token, at })} onbutton={(at) => toHost({ kind: ToHost.ButtonExcept, at })} onagent={askAiAbout} components={projectComponents} onfocus={openComponent} previews={shots} /></div>
   {/if}
 </main>
 <div class="win-gap" style:width="{wins.insets.right}px" aria-hidden="true"></div>

@@ -68,6 +68,7 @@ import { OpKind, type Place as OpPlace, type Proposal } from '@feega/plugin-api/
 import { figmaMessage } from './figma-paste/clipboard';
 import { figmaMarkup } from './figma-paste/markup';
 import { ownsStyles, withComponentRules } from './figma-paste/style-block';
+import type { DesignTool } from './design-tool';
 import { Styling, type ApplyAsk, type EditAsk, type ImpactAsk } from '../messages';
 import { StylingChoice } from '../settings';
 import { stylingOf } from './styling';
@@ -442,12 +443,12 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     return writtenAll([{ path: IGNORED_CONFIG, before, after: withIgnored(before, op, list) }], '');
   }
 
-  async function tokensImported(rows: ImportRow[]): Promise<{ written: Written; skipped: ImportSkipped[] }> {
+  async function tokensImported(rows: ImportRow[], from: DesignTool): Promise<{ written: Written; skipped: ImportSkipped[] }> {
     const planned = await planImport(await projectSources(), rows);
     if (!planned.changes.length) {
       return { written: { ok: false, reason: planned.skipped[0]?.reason ?? NOTHING_TO_IMPORT }, skipped: planned.skipped };
     }
-    meta = { at: '', prop: 'tokens', value: `${rows.length} from Figma`, scope: DESIGN_SCOPE };
+    meta = { at: '', prop: 'tokens', value: `${rows.length} from ${from}`, scope: DESIGN_SCOPE };
 
     return { written: await writtenAll(planned.changes, ''), skipped: planned.skipped };
   }
@@ -1001,7 +1002,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
     textDrift: (exceptions: Exception[]) => inTurn(async () => scanUnlinkedText(await projectSources(), exceptions)),
     buttonScan: (exceptions: Exception[]) => inTurn(async () => scanButtons(await projectSources(), exceptions)),
     typeScan: () => inTurn(async () => scanTypography(await projectSources())),
-    tokensImport: (rows: ImportRow[]) => inTurn(() => tokensImported(rows)),
+    tokensImport: (rows: ImportRow[], from: DesignTool) => inTurn(() => tokensImported(rows, from)),
     preview: (ask: EditAsk) => inTurn(() => edited(ask, [], Commit.Preview)),
     targets: (ask: ImpactAsk) => inTurn(() => targetsOf(ask)),
     icon: (at: string, name: string) => inTurn(() => iconSwapped(at, name)),

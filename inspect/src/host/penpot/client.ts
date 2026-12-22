@@ -1,0 +1,74 @@
+export type PenpotLink = { base: string; fileId: string };
+
+export enum PenpotFailure {
+  Refused = 'refused',
+  NotFound = 'not-found',
+  RateLimited = 'rate-limited',
+  NotPenpot = 'not-penpot',
+  Unreachable = 'unreachable'
+}
+
+export class PenpotError extends Error {
+  constructor(readonly failure: PenpotFailure) {
+    super(failure);
+  }
+}
+
+const GET_FILE = '/api/rpc/command/get-file';
+const READ_LIMIT_MS = 60_000;
+const JSON_TYPE = 'application/json';
+
+const WEB_PROTOCOLS = ['https:', 'http:'];
+const APP_PAGE = /\/(?:workspace|view)?\/?$/;
+const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const FILE_PARAM = new RegExp(`[?&]file-id=(${UUID})(?:&|$)`, 'i');
+const FILE_PATH = new RegExp(`^#/(?:workspace|view)/${UUID}/(${UUID})`, 'i');
+
+export function penpotLinkOf(input: string): PenpotLink | null {
+  const text = input.trim();
+  if (!URL.canParse(text)) {
+    return null;
+  }
+
+  const url = new URL(text);
+  const fileId = (FILE_PARAM.exec(url.search) ?? FILE_PARAM.exec(url.hash) ?? FILE_PATH.exec(url.hash))?.[1];
+  if (!fileId || !WEB_PROTOCOLS.includes(url.protocol)) {
+    return null;
+  }
+
+  return { base: `${url.origin}${url.pathname.replace(APP_PAGE, '')}`, fileId };
+}
+
+const RATE_LIMITED = 429;
+
+const FAILURE_OF_STATUS: Record<number, PenpotFailure> = {
+  401: PenpotFailure.Refused,
+  403: PenpotFailure.Refused,
+  404: PenpotFailure.NotFound
+};
+
+export async function penpotFile({ base, fileId }: PenpotLink, key: string): Promise<unknown> {
+  const response = await fetch(`${base}${GET_FILE}`, {
+    method: 'POST',
+    headers: { authorization: `Token ${key}`, accept: JSON_TYPE, 'content-type': JSON_TYPE },
+    body: JSON.stringify({ id: fileId }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(READ_LIMIT_MS)
+  }).catch(() => {
+    throw new PenpotError(PenpotFailure.Unreachable);
+  });
+
+  if (response.status === RATE_LIMITED) {
+    throw new PenpotError(PenpotFailure.RateLimited);
+  }
+  if (!response.headers.get('content-type')?.includes(JSON_TYPE)) {
+    throw new PenpotError(PenpotFailure.NotPenpot);
+  }
+  if (!response.ok) {
+    throw new PenpotError(FAILURE_OF_STATUS[response.status] ?? PenpotFailure.Unreachable);
+  }
+
+  return response.json().catch(() => {
+    throw new PenpotError(PenpotFailure.Unreachable);
+  });
+}

@@ -268,6 +268,10 @@ import { execGit } from './review-link';
 import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './projects-sync';
 import { githubHost } from './github-account';
 import { figmaHost } from './figma-import';
+import { fileAccessKeys } from './penpot/access-keys';
+import { penpotHost } from './penpot/penpot-import';
+import { DesignTool } from './design-tool';
+import type { ReviewDeps } from './token-review';
 import { appsHost } from './apps-host';
 import { profileHost } from './onboarding-profile';
 import { welcomeHost, type SavedWelcome } from './welcome-host';
@@ -2022,20 +2026,25 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await apps.connect(m.toolkit);
   }
 
-  const figma = figmaHost({
-    api: platform.teams?.figma,
-    signedIn: async () => Boolean(await platform.account.read()),
-    shown: (view) => post({ kind: ToView.Figma, view }),
-    openExternal: platform.openExternal,
+  const reviewFor = (tool: DesignTool): ReviewDeps => ({
     scan: () => edits.designScan(),
     write: async (rows) => {
-      const { written, skipped } = await edits.tokensImport(rows);
+      const { written, skipped } = await edits.tokensImport(rows, tool);
       await edited(written, null);
       await showDesign();
 
       return written.ok ? { ok: true, count: rows.length - skipped.length, skipped } : { ok: false, reason: written.reason };
     }
   });
+
+  const figma = figmaHost({
+    ...reviewFor(DesignTool.Figma),
+    api: platform.teams?.figma,
+    signedIn: async () => Boolean(await platform.account.read()),
+    shown: (view) => post({ kind: ToView.Figma, view }),
+    openExternal: platform.openExternal
+  });
+  const penpot = penpotHost({ ...reviewFor(DesignTool.Penpot), keys: fileAccessKeys(), shown: (view) => post({ kind: ToView.Penpot, view }) });
   const drift = driftHost({ root: () => root, edits: () => edits, post, written: (out) => edited(out, null), designShown: () => showDesign() });
   let designRead = false;
   let designPass = new AbortController();
@@ -2622,6 +2631,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.FigmaConnect]: figma.connect,
     [ToHost.FigmaDiff]: (m) => figma.diff(m.file),
     [ToHost.FigmaApply]: (m) => figma.apply(m.keys),
+    [ToHost.PenpotRead]: (m) => penpot.read(m.file, m.key),
+    [ToHost.PenpotApply]: (m) => penpot.apply(m.keys),
     [ToHost.AppsList]: (m) => {
       listedApps = m.filter;
       return apps.list(m.filter);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { composioFigma } from './composio-figma';
 import { FigmaPortError } from './port';
 import { tokensOfStyles } from './figma-tokens';
-import { TokenKind } from './token-names';
+import { Kind as TokenKind } from '../../../../packages/live-edit/src/import-kinds';
 
 type Call = { url: string; method: string; body: unknown };
 

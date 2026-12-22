@@ -12,6 +12,7 @@
   import { CARD_SWATCH_PX, Layout, layoutOf } from './design-look';
   import DesignEditor from './DesignEditor.svelte';
   import FigmaMark from './FigmaMark.svelte';
+  import PenTool from '@lucide/svelte/icons/pen-tool';
   import DesignSample from './DesignSample.svelte';
   import DriftList from './DriftList.svelte';
   import Paged from './Paged.svelte';
@@ -23,9 +24,9 @@
   import { driftFor, styleBadge, totalLabel, unlinkedTotal } from './design-drift';
   import { tokenPreview } from './token-preview';
 
-  type Props = { items: DesignItem[] | null; palette: Palette; theme: string; onedit: (edit: DesignEdit) => void; onopen: (at: Source) => void; onpreview: (name: string, value: string | null) => void; onsettle: (name: string, value: string) => void; onfigma: () => void; drift?: DriftView | null; typography?: TypeRow[]; textDrift?: TextDriftView | null; buttons?: ButtonReport | null; onlink?: (scope: DriftScope, token: string, at?: DriftPlace) => void; onexcept?: (scope: DriftScope, token: string, at: DriftPlace) => void; onrestore?: (scope: DriftScope, token: string, at: DriftPlace) => void; onbutton?: (at: DriftPlace) => void; onagent?: (prompt: string) => void; components?: ComponentRow[]; onfocus?: (row: ComponentRow, props?: Record<string, PropValue>) => void; previews?: ComponentPreviews };
+  type Props = { items: DesignItem[] | null; palette: Palette; theme: string; onedit: (edit: DesignEdit) => void; onopen: (at: Source) => void; onpreview: (name: string, value: string | null) => void; onsettle: (name: string, value: string) => void; onfigma: () => void; onpenpot: () => void; drift?: DriftView | null; typography?: TypeRow[]; textDrift?: TextDriftView | null; buttons?: ButtonReport | null; onlink?: (scope: DriftScope, token: string, at?: DriftPlace) => void; onexcept?: (scope: DriftScope, token: string, at: DriftPlace) => void; onrestore?: (scope: DriftScope, token: string, at: DriftPlace) => void; onbutton?: (at: DriftPlace) => void; onagent?: (prompt: string) => void; components?: ComponentRow[]; onfocus?: (row: ComponentRow, props?: Record<string, PropValue>) => void; previews?: ComponentPreviews };
 
-  let { items, palette, theme, onedit, onopen, onpreview, onsettle, onfigma, drift = null, typography = [], textDrift = null, buttons = null, onlink = () => undefined, onexcept = () => undefined, onrestore = () => undefined, onbutton = () => undefined, onagent = () => undefined, components = [], onfocus = () => undefined, previews: componentShots = NO_PREVIEWS }: Props = $props();
+  let { items, palette, theme, onedit, onopen, onpreview, onsettle, onfigma, onpenpot, drift = null, typography = [], textDrift = null, buttons = null, onlink = () => undefined, onexcept = () => undefined, onrestore = () => undefined, onbutton = () => undefined, onagent = () => undefined, components = [], onfocus = () => undefined, previews: componentShots = NO_PREVIEWS }: Props = $props();
 
   const KEEPS_OPEN = '[data-testid=design-card], [data-testid=design-editor], [role=dialog], .fill-popover';
 
@@ -92,7 +93,10 @@
   <div class="gallery">
     <div class="hero">
       <h1>design system</h1>
-      <button type="button" class="quiet" data-testid="figma-open" onclick={onfigma}><FigmaMark />Import from Figma</button>
+      <div class="imports">
+        <button type="button" class="quiet" data-testid="figma-open" onclick={onfigma}><FigmaMark />Import from Figma</button>
+        <button type="button" class="quiet" data-testid="penpot-open" onclick={onpenpot}><PenTool size={14} />Import from Penpot</button>
+      </div>
     </div>
     {#if total > 0}
       <p class="total" data-testid="drift-total">{totalLabel(total)}</p>
@@ -168,6 +172,13 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--ui-space-3);
+  }
+
+  .imports {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ui-space-2);
   }
 
   h1 {

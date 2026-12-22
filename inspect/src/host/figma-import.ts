@@ -1,7 +1,6 @@
-import type { Item } from '@feega/live-edit/design-system';
-import { diffTokens } from '@feega/live-edit/token-import';
-import { DiffAction, type DiffRow, type ImportRow, type ImportToken, type Skipped } from '@feega/live-edit/import-kinds';
+import type { ImportToken } from '@feega/live-edit/import-kinds';
 import { FigmaStep, keyOf, type FigmaView } from './figma-view';
+import { tokenReview, type ReviewDeps } from './token-review';
 
 export { FigmaStep, keyOf, type FigmaView };
 
@@ -14,8 +13,6 @@ export type FigmaApi = {
   connect: () => Promise<{ redirectUrl: string }>;
   tokens: (file: string) => Promise<ImportedTokens>;
 };
-
-export type WriteResult = { ok: true; count: number; skipped: Skipped[] } | { ok: false; reason: string };
 
 enum Failure {
   NotConnected = 'not_connected',
@@ -31,19 +28,17 @@ const TEXT_OF_FAILURE: Record<string, string> = {
 };
 
 
-export type FigmaHostDeps = {
+export type FigmaHostDeps = ReviewDeps & {
   api: FigmaApi | undefined;
   signedIn: () => Promise<boolean>;
   shown: (view: FigmaView) => unknown;
   openExternal: (url: string) => unknown;
-  scan: () => Promise<Item[]>;
-  write: (rows: ImportRow[]) => Promise<WriteResult>;
 };
 
 const SIGNED_OUT: FigmaView = { step: FigmaStep.SignedOut, team: null, connectedBy: null, canManage: false };
 
 export function figmaHost({ api, signedIn, shown, openExternal, scan, write }: FigmaHostDeps) {
-  let offered: DiffRow[] = [];
+  const review = tokenReview({ scan, write });
   let last: FigmaStatus | null = null;
 
   const base = (): Pick<FigmaView, 'team' | 'connectedBy' | 'canManage'> => ({ team: last?.team ?? null, connectedBy: last?.connectedBy ?? null, canManage: last?.canManage ?? false });
@@ -78,8 +73,8 @@ export function figmaHost({ api, signedIn, shown, openExternal, scan, write }: F
     }
     try {
       const imported = await api.tokens(file);
-      offered = diffTokens(imported.tokens, await scan());
-      await shown({ ...base(), step: FigmaStep.Diff, rows: offered, note: imported.note });
+      const rows = await review.offer(imported.tokens);
+      await shown({ ...base(), step: FigmaStep.Diff, rows, note: imported.note });
     } catch (error) {
       const message = (error as Error).message;
       if (message === Failure.NotConnected) {
@@ -91,17 +86,10 @@ export function figmaHost({ api, signedIn, shown, openExternal, scan, write }: F
   }
 
   async function apply(keys: string[]): Promise<void> {
-    const chosen = new Set(keys);
-    const rows = offered.filter((row) => row.action !== DiffAction.Skip && chosen.has(keyOf(row)));
-    if (!rows.length) {
-      return;
+    const out = await review.apply(keys);
+    if (out) {
+      await shown({ ...base(), step: 'applied' in out ? FigmaStep.Applied : FigmaStep.Diff, ...out });
     }
-    const out = await write(rows.map(({ name, figma, mode }) => ({ name, value: figma, mode })));
-    if (!out.ok) {
-      await shown({ ...base(), step: FigmaStep.Diff, rows: offered, error: out.reason });
-      return;
-    }
-    await shown({ ...base(), step: FigmaStep.Applied, applied: { count: out.count, skipped: out.skipped } });
   }
 
   return { status, connect, diff, apply };
