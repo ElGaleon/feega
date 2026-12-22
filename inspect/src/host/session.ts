@@ -2049,6 +2049,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const penpot = penpotHost({
     ...reviewFor(DesignTool.Penpot),
     credentials: penpotCredentials({ vars: () => fileVars(root), keys: fileAccessKeys() }),
+    paste: async (at, nodes) => {
+      const out = await edits.penpot(at, nodes, OpPlace.After);
+      await edited(out, null);
+
+      return out.ok ? { ok: true } : { ok: false, reason: out.reason };
+    },
     shown: (view) => post({ kind: ToView.Penpot, view })
   });
   const drift = driftHost({ root: () => root, edits: () => edits, post, written: (out) => edited(out, null), designShown: () => showDesign() });
@@ -2640,6 +2646,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.PenpotOpen]: () => penpot.open(),
     [ToHost.PenpotKey]: (m) => penpot.key(m.instance, m.key),
     [ToHost.PenpotRead]: (m) => penpot.read(m.file, m.consent),
+    [ToHost.PenpotTokens]: () => penpot.tokens(),
+    [ToHost.PenpotBoard]: (m) => penpot.board(m.board, m.at),
     [ToHost.PenpotApply]: (m) => penpot.apply(m.keys),
     [ToHost.AppsList]: (m) => {
       listedApps = m.filter;

@@ -438,6 +438,8 @@ export enum ToHost {
   PenpotOpen = 'penpot-open',
   PenpotKey = 'penpot-key',
   PenpotRead = 'penpot-read',
+  PenpotTokens = 'penpot-tokens',
+  PenpotBoard = 'penpot-board',
   PenpotApply = 'penpot-apply',
   AppsList = 'apps-list',
   AppsConnect = 'apps-connect',
@@ -1230,6 +1232,8 @@ export type HostMessage =
   | { kind: ToHost.PenpotOpen }
   | { kind: ToHost.PenpotKey; instance: string; key: string }
   | { kind: ToHost.PenpotRead; file: string; consent?: EnvConsent }
+  | { kind: ToHost.PenpotTokens }
+  | { kind: ToHost.PenpotBoard; board: string; at: string | null }
   | { kind: ToHost.PenpotApply; keys: string[] }
   | { kind: ToHost.AppsList; filter: AppFilter }
   | { kind: ToHost.AppsConnect; toolkit: string }

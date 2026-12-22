@@ -16,14 +16,29 @@ import { inspectSession } from './session';
 
 const FILE = '22222222-2222-4222-8222-222222222222';
 const KEY = 'good-key';
+const PAGE_SOURCE = '<section>\n  <h1>Hi</h1>\n</section>\n';
+const HEADING_AT = 'src/Page.svelte:2:3';
 const CSS = '@theme {\n  --color-primary: #3b82f6;\n}\n\n.dark {\n  --color-primary: #1d4ed8;\n}\n';
 
 const color = ($value: string) => ({ $type: 'color', $value });
 const theme = (name: string) => ({ name, group: 'Mode', selectedTokenSets: { core: 'enabled', [name]: 'enabled' } });
 
+const ROOT_FRAME = '00000000-0000-0000-0000-000000000000';
+const BOARD = '33333333-3333-4333-8333-333333333333';
+const PAGE = '44444444-4444-4444-8444-444444444444';
+const OBJECTS = {
+  [ROOT_FRAME]: { id: ROOT_FRAME, type: 'frame', shapes: [BOARD, 'empty'] },
+  [BOARD]: { id: BOARD, type: 'frame', name: 'Checkbox', parentId: ROOT_FRAME, x: 0, y: 0, width: 120, height: 24, showContent: true, layout: 'flex', layoutGap: { rowGap: 8, columnGap: 8 }, layoutItemHSizing: 'auto', layoutItemVSizing: 'auto', shapes: ['label', 'photo'] },
+  label: { id: 'label', type: 'text', name: 'Label', parentId: BOARD, x: 0, y: 0, width: 60, height: 20, growType: 'auto-width', content: { children: [{ children: [{ children: [{ text: 'Accetto' }] }] }] } },
+  photo: { id: 'photo', type: 'image', name: 'Photo', parentId: BOARD, x: 60, y: 0, width: 20, height: 20 },
+  empty: { id: 'empty', type: 'frame', name: 'Empty', parentId: ROOT_FRAME, x: 0, y: 100, width: 10, height: 10, shapes: [] }
+};
+
 const DESIGN = {
   id: FILE,
   data: {
+    pages: [PAGE],
+    pagesIndex: { [PAGE]: { id: PAGE, name: 'Components', objects: OBJECTS } },
     tokensLib: {
       $themes: [theme('Light'), theme('Dark')],
       $metadata: { tokenSetOrder: ['core', 'Light', 'Dark'], activeThemes: ['Mode/Light'], activeSets: ['core', 'Light'] },
@@ -74,6 +89,7 @@ function setup(env?: string) {
   }
   writeFileSync(join(root, 'package.json'), JSON.stringify({ devDependencies: { tailwindcss: '^4.0.0' } }));
   writeFileSync(join(root, 'src/app.css'), CSS);
+  writeFileSync(join(root, 'src/Page.svelte'), PAGE_SOURCE);
   const sent: ViewMessage[] = [];
   let deliver: (m: HostMessage) => unknown = () => undefined;
   const platform = {
@@ -94,7 +110,7 @@ function setup(env?: string) {
 
   const last = (): PenpotView => sent.filter((m): m is Extract<ViewMessage, { kind: ToView.Penpot }> => m.kind === ToView.Penpot).at(-1)!.view;
 
-  return { css: () => readFileSync(join(root, 'src/app.css'), 'utf8'), last, send: (m: HostMessage) => deliver(m) };
+  return { css: () => readFileSync(join(root, 'src/app.css'), 'utf8'), page: () => readFileSync(join(root, 'src/Page.svelte'), 'utf8'), last, send: (m: HostMessage) => deliver(m) };
 }
 
 const DEFAULT_INSTANCE = 'https://design.penpot.app';
@@ -102,6 +118,9 @@ const link = () => `${base}/workspace?file-id=${FILE}`;
 const open: HostMessage = { kind: ToHost.PenpotOpen };
 const typed = (key: string, instance = base): HostMessage => ({ kind: ToHost.PenpotKey, instance, key });
 const read = (consent?: EnvConsent): HostMessage => ({ kind: ToHost.PenpotRead, file: link(), consent });
+const tokens: HostMessage = { kind: ToHost.PenpotTokens };
+const board = (id: string, at: string | null = HEADING_AT): HostMessage => ({ kind: ToHost.PenpotBoard, board: id, at });
+const BOARDS = [{ id: BOARD, name: 'Checkbox', page: 'Components' }, { id: 'empty', name: 'Empty', page: 'Components' }];
 const savedKeys = () => (existsSync(accessKeysPath(home)) ? readFileSync(accessKeysPath(home), 'utf8') : '');
 
 describe('Penpot import through the session', () => {
@@ -117,6 +136,10 @@ describe('Penpot import through the session', () => {
 
     await send(read());
     expect(asked).toEqual([{ path: '/api/rpc/command/get-file', authorization: `Token ${KEY}`, accept: 'application/json', body: JSON.stringify({ id: FILE }) }]);
+    expect(last()).toEqual({ step: PenpotStep.Choose, instance: base, boards: BOARDS });
+
+    await send(tokens);
+    expect(asked).toHaveLength(1);
     expect(last().rows?.map((r) => [r.name, r.mode, r.action])).toEqual([
       ['--radius-md', undefined, 'add'],
       ['--color-primary', undefined, 'update'],
@@ -139,7 +162,7 @@ describe('Penpot import through the session', () => {
 
     const { last, send } = setup();
     await send(read());
-    expect(last().step).toBe(PenpotStep.Diff);
+    expect(last().step).toBe(PenpotStep.Choose);
     if (process.platform !== 'win32') {
       expect(statSync(accessKeysPath(home)).mode & 0o777).toBe(0o600);
     }
@@ -170,7 +193,7 @@ describe('Penpot import through the session', () => {
     expect(asked).toEqual([]);
 
     await send(typed(KEY));
-    expect(last().step).toBe(PenpotStep.Diff);
+    expect(last().step).toBe(PenpotStep.Choose);
   });
 
   it('takes the token and the link from .env, and never copies the token', async () => {
@@ -180,7 +203,7 @@ describe('Penpot import through the session', () => {
     expect(last()).toEqual({ step: PenpotStep.File, instance: base, url: link(), keyFrom: KeySource.Env });
 
     await send(read());
-    expect(last().step).toBe(PenpotStep.Diff);
+    expect(last().step).toBe(PenpotStep.Choose);
     expect(savedKeys()).not.toContain(KEY);
   });
 
@@ -201,7 +224,7 @@ describe('Penpot import through the session', () => {
     expect(asked).toEqual([]);
 
     await send(read(EnvConsent.Granted));
-    expect(last().step).toBe(PenpotStep.Diff);
+    expect(last().step).toBe(PenpotStep.Choose);
   });
 
   it('never stores a refused token, and forgets one that stops working', async () => {
@@ -250,6 +273,39 @@ describe('Penpot import through the session', () => {
       expect(savedKeys()).toContain(KEY);
     });
   }
+
+  it('inserts a board after the selected element and says what it left out', async () => {
+    const { page, last, send } = setup();
+    await send(typed(KEY));
+    await send(read());
+
+    await send(board(BOARD));
+
+    expect(page()).toBe('<section>\n  <h1>Hi</h1>\n  <div class="flex gap-2">\n    <p class="m-0">Accetto</p>\n  </div>\n</section>\n');
+    expect(last()).toMatchObject({ step: PenpotStep.Inserted, inserted: 'Checkbox', note: expect.stringContaining('1 left out') });
+  });
+
+  it('offers the board of a board link first', async () => {
+    const { last, send } = setup();
+    await send(typed(KEY));
+
+    await send({ kind: ToHost.PenpotRead, file: `${link()}&board-id=${BOARD}` });
+
+    expect(last()).toMatchObject({ step: PenpotStep.Choose, board: BOARD });
+  });
+
+  it('asks for a selection, and refuses a board with nothing visible', async () => {
+    const { page, last, send } = setup();
+    await send(typed(KEY));
+    await send(read());
+
+    await send(board(BOARD, null));
+    expect(last()).toMatchObject({ step: PenpotStep.Choose, error: expect.stringContaining('Select an element') });
+
+    await send(board('empty'));
+    expect(last()).toMatchObject({ step: PenpotStep.Choose, error: expect.stringContaining('nothing visible') });
+    expect(page()).toBe(PAGE_SOURCE);
+  });
 
   it('says a link is not a Penpot file', async () => {
     const { last, send } = setup();

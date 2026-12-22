@@ -2,11 +2,16 @@ import { tokensOfPenpot } from '@feega/live-edit/penpot-tokens';
 import { tokenReview, type ReviewDeps } from '../token-review';
 import { PenpotError, PenpotFailure, penpotFile, penpotInstanceOf, penpotLinkOf, type PenpotLink } from './client';
 import { KeySource, Outcome, type ChosenKey, type PenpotCredentials, type TypedKey } from './credentials';
-import { EnvConsent, PenpotStep, type PenpotView } from './penpot-view';
+import type { DesignNode } from '../design-paste/design-node';
+import { penpotScene } from '../penpot-paste/penpot-scene';
+import { boardsOf } from './file-outline';
+import { EnvConsent, PenpotStep, type BoardChoice, type PenpotView } from './penpot-view';
 
 export const DEFAULT_INSTANCE = 'https://design.penpot.app';
 
 const BAD_LINK_TEXT = 'That is not a Penpot file link. Open the file in Penpot and copy the address.';
+const NO_SELECTION_TEXT = 'Select an element in the page first. The board goes right after it.';
+const NO_BOARD_TEXT = 'This Penpot file has no such board. Pick one from the list.';
 const BAD_INSTANCE_TEXT = 'That is not a Penpot address. Use the address you open Penpot at, like https://design.penpot.app.';
 
 export const TEXT_OF_FAILURE: Record<PenpotFailure, string> = {
@@ -25,14 +30,21 @@ const STEP_OF_FAILURE: Record<PenpotFailure, PenpotStep> = {
   [PenpotFailure.Unreachable]: PenpotStep.File
 };
 
+const boardNote = (count: number) => (count ? `${count} left out: images and embedded SVG are not written into code.` : undefined);
+
 const leftOutNote = (count: number) => (count ? `${count} left out: not a colour, font, size, radius, spacing or shadow, or a value Feega cannot work out.` : undefined);
 
-export type PenpotHostDeps = ReviewDeps & { credentials: PenpotCredentials; shown: (view: PenpotView) => unknown };
+export type Pasted = { ok: true } | { ok: false; reason: string };
+export type PenpotHostDeps = ReviewDeps & { credentials: PenpotCredentials; shown: (view: PenpotView) => unknown; paste: (at: string, nodes: DesignNode[]) => Promise<Pasted> };
+type Opened = { link: PenpotLink; file: unknown; boards: BoardChoice[] };
 
-export function penpotHost({ credentials, shown, scan, write }: PenpotHostDeps) {
+const choicesOf = (file: unknown): BoardChoice[] => boardsOf(file).pages.flatMap((page) => page.boards.map((board) => ({ ...board, page: page.name })));
+
+export function penpotHost({ credentials, shown, paste, scan, write }: PenpotHostDeps) {
   const review = tokenReview({ scan, write });
   let typed: TypedKey | null = null;
   let pending: string | null = null;
+  let opened: Opened | null = null;
 
   async function open(): Promise<void> {
     const env = await credentials.env();
@@ -80,14 +92,15 @@ export function penpotHost({ credentials, shown, scan, write }: PenpotHostDeps) 
       return;
     }
 
-    await tokensOf(link, chosen);
+    await fileOf(link, chosen);
   }
 
-  async function tokensOf(link: PenpotLink, chosen: ChosenKey): Promise<void> {
+  async function fileOf(link: PenpotLink, chosen: ChosenKey): Promise<void> {
     try {
-      const { tokens, leftOut } = tokensOfPenpot(await penpotFile(link, chosen.key));
+      const file = await penpotFile(link, chosen.key);
       credentials.settled(link.base, chosen, Outcome.Read);
-      await shown({ step: PenpotStep.Diff, rows: await review.offer(tokens), note: leftOutNote(leftOut) });
+      opened = { link, file, boards: choicesOf(file) };
+      await shownChoice();
     } catch (error) {
       const failure = error instanceof PenpotError ? error.failure : PenpotFailure.Unreachable;
       if (failure === PenpotFailure.Refused) {
@@ -98,6 +111,44 @@ export function penpotHost({ credentials, shown, scan, write }: PenpotHostDeps) 
     }
   }
 
+  async function shownChoice(error?: string): Promise<void> {
+    if (!opened) {
+      await shown({ step: PenpotStep.File });
+      return;
+    }
+
+    const { link, boards } = opened;
+    const board = boards.some((each) => each.id === link.boardId) ? link.boardId : undefined;
+    await shown({ step: PenpotStep.Choose, instance: link.base, boards, board, error });
+  }
+
+  async function tokens(): Promise<void> {
+    if (!opened) {
+      await shown({ step: PenpotStep.File });
+      return;
+    }
+
+    const { tokens: found, leftOut } = tokensOfPenpot(opened.file);
+    await shown({ step: PenpotStep.Diff, rows: await review.offer(found), note: leftOutNote(leftOut) });
+  }
+
+  async function board(boardId: string, at: string | null): Promise<void> {
+    const scene = opened && penpotScene(opened.file, boardId);
+    const name = opened?.boards.find((each) => each.id === boardId)?.name;
+    if (!at || !scene || !name) {
+      await shownChoice(at ? NO_BOARD_TEXT : NO_SELECTION_TEXT);
+      return;
+    }
+
+    const out = await paste(at, scene.nodes);
+    if (!out.ok) {
+      await shownChoice(out.reason);
+      return;
+    }
+
+    await shown({ step: PenpotStep.Inserted, inserted: name, note: boardNote(scene.leftOut) });
+  }
+
   async function apply(keysOfRows: string[]): Promise<void> {
     const out = await review.apply(keysOfRows);
     if (out) {
@@ -105,5 +156,5 @@ export function penpotHost({ credentials, shown, scan, write }: PenpotHostDeps) 
     }
   }
 
-  return { open, key, read, apply };
+  return { open, key, read, tokens, board, apply };
 }

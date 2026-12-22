@@ -14,12 +14,25 @@ It works with `design.penpot.app` and with a Penpot you host yourself. Feega rea
 1. In Feega, open the **Tokens** tab and click **Import from Penpot**.
 2. Add an access token. In Penpot open **Your account**, then **Integrations**, create a personal access token and paste it. Change the address if your Penpot is not `design.penpot.app`. Click **Continue**.
 3. Open the file in Penpot, copy its address and paste it. Click **Read tokens**.
-4. Review the table. Every row that changes something is selected.
-5. Click **Apply**.
+4. Click **Import tokens**.
+5. Review the table. Every row that changes something is selected.
+6. Click **Apply**.
 
 Everything is written as a single change. **Undo** or the **Changes** list reverts all of it at once.
 
 Once a token is saved or set in `.env`, Feega skips step 2. **Use another token** brings it back.
+
+## Put a board in code
+
+After step 3 you can also insert a board instead of importing tokens.
+
+1. Select an element in the page. The board goes right after it.
+2. Pick the board in the list. A board link, copied from Penpot with `board-id` in the address, picks it for you.
+3. Click **Insert board**.
+
+Feega writes the board the same way it writes pasted Figma layers. Flex and grid layouts stay flex and grid, children of a board without a layout are placed where they are, paths become inline SVG, and text keeps its font, size, weight and alignment. A Tailwind project gets classes; any other gets rules in the component's style block or stylesheet. Component instances are written as they look in the file, overrides included.
+
+Images and embedded SVG layers are left out, and Feega says how many. **Undo** takes the board out again.
 
 ## Your access token
 

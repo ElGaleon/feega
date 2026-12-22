@@ -67,8 +67,10 @@ import { applyProps, type Applied } from '@feega/live-edit/apply-props';
 import { OpKind, type Place as OpPlace, type Proposal } from '@feega/plugin-api/protocol';
 import { figmaMessage } from './figma-paste/clipboard';
 import { figmaMarkup } from './figma-paste/markup';
+import { designMarkup, type DesignMarkup, type PasteOptions } from './design-paste/emit';
+import type { DesignNode } from './design-paste/design-node';
 import { ownsStyles, withComponentRules } from './figma-paste/style-block';
-import type { DesignTool } from './design-tool';
+import { DesignTool } from './design-tool';
 import { Styling, type ApplyAsk, type EditAsk, type ImpactAsk } from '../messages';
 import { StylingChoice } from '../settings';
 import { stylingOf } from './styling';
@@ -183,8 +185,6 @@ const FONT_CONFIGS = ['tailwind.config.mjs', 'tailwind.config.cjs'];
 export type Begun = { step: Step; what: Omit<Change, 'id' | 'files' | 'time'> };
 
 export type Snapshot = { root?: string; steps: { step: Step; change: Change }[]; undone: { step: Step; change: Change }[] };
-
-const FIGMA_LABEL = 'Figma';
 
 export type ActiveVariant = () => string | null;
 
@@ -869,24 +869,36 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
 
   async function figmaPasted(rawAt: string, html: string, place: OpPlace): Promise<Written> {
     const message = figmaMessage(html);
+    if (!message) {
+      return { ok: false, reason: 'the clipboard holds no Figma layers' };
+    }
+
+    return designPasted(rawAt, place, DesignTool.Figma, (options) => figmaMarkup(message, options));
+  }
+
+  function penpotPasted(rawAt: string, nodes: DesignNode[], place: OpPlace): Promise<Written> {
+    return designPasted(rawAt, place, DesignTool.Penpot, (options) => designMarkup(nodes, options, DesignTool.Penpot));
+  }
+
+  async function designPasted(rawAt: string, place: OpPlace, tool: DesignTool, markupOf: (options: PasteOptions) => DesignMarkup | null): Promise<Written> {
     const at = liveAtOf(rawAt);
-    if (!message || !at) {
-      return { ok: false, reason: message ? `${rawAt} is not a file:line:col inside the workspace` : 'the clipboard holds no Figma layers' };
+    if (!at) {
+      return { ok: false, reason: `${rawAt} is not a file:line:col inside the workspace` };
     }
 
     const style = (await stylingOf(root, choice())) === Styling.Tailwind ? AddStyle.Tailwind : AddStyle.Plain;
-    const pasted = figmaMarkup(message, { file: at.file, style });
+    const pasted = markupOf({ file: at.file, style });
     if (!pasted) {
-      return { ok: false, reason: 'the copied Figma layers have nothing visible to paste' };
+      return { ok: false, reason: `the ${tool} layers have nothing visible to paste` };
     }
 
     const op = { kind: OpKind.Markup as const, at: rawAt, place, markup: pasted.markup };
     const sheet = pasted.sheet;
     if (!sheet || !ownsStyles(at.file)) {
-      return proposed({ label: FIGMA_LABEL, ops: [{ ...op, sheet }] }, '');
+      return proposed({ label: tool, ops: [{ ...op, sheet }] }, '');
     }
 
-    meta = { at: rawAt, prop: 'plugin', value: FIGMA_LABEL, scope: '' };
+    meta = { at: rawAt, prop: 'plugin', value: tool, scope: '' };
     const out = await proposalChanges([op], proposalDeps(''));
     return out.ok ? writtenAll(out.changes.map((c) => (c.path === at.file ? { ...c, after: withComponentRules(c.after, sheet) } : c)), '') : out;
   }
@@ -976,6 +988,7 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
   return {
     proposal: (proposal: Proposal, appDir: string) => inTurn(() => proposed(proposal, appDir)),
     figma: (at: string, html: string, place: OpPlace) => inTurn(() => figmaPasted(at, html, place)),
+    penpot: (at: string, nodes: DesignNode[], place: OpPlace) => inTurn(() => penpotPasted(at, nodes, place)),
     agentWrite: (path: string, content: string, agent: string) => inTurn(() => agentWritten(path, content, agent)),
     agentRecord: (path: string, before: string, after: string, agent: string) => inTurn(() => agentRecorded(path, before, after, agent)),
     agentApply: (deltas: AgentDelta[], agent: string, summary: string) => inTurn(() => agentApplied(deltas, agent, summary)),

@@ -19,6 +19,10 @@ describe('penpotLinkOf', () => {
     });
   }
 
+  it('reads the board of a board link', () => {
+    expect(penpotLinkOf(`https://design.penpot.app/#/workspace?team-id=${TEAM}&file-id=${FILE}&page-id=${TEAM}&board-id=${FILE}`)).toEqual({ base: 'https://design.penpot.app', fileId: FILE, boardId: FILE });
+  });
+
   for (const link of ['', 'nope', FILE, 'https://design.penpot.app/dashboard/recent', 'https://design.penpot.app/workspace?file-id=12', `file:///workspace?file-id=${FILE}`]) {
     it(`refuses ${link || 'nothing'}`, () => {
       expect(penpotLinkOf(link)).toBeNull();

@@ -5,13 +5,13 @@
   import { DesignTool } from '../host/design-tool';
   import TokenImport from './TokenImport.svelte';
 
-  type Props = { view: PenpotView | null; onkey: (instance: string, key: string) => void; onread: (file: string, consent?: EnvConsent) => void; onapply: (keys: string[]) => void; onopen: (url: string) => void; onclose: () => void };
+  type Props = { view: PenpotView | null; onkey: (instance: string, key: string) => void; onread: (file: string, consent?: EnvConsent) => void; ontokens: () => void; onboard: (board: string) => void; onapply: (keys: string[]) => void; onopen: (url: string) => void; onclose: () => void };
 
-  let { view, onkey, onread, onapply, onopen, onclose }: Props = $props();
+  let { view, onkey, onread, ontokens, onboard, onapply, onopen, onclose }: Props = $props();
 
   const DEFAULT_INSTANCE = 'https://design.penpot.app';
-  const STEPS = ['Access token', 'File link', 'Review'];
-  const NUMBER_OF_STEP: Record<PenpotStep, number> = { [PenpotStep.Key]: 1, [PenpotStep.File]: 2, [PenpotStep.Diff]: 3, [PenpotStep.Applied]: 3 };
+  const STEPS = ['Access token', 'File link', 'Choose', 'Review'];
+  const NUMBER_OF_STEP: Record<PenpotStep, number> = { [PenpotStep.Key]: 1, [PenpotStep.File]: 2, [PenpotStep.Choose]: 3, [PenpotStep.Diff]: 4, [PenpotStep.Applied]: 4, [PenpotStep.Inserted]: 4 };
   const SOURCE_TEXT: Record<KeySource, string> = {
     [KeySource.Typed]: 'Using the token you typed.',
     [KeySource.Env]: 'Using PENPOT_TOKEN from .env.',
@@ -23,6 +23,7 @@
   let key = $state('');
   let loading = $state(false);
   let changingKey = $state(false);
+  let boardId = $state('');
 
   const step = $derived(changingKey ? PenpotStep.Key : (view?.step ?? PenpotStep.Key));
 
@@ -37,6 +38,7 @@
       changingKey = false;
       instance = shown.instance ?? instance;
       file = shown.url ?? file;
+      boardId = shown.board ?? shown.boards?.[0]?.id ?? boardId;
     });
   });
 
@@ -44,6 +46,11 @@
     e.preventDefault();
     loading = true;
     onkey(instance, key);
+  }
+
+  function choose(pick: () => void) {
+    loading = true;
+    pick();
   }
 
   function read(e?: SubmitEvent, consent?: EnvConsent) {
@@ -63,6 +70,19 @@
       <button type="submit" class="primary" data-testid="penpot-save-key" disabled={!instance.trim() || !key.trim() || loading}>Continue</button>
     </form>
     <button type="button" class="link" data-testid="penpot-visit" onclick={() => onopen(instance)}>Open Penpot</button>
+  {:else if step === PenpotStep.Choose}
+    <p class="lead">What do you want from this file?</p>
+    <button type="button" class="primary" data-testid="penpot-tokens" disabled={loading} onclick={() => choose(ontokens)}>Import tokens</button>
+    {#if view?.boards?.length}
+      <p class="muted">Or put a board in code, right after the element selected in the page.</p>
+      <select aria-label="Penpot board" data-testid="penpot-board" bind:value={boardId}>
+        {#each view.boards as board (board.id)}<option value={board.id}>{board.page} / {board.name}</option>{/each}
+      </select>
+      <button type="button" data-testid="penpot-insert" disabled={!boardId || loading} onclick={() => choose(() => onboard(boardId))}>Insert board</button>
+    {/if}
+  {:else if step === PenpotStep.Inserted}
+    <p class="lead" data-testid="penpot-inserted">{view?.inserted} is in the page. Undo takes it out.</p>
+    {#if view?.note}<p class="muted" data-testid="penpot-board-note">{view.note}</p>{/if}
   {:else}
     <p class="lead">Paste the address of a Penpot file.</p>
     <p class="muted">Works with design.penpot.app and with your own instance. No Feega account needed.</p>

@@ -1,6 +1,7 @@
 import { AddStyle, classAttribute, isJsxFile } from '@feega/live-edit/add-node';
 import { SPACING_STEPS, tailwindToken } from '@feega/live-edit/tailwind-property';
 import type { SheetRule } from '@feega/plugin-api/protocol';
+import type { DesignTool } from '../design-tool';
 import { NodeKind, type Decl, type DesignNode, type SvgArt, type SvgGradient, type VectorNode } from './design-node';
 
 export type PasteOptions = { file: string; style: AddStyle };
@@ -12,7 +13,6 @@ type Emit = { names: Map<string, number>; rules: Rule[]; options: PasteOptions }
 const INDENT = '  ';
 const DIGITS = 100;
 const OPAQUE = 1;
-const SHEET_MARKER = 'feega-figma';
 const FALLBACK_NAME = 'layer';
 
 const round = (n: number) => Math.round(n * DIGITS) / DIGITS;
@@ -21,9 +21,9 @@ const escaped = (text: string) => text.replace(/[&<>{}]/g, (c) => ENTITIES[c]);
 const SVG_JSX: Record<string, string> = { 'fill-rule': 'fillRule', 'stroke-width': 'strokeWidth', 'stop-color': 'stopColor', 'stop-opacity': 'stopOpacity' };
 
 const WEIGHT_NAMES: Record<string, string> = { '100': 'thin', '200': 'extralight', '300': 'light', '500': 'medium', '600': 'semibold', '700': 'bold', '800': 'extrabold', '900': 'black' };
-const KEYWORDS: Record<string, string> = { 'display:flex': 'flex', 'flex-direction:column': 'flex-col', 'flex-wrap:wrap': 'flex-wrap', 'flex-grow:1': 'grow', 'align-self:stretch': 'self-stretch', 'position:absolute': 'absolute', 'position:relative': 'relative', 'overflow:hidden': 'overflow-hidden', 'margin:0': 'm-0', 'max-width:100%': 'max-w-full', 'font-style:italic': 'italic' };
+const KEYWORDS: Record<string, string> = { 'display:flex': 'flex', 'display:grid': 'grid', 'flex-direction:column': 'flex-col', 'flex-wrap:wrap': 'flex-wrap', 'flex-grow:1': 'grow', 'align-self:stretch': 'self-stretch', 'position:absolute': 'absolute', 'position:relative': 'relative', 'overflow:hidden': 'overflow-hidden', 'margin:0': 'm-0', 'max-width:100%': 'max-w-full', 'font-style:italic': 'italic' };
 const PREFIXES: Record<string, string> = { 'background-color': 'bg', 'background-image': 'bg', color: 'text', 'border-radius': 'rounded', 'font-size': 'text', 'line-height': 'leading', 'letter-spacing': 'tracking', 'text-align': 'text', 'text-decoration': '', 'justify-content': 'justify', 'align-items': 'items', padding: 'p', opacity: 'opacity', 'box-shadow': 'shadow' };
-const SCALED: Record<string, string> = { width: 'w', height: 'h', gap: 'gap', left: 'left', top: 'top' };
+const SCALED: Record<string, string> = { width: 'w', height: 'h', gap: 'gap', 'row-gap': 'gap-y', 'column-gap': 'gap-x', left: 'left', top: 'top' };
 const PX_PER_STEP = 4;
 const PIXELS = /^(-?[\d.]+)px$/;
 const KEYWORD_VALUE = /^[a-z-]+$/;
@@ -116,12 +116,14 @@ function rendered(node: DesignNode, emit: Emit, depth: number): string[] {
   return body.length ? [`${pad}<div${attrs}>`, ...body, `${pad}</div>`] : [`${pad}<div${attrs}></div>`];
 }
 
-const sheetOf = (rules: Rule[], sheetId: number | undefined): SheetRule => ({
-  marker: `${SHEET_MARKER}-${sheetId ?? rules[0].name}`,
-  css: `/* ${SHEET_MARKER}-${sheetId ?? rules[0].name} */\n${rules.map((r) => `.${r.name} {\n${r.decls.map(([p, v]) => `  ${p}: ${v};`).join('\n')}\n}`).join('\n')}\n`
+const markerOf = (tool: DesignTool, rules: Rule[], sheetId: number | undefined) => `feega-${tool.toLowerCase()}-${sheetId ?? rules[0].name}`;
+
+const sheetOf = (tool: DesignTool, rules: Rule[], sheetId: number | undefined): SheetRule => ({
+  marker: markerOf(tool, rules, sheetId),
+  css: `/* ${markerOf(tool, rules, sheetId)} */\n${rules.map((r) => `.${r.name} {\n${r.decls.map(([p, v]) => `  ${p}: ${v};`).join('\n')}\n}`).join('\n')}\n`
 });
 
-export function designMarkup(roots: DesignNode[], options: PasteOptions, sheetId?: number): DesignMarkup | null {
+export function designMarkup(roots: DesignNode[], options: PasteOptions, tool: DesignTool, sheetId?: number): DesignMarkup | null {
   const emit: Emit = { names: new Map(), rules: [], options };
   const lines = roots.flatMap((root) => rendered(root, emit, 0));
   if (!lines.length) {
@@ -129,5 +131,5 @@ export function designMarkup(roots: DesignNode[], options: PasteOptions, sheetId
   }
 
   const markup = lines.join('\n');
-  return emit.rules.length ? { markup, sheet: sheetOf(emit.rules, sheetId) } : { markup };
+  return emit.rules.length ? { markup, sheet: sheetOf(tool, emit.rules, sheetId) } : { markup };
 }

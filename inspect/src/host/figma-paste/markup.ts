@@ -1,4 +1,5 @@
 import { NodeKind, type Decl, type DesignNode } from '../design-paste/design-node';
+import { DesignTool } from '../design-tool';
 import { designMarkup, type DesignMarkup, type PasteOptions } from '../design-paste/emit';
 import type { FigmaMessage, FigmaNode, Guid, Matrix, NodePatch, Paint, Rgba } from './clipboard';
 import { gradientOf, isGradient, svgGradientOf } from './gradient';
@@ -381,5 +382,5 @@ export function figmaMarkup(message: FigmaMessage, options: PasteOptions): Desig
   const byKey = new Map(message.nodes.map((n) => [keyOf(n.guid), n]));
   const scene: Scene = { byKey, children, blobs: message.blobs };
 
-  return designMarkup(roots.flatMap((root) => nodeOf(root, Layout.Root, scene, null)), options, message.meta.pasteID);
+  return designMarkup(roots.flatMap((root) => nodeOf(root, Layout.Root, scene, null)), options, DesignTool.Figma, message.meta.pasteID);
 }

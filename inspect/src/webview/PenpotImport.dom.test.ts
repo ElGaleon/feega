@@ -24,12 +24,15 @@ function show(view: PenpotView | null) {
   const reads: [string, EnvConsent | undefined][] = [];
   const applied: string[][] = [];
   const opened: string[] = [];
+  const chosen: string[] = [];
   const onkey = (instance: string, key: string) => keys.push([instance, key]);
   const onread = (file: string, consent?: EnvConsent) => reads.push([file, consent]);
-  mounted = mount(PenpotImport, { target: document.body, props: { view, onkey, onread, onapply: (rows: string[]) => applied.push(rows), onopen: (url: string) => opened.push(url), onclose: () => undefined } });
+  const ontokens = () => chosen.push('tokens');
+  const onboard = (board: string) => chosen.push(board);
+  mounted = mount(PenpotImport, { target: document.body, props: { view, onkey, onread, ontokens, onboard, onapply: (rows: string[]) => applied.push(rows), onopen: (url: string) => opened.push(url), onclose: () => undefined } });
   flushSync();
 
-  return { keys, reads, applied, opened };
+  return { keys, reads, applied, opened, chosen };
 }
 
 const one = (id: string) => document.querySelector<HTMLElement>(`[data-testid="penpot-${id}"]`)!;
@@ -97,6 +100,33 @@ describe('Penpot import dialog', () => {
     click('send-anyway');
 
     expect(reads).toEqual([[LINK, EnvConsent.Granted]]);
+  });
+
+  it('offers the tokens or a board, with the board of the link chosen', () => {
+    const boards = [{ id: 'b1', name: 'Checkbox', page: 'Components' }, { id: 'b2', name: 'Card', page: 'Components' }];
+    const { chosen } = show({ step: PenpotStep.Choose, instance: INSTANCE, boards, board: 'b2' });
+
+    expect((one('board') as HTMLSelectElement).value).toBe('b2');
+    click('insert');
+    click('tokens');
+
+    expect(chosen).toEqual(['b2']);
+  });
+
+  it('imports the tokens of the file', () => {
+    const { chosen } = show({ step: PenpotStep.Choose, instance: INSTANCE, boards: [] });
+
+    expect(one('board')).toBeNull();
+    click('tokens');
+
+    expect(chosen).toEqual(['tokens']);
+  });
+
+  it('says the board is in the page and what was left out', () => {
+    show({ step: PenpotStep.Inserted, inserted: 'Checkbox', note: '1 left out' });
+
+    expect(one('inserted').textContent).toContain('Checkbox');
+    expect(one('board-note').textContent).toBe('1 left out');
   });
 
   it('applies the selected rows, modes included', () => {

@@ -1,4 +1,4 @@
-export type PenpotLink = { base: string; fileId: string };
+export type PenpotLink = { base: string; fileId: string; boardId?: string };
 
 export enum PenpotFailure {
   Refused = 'refused',
@@ -22,6 +22,7 @@ const WEB_PROTOCOLS = ['https:', 'http:'];
 const APP_PAGE = /\/(?:workspace|view)?\/?$/;
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const FILE_PARAM = new RegExp(`[?&]file-id=(${UUID})(?:&|$)`, 'i');
+const BOARD_PARAM = new RegExp(`[?&]board-id=(${UUID})(?:&|$)`, 'i');
 const FILE_PATH = new RegExp(`^#/(?:workspace|view)/${UUID}/(${UUID})`, 'i');
 
 function webUrlOf(input: string): URL | null {
@@ -50,7 +51,9 @@ export function penpotLinkOf(input: string): PenpotLink | null {
     return null;
   }
 
-  return { base: baseOf(url), fileId };
+  const boardId = (BOARD_PARAM.exec(url.search) ?? BOARD_PARAM.exec(url.hash))?.[1];
+
+  return boardId ? { base: baseOf(url), fileId, boardId } : { base: baseOf(url), fileId };
 }
 
 const RATE_LIMITED = 429;

@@ -4,9 +4,13 @@ import type { KeySource } from './credentials';
 export enum PenpotStep {
   Key = 'key',
   File = 'file',
+  Choose = 'choose',
   Diff = 'diff',
-  Applied = 'applied'
+  Applied = 'applied',
+  Inserted = 'inserted'
 }
+
+export type BoardChoice = { id: string; name: string; page: string };
 
 export enum EnvConsent {
   Granted = 'granted'
@@ -18,6 +22,9 @@ export type PenpotView = {
   url?: string;
   keyFrom?: KeySource;
   envFor?: string;
+  boards?: BoardChoice[];
+  board?: string;
+  inserted?: string;
   rows?: DiffRow[];
   note?: string;
   error?: string;
