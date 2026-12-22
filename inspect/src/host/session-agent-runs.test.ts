@@ -261,7 +261,7 @@ describe('an agent run from the panel to the working tree', () => {
     await t.session.stop();
   });
 
-  it('keeps parallel runs apart and approves one without the other', async () => {
+  it('keeps parallel runs apart, approves one, and keeps the other when Feega closes', async () => {
     const t = setup();
     await t.ask('disk src/Page.svelte');
     await t.ask('disk src/Other.svelte');
@@ -274,9 +274,10 @@ describe('an agent run from the panel to the working tree', () => {
 
     expect(t.read('src/Page.svelte')).toBe(AGENT_TEXT);
     expect(t.read('src/Other.svelte')).toBe('<p>other</p>\n');
-    expect(t.worktrees()).toHaveLength(1);
+    const waiting = t.worktrees();
+    expect(waiting).toHaveLength(1);
     await t.session.stop();
-    expect(t.worktrees()).toEqual([]);
+    expect(t.worktrees()).toEqual(waiting);
   });
 
   it('asks again in the same worktree and reviews the combined result', async () => {

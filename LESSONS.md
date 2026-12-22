@@ -2131,3 +2131,7 @@ worktree. Mossa: `reattach` marca `opening` sulle chat con un run vivo prima di 
 
 ## The panel harness shows no pages for a Next app
 **Signal:** `page-row` never appears in `inspect/test` harness runs on a Next fixture, while SvelteKit works. **Cause:** the harness sends `ToView.App` without `project`, the webview treats it as a project switch and clears the routes it just received; SvelteKit gets them again from the runtime scan, Next does not. **Move:** send `ToHost.Routes` once after the panel opens (`page-switch-measure.mts`). Run harness scripts on your own `PANEL_PORT`: another agent holding 5999 serves you its panel.
+
+## An agent finished work vanishes when the editor closes
+
+**Signal:** a run waiting for review is gone after closing the editor with "Only while the editor is open", or after a start where the store of saved runs read empty; the `feega/agent-*` branch and worktree folder are deleted. **Cause:** `closeAll` and `sweep` removed worktrees with `git worktree remove --force` and `branch -D` without asking whether they held anything. **Move:** automatic paths go through `Worktrees.held`, which keeps anything with commits no other ref has or with changes in the folder, and `sweep` adopts it back as a review row from git. Only `reject` and `approve` (the person) call `remove`. Held by `runs-never-delete.test.ts`.
