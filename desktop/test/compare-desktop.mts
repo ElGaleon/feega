@@ -269,6 +269,10 @@ try {
     await page.locator('[data-testid=compare-diff]').click();
     await shot('11-component-side-by-side');
 
+    await page.locator('[data-testid=compare-props]').click();
+    await page.locator('[data-testid=compare-props-panel]').waitFor();
+    await shot('12-component-props');
+
     await page.locator('[data-testid=compare-close]').click();
     await page.locator('[data-testid=compare]').waitFor({ state: 'detached' });
   }

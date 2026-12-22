@@ -10,10 +10,15 @@
   import { diffPixels, type Raster } from './pixel-diff';
   import { previewOf, trees } from './worktree-panel.svelte';
   import { componentUrlOf, inScope, missingOn } from './compare-component';
+  import { statusOf } from './canvas-card';
+  import { EMPTY_ENV, type PropEnv } from './prop-env';
+  import type { PropControl, PropValue } from './prop-controls';
+  import { shownControls } from './prop-widgets';
+  import PropRow from './PropRow.svelte';
   import { Side, SideKind, choicesOf, discardable, kindOf, mergeOf, reviewOf, swapped } from './compare-sides';
   import { BranchOutcome, LOCATION, MergeMode, PreviewState, SCROLL_AT, SCROLL_SYNC, SCROLL_TO, ToHost, type TreeRow } from '../messages';
 
-  let { route, onclose }: { route: string; onclose: () => void } = $props();
+  let { route, onclose, env = EMPTY_ENV }: { route: string; onclose: () => void; env?: PropEnv } = $props();
 
   const SHOT_SCALE = 1;
   const SHOT_MAX_HEIGHT = 6000;
@@ -36,7 +41,8 @@
 
   let shared = $state(trees.compare?.route ?? route);
   let props = $state<Record<string, unknown>>(trees.compare?.component?.props ?? {});
-  let propsText = $state(JSON.stringify(trees.compare?.component?.props ?? {}));
+  let controls = $state<PropControl[] | null>(null);
+  let propsOpen = $state(false);
   let diffing = $state(false);
   let measuring = $state(false);
   let measured = $state<{ share: number; changed: number } | null>(null);
@@ -52,16 +58,11 @@
 
   function setProps(next: Record<string, unknown>) {
     props = next;
-    propsText = JSON.stringify(next);
   }
 
-  function typedProps() {
-    try {
-      const parsed = JSON.parse(propsText);
-      parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (props = parsed);
-    } catch {
-      propsText = JSON.stringify(props);
-    }
+  function change(name: string, value: PropValue | undefined) {
+    const { [name]: _gone, ...rest } = props;
+    props = value === undefined ? rest : { ...rest, [name]: value };
   }
 
   const originOf = (frame: HTMLIFrameElement | undefined) => (frame?.src ? new URL(frame.src).origin : null);
@@ -93,6 +94,8 @@
   }
 
   function heard(event: MessageEvent) {
+    const status = statusOf(event.data);
+    status && status.kind !== 'failed' && status.controls && (controls = status.controls as unknown as PropControl[]);
     const twin = other(event.source as Window | null);
     if (!twin || !event.data) {
       return;
@@ -253,7 +256,9 @@
           {#each component.variants as variant, index (index)}<option value={index} selected={JSON.stringify(variant.props) === JSON.stringify(props)}>{variant.label}</option>{/each}
         </select>
       {/if}
-      <label class="route">Props <input type="text" bind:value={propsText} onchange={typedProps} aria-label="Props" data-testid="compare-props" /></label>
+      {#if controls}
+        <button type="button" class="chip" class:on={propsOpen} aria-expanded={propsOpen} data-testid="compare-props" onclick={() => (propsOpen = !propsOpen)}>Props</button>
+      {/if}
     {:else}
       <label class="route">Route <input type="text" bind:value={shared} aria-label="Route" data-testid="compare-route" /></label>
     {/if}
@@ -263,6 +268,13 @@
     <span class="grow"></span>
     <button type="button" class="icon" aria-label="Close compare" data-testid="compare-close" onclick={onclose}><X size={14} /></button>
   </header>
+  {#if component && controls && propsOpen}
+    <div class="props-panel" data-testid="compare-props-panel">
+      {#each shownControls(controls) as control (control.name)}
+        <PropRow {control} value={props[control.name]} {env} edited={control.name in props} onchange={(value) => change(control.name, value)} onreset={() => change(control.name, undefined)} />
+      {/each}
+    </div>
+  {/if}
   <div class="body">
     <div class="panes" class:hidden={diffing}>
       {#each [{ side: Side.Base, row: target.base, preview: basePreview }, { side: Side.Tree, row: target.tree, preview: treePreview }] as pane (pane.side)}
@@ -380,6 +392,22 @@
   .component-name {
     font-family: ui-monospace, Menlo, monospace;
     color: var(--ui-text-2);
+  }
+
+  .props-panel {
+    --label-w: 72px;
+    position: absolute;
+    top: 44px;
+    left: 12px;
+    z-index: 3;
+    width: 320px;
+    max-height: 60%;
+    overflow-y: auto;
+    padding: 8px 0;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-text) 8%, transparent), 0 4px 18px color-mix(in srgb, #000 16%, transparent);
+    font-size: var(--ui-text-sm);
   }
 
   .props-pick {
