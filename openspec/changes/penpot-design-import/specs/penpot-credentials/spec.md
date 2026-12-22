@@ -30,8 +30,8 @@ vale senza riavviare l'editor.
 ### Requirement: Ordine delle sorgenti del token
 
 Per un'istanza Penpot il sistema SHALL scegliere il token in quest'ordine: token digitato
-dall'utente in questo flusso, `PENPOT_TOKEN` del `.env`, chiave locale salvata per quell'istanza,
-connessione di team (solo in Cloud e solo per istanze pubbliche).
+dall'utente in questo flusso, `PENPOT_TOKEN` del `.env` o delle variabili Cloud del progetto,
+chiave locale salvata per quell'istanza.
 
 #### Scenario: Token digitato su .env
 
@@ -40,7 +40,7 @@ connessione di team (solo in Cloud e solo per istanze pubbliche).
 
 #### Scenario: Nessuna sorgente
 
-- **WHEN** non c'è token digitato, né `.env`, né chiave locale, né connessione di team
+- **WHEN** non c'è token digitato, né `.env`, né variabile Cloud, né chiave locale
 - **THEN** il flusso mostra il passo Token
 
 ### Requirement: Il token del .env non viene copiato

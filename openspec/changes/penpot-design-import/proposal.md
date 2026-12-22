@@ -23,9 +23,10 @@ progetto deve ridigitarli.
   producono lo stesso albero intermedio, un solo emettitore scrive il codice.
 - **MCP**: famiglia `feega_penpot` nell'MCP di `npx` per leggere file, board e token Penpot con
   le stesse credenziali (`.env` o chiave locale).
-- **Connessione di team in Cloud**: un token Penpot per team, cifrato con Supabase Vault, usato
-  da un proxy server-side che raggiunge solo istanze pubbliche. Le istanze private (tailnet,
-  rete locale) restano servite da estensione e `npx`.
+- **Token di team in Cloud**: `PENPOT_TOKEN` e `PENPOT_URL` come variabili Cloud del progetto, già
+  cifrate con Supabase Vault e passate all'host nella sandbox. La sandbox chiama Penpot
+  direttamente: niente proxy. Le istanze private (tailnet, rete locale) restano servite da
+  estensione e `npx`.
 - Fuori scope: Figma Sites (non si applica a Penpot), incolla dagli appunti di Penpot, OAuth
   (Composio non ha un toolkit Penpot).
 
@@ -38,7 +39,7 @@ progetto deve ridigitarli.
 - `penpot-import`: il flusso Token → URL → import per token e layer, gli errori mostrati, la
   conversione dei layer Penpot in codice.
 - `penpot-agent-tools`: gli strumenti MCP con cui l'agente legge Penpot.
-- `penpot-team-connection`: il token di team salvato sul server, il proxy e i suoi limiti di rete.
+- `penpot-cloud`: il token di team dalle variabili Cloud del progetto e i limiti di rete di Cloud.
 
 ### Modified Capabilities
 
@@ -52,8 +53,7 @@ Nessuna: `openspec/specs/` è vuoto.
   nuovo convertitore Penpot accanto.
 - `inspect/src/host/data/env-file.ts` (`fileVars`) riusato, non duplicato.
 - `npx/src/mcp/families.ts` e un nuovo `npx/src/mcp/penpot-tools.ts`.
-- `supabase/migrations/`: nuova migration (`penpot_connections`, `org_id`, RLS, Vault);
-  `src/lib/server/penpot/*`, `src/routes/api/v1/penpot/*`; ogni uso della service role
-  dichiarato in `src/lib/server/db/service-role-uses.ts`.
+- Nessuna migration né route nuova: il token di team usa `cloud_project_env` e
+  `cloudVarsOf` in `inspect/src/host/data/env-file.ts`.
 - `web-docs/`: pagina Penpot (flusso, `.env`, MCP, Cloud). Changelog: una voce.
 - Dipende dalla patch token Penpot: va committata prima su un branch da `origin/dev`.

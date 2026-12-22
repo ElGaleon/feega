@@ -6,7 +6,7 @@
 
 ## 2. Credenziali e .env
 
-- [x] 2.1 Test rosso: `penpotCredentials` sceglie Typed > Env > Local (Team arriva col gruppo 7) e ignora valori vuoti
+- [x] 2.1 Test rosso: `penpotCredentials` sceglie Typed > Env (file `.env` o variabili Cloud) > Local e ignora valori vuoti
 - [x] 2.2 `inspect/src/host/penpot/credentials.ts` con `KeySource`, `Outcome` e la tabella `KEEP_AFTER`; `vars` da `fileVars(root)`
 - [x] 2.3 Test rosso: un token da `.env` non finisce in `penpot.json`, né su successo né su 401
 - [x] 2.4 Test rosso: origine diversa da `PENPOT_URL` chiede conferma prima di inviare il token
@@ -41,18 +41,15 @@
 - [x] 6.5 Immagini e `svg-raw`: saltati e contati nella nota; test
 - [x] 6.6 Passo Scelta: token o board, elenco board se l'URL non ne indica uno; `PenpotBoard` → `designPasted` con conferma e annulla
 
-## 7. Connessione di team (Cloud)
+## 7. Token di team in Cloud
 
-- [ ] 7.1 Migration `penpot_connections` con `org_id`, RLS `auth_org_ids()`, Vault e funzioni `security definer`; `npm run db:types`; `node scripts/schema-drift-check.mjs`
-- [ ] 7.2 Test rosso: `public-fetch` rifiuta RFC1918, loopback, link-local, 100.64.0.0/10, IPv6 privati, metadata, redirect, rebinding
-- [ ] 7.3 `src/lib/server/penpot/public-fetch.ts` con `BLOCKED_RANGES`, connessione all'IP risolto, timeout e tetto di byte
-- [ ] 7.4 `PenpotPort` e route `/api/v1/penpot/connection|file|board` con auth Bearer; test della route con la funzione server reale
-- [ ] 7.5 Dichiarare l'uso della service role in `src/lib/server/db/service-role-uses.ts`
-- [ ] 7.6 `platform.teams.penpot` nell'estensione come sorgente `Team`; "Salva per il team" nel passo Token
-- [ ] 7.7 Cloud: lettura sempre via proxy; istanza privata → messaggio che rimanda a estensione o `npx`
+- [x] 7.1 Test rosso: `projectVars` unisce file `.env` e variabili Cloud, Cloud prima, solo nella sandbox
+- [x] 7.2 `projectVars` in `env-file.ts`, usato da `envOf`, dalle credenziali Penpot in `session.ts` e da `npx/src/mcp/local-tools.ts`
+- [x] 7.3 Test rosso in `session-penpot.test.ts`: in Cloud token e link vengono dalle variabili del progetto e non finiscono in `penpot.json`
+- [x] 7.4 Test rosso: in Cloud un'istanza irraggiungibile dice che servono l'estensione o `npx feega`; `HostPlace` e `UNREACHABLE_TEXT` in `penpot-import.ts`
 
 ## 8. Docs e chiusura
 
-- [ ] 8.1 `web-docs/`: pagina Penpot (flusso, `PENPOT_TOKEN`/`PENPOT_URL` e MCP fatti; team e limiti tailnet col gruppo 7)
+- [x] 8.1 `web-docs/`: pagina Penpot (flusso, `PENPOT_TOKEN`/`PENPOT_URL`, MCP, Cloud e limiti tailnet)
 - [x] 8.2 Changelog: una voce in `src/lib/content/changelog/`
 - [ ] 8.3 `npm run check` e `npm run test:unit`; PR verso `dev`

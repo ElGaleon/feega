@@ -51,6 +51,12 @@ PENPOT_URL=https://design.penpot.app/#/workspace?team-id=…&file-id=…
 
 With `PENPOT_TOKEN` Feega asks for no token. `PENPOT_URL` fills in the file address, or only the instance when it is not a file link. A token from `.env` is never copied to `penpot.json`. When the file you paste is on another instance than `PENPOT_URL`, Feega asks before sending the token there.
 
+## In Feega Cloud
+
+Set `PENPOT_TOKEN`, and `PENPOT_URL` if you like, as Cloud variables of the project. Everyone on the team who opens the project in Cloud imports with that token, and nobody types it. Cloud variables win over a `.env` file with the same name.
+
+Feega Cloud reaches only public addresses, such as `design.penpot.app` or a Penpot you host on the internet. For a Penpot on your own network, such as a tailnet, use the extension or `npx feega`.
+
 ## Ask your agent
 
 Agents connected to `npx feega` read Penpot with `feega_penpot`: the boards of a file, the shape tree of a board and the tokens. They use the same `.env` or saved token, read only, and need no Feega account.

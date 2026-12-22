@@ -37,13 +37,14 @@ Motivazione in `proposal.md`. Stato di partenza, la patch token Penpot non commi
 
 ### 1. Le credenziali sono un modulo, non tre
 
-Nuovo `inspect/src/host/penpot/credentials.ts`: `penpotCredentials({ envOf, keys, team? })`
-espone `keyFor(base): { key, from: KeySource } | null` e `defaultUrl(): string | null`.
-`KeySource` è un enum (`Typed`, `Env`, `Local`, `Team`) e l'ordine sta in una tabella
-`SOURCE_ORDER`. Le regole "salva solo se `Local`", "rimuovi su 401 solo se `Local`" stanno in
-una tabella `ON_REFUSED` / `ON_READ` accanto all'enum, non come `if` nel flusso.
+Nuovo `inspect/src/host/penpot/credentials.ts`: `penpotCredentials({ vars, keys })` espone
+`env()`, `keyFor(base, typed?)` → `{ key, from: KeySource } | null` e `settled(base, chosen,
+outcome)`. `KeySource` è un enum (`Typed`, `Env`, `Local`) e l'ordine è quello di `keyFor`.
+Cosa salvare o cancellare dopo una lettura sta in una sola tabella, `KEEP_AFTER`
+(`KeySource` × `Outcome`), non come `if` nel flusso.
 
-`envOf` è `() => fileVars(root)`, letto a ogni apertura (niente cache: il `.env` cambia).
+`vars` è `() => projectVars(root)`: file `.env` più variabili Cloud, letti a ogni apertura
+(niente cache: il `.env` cambia).
 L'MCP di `npx` importa lo stesso modulo: `npx` dipende già da `inspect/src/host`.
 
 Alternativa scartata: leggere `process.env`. L'estensione non eredita l'ambiente del progetto e
@@ -91,30 +92,23 @@ forme figlie. Il convertitore usa l'albero dell'istanza così com'è nel file (l
 con gli override già applicati); se il componente vive in una libreria esterna non c'è bisogno
 di leggerla. Da verificare sul file reale.
 
-### 5. Server: Vault, funzione definer, proxy con IP risolto
+### 5. Cloud: variabili di progetto, niente proxy
 
-- Migration `penpot_connections(org_id, instance, secret_id, connected_by, created_at)`, RLS
-  `org_id in auth_org_ids()`; funzioni `penpot_connection_save/remove` e
-  `penpot_connection_key(org_id)` `security definer`, l'ultima eseguibile solo dalla service role.
-  Stesso modello di `cloud_project_env`.
-- `src/lib/server/penpot/port.ts` (`PenpotPort`, come `FigmaPort`) e
-  `src/lib/server/penpot/public-fetch.ts`: risolve il nome (`dns.lookup` con `all: true`),
-  rifiuta se un indirizzo è in una tabella `BLOCKED_RANGES` (RFC1918, loopback, link-local,
-  100.64.0.0/10, ::1, fc00::/7, fe80::/10, 169.254.169.254), poi si connette all'IP risolto
-  con `Host` originale, `redirect: 'error'`, timeout e tetto di byte.
-- Route: `GET/PUT/DELETE /api/v1/penpot/connection`, `POST /api/v1/penpot/file`,
-  `POST /api/v1/penpot/board`. Auth Bearer esistente (`cli-auth.ts`).
-- Estensione: `platform.teams.penpot` come `platform.teams.figma`; è la sorgente `Team` del
-  modulo credenziali.
+In Cloud l'host di Feega gira nella sandbox del progetto (`cloud-sandbox/bootstrap.ts`), non nel
+browser. Le variabili Cloud del progetto sono già secret di Vault (`cloud_project_env`, gestite
+da owner e admin) e arrivano nel processo dell'host, con i nomi in `FEEGA_APP_ENV_NAMES`.
+`projectVars(root)` in `env-file.ts` unisce file `.env` e variabili Cloud, come già fa `envOf`
+per i dati; le credenziali Penpot e l'MCP leggono da lì. La sandbox chiama Penpot direttamente.
 
-Alternativa scartata: inoltrare dal browser in Cloud con CORS. Dipende dalla configurazione di
-ogni istanza e non risolve design.penpot.app.
+Alternativa scartata: tabella `penpot_connections` per team con Vault e un proxy server-side
+che blocca gli indirizzi privati. Darebbe un token per tutti i progetti del team, ma aggiunge
+migration, route, un uso della service role e una superficie SSRF per un problema (CORS dal
+browser) che non esiste: la sandbox esegue già codice del progetto con accesso alla rete.
 
 ### 6. MCP
 
 `npx/src/mcp/penpot-tools.ts` con `feega_penpot_file`, `feega_penpot_board`,
-`feega_penpot_tokens`; una riga in `FAMILIES`. Riusano client, credenziali (senza `Typed` e
-senza `Team`), `tokensOfPenpot` e `penpot-scene` per l'albero semplificato. Il server MCP
+`feega_penpot_tokens`; una riga in `FAMILIES`. Riusano client, credenziali (senza `Typed`), `tokensOfPenpot` e `penpot-scene` per l'albero semplificato. Il server MCP
 ufficiale di Penpot resta un'alternativa documentata, non una dipendenza.
 
 ### 7. Ipotesi sul formato, da confermare col task 1.2
@@ -130,13 +124,11 @@ sono saltati e contati.
 
 - [Il formato di `get-file` cambia tra versioni di Penpot, ed è un'RPC interna] → fixture
   reali per versione nei test, campo `version` letto e un errore chiaro se non supportata.
-- [File grandi: `get-file` restituisce tutto il file] → tetto di byte nel proxy; in locale
-  timeout già presente. Se serve, `get-file-fragment` per pagina.
+- [File grandi: `get-file` restituisce tutto il file] → timeout di 60 secondi già presente. Se serve, `get-file-fragment` per pagina.
 - [Token del `.env` inviato a un'istanza diversa] → conferma quando l'origine differisce da
   `PENPOT_URL` (spec `penpot-credentials`).
-- [Token di team sul server] → Vault, mai restituito, proxy limitato a istanze pubbliche,
-  service role dichiarata in `service-role-uses.ts`, rimozione immediata.
-- [Rebinding DNS / SSRF] → controllo sull'IP risolto e connessione a quell'IP.
+- [Token di team per progetto, non per team] → un team con più progetti imposta la variabile
+  in ognuno; se diventa un problema, la tabella per team resta l'alternativa documentata.
 - [Refactor di `markup.ts` rompe l'incolla Figma] → commit di solo spostamento separato, suite
   Figma invariata come rete.
 
@@ -146,10 +138,9 @@ sono saltati e contati.
 2. Credenziali + `.env` + inversione del flusso (solo estensione/npx).
 3. MCP.
 4. Spostamento di `markup.ts`, poi convertitore Penpot e passo `Choose`.
-5. Migration server, `node scripts/schema-drift-check.mjs`, route, sorgente `Team`.
+5. `projectVars` nelle credenziali e nell'MCP, messaggio per le istanze che Cloud non raggiunge.
 
-Rollback: ogni fase è una PR verso `dev`. La migration è additiva; rimuoverla richiede una
-nuova migration che cancella i secret Vault (le migration sono immutabili).
+Rollback: ogni fase è una PR verso `dev`. Nessuna migration.
 
 ## Open Questions
 

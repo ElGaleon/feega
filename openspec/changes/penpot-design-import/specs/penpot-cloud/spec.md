@@ -1,58 +1,29 @@
 ## ADDED Requirements
 
-### Requirement: Token Penpot di team
+### Requirement: Token di team dalle variabili Cloud del progetto
 
-Un membro del team SHALL poter salvare un token Penpot per il team, legato a un'istanza. Il
-token SHALL essere cifrato a riposo e SHALL NOT tornare mai al client dopo il salvataggio: le
-letture dicono solo se esiste, per quale istanza e chi l'ha salvato. Solo i membri del team
-SHALL poterlo usare, sostituire o rimuovere.
+In Feega Cloud il sistema SHALL leggere `PENPOT_TOKEN` e `PENPOT_URL` dalle variabili Cloud del
+progetto, oltre che dai file `.env` del repository; una variabile Cloud SHALL vincere su un file
+con lo stesso nome. Le variabili Cloud sono cifrate a riposo e gestite da owner e admin del
+team; il sistema SHALL NOT aggiungere un'altra copia del token né restituirlo al browser.
 
-#### Scenario: Salvataggio
+#### Scenario: Variabile Cloud impostata
 
-- **WHEN** un membro salva il token per `https://design.penpot.app`
-- **THEN** la connessione mostra istanza e autore, mai il token
+- **WHEN** il progetto ha la variabile Cloud `PENPOT_TOKEN` e un membro apre l'import Penpot in Cloud
+- **THEN** il passo Token è saltato e la lettura usa quel token
 
-#### Scenario: Altro team
+#### Scenario: Fuori da Cloud
 
-- **WHEN** un utente di un altro team chiede di leggere un file con quella connessione
-- **THEN** la richiesta è rifiutata
+- **WHEN** l'host non gira in una sandbox Cloud e l'ambiente del processo contiene `PENPOT_TOKEN`
+- **THEN** quel valore è ignorato e contano solo i file `.env` e le chiavi locali
 
-#### Scenario: Rimozione
+### Requirement: Istanze che Cloud non raggiunge
 
-- **WHEN** un membro rimuove la connessione
-- **THEN** il token è cancellato e le letture successive chiedono un token
-
-### Requirement: Proxy verso istanze pubbliche
-
-Il server SHALL leggere file e board Penpot per conto del team solo verso istanze pubbliche in
-HTTPS. SHALL rifiutare indirizzi che risolvono a reti private, loopback, link-local, CGNAT
-(incluso 100.64.0.0/10 di Tailscale) e metadata cloud, controllando l'indirizzo risolto e non
-solo il nome. SHALL NOT seguire redirect. SHALL applicare un timeout e un limite di dimensione
-della risposta.
+In Cloud il sistema SHALL chiamare Penpot dalla sandbox del progetto. Quando l'istanza non è
+raggiungibile, il messaggio SHALL dire che Cloud raggiunge solo indirizzi pubblici e che per
+un'istanza sulla propria rete servono l'estensione o `npx feega`.
 
 #### Scenario: Istanza su tailnet
 
-- **WHEN** il team salva un'istanza che risolve a 100.x.y.z
-- **THEN** il salvataggio è rifiutato con il motivo e il suggerimento di usare estensione, `npx` o `.env`
-
-#### Scenario: Rebinding DNS
-
-- **WHEN** un nome pubblico risolve a un indirizzo privato al momento della lettura
-- **THEN** la lettura è rifiutata
-
-### Requirement: Uso in Cloud
-
-In Cloud il flusso Penpot SHALL usare la connessione di team quando non c'è un token del
-`.env` o digitato, e SHALL passare dal proxy anche per un token digitato, perché il browser non
-può chiamare Penpot per CORS. Il token digitato in Cloud SHALL NOT essere salvato sul server
-se l'utente non sceglie "Salva per il team".
-
-#### Scenario: Cloud con connessione di team
-
-- **WHEN** l'utente in Cloud apre l'import Penpot e il team ha una connessione
-- **THEN** il passo Token è saltato e la lettura passa dal proxy
-
-#### Scenario: Cloud con istanza privata
-
-- **WHEN** l'utente in Cloud incolla l'URL di un'istanza privata
-- **THEN** il flusso spiega che serve l'estensione o `npx` e non invia il token
+- **WHEN** in Cloud l'utente incolla l'URL di un'istanza raggiungibile solo dalla sua rete
+- **THEN** il passo URL spiega che servono l'estensione o `npx feega`, e il token resta dove era
