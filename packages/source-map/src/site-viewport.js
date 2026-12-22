@@ -63,11 +63,22 @@ function ownSizeIsTied(element) {
 
 const heightsOf = (elements) => elements.map(heightOf);
 
-export function viewportTiedOf(win) {
+const VIEWPORT_DEPENDENT = /[\d.][sld]?v(?:h|b|min|max)\b|stretch|fill-available|@media[^{]*(?:height|aspect-ratio|orientation)|(?:height|block-size)\s*:[^;}]*%/i;
+
+const inlineMayTie = (doc) => [...doc.querySelectorAll('[style]')].some((element) => VIEWPORT_DEPENDENT.test(element.getAttribute('style'))) || doc.querySelector('[height$="%"]') !== null;
+
+export const viewportMayTie = (doc, css) => VIEWPORT_DEPENDENT.test(css) || inlineMayTie(doc);
+
+export function viewportTiedOf(win, { gated = true } = {}) {
   const doc = win.document;
+  const css = cssOf(doc);
+  if (gated && !viewportMayTie(doc, css)) {
+    return [];
+  }
+
   const originals = descendants(doc);
   const root = doc.documentElement.cloneNode(true);
-  const copy = copyAt(win, root, cssOf(doc), SHORT_SCREEN);
+  const copy = copyAt(win, root, css, SHORT_SCREEN);
 
   try {
     const shortHeights = heightsOf(copy.elements);
