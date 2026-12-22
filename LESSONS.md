@@ -2370,3 +2370,7 @@ compare la pagina col testid dell'editor.
 ## A variant of a page that imports `x.html?raw` shows a Vite parse error
 
 **Signal:** the variant frame is white and prints "Failed to parse source for import analysis ... .html?feega-variant=<id>"; the base page is fine. **Cause:** `variantServing.specifiers` rewrote every import of an own file to `path?feega-variant=<id>`, dropping the query (`?raw`, `?url`), so the HTML was parsed as JS. **Move:** imports that resolve with a query are left alone; test `renders a variant of a page that imports a file with a query like ?raw`.
+
+## Variants of a Svelte file share one CSS cache entry with the base
+
+**Signal:** a version that adds classes to a `.svelte` file shows unstyled in its frame (feega_look says the styles did not load), or the base shows the version's CSS after a version was opened. `GET HeroBand.svelte?svelte&type=style&lang.css` with the variant header returns the base CSS (same byte count) and the variant's new classes are never served. **Cause:** vite-plugin-svelte 4 keeps compiled CSS under `cache.getCSS(normalizedFilename)`, a key without the query, so the variant compile and the base compile write the same entry and the variant JS imports the base css id. **Move:** not fixed yet. Give the variant compile its own filename (same directory, such as `Name.feega-<id>.svelte`) so the plugin keeps a separate entry and css id; test with a variant that adds a class.
