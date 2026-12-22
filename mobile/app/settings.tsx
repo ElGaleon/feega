@@ -53,7 +53,7 @@ function Settings() {
       <View style={styles.block}>
         <Text style={styles.key}>Connected computers</Text>
         {demo ? <Text style={styles.value}>demo</Text> : null}
-        {!demo && !linked.length ? <Text style={styles.value}>Nothing</Text> : null}
+        {!demo && !linked.length ? <Text style={styles.value}>None yet</Text> : null}
         {linked.map((link) => (
           <View key={link.id} style={styles.row}>
             <View style={styles.name}>

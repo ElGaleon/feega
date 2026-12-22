@@ -7,6 +7,7 @@ import { Gate, gateOf, landingOf } from '../src/gate';
 import { AppStateProvider, Phase, useApp } from '../src/app-state';
 import { BillingProvider } from '../src/purchases/billing';
 import { color } from '../src/theme';
+import { CloseButton } from '../src/ui/CloseButton';
 
 function Routes() {
   const { phase, onboarded, session, demo, connected, linked } = useApp();
@@ -28,7 +29,7 @@ function Routes() {
       <Stack.Screen name="connect" options={{ headerShown: false }} />
       <Stack.Protected guard={gate === Gate.App || gate === Gate.Pick}>
         <Stack.Screen name="settings" options={{ title: 'Settings', headerTitleStyle: { fontFamily: 'BdoGrotesk-Semibold' } }} />
-        <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
+        <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal', headerLeft: () => <CloseButton /> }} />
         <Stack.Screen name="delete-account" options={{ title: '' }} />
       </Stack.Protected>
       <Stack.Protected guard={gate === Gate.App} redirectTo={landingOf(gate)}>

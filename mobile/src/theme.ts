@@ -36,6 +36,10 @@ export const space = { s1: 4, s2: 8, s3: 12, s4: 16, s5: 20, s6: 24, s8: 32 } as
 
 export const font = { xs: 11, sm: 12, md: 13, note: 13.5, sub: 14, body: 15, card: 20, title: 28 } as const;
 
+const PROSE_LEADING = 1.4;
+
+export const prose = (size: number) => ({ fontSize: size, lineHeight: Math.round(size * PROSE_LEADING) });
+
 export const face = {
   body: 'BdoGrotesk-Medium',
   strong: 'BdoGrotesk-Semibold',

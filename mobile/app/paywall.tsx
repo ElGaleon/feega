@@ -6,7 +6,7 @@ import { LEGAL } from '../src/legal';
 import { useBilling } from '../src/purchases/billing';
 import { costLine } from '../src/purchases/credit-plan';
 import { PaywallView } from '../src/purchases/paywall';
-import { color, face, radius, space } from '../src/theme';
+import { color, face, prose, radius, space } from '../src/theme';
 import { Column } from '../src/layout';
 import { Button, ButtonLook } from '../src/ui/Button';
 import { inColumn } from '../src/ui/Centered';
@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
   planName: { color: color.text, fontFamily: face.strong, fontSize: 15 },
   perk: { color: color.text2, fontFamily: face.body, fontSize: 13 },
   planPrice: { color: color.text, fontFamily: face.body, fontSize: 15 },
-  note: { color: color.text2, fontFamily: face.body, fontSize: 14 },
-  fine: { color: color.text3, fontFamily: face.body, fontSize: 12 },
+  note: { color: color.text2, fontFamily: face.body, ...prose(14) },
+  fine: { color: color.text3, fontFamily: face.body, ...prose(12) },
   links: { flexDirection: 'row', gap: space.s5 },
   link: { color: color.text2, fontFamily: face.body, fontSize: 13 }
 });
