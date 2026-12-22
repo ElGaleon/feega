@@ -40,7 +40,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx svelte-kit sync
-      - run: npx vitest run inspect/src npx/src packages scripts/p2p-addon.test.ts scripts/package-vsix.test.ts scripts/build-dictate.test.ts scripts/dictate-helper.test.ts
+      - run: npm run test:core
 
   helper:
     runs-on: ubuntu-24.04

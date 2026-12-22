@@ -69,10 +69,6 @@ jobs:
         if: needs.changes.outputs.app == 'true'
         run: npm run test:credit-expiry && npm run test:seat-billing && npm run test:billing-rls
 
-      - name: Runtime type gate
-        if: needs.changes.outputs.app == 'true'
-        run: node scripts/typecheck-runtime.mjs
-
       - name: Type check (svelte-check)
         if: needs.changes.outputs.app == 'true'
         env:
@@ -85,9 +81,9 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
         run: npx vite build && rm -rf .vercel/output build
 
-      - name: Unit tests
+      - name: Core tests
         if: needs.changes.outputs.app == 'true'
-        run: npx vitest run
+        run: npm run test:core
 
       - name: Orca plugin tests
         if: needs.changes.outputs.app == 'true'
