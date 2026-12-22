@@ -1,6 +1,6 @@
 import { guarded } from '../page-effects';
 import { PAGE_STATE, PAINTED } from '../messages';
-import { branchesOfFrame, fullShotOf, originOfFrame, stillBlank } from './canvas-shot';
+import { branchesOfFrame, fullShotOf, originOfFrame, stillBlank, type FullShotAsk } from './canvas-shot';
 import { NOT_FOUND_ROUTE } from './page-states';
 import { pageUrlOf } from './app-address';
 import { StateWay, type Snap, type SnapJob } from './canvas-snaps';
@@ -38,6 +38,7 @@ const paintedIn = (frame: HTMLIFrameElement) =>
 
 const DRESS_SETTLE_MS = 300;
 export type Appearance = () => Record<string, unknown>[];
+export type NativeSnap = (ask: { url: string; width: number; height: number; scale: number; maxHeight: number; messages: Record<string, unknown>[] }) => Promise<{ png: string; height: number; capped: boolean } | null>;
 
 const DEFAULT_STATE = 'default';
 export const DATA_PREFIX = 'feega-data:';
@@ -55,7 +56,7 @@ const tellFrame = (frame: HTMLIFrameElement, message: object) => {
 
 const tell = (frame: HTMLIFrameElement, state: string) => tellFrame(frame, { type: PAGE_STATE, state });
 
-async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boolean>, painted: Promise<unknown>, appearance: Appearance): Promise<Snap | null> {
+async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boolean>, painted: Promise<unknown>, appearance: Appearance, native?: NativeSnap): Promise<Snap | null> {
   if (!(await ready)) {
     console.warn(`[feega] Pages canvas: ${job.target} did not finish loading`);
     return null;
@@ -76,7 +77,8 @@ async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boole
   }
   await calm.rest();
   const ask = { scale: scaleOf(job.device.w), maxHeight: MAX_SNAP_HEIGHT };
-  const shot = await fullShotOf(frame, { ...ask, sources: job.sources, paths: job.paths });
+  const browserPicture = Boolean(native) && !job.state;
+  const shot = await fullShotOf(frame, { ...ask, sources: job.sources, paths: job.paths, bare: browserPicture });
   if ('reason' in shot) {
     console.warn(`[feega] Pages canvas: could not capture ${job.target}: ${shot.reason}`);
     return null;
@@ -88,12 +90,31 @@ async function draw(frame: HTMLIFrameElement, job: SnapJob, ready: Promise<boole
     return null;
   }
 
-  return job.branches ? { ...shot.snap, branches: await branchesOfFrame(frame, ask) } : shot.snap;
+  const snap = browserPicture ? await withBrowserPicture(native!, frame, job, appearance(), shot.snap, ask) : shot.snap;
+
+  if (!snap) {
+    return null;
+  }
+
+  return job.branches ? { ...snap, branches: await branchesOfFrame(frame, ask) } : snap;
 }
 
 const abandoned = (signal: AbortSignal | undefined) => new Promise<null>((resolve) => signal?.addEventListener('abort', () => resolve(null), { once: true }));
 
-function capture(base: string, job: SnapJob, appearance: Appearance, signal?: AbortSignal): Promise<Snap | null> {
+
+async function withBrowserPicture(native: NativeSnap, frame: HTMLIFrameElement, job: SnapJob, messages: Record<string, unknown>[], bare: Snap, ask: FullShotAsk): Promise<Snap | null> {
+  await calm.rest();
+  const real = await native({ url: frame.src, width: job.device.w, height: job.device.h, scale: scaleOf(job.device.w), maxHeight: MAX_SNAP_HEIGHT, messages }).catch(() => null);
+
+  if (real) {
+    return { ...bare, url: `data:image/png;base64,${real.png}`, height: real.height, capped: real.capped };
+  }
+  const drawn = await fullShotOf(frame, { ...ask, sources: job.sources, paths: job.paths });
+
+  return 'reason' in drawn ? null : drawn.snap;
+}
+
+function capture(base: string, job: SnapJob, appearance: Appearance, native?: NativeSnap, signal?: AbortSignal): Promise<Snap | null> {
   const frame = guarded(document.createElement('iframe'));
   hide(frame, job);
   if (job.state?.way === StateWay.Data) {
@@ -104,15 +125,15 @@ function capture(base: string, job: SnapJob, appearance: Appearance, signal?: Ab
   frame.src = urlIn(pageUrlOf(targetOf(job), base), job.context ?? Context.Open);
   document.body.appendChild(frame);
 
-  return Promise.race([draw(frame, job, ready, painted, appearance), abandoned(signal)]).finally(() => frame.remove());
+  return Promise.race([draw(frame, job, ready, painted, appearance, native), abandoned(signal)]).finally(() => frame.remove());
 }
 
-export function capturer(base: string, appearance: Appearance = () => []) {
+export function capturer(base: string, appearance: Appearance = () => [], native?: NativeSnap) {
   return (job: SnapJob, signal?: AbortSignal): Promise<Snap | null> => {
     if (job.state?.way !== StateWay.Force) {
-      return capture(base, job, appearance, signal);
+      return capture(base, job, appearance, native, signal);
     }
-    const turn = forcing.then(() => (signal?.aborted ? null : capture(base, job, appearance, signal)));
+    const turn = forcing.then(() => (signal?.aborted ? null : capture(base, job, appearance, native, signal)));
     forcing = turn.catch(() => null);
 
     return turn;
