@@ -29,7 +29,7 @@
   import { VIEWS } from './board-kinds';
   import { KeyAction, keyActionOf, pastedItem } from './board-keys';
   import { NEW_TEXT } from './board-focus';
-  import { addAppView, addItem, type Fresh, addLink, boards, checkpoint, duplicate, openUrl, place, redo, removeItems, renameItem, undo } from './boards-state.svelte';
+  import { addAppView, addItem, type Fresh, addLink, boards, checkpoint, duplicate, openUrl, place, redo, removeItems, renameItem, revealItem, undo } from './boards-state.svelte';
   import { isTyping } from './canvas-view';
   import type { ComponentRow } from '../host/component-list';
   import { addComponent, chooseAt, componentView, heardComponent } from './board-component.svelte';
@@ -106,6 +106,20 @@
   }
 
   const landing = () => pointer ?? centre();
+
+  function revealIfHidden(id: string | null) {
+    const item = board.items.find((one) => one.id === id);
+    if (!item || !canvasEl || !plane) {
+      return;
+    }
+    const view = canvasEl.getBoundingClientRect();
+    const origin = plane.getBoundingClientRect();
+    const scale = scaleOf();
+    const left = origin.left + item.x * scale;
+    const top = origin.top + item.y * scale;
+    const whole = left >= view.left && top >= view.top && left + item.w * scale <= view.right && top + item.h * scale <= view.bottom;
+    whole || revealItem(item.id);
+  }
 
   function choose(id: string, additive: boolean) {
     if (additive) {
@@ -239,7 +253,7 @@
     const frames = board.items.filter((one) => one.kind === ItemKind.Frame);
     const edge = hull(frames);
     const at = edge ? { x: edge.x + edge.w + FRAME_GAP + size.w / 2, y: edge.y + size.h / 2 } : landing();
-    addItem(board.id, { kind: ItemKind.Frame, content: frameSource(size), at, size: { w: size.w, h: size.h } });
+    revealIfHidden(addItem(board.id, { kind: ItemKind.Frame, content: frameSource(size), at, size: { w: size.w, h: size.h } }));
     adding = null;
   }
 
@@ -260,7 +274,7 @@
 
   function addView() {
     const { w, h } = boxOfDevice(viewDevice);
-    addAppView(board.id, { route: viewRoute, device: viewDevice, size: { w, h }, at: landing() });
+    void addAppView(board.id, { route: viewRoute, device: viewDevice, size: { w, h }, at: landing() }).then((placed) => revealIfHidden(placed?.item ?? null));
     adding = null;
   }
 
@@ -322,6 +336,7 @@
     const id = addItem(board.id, fresh);
     const made = board.items.find((item) => item.id === id);
     made && edit(made);
+    revealIfHidden(id);
   }
 
   function readFile(file: File, at: { x: number; y: number }) {
@@ -445,7 +460,7 @@
     e.preventDefault();
     const field = (e.currentTarget as HTMLFormElement).elements.namedItem('url') as HTMLInputElement;
     const url = /^https?:\/\//i.test(field.value.trim()) ? field.value.trim() : `https://${field.value.trim()}`;
-    field.value.trim() && addLink(board.id, url, landing());
+    field.value.trim() && revealIfHidden(addLink(board.id, url, landing()));
     adding = null;
   }
 
