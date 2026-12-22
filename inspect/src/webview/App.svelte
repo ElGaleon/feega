@@ -348,7 +348,7 @@ import { canvasSurface } from './canvas-surface';
   import { componentPreviews, type Saved, type Shot } from './component-previews.svelte';
   import { differentFrom } from './component-carousel';
   import type { ComponentRow } from '../host/component-list';
-  import { addExample, foundPerProject, linkedRoutes, pageRows, seenRoutes, withChosen, withErrorPage } from './pages';
+  import { addExample, foundPerProject, Arrival, canvasTarget, linkedRoutes, pageRows, replacesProject, seenRoutes, withChosen, withErrorPage } from './pages';
   import type { PageRoute } from '../host/page-route';
   import { fontCss } from './fonts';
   import MissingFont from './MissingFont.svelte';
@@ -519,7 +519,7 @@ import { canvasSurface } from './canvas-surface';
       pageFocus = pageFocus !== null ? pagedRoute() ?? pageFocus : pageFocus;
     }
   });
-  const goTyped = (path: string) => go(withLocaleOf(path, route, localeCodes));
+  const goTyped = (path: string) => go(withLocaleOf(path, route, localeCodes), Arrival.Typed);
   let attachAddress = $state('');
   let styling = $state(Styling.Tailwind);
   let breakpoints = $state<Breakpoints>(DEFAULT_BREAKPOINTS);
@@ -2672,10 +2672,10 @@ import { canvasSurface } from './canvas-surface';
 
   const liveReady = () => (liveFrame && bridged ? Promise.resolve() : new Promise<void>((resolve) => liveWaiters.push(resolve)));
 
-  function goOnCanvas(path: string) {
+  function goOnCanvas(path: string, arrival = Arrival.Followed) {
     const unlocalised = withoutLocale(path, localeCodes);
     const dynamic = pageBarOf(listedPages, unlocalised);
-    const target = dynamic?.row.route ?? flowsPages.find((page) => page.route === unlocalised)?.route ?? null;
+    const target = canvasTarget(dynamic?.row.route ?? flowsPages.find((page) => page.route === unlocalised)?.route ?? null, unlocalised, arrival);
     if (target === null) {
       return;
     }
@@ -2684,12 +2684,12 @@ import { canvasSurface } from './canvas-surface';
     pickedCard = null;
   }
 
-  function go(path: string | null) {
+  function go(path: string | null, arrival = Arrival.Followed) {
     if (path === null || !url) {
       return;
     }
     if (canvasShown !== null) {
-      goOnCanvas(path);
+      goOnCanvas(path, arrival);
       return;
     }
     bridge.leave();
@@ -2999,7 +2999,7 @@ import { canvasSurface } from './canvas-surface';
 
   const fileAsks = fileAsker(toHost);
   const handlers: { [K in ToView]: (m: Extract<ViewMessage, { kind: K }>) => void } = {
-    [ToView.App]: (m) => (m.startNote && showToast(m.startNote), project !== '' && m.project !== project && (modePicked = true), restore(m.prefs), askFlowsCache(), (route = m.route ?? route), (url = m.url), (m.project !== project && (sessionSnaps.clear(), (layers = []), (projectRoutes = []), (projectComponents = []), (componentsListing = Listing.Loading), enterProject(m.project), TREE_RETRY_MS.forEach((wait) => setTimeout(() => bridge.tree(), wait)))), (project = m.project), (styling = m.styling), (breakpoints = m.breakpoints), (scales = m.scales), (tabRow = m.tabRow ?? TabRow.Shown), (themes = m.themes), (themeName = stillThere(m.themes.map((t) => t.name), themeName)), showTheme(), toHost({ kind: ToHost.PageVariantsList }), toHost({ kind: ToHost.ProposalsList }), toHost({ kind: ToHost.RoutinesList })),
+    [ToView.App]: (m) => (m.startNote && showToast(m.startNote), project !== '' && m.project !== project && (modePicked = true), restore(m.prefs), askFlowsCache(), (route = m.route ?? route), (url = m.url), (replacesProject(project, m.project) && ((projectRoutes = []), (projectComponents = []), (componentsListing = Listing.Loading)), m.project !== project && (sessionSnaps.clear(), (layers = []), enterProject(m.project), TREE_RETRY_MS.forEach((wait) => setTimeout(() => bridge.tree(), wait)))), (project = m.project), (styling = m.styling), (breakpoints = m.breakpoints), (scales = m.scales), (tabRow = m.tabRow ?? TabRow.Shown), (themes = m.themes), (themeName = stillThere(m.themes.map((t) => t.name), themeName)), showTheme(), toHost({ kind: ToHost.PageVariantsList }), toHost({ kind: ToHost.ProposalsList }), toHost({ kind: ToHost.RoutinesList })),
     [ToView.RevertNeeds]: (m) => (revertNeeds = m),
     [ToView.Workspace]: (m) => (setHostedHosts(Object.keys(m.hosts)), (hostedHosts = Object.keys(m.hosts)), (workspaceView = { layout: m.layout, projects: m.projects, current: m.current })),
     [ToView.Apps]: (m) => (appChoices = m.apps.length ? { apps: m.apps, current: m.current } : null),
