@@ -28,18 +28,18 @@
 
 ## 5. Emettitore comune (solo spostamento)
 
-- [ ] 5.1 Estrarre `DesignNode` in `design-paste/scene.ts` ed emissione in `design-paste/emit.ts`; `figma-paste/figma-scene.ts` produce `DesignNode`
-- [ ] 5.2 `figmaPasted` → `designPasted(scene, at, place)` in `file-edits.ts`
-- [ ] 5.3 Suite Figma (`figma-paste.test.ts`, `vector-network.test.ts`, `file-edits-figma.test.ts`) verde senza modifiche; commit separato
+- [x] 5.1 Estrarre `DesignNode` in `design-paste/scene.ts` ed emissione in `design-paste/emit.ts`; `figma-paste/markup.ts` produce `DesignNode`; il gradiente SVG è un dato (`SvgGradient`), il marker del foglio prende il nome dallo strumento
+- [x] 5.2 `figmaPasted` → `designPasted(scene, at, place)` in `file-edits.ts`
+- [x] 5.3 Suite Figma (`figma-paste.test.ts`, `vector-network.test.ts`, `file-edits-figma.test.ts`) verde senza modifiche; commit separato
 
 ## 6. Board Penpot in codice
 
-- [ ] 6.1 Test rossi sul fixture del task 1.2: flex in riga con gap, testo con stile, Tailwind vs `<style>`, solo forme nascoste → nulla
-- [ ] 6.2 Layout Grid nell'emettitore con test
-- [ ] 6.3 `penpot-paste/penpot-scene.ts` con una tabella di mappatura per tipo di forma
-- [ ] 6.4 Istanze: override applicati, nome componente come classe radice; test sull'override di testo
-- [ ] 6.5 Fill immagine: scarica con lo stesso token negli asset o salta e conta; test
-- [ ] 6.6 Passo Scelta: token o board, elenco board se l'URL non ne indica uno; `PenpotBoard` → `designPasted` con conferma e annulla
+- [x] 6.1 Test rossi sul fixture del task 1.2: flex in riga con gap, testo con stile, Tailwind vs `<style>`, solo forme nascoste → nulla
+- [x] 6.2 Layout Grid nell'emettitore con test
+- [x] 6.3 `penpot-paste/penpot-scene.ts` con una tabella di mappatura per tipo di forma
+- [x] 6.4 Istanze: override applicati, nome componente come classe radice; test sull'override di testo
+- [x] 6.5 Immagini e `svg-raw`: saltati e contati nella nota; test
+- [x] 6.6 Passo Scelta: token o board, elenco board se l'URL non ne indica uno; `PenpotBoard` → `designPasted` con conferma e annulla
 
 ## 7. Connessione di team (Cloud)
 

@@ -117,6 +117,15 @@ ogni istanza e non risolve design.penpot.app.
 senza `Team`), `tokensOfPenpot` e `penpot-scene` per l'albero semplificato. Il server MCP
 ufficiale di Penpot resta un'alternativa documentata, non una dipendenza.
 
+### 7. Ipotesi sul formato, da confermare col task 1.2
+
+Il convertitore (`penpot-paste/penpot-scene.ts`) legge le forme così: chiavi camelCase,
+coordinate assolute (`x`, `y` del figlio meno quelle del padre), `shapes` dal basso verso l'alto
+e nello stesso ordine del flusso flex, il primo fill visibile come colore di sfondo, `content`
+dei path come lista di segmenti assoluti oppure come stringa SVG, rotazione attorno al centro.
+Le celle della grid non sono lette: i figli si dispongono in automatico. Immagini e `svg-raw`
+sono saltati e contati.
+
 ## Risks / Trade-offs
 
 - [Il formato di `get-file` cambia tra versioni di Penpot, ed è un'RPC interna] → fixture
