@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openTagEnd, offsetOf } from '@feega/live-edit/class-patch';
 import { buildIndex, entryOf, factsOf, type ClassEntry, type ClassIndex, type FileFacts } from '@feega/live-edit/class-index';
@@ -8,6 +8,7 @@ import type { ClassTarget } from '@feega/live-edit/class-rule';
 import type { ClassesView, ClassInfo } from '../messages';
 import { relativeOf, type Watch } from './file-watch';
 import { scanProject } from './project-scan';
+import { textOf } from './project-text';
 
 const MAX_SITES = 300;
 const SAFETY_TTL_MS = 5 * 60_000;
@@ -42,7 +43,7 @@ export function classIndex(root: string, { now = Date.now, watch }: Options = {}
           return;
         }
         reads++;
-        const text = await readFile(join(root, name), 'utf8').catch(() => '');
+        const text = await textOf(join(root, name));
         seen.set(name, { mtime, facts: factsOf(name, text) });
       })
     );
