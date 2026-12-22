@@ -638,7 +638,7 @@
   {/snippet}
   {#snippet hud()}
     {#if board.items.length === 0}
-      <div class="empty" data-testid="board-empty"><ClipboardList size={20} strokeWidth={1.5} /><b>{board.title}</b><span>Paste, drop or add text, images, links, docs and components.</span></div>
+      <div class="empty" data-testid="board-empty"><ClipboardList size={20} strokeWidth={1.5} /><b>{board.title}</b><span>Start with a note: add text from the bar above.</span><span>Paste an image or a link, or add a page of your app.</span></div>
     {/if}
     {#if boards.selected.length > 0}
       <div class="adder arrange" role="toolbar" aria-label="Arrange" data-testid="board-arrange">
