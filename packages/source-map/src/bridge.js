@@ -97,6 +97,8 @@ const THEME_REBUILD_MS = 100;
 const SETTLE_RETRY_MS = 250;
 const SETTLE_RETRIES = 12;
 const CHECKED_REFRESH_MS = 500;
+const TIED_QUIET_MS = 2000;
+const TIED_IDLE_TIMEOUT_MS = 4000;
 
 export function installBridge(win, { nested = false, emit = null, twin = null, render = null } = {}) {
   if (win[INSTALLED]) {
@@ -137,9 +139,25 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
   const heldFrames = restable(win);
   const tracker = trackRects(win, (slot, rect) => reply({ type: TRACKED, slot, rect }));
 
+  let tiedReady = false;
+  let tiedTimer = null;
+
   function checkedNow(answer) {
     stampSources(doc);
-    answer({ type: CHECKED, report: checkReport(win, checkRules, siteErrors.list()) });
+    answer({ type: CHECKED, report: checkReport(win, checkRules, siteErrors.list(), { tied: tiedReady }) });
+    tiedReady || settleTied(answer);
+  }
+
+  function settleTied(answer) {
+    win.clearTimeout(tiedTimer);
+    tiedTimer = win.setTimeout(() => {
+      if (resting) {
+        settleTied(answer);
+        return;
+      }
+      const run = () => (resting ? settleTied(answer) : ((tiedReady = true), checkedNow(answer)));
+      win.requestIdleCallback ? win.requestIdleCallback(run, { timeout: TIED_IDLE_TIMEOUT_MS }) : run();
+    }, TIED_QUIET_MS);
   }
 
   function refreshChecked() {
@@ -245,7 +263,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
         return;
       }
       checkRules = request.rules;
-      request.fresh && siteErrors.clear();
+      request.fresh && (siteErrors.clear(), (tiedReady = false));
       checkedNow(reply);
     },
     [OUTLINE]: (request) => {
