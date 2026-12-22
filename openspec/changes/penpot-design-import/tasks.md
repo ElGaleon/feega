@@ -2,7 +2,7 @@
 
 - [x] 1.1 Committare la patch token Penpot su un branch da `origin/dev` (identità commit da `CLAUDE.md`)
 - [x] 1.2 Leggere con `get-file` il file reale con `Instance / Checkbox`; salvare un fixture ridotto in `inspect/src/host/penpot-paste/` e annotare in `design.md` la mappatura confermata
-- [ ] 1.3 Verificare se l'URL del workspace identifica il board selezionato
+- [x] 1.3 Verificare se l'URL del workspace identifica il board selezionato
 
 ## 2. Credenziali e .env
 

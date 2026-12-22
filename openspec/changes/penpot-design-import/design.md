@@ -130,6 +130,8 @@ Verificato su un file reale (`Design System`, 1079 forme, fixture ridotto in
 - `tokensLib`: set come chiavi, `$themes`, `$metadata` (`tokenSetOrder`, `activeThemes`
   `gruppo/nome`); i tipi `sizing`, `fontWeights`, `borderWidth` non hanno uno spazio nel tema e
   sono contati come lasciati fuori.
+- "Copy link" su un board aggiunge `&board-id=<uuid>` all'hash del workspace, anche per un board
+  annidato: il passo Choose lo propone per primo, aggiunto alla lista se non è di primo livello.
 
 ## Risks / Trade-offs
 
