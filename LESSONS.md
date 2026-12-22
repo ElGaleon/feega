@@ -2305,3 +2305,6 @@ compare la pagina col testid dell'editor.
 ## Two limits on the same phone message end up as two rules that disagree
 
 **Signal:** a phone message passes one check and is refused by another, or a refusal leaves the app waiting with no answer. **Cause:** a second allow-list (`phone-limits.ts`) grew beside `phone-standing.ts`, and the stamp `via` was taken from the phone. **Move:** one validator per kind in `phone-standing.ts` (shape, length, `guardedPath` for files); project-dependent checks (chat ownership, real path inside the project) in `phone-scope.ts`; the host stamps `via` itself and answers every refusal with `message-refused`. Tests: `phone-standing.test.ts`, `phone-scope.test.ts`, `phone-session.test.ts`.
+
+### The simulator shows old code: Metro started through a symlinked folder stops seeing edits
+**Signal:** the app on the simulator ignores a change you made minutes ago, and the bundle from `localhost:8081` has no trace of it (`curl` it and `grep`). **Cause:** Expo was started from a symlink to the worktree, and its file watcher missed later edits. **Move:** start `expo start` from the real path, or kill and restart it after each edit, and grep the bundle before trusting a screenshot.

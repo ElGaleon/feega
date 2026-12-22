@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { firstOf, rememberFirst } from '../state/first-message';
 import { ChatDetail, shown, type Row as ThreadRow } from '../state/detail';
 import { follows } from '../state/follow';
@@ -9,6 +9,7 @@ import { attachOf, withChip, withoutChip, type Context } from '../state/context'
 import { useDraft } from '../state/draft-store';
 import { afterQueue, injected, type Pending } from '../state/pending';
 import { left, rowsOf, withSent } from '../state/queue';
+import { Reveal, revealOf } from '../state/keyboard-reveal';
 import { applyEvent, withFirst } from '../state/thread';
 import { useTransport } from '../transport/context';
 import type { Choice } from '../state/new-chat';
@@ -35,6 +36,8 @@ const THREADS_POLL_MS = 4000;
 const SENDING = 'Sending…';
 
 let lastChoice: string | null = null;
+
+const REVEAL_DELAY_MS = 120;
 
 type Props = { id: string; onThread?: (thread: Thread) => void; onNeedsYou?: (needsYou: boolean) => void };
 
@@ -93,6 +96,18 @@ export function ThreadView({ id, onThread, onNeedsYou }: Props) {
     });
   }, [transport, id]);
 
+  const needing = items.filter((item) => item.kind === ItemKind.Permission).length;
+  const keyboardOpen = useRef(false);
+
+  const reveal = () => {
+    const how = revealOf({ waiting: needing, keyboard: keyboardOpen.current });
+    how === Reveal.CloseKeyboardAndScroll && Keyboard.dismiss();
+    if (how !== Reveal.None) {
+      following.current = true;
+      setTimeout(() => list.current?.scrollToEnd({ animated: true }), REVEAL_DELAY_MS);
+    }
+  };
+
   useEffect(() => transport.subagents(setSubagents), [transport]);
 
   useEffect(() => {
@@ -126,8 +141,16 @@ export function ThreadView({ id, onThread, onNeedsYou }: Props) {
   }, [pending]);
 
   useEffect(() => {
-    onNeedsYou?.(items.some((item) => item.kind === ItemKind.Permission));
-  }, [items]);
+    onNeedsYou?.(needing > 0);
+    reveal();
+  }, [needing]);
+
+  useEffect(() => {
+    const opening = Keyboard.addListener('keyboardDidShow', () => ((keyboardOpen.current = true), reveal()));
+    const closing = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => (keyboardOpen.current = false));
+
+    return () => (opening.remove(), closing.remove());
+  }, [needing]);
 
   const answer = (permission: string, option: string | null) => {
     setItems((current) => applyEvent(current, { kind: EventKind.Answered, id: permission }));

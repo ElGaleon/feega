@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdtemp, rename, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
+import { feegaHome } from './feega-home';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FileShow, ToView } from '../messages';
@@ -84,7 +85,7 @@ const modifiedAt = (path: string): number => {
   }
 };
 
-const cacheRoot = (env: NodeJS.ProcessEnv) => join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), CACHE_DIR);
+const cacheRoot = (env: NodeJS.ProcessEnv) => join(env.XDG_CACHE_HOME || join(feegaHome(env), '.cache'), CACHE_DIR);
 
 export const adapterDirOf = (env: NodeJS.ProcessEnv): string => join(cacheRoot(env), ADAPTERS_DIR);
 
@@ -251,7 +252,7 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     chatImagesDir: join(stateDir, CHAT_IMAGES_DIR),
     dictationDir: join(cacheRoot(env), DICTATION_DIR),
     dictationApp: env[DICTATION_APP_ENV],
-    backupHome: homedir(),
+    backupHome: feegaHome(),
     flowsCacheDir: join(stateDir, FLOWS_CACHE_DIR),
     agents: () => machineAgents(),
     usage: {
