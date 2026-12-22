@@ -11,7 +11,7 @@
   import { CardState, statusOf, type MountStatus } from './canvas-card';
   import { originOfFrame, replayOnFrame, shotOf, stillBlank } from './canvas-shot';
   import { LOCATE_IN_VIEW } from './swarm-replay';
-  import { BRIDGE_READY, FREEZE, NAVIGATE, NAVIGATED, PAGE_HEIGHT, PAINTED, PREFETCH, THAW } from '../messages';
+  import { BRIDGE_READY, FREEZE, NAVIGATE, NAVIGATED, PAGE_HEIGHT, PAINTED, PREFETCH, REST, THAW } from '../messages';
   import { Opening, openingOf, pathOf } from './frame-opening';
   import { PATIENCE_MS, Reveal, revealOf, type Geometry } from './canvas-geometry';
   import { BUDGET, nextBudget, type Sample } from './canvas-budget';
@@ -46,6 +46,7 @@
     stale?: { keys: string[] } | null;
     snug?: boolean;
     liveCap?: number;
+    rests?: ((key: string) => boolean) | null;
     maxLoading?: number;
     freezing?: Freezing;
     pinned?: string[];
@@ -86,7 +87,7 @@
     card: Snippet<[F, CardState, string]>;
   };
 
-  let { flash = null, frames, bounds, startBounds, label, testid, minLiveWidth = 0, frameLabel, titleRow, srcOf = () => null, slotOf = (frame) => frame.key, nameOf = () => undefined, holdBack = () => false, hitOf, onopen, onmenu, onclose, stale = null, snug = false, liveCap = LIVE_CAP, maxLoading = MAX_LOADING, freezing = Freezing.AfterPaint, pinned = [], liveOnly = null, scrollInside = null, still = null, adaptive = false, sampler, tickMs = TICK_MS, frameBadge, frameLabels = 'always', onstatus, reload = {}, warm = null, snapshots, unrendered = [], refreshing = [], startView = null, onview, world, overlay, hud, bar, zoomControls = ZoomControls.Shown, panMode = false, onempty, onarea = () => undefined, editing = null, onhover, onaim, onlabeldown, ondblopen, onuser = () => undefined, onpaint = () => undefined, onshot = () => undefined, onheight = () => undefined, onpress, card }: Props = $props();
+  let { flash = null, frames, bounds, startBounds, label, testid, minLiveWidth = 0, frameLabel, titleRow, srcOf = () => null, slotOf = (frame) => frame.key, nameOf = () => undefined, holdBack = () => false, hitOf, onopen, onmenu, onclose, stale = null, snug = false, liveCap = LIVE_CAP, rests = null, maxLoading = MAX_LOADING, freezing = Freezing.AfterPaint, pinned = [], liveOnly = null, scrollInside = null, still = null, adaptive = false, sampler, tickMs = TICK_MS, frameBadge, frameLabels = 'always', onstatus, reload = {}, warm = null, snapshots, unrendered = [], refreshing = [], startView = null, onview, world, overlay, hud, bar, zoomControls = ZoomControls.Shown, panMode = false, onempty, onarea = () => undefined, editing = null, onhover, onaim, onlabeldown, ondblopen, onuser = () => undefined, onpaint = () => undefined, onshot = () => undefined, onheight = () => undefined, onpress, card }: Props = $props();
 
   const MIDDLE_BUTTON = 1;
   const PRIMARY_BUTTON = 0;
@@ -128,6 +129,8 @@
   let slotted: Record<string, string> = {};
   let navigations = 0;
   let queue: Promise<void> = Promise.resolve();
+
+  const stateOf = (key: string) => (cannotRender(key) ? CardState.Failed : mounted.has(key) ? CardState.Loading : CardState.Waiting);
 
   const labels = $derived(labelMetrics(view.scale, 0));
   const imageOf = (key: string) => (snapshots ? snapshots[key]?.url : shots[key]);
@@ -375,6 +378,18 @@
 
   const tell = (key: string, type: string) => post(key, { type });
 
+  const moving = $derived(view !== settledView);
+  const restOf = (key: string) => rests !== null && (moving || rests(key));
+  const tellRest = (key: string) => post(key, { type: REST, on: restOf(key) });
+
+  $effect(() => {
+    if (rests === null) {
+      return;
+    }
+    const states = pool.map((key) => ({ key, on: restOf(key) }));
+    untrack(() => states.forEach(({ key, on }) => post(key, { type: REST, on })));
+  });
+
   function reloadFrame(key: string) {
     clearTimeout(navigating[key]?.timer);
     delete navigating[key];
@@ -457,6 +472,7 @@
     }
     if (event.data?.type === BRIDGE_READY) {
       bridged.add(key);
+      rests !== null && tellRest(key);
       readyWhileSteering(key, event.data.path);
       return;
     }
@@ -754,7 +770,7 @@
       <div class="frame" class:snug style={`left:${frame.x}px;top:${frame.y}px;width:${frame.width}px;height:${frame.height}px`} data-testid="canvas-frame" data-key={frame.key} data-live={live.includes(frame.key)} data-rendered={!cannotRender(frame.key)} data-snap={Boolean(imageOf(frame.key))}>
         {#if titleRow}<div class="frame-label row" data-testid="frame-title">{@render titleRow(frame)}</div>{:else}<span class="frame-label" class:onhover={frameLabels === 'hover'} class:grab={onlabeldown !== undefined} data-testid="frame-title" onpointerdown={(e) => onlabeldown?.(frame, e)}>{frameLabel(frame)}{#if frameBadge?.(frame)}<em class="badge" data-testid="canvas-badge">{frameBadge(frame)}</em>{/if}</span>{/if}
         {#if imageOf(frame.key)}<img class="shot" class:refreshing={revalidating(frame)} src={imageOf(frame.key)} alt="" draggable="false" decoding="async" />{#if revalidating(frame)}<span class="refreshing-badge" data-testid="canvas-refreshing" role="status" aria-label="Updating picture"></span>{/if}{:else}
-          <div class="card" data-covered={ready.has(frame.key) && !cannotRender(frame.key)} data-state={cannotRender(frame.key) ? CardState.Failed : CardState.Loading}>{@render card(frame, cannotRender(frame.key) ? CardState.Failed : CardState.Loading, reasons[frame.key] ?? '')}</div>
+          <div class="card" data-covered={ready.has(frame.key) && !cannotRender(frame.key)} data-state={stateOf(frame.key)}>{@render card(frame, stateOf(frame.key), reasons[frame.key] ?? '')}</div>
         {/if}
         {#if snapshots?.[frame.key]?.capped}<div class="more" data-testid="canvas-continues">continues…</div>{/if}
         {#if mounted.has(frame.key) && srcOf(frame) !== null}
@@ -957,7 +973,8 @@
     right: 0;
   }
 
-  .card[data-state='loading']:not([data-covered='true']) {
+  .card[data-state='loading']:not([data-covered='true']),
+  .card[data-state='waiting'] {
     background:
       linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ui-text) 7%, transparent) 50%, transparent 70%) 0 0 / 200% 100%,
       linear-gradient(var(--skeleton), var(--skeleton)) 8% 7% / 18% 3% no-repeat,
@@ -966,6 +983,9 @@
       linear-gradient(var(--skeleton), var(--skeleton)) 8% 48% / 84% 24% no-repeat,
       linear-gradient(var(--skeleton), var(--skeleton)) 8% 78% / 40% 4% no-repeat,
       linear-gradient(var(--skeleton), var(--skeleton)) 8% 86% / 54% 4% no-repeat;
+  }
+
+  .card[data-state='loading']:not([data-covered='true']) {
     animation: shimmer 1.4s linear infinite;
   }
 
