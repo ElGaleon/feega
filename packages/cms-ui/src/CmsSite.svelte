@@ -18,7 +18,7 @@ import { isSeoOriginal, seoChangesOf } from '@feega/site-text/seo/drafts';
   import type { FormItem } from '../../../inspect/src/webview/page-form';
   import { pageTitle } from '../../../inspect/src/webview/page-title';
   import { changesOf, dotsOf, entriesOf, groupOf, isPending, itemsOf, publishedBy, rebased, remoteDrafts, savesOf, sectionsOf, setDraft, type Drafts } from './model';
-  import { Decision, Layout, Phase, Preview, type Saved, type Scheduled, type SitePort, type ViewItem, type ViewRows } from './port';
+  import { Decision, Layout, Phase, Preview, type Published, type Saved, type Scheduled, type SitePort, type ViewItem, type ViewRows } from './port';
 
   type PageState = { fields: Field[]; drafts: Drafts; preview: Preview; i18n: I18n | null; seo: Seo | null };
 
@@ -55,6 +55,7 @@ import { isSeoOriginal, seoChangesOf } from '@feega/site-text/seo/drafts';
   let moving = $state<{ id: string; at: string } | null>(null);
   let notice = $state('');
   let problem = $state<Problem>(Problem.None);
+  let lastPublish = $state<Published | null>(null);
   let viewItems = $state<ViewItem[]>([]);
   let viewOpen = $state<string | null>(null);
   let viewRows = $state<ViewRows | null>(null);
@@ -259,9 +260,29 @@ import { isSeoOriginal, seoChangesOf } from '@feega/site-text/seo/drafts';
       state.drafts = {};
     }
     port.collections?.refresh();
+    void loadLast();
     phase = Phase.Sent;
     message = reply.sha ? `Published · ${reply.sha.slice(0, 7)}` : PENDING_NOTE;
     await refresh();
+  }
+
+  async function loadLast() {
+    lastPublish = (await port.lastPublish?.()) ?? null;
+  }
+
+  async function undoLast() {
+    if (!lastPublish || !port.undo) {
+      return;
+    }
+    phase = Phase.Sending;
+    const done = await port.undo(lastPublish.id);
+    phase = Phase.Idle;
+    message = done.ok ? 'Publish undone' : done.error;
+    if (done.ok) {
+      states = {};
+      await load(here);
+    }
+    await loadLast();
   }
 
   async function decide(decision: Decision) {
@@ -329,6 +350,7 @@ import { isSeoOriginal, seoChangesOf } from '@feega/site-text/seo/drafts';
     });
     const poll = setInterval(() => void refresh(), POLL_MS);
     loadLists();
+    void loadLast();
     const stopSets = port.collections?.watch((list) => (sets = list));
     const stopPending = port.collections?.watchPending?.((count) => (entryChanges = count));
     port.collections?.refresh();
@@ -367,6 +389,9 @@ import { isSeoOriginal, seoChangesOf } from '@feega/site-text/seo/drafts';
       {#if message}<span class="msg" data-testid="send-message">{message}</span>{/if}
       <span class="spacer"></span>
       <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if changes.length > 0}<span class="chip-count" data-testid="change-count">{changes.length}</span>{/if}</button>
+      {#if lastPublish && port.undo}
+        <button type="button" class="chip" data-testid="undo-publish" title={`Published by ${lastPublish.by}`} onclick={() => void undoLast()}>Undo last publish</button>
+      {/if}
       <button type="button" class="chip" disabled={idle} onclick={() => void discard()}>Discard</button>
       <button type="button" class="chip" data-testid="schedule" disabled={idle} onclick={() => (scheduling = !scheduling)}><CalendarClock size={13} />Schedule</button>
       <button type="button" class="publish" data-testid="publish" disabled={idle} onclick={() => void publish()}>{phase === Phase.Sending ? 'Publishing' : 'Publish'}</button>

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { json } from '@sveltejs/kit';
 
-const mocks = vi.hoisted(() => ({ addresses: ['93.184.216.34'], serviceDb: {} as unknown, userId: 'bea', hub: null as unknown, db: null as unknown as import('$lib/server/cloud/testing/fake-db').FakeDb, vault: new Map<string, string>() }));
+const mocks = vi.hoisted(() => ({ addresses: ['93.184.216.34'], serviceDb: {} as unknown, userId: 'bea', hub: null as unknown, db: null as unknown as import('$lib/server/cloud/testing/fake-db').FakeDb, vault: new Map<string, string>(), undo: false }));
+
+vi.mock('$lib/server/site-edit/undo-flag', () => ({ undoEnabled: () => mocks.undo }));
 
 vi.mock('$lib/server/cli-auth', () => ({
   openOrg: async () => ({ call: { supabase: mocks.db, user: { id: mocks.userId, email: `${mocks.userId}@cliente.com` }, orgId: 'org-1' } })
@@ -28,6 +30,7 @@ import { runDue } from '$lib/server/site-edit/schedule-run';
 import { GET as listDrafts, PUT as putDraft } from './drafts/+server';
 import { POST as publish } from './publish/+server';
 import { POST as review } from './review/+server';
+import { GET as listPublishes, POST as undoPublish } from './publishes/+server';
 import { GET as listSchedules, PATCH as changeSchedule, POST as schedule } from './schedules/+server';
 import { GET as listViews, POST as runView } from './views/+server';
 import { GET as listKeys, PUT as putKeys } from './keys/+server';
@@ -54,6 +57,7 @@ const TABLES = () => ({
   profiles: [{ id: 'bea', name: 'Cleo Client' }],
   site_drafts: [],
   site_schedules: [],
+  site_publishes: [],
   team_projects: []
 });
 
@@ -73,6 +77,7 @@ const FUTURE = () => new Date(Date.now() + 3_600_000).toISOString();
 
 beforeEach(() => {
   mocks.userId = 'bea';
+  mocks.undo = false;
   mocks.addresses = ['93.184.216.34'];
   mocks.hub = null;
   mocks.vault.clear();
@@ -202,6 +207,55 @@ describe('publish', () => {
     expect(remote.filesAt(body.sha)['src/routes/+page.svelte']).toContain('<h1>Ship faster</h1>');
     expect(open()).toHaveLength(0);
     expect(mocks.db.tables.site_drafts[0]).toMatchObject({ status: 'published', text: 'Ship faster', original: 'Build faster' });
+  });
+
+  it('records each publish so it can be undone', async () => {
+    mocks.undo = true;
+    connect();
+    await draft('Ship faster');
+
+    await call(publish, { method: 'POST', body: {} });
+
+    expect(mocks.db.tables.site_publishes).toEqual([expect.objectContaining({ org_id: 'org-1', origin: ORIGIN, paths: ['src/routes/+page.svelte'], published_by_name: 'Cleo Client' })]);
+  });
+
+  it('records nothing and hides undo until it is switched on', async () => {
+    connect();
+    await draft('Ship faster');
+    await call(publish, { method: 'POST', body: {} });
+
+    expect(mocks.db.tables.site_publishes).toEqual([]);
+    expect(await (await call(listPublishes)).json()).toMatchObject({ undo: false, publishes: [] });
+    expect((await call(undoPublish, { method: 'POST', body: { id: 'p1' } })).status).toBe(404);
+  });
+
+  it('undoes a publish by committing the old text back on top of the head', async () => {
+    mocks.undo = true;
+    const remote = connect();
+    await draft('Ship faster');
+    await call(publish, { method: 'POST', body: {} });
+    const listed = await (await call(listPublishes)).json();
+
+    const reply = await call(undoPublish, { method: 'POST', body: { id: listed.publishes[0].id } });
+    const body = await reply.json();
+
+    expect(reply.status).toBe(200);
+    expect(remote.filesAt(body.sha)['src/routes/+page.svelte']).toContain('<h1>Build faster</h1>');
+    expect((await (await call(listPublishes)).json()).publishes).toEqual([]);
+  });
+
+  it('refuses to undo over a change made since, and says which file', async () => {
+    mocks.undo = true;
+    const remote = connect();
+    await draft('Ship faster');
+    const sent = await (await call(publish, { method: 'POST', body: {} })).json();
+    remote.advance({ ...remote.filesAt(sent.sha), 'src/routes/+page.svelte': '<h1>Edited by a developer</h1>' });
+    const listed = await (await call(listPublishes)).json();
+
+    const reply = await call(undoPublish, { method: 'POST', body: { id: listed.publishes[0].id } });
+
+    expect(reply.status).toBe(409);
+    expect((await reply.json()).paths).toEqual(['src/routes/+page.svelte']);
   });
 
   it('publishes only the selected pages and leaves the other drafts', async () => {

@@ -200,6 +200,28 @@ describe('webPort', () => {
   });
 });
 
+describe('webPort undo', () => {
+  const latest = { id: 'p1', by: 'Ada', at: '2026-12-22T10:00:00Z', paths: ['index.html'] };
+
+  it('offers the latest publish only when the server switched undo on', async () => {
+    expect(await setup({ '/api/v1/site-edit/publishes': { undo: true, publishes: [latest] } }).port.lastPublish!()).toEqual(latest);
+    expect(await setup({ '/api/v1/site-edit/publishes': { undo: false, publishes: [] } }).port.lastPublish!()).toBeNull();
+  });
+
+  it('offers nothing when the list cannot be read', async () => {
+    const port = webPort({ origin: ORIGIN, call: async () => { throw new Error('offline'); }, post: () => undefined, listen: () => () => undefined, show: () => undefined });
+
+    expect(await port.lastPublish!()).toBeNull();
+  });
+
+  it('asks the server to undo and reports its answer', async () => {
+    const { port, bodies } = setup({ '/api/v1/site-edit/publishes': { ok: false, error: 'These files changed after the publish, so it cannot be undone: index.html' } });
+
+    expect(await port.undo!('p1')).toEqual({ ok: false, error: 'These files changed after the publish, so it cannot be undone: index.html' });
+    expect(bodies[0]).toEqual({ origin: ORIGIN, id: 'p1' });
+  });
+});
+
 describe('webPort when Feega does not answer', () => {
   const UNAUTHORIZED = 401;
   const UNAVAILABLE = 503;
