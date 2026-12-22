@@ -219,6 +219,42 @@ describe('component items', () => {
   });
 });
 
+describe('the folder of a board follows its title while the board is new', () => {
+  it('moves an empty board to the folder of its new name', async () => {
+    const board = (await ok({ op: 'create', title: 'Untitled board' })).board!;
+    const renamed = (await ok({ op: 'rename', board: board.id, title: 'Pricing redesign' })).board!;
+
+    expect(renamed).toMatchObject({ id: 'pricing-redesign', title: 'Pricing redesign' });
+    expect(readdirSync(join(root, '.feega/boards'))).toEqual(['pricing-redesign']);
+    expect((await ok({ op: 'list' })).boards![0]).toMatchObject({ id: 'pricing-redesign', title: 'Pricing redesign' });
+  });
+
+  it('numbers the folder when the name is taken', async () => {
+    await ok({ op: 'create', title: 'Pricing redesign' });
+    const board = (await ok({ op: 'create', title: 'Untitled board' })).board!;
+
+    expect((await ok({ op: 'rename', board: board.id, title: 'Pricing redesign' })).board!.id).toBe('pricing-redesign-2');
+  });
+
+  it('keeps the folder of a board that already has items, so links and other work do not break', async () => {
+    const board = (await ok({ op: 'create', title: 'Untitled board' })).board!;
+    await ok({ op: 'add', board: board.id, item: { kind: ItemKind.Text, content: 'a', id: 'a' } });
+    const renamed = await ok({ op: 'rename', board: board.id, title: 'Pricing redesign' });
+
+    expect(renamed.board).toBeUndefined();
+    expect(readdirSync(join(root, '.feega/boards'))).toEqual(['untitled-board']);
+    expect((await ok({ op: 'list' })).boards![0]).toMatchObject({ id: 'untitled-board', title: 'Pricing redesign' });
+  });
+
+  it('keeps the folder of a board that was named on purpose and is renamed later', async () => {
+    const board = (await ok({ op: 'create', title: 'Pricing' })).board!;
+    const renamed = await ok({ op: 'rename', board: board.id, title: 'Pricing v2' });
+
+    expect(renamed.board).toBeUndefined();
+    expect(readdirSync(join(root, '.feega/boards'))).toEqual(['pricing']);
+  });
+});
+
 describe('frames in the framework of the project', () => {
   const project = (deps: Record<string, string>) => {
     writeFileSync(join(root, 'package.json'), JSON.stringify({ devDependencies: deps }));

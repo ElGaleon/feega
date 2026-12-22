@@ -331,7 +331,13 @@ export function renameBoard(id: string, title: string) {
     return;
   }
   board.title = title.trim();
-  void ask({ op: 'rename', board: id, title });
+  void ask({ op: 'rename', board: id, title }).then((reply) => {
+    if (!reply.ok || !reply.board || reply.board.id === id) {
+      return;
+    }
+    Object.assign(board, reply.board);
+    boards.open === id && openBoard(reply.board.id);
+  });
 }
 
 export function deleteBoard(id: string) {

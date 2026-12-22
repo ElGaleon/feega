@@ -24,6 +24,8 @@ Add an item from the bar above the canvas, or paste or drop onto the canvas: an 
 
 Feega reopens on the board you left, at the position and zoom you left it, in the mode you had selected.
 
+A new board's folder in `.feega/boards` follows its title until you add something to it. After that the folder keeps its name.
+
 ## Graphic frames
 
 The frame button in the bar above the canvas adds a graphic frame: Link preview (1200×630), Post (1080×1350) or Story (1080×1920), or any size you type as width × height. A frame is a file of the board folder written in your project's framework: `.tsx` in React, `.svelte` in Svelte and SvelteKit, `.vue` in Vue and Nuxt. It is rendered by your project's own dev server, so it can use your components, styles and fonts. Nothing is added to your production build. In a project of another framework the frame button is disabled and says why.

@@ -129,6 +129,29 @@ async function frameProblem(root: string, content: string): Promise<{ ext: strin
   return support.ok ? { ext: support.ext, reason: mismatchOf(support.flavor, content) } : { ext: '', reason: support.reason };
 }
 
+const UNTITLED = 'Untitled board';
+const UNTITLED_FOLDER = /^untitled-board(-\d+)?$/;
+
+const isNew = (board: string, layout: Layout): boolean => layout.title === UNTITLED && layout.items.length === 0 && UNTITLED_FOLDER.test(board);
+
+async function renamed(root: string, board: string, title: string): Promise<Reply> {
+  const layout = await readLayout(root, board);
+  if (!layout) {
+    return fail(UNKNOWN_BOARD);
+  }
+  const clean = title.trim() || layout.title;
+  if (!isNew(board, layout) || clean === UNTITLED) {
+    return edit(root, board, (current) => ({ ...current, title: clean }));
+  }
+  const taken = new Set((await readdir(join(root, BOARDS_DIR)).catch(() => [])) as string[]);
+  taken.delete(board);
+  const id = slug(clean, (one) => taken.has(one));
+  await rename(dirOf(root, board), dirOf(root, id));
+  await saveLayout(root, id, { ...layout, title: clean });
+
+  return { ok: true, board: { id, title: clean, items: [] } };
+}
+
 async function add(root: string, board: string, input: NewItem): Promise<Reply> {
   const layout = await readLayout(root, board);
   if (!layout) {
@@ -264,7 +287,7 @@ const run = async (root: string, ask: Ask, fetcher: Fetch): Promise<Reply> => {
     case 'create':
       return create(root, ask.title);
     case 'rename':
-      return edit(root, ask.board, (layout) => ({ ...layout, title: ask.title.trim() || layout.title }));
+      return renamed(root, ask.board, ask.title);
     case 'delete':
       await rm(dirOf(root, ask.board), { recursive: true, force: true });
 
