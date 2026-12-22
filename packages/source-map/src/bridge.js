@@ -328,7 +328,7 @@ export function installBridge(win, { nested = false, emit = null, twin = null, r
     [SCROLL_TO]: (request) => scrollToRatio(win, request),
     [REVEAL]: (request) => revealSource(win, request),
     [TEXT_EDIT]: (request) => mode === Mode.Design && editText(win, targetOf(doc, request), request, reply, unsaved),
-    [TEXT_RESTORE]: (request) => restoreText(doc, unsaved, request.source),
+    [TEXT_RESTORE]: (request) => restoreText(unsaved, request.source),
     [PAGE_STATE]: (request) => applyPageState(win, request.state),
     [SET_COOKIE]: (request) => {
       writeCookie(doc, request.name, request.value);
@@ -474,12 +474,11 @@ function reportRoutes(win) {
   win.addEventListener('popstate', report);
 }
 
-function restoreText(doc, unsaved, source) {
-  const html = unsaved.get(source);
-  const element = doc.querySelector(`[${SOURCE_ATTR}="${source}"]`);
+function restoreText(unsaved, source) {
+  const kept = unsaved.get(source);
   unsaved.delete(source);
-  if (element && html !== undefined) {
-    element.innerHTML = html;
+  if (kept) {
+    kept.element.innerHTML = kept.html;
   }
 }
 
@@ -488,8 +487,42 @@ const BLOCK_KEYS = {
   Backspace: { type: TEXT_REMOVE }
 };
 
+const INLINE_MARKS = new Set(['a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'i', 'ins', 'kbd', 'mark', 'q', 's', 'samp', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr']);
+const NEAREST_TEXT_PX = 24;
+
+function writesText(element) {
+  return element.textContent.trim() !== '' && [...element.querySelectorAll('*')].every((child) => INLINE_MARKS.has(child.tagName.toLowerCase()));
+}
+
+function distanceTo(element, { x, y }) {
+  const r = element.getBoundingClientRect();
+  const dx = Math.max(r.x - x, 0, x - (r.x + r.width));
+  const dy = Math.max(r.y - y, 0, y - (r.y + r.height));
+  return Math.hypot(dx, dy);
+}
+
+function nearestText(container, request) {
+  if (typeof request.x !== 'number' || typeof request.y !== 'number') {
+    return null;
+  }
+  const near = [...container.querySelectorAll(`[${SOURCE_ATTR}]`)]
+    .filter((candidate) => writesText(candidate) && distanceTo(candidate, request) <= NEAREST_TEXT_PX)
+    .sort((a, b) => distanceTo(a, request) - distanceTo(b, request));
+
+  return near[0] ?? null;
+}
+
+function textHostOf(target, request) {
+  const closest = target?.closest(`[${SOURCE_ATTR}]`);
+  if (!closest || writesText(closest)) {
+    return closest;
+  }
+
+  return nearestText(closest, request);
+}
+
 function editText(win, target, request, reply, unsaved) {
-  const element = target?.closest(`[${SOURCE_ATTR}]`);
+  const element = textHostOf(target, request);
   if (!element) {
     reply({ type: TEXT_CANCEL });
     return;
@@ -510,7 +543,7 @@ function editText(win, target, request, reply, unsaved) {
 
   const finish = (extra = {}) => {
     release();
-    unsaved.set(element.getAttribute(SOURCE_ATTR), wasHtml);
+    unsaved.set(element.getAttribute(SOURCE_ATTR), { element, html: wasHtml });
     reply({ type: TEXT_DONE, source: element.getAttribute(SOURCE_ATTR), text: element.textContent, was, ...extra });
   };
 
