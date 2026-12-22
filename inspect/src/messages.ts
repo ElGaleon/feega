@@ -610,6 +610,7 @@ export enum ToHost {
   ImportSession = 'import-session',
   ImportText = 'import-text',
   ApprovalsList = 'approvals-list',
+  SettingsAsk = 'settings-ask',
   AgentDefsList = 'agent-defs-list',
   AgentDefSave = 'agent-def-save',
   AgentDefRemove = 'agent-def-remove',
@@ -1390,6 +1391,7 @@ export type HostMessage =
   | { kind: ToHost.ImportSession; source: ImportSource; id: string; picked: AcpId | null; request?: string }
   | { kind: ToHost.ImportText; text: string; name: string | null; origin: Origin; picked: AcpId | null; request?: string }
   | { kind: ToHost.ApprovalsList }
+  | { kind: ToHost.SettingsAsk }
   | { kind: ToHost.AgentDefsList }
   | { kind: ToHost.AgentDefSave; agent: AgentDef }
   | { kind: ToHost.AgentDefRemove; slug: string }
