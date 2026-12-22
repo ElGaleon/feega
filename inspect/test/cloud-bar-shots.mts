@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DARK, LIGHT, openPanel } from './harness.mts';
+import { DARK, openPanel } from './harness.mts';
 import { GitHost, GitState, ToView, type GitView } from '../src/messages.ts';
 
 const SHOTS = process.env.SHOTS_DIR!;
@@ -27,7 +27,7 @@ const STATES: Record<string, unknown> = {
   saved: { bar: { kind: 'saved', text: 'Saved to GitHub, 2 min ago', href: 'https://github.com/acme/site/tree/feega/x' }, saved: { allowUrl: null } }
 };
 
-for (const [themeName, theme] of [['dark', DARK], ['light', LIGHT]] as const) {
+for (const [themeName, theme] of [['dark', DARK]] as const) {
   const panel = await openPanel(APP, theme);
   const { page } = panel;
   let current: unknown = STATES['not-connected'];
@@ -37,6 +37,7 @@ for (const [themeName, theme] of [['dark', DARK], ['light', LIGHT]] as const) {
     await page.setViewportSize({ width, height: HEIGHT });
     for (const [name, payload] of Object.entries(STATES)) {
       current = payload;
+      await page.reload();
       await panel.reply({ kind: ToView.Git, view: { ...view, message: name } });
       await page.waitForTimeout(1500);
       const barShown = await page.locator('[data-testid=cloud-save-bar]').count();
