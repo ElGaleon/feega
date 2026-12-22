@@ -18,7 +18,7 @@ export enum VariantError {
   Unknown = 'unknown variant'
 }
 
-export type Manifest = { id: string; name: string; routes: string[]; base: Record<string, string | null>; createdAt: number; shared: boolean; unsure?: string[] };
+export type Manifest = { id: string; name: string; routes: string[]; base: Record<string, string | null>; createdAt: number; shared: boolean; unsure?: string[]; made?: Record<string, string> };
 
 export type PlanChange = { path: string; before: string; after: string };
 
@@ -145,6 +145,20 @@ export async function writeOverride(root: string, id: string, file: string, cont
   const target = join(dirOf(root, id), FILES_DIR, clean);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, content);
+}
+
+export async function writeAgentOverride(root: string, id: string, file: string, content: string): Promise<void> {
+  await writeOverride(root, id, file, content);
+  const manifest = await manifestOf(root, id);
+  await saveManifest(root, { ...manifest!, made: { ...manifest!.made, [cleanFile(file)]: hashOf(content)! } });
+}
+
+export async function handEdited(root: string, id: string): Promise<string[]> {
+  const made = (await manifestOf(root, id))?.made ?? {};
+  const files = Object.keys(made);
+  const now = await Promise.all(files.map((file) => overrideOf(root, id, file)));
+
+  return files.filter((_, i) => hashOf(now[i]) !== made[files[i]]);
 }
 
 async function keepBase(root: string, id: string, file: string, text: string | null): Promise<void> {

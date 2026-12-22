@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SHARED_FILE, agentFile, memoryBlock } from '../../memory/memory-text';
+import { tasteFor } from './taste-files';
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -10,5 +11,7 @@ export async function memoryFor(root: string, slug: string | null): Promise<stri
   const mine = slug !== null && SLUG.test(slug) ? slug : null;
   const [shared, agent] = await Promise.all([textAt(root, SHARED_FILE), mine ? textAt(root, agentFile(mine)) : '']);
 
-  return memoryBlock({ shared, agent, slug: mine });
+  const taste = await tasteFor(root);
+
+  return [memoryBlock({ shared, agent, slug: mine }), taste].filter((part) => part !== null).join('\n\n') || null;
 }

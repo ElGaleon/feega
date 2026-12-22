@@ -235,6 +235,7 @@ import { applyDelta } from './agent-runs/apply-delta';
 import { planMcp } from './ai/mcp/mcp-plan';
 import { editorMcp } from './ai/editor-mcp';
 import { memoryFor } from './memory/memory-files';
+import { FIRST_TASTE_NOTE, recordTaste } from './memory/taste-files';
 import { chatFacts } from './memory/chat-facts';
 import { chatFilesOf } from './chats/chat-files';
 import { memoryHost } from './memory/memory-host';
@@ -1122,7 +1123,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     supported: () => running !== null && variantsSupported(running.plan.framework),
     proxy: variantPreview.proxy,
     previews: variantPreview.previews,
-    write: (route, changes) => edits.page(route, changes)
+    write: (route, changes) => edits.page(route, changes),
+    taste: (entry) => void recordTaste(root, entry).then(({ first }) => first && post({ kind: ToView.Toast, text: FIRST_TASTE_NOTE }))
   });
   const pageVariantsShown = async (refused?: string) => post({ kind: ToView.PageVariants, view: await pageVariantsNow.view(), refused });
   const proposalsNow = proposalInbox(() => root, { has: async (id) => (await listVariants(root)).some((m) => m.id === id), apply: (id) => pageVariantsNow.apply(id), discard: (id) => pageVariantsNow.discard(id) });
@@ -2772,6 +2774,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.PageVariantApply]: (m) => pageVariantApplied(m.id),
     [ToHost.PageVariantToPage]: (m) => pageVariantSaved(m.id, m.route, m.shared, m.dynamic),
     [ToHost.PageVariantDiscard]: (m) => pageVariantChosen(() => pageVariantsNow.discard(m.id)),
+    [ToHost.PageVariantLike]: (m) => pageVariantsNow.again(m.id),
     [ToHost.PageVariantShare]: (m) => pageVariantShared(m.id, m.shared),
     [ToHost.ProposalsList]: () => proposalsShown(),
     [ToHost.RoutinesList]: () => routinesShown(),

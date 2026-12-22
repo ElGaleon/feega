@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { applyPlan, createVariant, staleReason, discardVariant, listVariants, overridesOf, setShared, writeOverride } from '../../../packages/source-map/src/variants-store';
+import { applyPlan, createVariant, staleReason, discardVariant, listVariants, overridesOf, setShared, writeAgentOverride } from '../../../packages/source-map/src/variants-store';
 import { DynamicChoice, SharedChoice } from '../../../inspect/src/host/variant-choice';
 import { pageShape, variantToPage } from '../../../inspect/src/host/variant-page';
 import { dynamicPageRouteOf, pageRouteOf } from '../../../inspect/src/webview/page-variant-menu';
@@ -12,7 +12,7 @@ const ID = z.string().describe('Variant id, from feega_variant list or create');
 export function variantTools(root: string): Record<string, Tool> {
   return {
     feega_variant_create: {
-      description: 'Start a design variant of a page: a named set of file overrides kept under .feega/variants, so an alternative can be explored without touching the real files. Write into it with feega_variant write. The user sees it next to the base in Feega. It is local until shared.',
+      description: 'Start a design variant of a page: a named set of file overrides kept under .feega/variants, so an alternative can be explored without touching the real files. Write into it with feega_variant write. The user sees it beside the page on the canvas. It is local until shared. When asked for several versions of a page, follow the versions instructions: one version per idea, named by its idea.',
       input: { name: z.string().describe('Short name, e.g. "Bold hero"'), route: z.string().optional().describe('Route of the page, default /'), shared: z.boolean().optional().describe('Share with the team through git, default false: only on this machine') },
       run: async ({ name, route, shared }: { name: string; route?: string; shared?: boolean }) => {
         const made = await createVariant(root, { name, routes: [route ?? '/'], shared });
@@ -38,7 +38,7 @@ export function variantTools(root: string): Record<string, Tool> {
       description: 'Write the full new contents of a project file into a variant. The real file is not changed; the variant preview shows it. Paths are relative to the project.',
       input: { id: ID, file: z.string().describe('Project-relative path of the file'), content: z.string().describe('Full contents of the file in this variant') },
       run: async ({ id, file, content }: { id: string; file: string; content: string }) => {
-        await writeOverride(root, id, file, content);
+        await writeAgentOverride(root, id, file, content);
 
         return { id, file };
       }

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { applyPlan, createVariant, discardVariant, listVariants, overrideOf, overridesOf, setShared, VariantError, writeOverride } from './variants-store.ts';
+import { applyPlan, createVariant, discardVariant, listVariants, overrideOf, overridesOf, setShared, VariantError, writeOverride, writeAgentOverride, handEdited } from './variants-store.ts';
 
 function project(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'variants-'));
@@ -179,5 +179,26 @@ describe('design variants store', () => {
     await discardVariant(root, a.id);
 
     expect(readFileSync(join(root, '.feega/variants/.gitignore'), 'utf8')).toBe('/b/\n');
+  });
+});
+
+describe('what a person changed by hand in a version', () => {
+  it('lists none for a version as the agent wrote it', async () => {
+    const root = project({ 'a.txt': 'base' });
+    const made = await createVariant(root, { name: 'x', routes: ['/'] });
+    await writeAgentOverride(root, made.id, 'a.txt', 'agent');
+
+    expect(await handEdited(root, made.id)).toEqual([]);
+  });
+
+  it('lists the files edited after the agent wrote them', async () => {
+    const root = project({ 'a.txt': 'base', 'b.txt': 'base' });
+    const made = await createVariant(root, { name: 'x', routes: ['/'] });
+    await writeAgentOverride(root, made.id, 'a.txt', 'agent');
+    await writeAgentOverride(root, made.id, 'b.txt', 'agent');
+
+    await writeOverride(root, made.id, 'b.txt', 'agent, then a person');
+
+    expect(await handEdited(root, made.id)).toEqual(['b.txt']);
   });
 });

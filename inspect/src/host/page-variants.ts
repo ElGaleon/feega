@@ -1,10 +1,11 @@
 import type { FileChange } from '@feega/live-edit/files';
-import { applyPlan, createVariant, staleReason, discardVariant, listVariants, overridesOf, setShared } from '../../../packages/source-map/src/variants-store';
+import { applyPlan, createVariant, staleReason, discardVariant, handEdited, listVariants, overridesOf, setShared } from '../../../packages/source-map/src/variants-store';
 import { Framework } from '@feega/dev-run/run-plan';
 import type { DynamicChoice, SharedChoice } from './variant-choice';
 import { isPageFile, pageShape, variantToPage, type PageShape } from './variant-page';
 import type { Written } from './file-edits';
 import { watchVariants } from './variants-watch';
+import { Verdict, type TasteEntry } from '../memory/taste-text';
 
 export type VariantRow = { id: string; name: string; routes: string[]; files: number; components: number; url: string | null; shared: boolean; page: PageShape };
 
@@ -19,6 +20,7 @@ type Deps = {
   supported: () => boolean;
   proxy: (upstream: string, variant: string) => Promise<Proxy>;
   write: (route: string, changes: FileChange[]) => Promise<Written>;
+  taste?: (entry: TasteEntry) => void;
 };
 
 const SUPPORTED: Record<Framework, boolean> = {
@@ -127,17 +129,30 @@ export function pageVariants(deps: Deps) {
     }
   }
 
+  async function entryOf(id: string, verdict: Verdict, edited: string[] = []): Promise<TasteEntry | null> {
+    const found = (await listVariants(deps.root())).find((m) => m.id === id);
+
+    return found ? { date: new Date().toISOString().slice(0, 10), page: found.routes[0] ?? '/', idea: found.name, verdict, edited } : null;
+  }
+
+  const remember = async (id: string, verdict: Verdict) => {
+    const entry = await entryOf(id, verdict);
+    entry && deps.taste?.(entry);
+  };
+
   async function apply(id: string): Promise<Applied> {
     const plan = await applyPlan(deps.root(), id);
     if (!plan.ok) {
       return { ok: false, reason: staleReason(plan.conflicts) };
     }
+    const chosen = await entryOf(id, Verdict.Chosen, await handEdited(deps.root(), id));
     const route = (await listVariants(deps.root())).find((m) => m.id === id)?.routes[0] ?? '/';
     active = null;
     const out = await deps.write(route, plan.changes);
     if (!out.ok) {
       return out;
     }
+    chosen && deps.taste?.(chosen);
     await discardVariant(deps.root(), id);
     forget(id);
 
@@ -161,6 +176,7 @@ export function pageVariants(deps: Deps) {
   }
 
   async function discard(id: string): Promise<void> {
+    await remember(id, Verdict.Left);
     await discardVariant(deps.root(), id);
     forget(id);
   }
@@ -171,5 +187,7 @@ export function pageVariants(deps: Deps) {
 
   const watch = (changed: () => void) => watchVariants(deps.root(), () => void Promise.all([...proxies.values()].map((p) => p.sync?.())).then(changed, changed));
 
-  return { view, create, use, apply, toPage, discard, share, watch, active: () => active, activeUrl: async () => (active ? ((await proxyOf(active))?.url ?? null) : null), stop: () => [...proxies.keys()].forEach(forget) };
+  const again = (id: string) => remember(id, Verdict.AskedAgain);
+
+  return { view, create, use, apply, again, toPage, discard, share, watch, active: () => active, activeUrl: async () => (active ? ((await proxyOf(active))?.url ?? null) : null), stop: () => [...proxies.keys()].forEach(forget) };
 }
