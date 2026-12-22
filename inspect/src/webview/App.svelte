@@ -5917,7 +5917,7 @@ import { canvasSurface } from './canvas-surface';
     --float-gap: 16px;
     --top-row: 40px;
     display: grid;
-    height: calc(100vh - var(--row, 0px));
+    height: calc(100vh - var(--row, 0px) - var(--cloud-bar, 0px));
     overflow: hidden;
     transition: grid-template-columns 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -7577,7 +7577,7 @@ import { canvasSurface } from './canvas-surface';
     --phone-bar: calc(56px + env(safe-area-inset-bottom));
     --slide: 280ms cubic-bezier(0.16, 1, 0.3, 1);
     display: flex;
-    height: calc(100dvh - var(--row, 0px) - var(--phone-bar));
+    height: calc(100dvh - var(--row, 0px) - var(--cloud-bar, 0px) - var(--phone-bar));
   }
 
   main.phone > .left,
