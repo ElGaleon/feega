@@ -92,6 +92,7 @@
     }
   },
   "app": {
+    "confirmEmailNotice": "Confirm your email. We sent you a link. Open it to keep your account safe.",
     "kicker": "feega cloud",
     "nav": {
       "projects": "Projects",
