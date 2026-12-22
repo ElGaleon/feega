@@ -2135,3 +2135,7 @@ worktree. Mossa: `reattach` marca `opening` sulle chat con un run vivo prima di 
 ## An agent finished work vanishes when the editor closes
 
 **Signal:** a run waiting for review is gone after closing the editor with "Only while the editor is open", or after a start where the store of saved runs read empty; the `feega/agent-*` branch and worktree folder are deleted. **Cause:** `closeAll` and `sweep` removed worktrees with `git worktree remove --force` and `branch -D` without asking whether they held anything. **Move:** automatic paths go through `Worktrees.held`, which keeps anything with commits no other ref has or with changes in the folder, and `sweep` adopts it back as a review row from git. Only `reject` and `approve` (the person) call `remove`. Held by `runs-never-delete.test.ts`.
+
+## A recursive remove takes its folder name from outside
+
+**Signal:** `removeOverlay(root, "../..")` removed the project root; a proposal id or flow slug of `../../package` overwrote `package.json`. **Cause:** an id read from a file in the repo (`manifest.json`, proposals, flows) was joined into a path without checking it is one folder name. **Move:** `plainName` (`plain-name.ts`) at every write or delete path built from repo content; `manifestOf` takes the id from the folder. Held by `repo-ids.test.ts`, `variant-overlay.test.ts`, `variants-store.test.ts`.
