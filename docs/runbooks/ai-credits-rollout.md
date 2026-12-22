@@ -11,7 +11,7 @@ Apply with `lock_timeout` and `statement_timeout` set; check `pg_stat_activity` 
 | Order | File | Adds |
 |---|---|---|
 | 1 | `20261220120000_feega_ai_credits.sql` | `debit_credits`, `grant_checkout_credits` |
-| 2 | `20261222140000_feega_ai_credit_holds.sql` | credit holds (reserve, settle) |
+| 2 | `20261222145000_feega_ai_credit_holds.sql` | credit holds (reserve, settle) |
 | 3 | `20261223120000_feega_monthly_credits.sql` | monthly and extra buckets, `org_credit_buckets` |
 | 4 | `20261223130000_feega_addon_subscriptions.sql` | `billing_addon_subscriptions` |
 | 5 | `20261223140000_feega_machine_charges.sql` | `charged_minutes`, `credits_out_at` on `cloud_sandboxes` |
