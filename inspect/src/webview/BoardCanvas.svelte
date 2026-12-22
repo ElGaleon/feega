@@ -514,7 +514,8 @@
     const target = boards.reveal;
     const one = target && untrack(() => board.items.find((it) => it.id === target.id));
     const box = target?.rect ?? one;
-    box && shell?.focusOn(pad(box, FOCUS_PAD));
+    const canvas = shell;
+    box && canvas && untrack(() => canvas.focusOn(pad(box, FOCUS_PAD)));
   });
 
   function pick(e: Event) {
