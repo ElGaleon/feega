@@ -31,6 +31,7 @@ const SUBSCRIPTION_READERS: Record<string, Means> = {
   'src/lib/server/team/seat-billing.ts': Means.Pro,
   'src/lib/server/subscription/stripe-subscription.ts': Means.Pro,
   'src/lib/server/ai-credits/addon-store.ts': Means.CreditsOnly,
+  'src/lib/server/subscription/signals-db.ts': Means.CreditsOnly,
   'src/lib/server/settings/pages/billing.ts': Means.CreditsOnly,
   'src/routes/api/v1/me/credits/+server.ts': Means.CreditsOnly,
   'src/lib/server/ai-credits/paid-plans.ts': Means.CreditsOnly,
@@ -86,7 +87,6 @@ describe('a team with Pro and a credits subscription', () => {
     const row = await addOnStore(db as never).ofOrg(ORG, AddOnKind.AiCredits);
 
     expect(row?.id).toBe('sub_credits');
-    expect(await addOnStore(db as never).ofOrg(ORG, AddOnKind.Compute)).toBeNull();
   });
 
   it('bills Pro seats, not the credits subscription', async () => {

@@ -19,9 +19,13 @@
 
   let { data, outcome = CheckoutOutcome.None, sessionId = null }: { data: Awaited<ReturnType<typeof sectionLoad>>; outcome?: CheckoutOutcome; sessionId?: string | null } = $props();
 
+  let confirming = $state(Boolean(sessionId));
+
   $effect(() => {
     if (sessionId) {
-      void confirmCredits(sessionId).then(() => invalidateAll());
+      void confirmCredits(sessionId)
+        .then(() => invalidateAll())
+        .finally(() => (confirming = false));
     }
   });
 
@@ -143,10 +147,13 @@
 
 {#if data.credits && !showPro}
   <div data-testid="billing-page" data-plan={data.plan}>
-    <CreditsPage credits={data.credits} canManage={data.canManage} editors={data.editors} seatsPaid={data.seatsPaid} cloudPrice={money(priceOf(currency, CloudInterval.Monthly).perMonth)} onSeePlans={() => (showPro = true)} onManage={manage} />
+    <CreditsPage credits={data.credits} canManage={data.canManage} editors={data.editors} seatsPaid={data.seatsPaid} access={data.access} loading={confirming} machinesStopAt={data.machinesStopAt} cloudPrice={money(priceOf(currency, CloudInterval.Monthly).perMonth)} onSeePlans={() => (showPro = true)} onManage={manage} />
   </div>
 {:else}
 <div class="billing" data-testid="billing-page" data-plan={data.plan}>
+  {#if data.creditsOff && !data.credits}
+    <p class="off" data-testid="credits-off">{$_('app.settings.billing.cpOff')}</p>
+  {/if}
   {#if data.credits}
     <button type="button" class="link" onclick={() => (showPro = false)} data-testid="billing-back">{$_('app.settings.billing.cpBack')}</button>
   {/if}
@@ -373,6 +380,38 @@
 {/if}
 
 <style>
+  :global(:root[data-theme='light']) .billing {
+    --sx-bg: #fff;
+    --sx-ink: #141312;
+    --sx-ink-2: #5c5953;
+    --sx-ink-3: #74716a;
+    --sx-line: #e3e0da;
+    --sx-line-strong: #bdb9b1;
+    --sx-tint-grey: #f1efeb;
+    --sx-grey-1: #f1efeb;
+    --sx-hover: rgb(0 0 0 / 0.05);
+    --sx-pill: rgb(0 0 0 / 0.07);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :global(:root:not([data-theme='dark'])) .billing {
+      --sx-bg: #fff;
+      --sx-ink: #141312;
+      --sx-ink-2: #5c5953;
+      --sx-ink-3: #74716a;
+      --sx-line: #e3e0da;
+      --sx-line-strong: #bdb9b1;
+      --sx-tint-grey: #f1efeb;
+      --sx-grey-1: #f1efeb;
+      --sx-hover: rgb(0 0 0 / 0.05);
+      --sx-pill: rgb(0 0 0 / 0.07);
+    }
+  }
+
+  .off {
+    color: var(--sx-ink-2);
+  }
+
   .billing {
     display: flex;
     flex-direction: column;

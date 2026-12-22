@@ -84,6 +84,7 @@ export async function openHandler(call: Call, body: Record<string, unknown>): Pr
   if (found instanceof Response) {
     return found;
   }
+
   if (!call.hub) {
     return reject('github_not_connected', Http.Unauthorized);
   }
@@ -115,6 +116,7 @@ export async function appHandler(call: Call, body: Record<string, unknown>): Pro
   if (found instanceof Response) {
     return found;
   }
+
 
   const appDir = typeof body.app === 'string' ? chosenAppOf(body.app) : null;
   if (appDir === null) {
