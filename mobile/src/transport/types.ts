@@ -104,6 +104,16 @@ export type Picture = { uri: string } | { reason: string };
 
 export type Pictures = { before: Picture; after: Picture };
 
+export enum FileShape {
+  Picture = 'picture',
+  Svg = 'svg',
+  Note = 'note',
+  Page = 'page',
+  Text = 'text'
+}
+
+export type FileView = { ok: true; path: string; shape: FileShape; mime: string; data: string; line: number } | { ok: false; path: string; reason: string };
+
 export type Item =
   | { kind: ItemKind.User; text: string; context?: string | null; imported?: true }
   | { kind: ItemKind.Agent; text: string; imported?: true }
@@ -202,6 +212,8 @@ export interface Transport {
   proposals(): Promise<Proposal[]>;
   decide(proposalId: string, verdict: Verdict, say?: string): Promise<void>;
   pictures(proposalId: string): Promise<Pictures>;
+  file(threadId: string, path: string, line?: number): Promise<FileView>;
+  showOnComputer(threadId: string, path: string, line?: number): Promise<void>;
   answer(threadId: string, permissionId: string, optionId: string | null): Promise<void>;
   stop(threadId: string): Promise<void>;
   unqueue(threadId: string, queuedId: string): Promise<void>;
