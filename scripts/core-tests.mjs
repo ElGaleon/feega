@@ -6,6 +6,7 @@ export const CORE = {
   'source map': /packages\/source-map\//,
   'relay, pairing, cloud saving': /relay\/test\/|packages\/share-protocol|inspect\/src\/host\/(share\/(pairing|seal|relay)|.*relay-link|.*pairing)|src\/lib\/cloud\/.*(save|autosave|snapshot)/,
   'the host survives, telemetry off': /inspect\/src\/host\/.*(telemetry|crash|survive|host-exit|health)|desktop\/src\/main\/.*(telemetry|crash)/,
+  'every svelte file compiles': /src\/lib\/svelte-compiles\.test/,
   'release packaging': /scripts\/(p2p-addon|package-vsix|build-dictate|dictate-helper)\.test/
 };
 
