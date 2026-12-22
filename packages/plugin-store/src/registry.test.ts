@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { enabledIn, pluginsRoot, readRegistry, registryPath, setEnabled, writeRegistry, type Registry } from './registry';
 
-const empty: Registry = { installed: {}, disabled: [] };
+const empty: Registry = { installed: {}, disabled: [], approved: {} };
 
 describe('registry', () => {
   it('is empty when nothing was ever installed', () => {
@@ -19,7 +19,7 @@ describe('registry', () => {
 
   it('keeps what was written', () => {
     const root = mkdtempSync(join(tmpdir(), 'feega-reg-'));
-    const held: Registry = { installed: { 'a.b': { version: '1.0.0', source: 'x', sha256: 'f', permissions: [] } }, disabled: ['feega.mesh-gradient'] };
+    const held: Registry = { installed: { 'a.b': { version: '1.0.0', source: 'x', sha256: 'f', permissions: [] } }, disabled: ['feega.mesh-gradient'], approved: {} };
     writeRegistry(root, held);
     expect(readRegistry(root)).toEqual(held);
   });

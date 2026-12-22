@@ -177,7 +177,7 @@ import { INCLUDED_IN_CLOUD, entriesOf, insertAskOf } from './library';
 import { newPage, type ProParts } from './new-page';
 import { PRICING_URL, ProRefusal, SEE_PRICING, SIGN_IN, SIGN_IN_FOR_PRO, proItemFor } from './pro-insert';
 import { pluginCalls } from './plugin-calls';
-import { pluginsSession } from './plugins-session';
+import { dryRunLink, pluginsSession } from './plugins-session';
 import { dependenciesOf, offerInstall } from './install-offer';
 import { revertPlan } from './revert-plan';
 import { Recovery, devCommandOf, friendlyReason, recoveryOf } from './first-run';
@@ -1385,8 +1385,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     fetch
   });
 
+  const pluginDry = dryRunLink(post);
   const pluginList = platform.plugins
-    ? pluginsSession({ host: { root: platform.plugins.root, dev: () => platform.plugins!.dev().map((folder) => resolve(root, folder)) }, post, notify: platform.notify, onInstalled: () => usage?.track(UsageKind.PluginInstalled) })
+    ? pluginsSession({ host: { root: platform.plugins.root, project: root, dev: () => platform.plugins!.dev().map((folder) => resolve(root, folder)) }, post, notify: platform.notify, onInstalled: () => usage?.track(UsageKind.PluginInstalled), dry: pluginDry.ask })
     : null;
 
   const gitChanges = gitPanel({ opened: () => platform.stored<Prefs>(Stored.Prefs)?.gitOpen ?? false, run: async (args) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' }), post, rows: () => edits.history() });
@@ -1826,6 +1827,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       sync: { sync: gitChanges.refresh, update: gitChanges.update, pr: prWatching.refresh },
       drift: { apply: (ask) => drift.apply(ask) },
       props: propsBridge(root, (ask) => applyProps(ask, Gate.Apply)),
+      ...(pluginList ? { plugins: { status: (name: string) => pluginList.status(name), check: (name: string) => pluginList.check(name), refresh: async () => (await pluginList.restart(), { ok: true }) } } : {}),
       point: { agentOf: ai.nameOf, show: (point) => void post({ kind: ToView.AgentPoint, point }) }
     })
     ?.catch(() => null);
@@ -2790,6 +2792,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.PluginEnable]: (m) => pluginList?.enable(m.id, m.enabled),
     [ToHost.PluginRemove]: (m) => pluginList?.remove(m.id),
     [ToHost.PluginInstall]: (m) => pluginList?.install(m.source),
+    [ToHost.PluginNotice]: (m) => pluginList?.noticed(m.plugin, m.level, m.text),
+    [ToHost.PluginApprove]: async (m) => {
+      const out = await pluginList?.approveProject(m.id, m.hash);
+      out && !out.ok && platform.notify(out.reason);
+    },
+    [ToHost.PluginDryRunDone]: (m) => pluginDry.done(m.request, m.report),
     [ToHost.PreviewReady]: () => (phases.finish(), usage?.previewReady()),
     [ToHost.PickApp]: (m) => pickApp(m.app, m.route),
     [ToHost.PreviewStalled]: (m) => usage?.track(START_FAILURES[m.cause], { error_class: m.cause }),

@@ -119,7 +119,8 @@ import type { CloudComment, CloudRevisions, CommentDraft } from './host/cloud-ap
 import type { DiffFile } from './host/diff-preview';
 import type { ReportSummary } from './host/report-nudge';
 import type { Catalog } from '@feega/plugin-api/external';
-import type { Proposal } from '@feega/plugin-api/protocol';
+import type { Manifest } from '@feega/plugin-api/manifest';
+import type { DryRunReport, NoticeLevel, PluginState, Proposal } from '@feega/plugin-api/protocol';
 import type { AgentPresent, Point, Present, VisitorRole } from '../../packages/share-protocol/src/frame';
 import type { ViewState } from '../../packages/share-protocol/src/view';
 import { EDITOR_SOCKET_PATH } from '../../packages/share-protocol/src/visitor';
@@ -603,6 +604,9 @@ export enum ToHost {
   PluginEnable = 'plugin-enable',
   PluginRemove = 'plugin-remove',
   PluginInstall = 'plugin-install',
+  PluginNotice = 'plugin-notice',
+  PluginApprove = 'plugin-approve',
+  PluginDryRunDone = 'plugin-dry-run-done',
   PreviewReady = 'preview-ready',
   NoSource = 'no-source',
   PreviewStalled = 'preview-stalled',
@@ -1015,6 +1019,7 @@ export enum ToView {
   Library = 'library',
   Plugin = 'plugin',
   Plugins = 'plugins',
+  PluginDryRun = 'plugin-dry-run',
   Reload = 'reload',
   DevStopped = 'dev-stopped',
   Impact = 'impact',
@@ -1394,6 +1399,9 @@ export type HostMessage =
   | { kind: ToHost.PluginEnable; id: string; enabled: boolean }
   | { kind: ToHost.PluginRemove; id: string }
   | { kind: ToHost.PluginInstall; source: string }
+  | { kind: ToHost.PluginNotice; plugin: string; level: NoticeLevel | PluginState; text: string }
+  | { kind: ToHost.PluginApprove; id: string; hash: string }
+  | { kind: ToHost.PluginDryRunDone; request: number; report: DryRunReport }
   | { kind: ToHost.PreviewReady }
   | { kind: ToHost.NoSource }
   | { kind: ToHost.PreviewStalled; cause: StartCause }
@@ -1601,6 +1609,7 @@ export type ViewMessage =
   | { kind: ToView.Plugin; id: number; result: PluginResult }
   | { kind: ToView.ClientPreview; preview?: ClientPreview; error?: string; notices?: string[] }
   | { kind: ToView.Plugins; catalog: Catalog; canInstall: boolean }
+  | { kind: ToView.PluginDryRun; request: number; manifest: Manifest; code: string }
   | { kind: ToView.Reload }
   | { kind: ToView.DevStopped; stop: DevStop | null }
   | { kind: ToView.PageCreated; route: string }
