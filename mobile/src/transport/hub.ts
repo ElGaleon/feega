@@ -129,6 +129,18 @@ export class Hub implements Transport {
     return source.transport.retry(local);
   }
 
+  rename(threadId: string, title: string): Promise<void> {
+    const { source, local } = this.owner(threadId);
+
+    return source.transport.rename(local, title);
+  }
+
+  remove(threadId: string): Promise<void> {
+    const { source, local } = this.owner(threadId);
+
+    return source.transport.remove(local);
+  }
+
   detail(onChange: (level: string) => void): Unsubscribe {
     const stops = this.sources.map((source) => source.transport.detail(onChange));
 
@@ -182,9 +194,9 @@ export class Hub implements Transport {
     return this.first().transport.sessions();
   }
 
-  async importSession(session: Session): Promise<Imported> {
+  async importSession(session: Session, picked: string | null = null): Promise<Imported> {
     const source = this.first();
-    const result = await source.transport.importSession(session);
+    const result = await source.transport.importSession(session, picked);
 
     return 'chat' in result ? { chat: join(source.id, result.chat) } : result;
   }

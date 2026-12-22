@@ -77,7 +77,7 @@ Phone conventions used below, so rows stay short:
 | M13 | "Changed N files" chip after a turn, expands to diffs (Conversation detail) | `changesAt` in `chat-activity.ts` | none | Works | Chip, tap opens the diff sheet Seen on the simulator against a real `npx feega` and real Claude (2026-12-22). |
 | M14 | Chat detail: Conversation, Steps, Full (one global setting) | `chat-detail.ts`, `AgentSettings.svelte` | `setting` (`chat-detail`), `settings` -> | Works | Segmented control in the thread menu. The phone shows what the setting says, same as the desktop Seen on the simulator against a real `npx feega` and real Claude (2026-12-22). |
 | M15 | System notes and the "Stopped" line | `ItemKind.Note`, `STOPPED` | `ai-event` notice, done -> | Works | Same |
-| M16 | Error row and Retry on the last one | `ItemKind.Error` | `ai-retry` | Partly | Error row exists. Add Retry |
+| M16 | Error row and Retry on the last one | `ItemKind.Error` | `ai-retry` | Done | Error row and Retry seen on the simulator, Retry clears the error and the chat runs again |
 | M17 | Agent-to-agent messages ("Designer sent a message", "replied", Open run) | `PeerMessage.svelte` | `ai-chat` items kind `peer` | Missing | Collapsible row, Open run pushes that chat |
 | M18 | Feega-authored task messages with connect cards | `item.origin`, `item.connect`, `ConnectCard.svelte` | `connect-app` | Missing | Card inline, Connect opens the system browser |
 | M19 | Follow the bottom while streaming, stop following when you scroll up | `followBottom` | none | Partly | App always scrolls to the end on every size change and fights the thumb. Add the same rule, plus a "jump to latest" pill |
@@ -129,7 +129,7 @@ Phone conventions used below, so rows stay short:
 | B2 | Open a background item (its chat) | `backgroundPorts.show` | `ai-open` | Missing | Row tap pushes that chat |
 | B3 | Stop a worktree run, a delegated agent or a team agent (subagents and routines cannot be stopped) | `BACKGROUND_KINDS[...].stop` | `agent-run-reject`, `ai-cancel` (`chat`) | Missing | Stop button in the row, confirm for a run |
 | B4 | Subagent tool calls nested under their parent call | `ToolView.subagent`, `.parent` | `ai-event` tool -> | Missing | Indented rows |
-| B5 | Delegated chats are hidden from the main list and reachable from the parent | `ChatRow.parent`, `projectRows` | `ai-chats` -> | Missing | Same: only top-level chats in the list |
+| B5 | Delegated chats are hidden from the main list and reachable from the parent | `ChatRow.parent`, `projectRows` | `ai-chats` -> | Done | Seen on the simulator: delegated chat hidden from the list, shown when searching |
 
 ### 1.7 Artifacts
 
@@ -149,15 +149,15 @@ Phone conventions used below, so rows stay short:
 | # | Ability | Desktop code | Host | State | Phone |
 |---|---|---|---|---|---|
 | H1 | Chat list: agent glyph, title, running dot, age, current highlighted | `historyView` snippet | `ai-chats` -> | Partly | List exists with title, last line, age (wrong, see 0.6), running. No glyph set, no waiting |
-| H2 | Search chats | `chatQuery` | none | Missing | Search field pulled down at the top |
+| H2 | Search chats | `chatQuery` | none | Done | Seen: search field, matches and empty result |
 | H3 | New chat | `newChat` | `ai-start` | Works | Header icon |
 | H4 | Open a chat | `openChat` | `ai-open` | Works | Tap row. Must send a `request` id (0.3) |
-| H5 | Rename a chat | `beginRename`, `commitRename` | `ai-rename` | Missing | Swipe row, Rename |
-| H6 | Delete a chat | `ai-chat-delete` | `ai-delete` | Missing | Swipe row, Delete, confirm |
-| H7 | Import a conversation: recent Claude Code and Codex sessions for the project, Resume or Summary, continue with another agent | `ImportDialog.svelte`, `host/import-chat/plan.ts` | `import-list`, `import-sessions` ->, `import-session`, `import-result` -> | Missing | Sheet from the plus menu. Same rows |
+| H5 | Rename a chat | `beginRename`, `commitRename` | `ai-rename` | Done | Seen: swipe and long press, title changed on the computer |
+| H6 | Delete a chat | `ai-chat-delete` | `ai-delete` | Done | Seen: swipe and long press, asked twice, gone on the computer |
+| H7 | Import a conversation: recent Claude Code and Codex sessions for the project, Resume or Summary, continue with another agent | `ImportDialog.svelte`, `host/import-chat/plan.ts` | `import-list`, `import-sessions` ->, `import-session`, `import-result` -> | Done | Seen: Resume and Summary with a real claude -p session, original file hash unchanged after each. Paste and file import not built |
 | H8 | Import by paste or by file (10 MB max) | `ImportDialog.svelte` | `import-text` | Missing | Paste box, document picker |
-| H9 | Imported part shown as one collapsed block | `ImportedTranscript.svelte` | `ai-chat` items with `imported` | Missing | Same |
-| H10 | The host knows which chats you are looking at (no push for them, no unread) | `viewing.report` | `viewing` (`chats`, `focused`) | Missing | Send when a thread opens and closes. Push route `PUT /devices/{id}/viewing` is the HTTP alternative |
+| H9 | Imported part shown as one collapsed block | `ImportedTranscript.svelte` | `ai-chat` items with `imported` | Done | Seen: one block, opens to the lines |
+| H10 | The host knows which chats you are looking at (no push for them, no unread) | `viewing.report` | `viewing` (`chats`, `focused`) | Partly | Phone sends nothing: the host keeps one viewing board per computer, a phone report would overwrite the desktop window and expire after 60 s. Seen-marking stays on the phone |
 | H11 | Chat window states: floating, docked left or right, minimised, expanded; drag, resize, snap | `chat-windows.ts`, `ChatWindow.svelte`, `ExpandedChats.svelte` | `prefs` | Missing | Not copied. One chat per screen; "minimise" is Back, "expand" is the normal view |
 | H12 | Expanded chat shows the app preview beside it ("Show app") | `ExpandedChats.svelte` | `tree-warm`, `tree-preview` -> | Missing | "Preview" button opening a full-screen WebView of the app (section 4 for how it is reached) |
 

@@ -31,6 +31,7 @@ const realInside = async (root: string, file: string): Promise<boolean> => {
 
 const ownsChosenChat = (message: Wire, scope: PhoneScope): boolean => {
   const kind = String(message.kind);
+
   if (!CHAT_KINDS.includes(kind)) {
     return true;
   }
