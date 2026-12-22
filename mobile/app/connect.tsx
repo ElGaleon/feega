@@ -44,7 +44,7 @@ const ADD_LINES: Record<MachineRole, string> = {
 };
 
 function Connect() {
-  const { use, pairWith, tryDemo, api } = useApp();
+  const { use, pairWith, tryDemo, api, session, signOut } = useApp();
   const router = useRouter();
   const { paste } = useLocalSearchParams<{ paste?: string }>();
   const [mode, setMode] = useState(paste === '1' ? Mode.AddComputer : Mode.Pick);
@@ -214,6 +214,8 @@ function Connect() {
           </Pressable>
         ))}
       </View>
+
+      {session ? <Button label="Sign out" look={ButtonLook.Link} onPress={() => void signOut()} /> : null}
 
       <Pressable accessibilityRole="button" accessibilityLabel="Try the demo" onPress={() => (tryDemo(), router.replace('/'))} style={styles.demo}>
         <Text style={styles.demoText}>
