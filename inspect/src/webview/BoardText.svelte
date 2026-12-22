@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Item } from '../../../packages/boards/src/model';
-  import { focusEnd } from './board-focus';
+  import { NEW_TEXT, focusAll, focusEnd } from './board-focus';
 
   const seed = (node: HTMLElement, text: string) => {
     node.textContent = text;
-    focusEnd(node);
+    text === NEW_TEXT ? focusAll(node) : focusEnd(node);
   };
 
   type Props = { item: Item; editing: boolean; onwrite: (content: string) => void; onleave: () => void };

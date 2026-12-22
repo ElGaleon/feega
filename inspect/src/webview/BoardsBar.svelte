@@ -138,6 +138,12 @@
   const act = (run: () => void) => (run(), (menu = null));
   const noop = () => undefined;
 
+  const focusSelected = (input: HTMLInputElement) => (input.focus(), input.select());
+
+  async function startBoard() {
+    renaming = (await newBoard()) ?? null;
+  }
+
   function rename(e: Event, id: string) {
     renameBoard(id, (e.currentTarget as HTMLInputElement).value);
     renaming = null;
@@ -159,14 +165,14 @@
   {#snippet pages()}
     <div class="head">
       <h3 class="title">Boards</h3>
-      <button type="button" class="plus" data-testid="board-new" aria-label="New board" title="New board" onclick={() => void newBoard()}><Plus size={15} /></button>
+      <button type="button" class="plus" data-testid="board-new" aria-label="New board" title="New board" onclick={startBoard}><Plus size={15} /></button>
     </div>
     <div role="tree" aria-label="Boards" data-testid="boards-list">
       <button type="button" class="tree-row row" class:picked={boards.open === null} data-testid="board-map" onclick={() => show(null)}><Map size={14} class="tree-icon" /><span class="tree-name">App map</span></button>
       {#each boards.list as board (board.id)}
         <div class="line">
           {#if renaming === board.id}
-            <input class="rename" value={board.title} aria-label="Board name" data-testid="board-rename" onblur={(e) => rename(e, board.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === 'Escape') && e.currentTarget.blur()} />
+            <input use:focusSelected class="rename" value={board.title} aria-label="Board name" data-testid="board-rename" onblur={(e) => rename(e, board.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === 'Escape') && e.currentTarget.blur()} />
           {:else}
             <button type="button" class="tree-row row" class:picked={boards.open === board.id} data-testid="board-row" data-board={board.id} onclick={() => show(board.id)} ondblclick={() => (renaming = board.id)}><ClipboardList size={14} class="tree-icon" /><span class="tree-name">{board.title}</span></button>
             <button type="button" class="drop" class:armed={armed === board.id} data-testid="board-delete" aria-label={armed === board.id ? 'Confirm delete' : 'Delete board'} title={armed === board.id ? 'Click again to delete' : 'Delete board'} onclick={() => drop(board.id)} onblur={() => (armed = null)}>{#if armed === board.id}Delete?{:else}<Trash size={12} />{/if}</button>

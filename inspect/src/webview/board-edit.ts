@@ -68,12 +68,14 @@ export function snapshots(): Snapshots {
   };
 }
 
-const CASCADE_PX = 32;
+const SLOT_GAP_PX = 40;
 
-export function cascade(items: Box[], slot: { x: number; y: number }): { x: number; y: number } {
+const covers = (one: Box, spot: { x: number; y: number }, size: { w: number; h: number }): boolean => one.x < spot.x + size.w && spot.x < one.x + one.w && one.y < spot.y + size.h && spot.y < one.y + one.h;
+
+export function cascade(items: Box[], slot: { x: number; y: number }, size: { w: number; h: number }): { x: number; y: number } {
   let spot = slot;
-  while (items.some((one) => Math.abs(one.x - spot.x) < CASCADE_PX / 2 && Math.abs(one.y - spot.y) < CASCADE_PX / 2)) {
-    spot = { x: spot.x + CASCADE_PX, y: spot.y + CASCADE_PX };
+  for (let hit = items.find((one) => covers(one, spot, size)); hit; hit = items.find((one) => covers(one, spot, size))) {
+    spot = { x: hit.x + hit.w + SLOT_GAP_PX, y: spot.y };
   }
 
   return spot;

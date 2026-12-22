@@ -28,7 +28,8 @@
   import { inside, rectOf } from './board-edit';
   import { VIEWS } from './board-kinds';
   import { KeyAction, keyActionOf, pastedItem } from './board-keys';
-  import { addAppView, addItem, addLink, boards, checkpoint, duplicate, openUrl, place, redo, removeItems, renameItem, undo } from './boards-state.svelte';
+  import { NEW_TEXT } from './board-focus';
+  import { addAppView, addItem, type Fresh, addLink, boards, checkpoint, duplicate, openUrl, place, redo, removeItems, renameItem, undo } from './boards-state.svelte';
   import { isTyping } from './canvas-view';
   import type { ComponentRow } from '../host/component-list';
   import { addComponent, chooseAt, componentView, heardComponent } from './board-component.svelte';
@@ -317,6 +318,12 @@
 
   const edit = (item: Item) => VIEWS[item.kind].editable && ((boards.selected = [item.id]), (editingId = item.id));
 
+  function addEditing(fresh: Fresh) {
+    const id = addItem(board.id, fresh);
+    const made = board.items.find((item) => item.id === id);
+    made && edit(made);
+  }
+
   function readFile(file: File, at: { x: number; y: number }) {
     const ext = extOfImage(file.name) ?? file.type.replace('image/', '').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
     const reader = new FileReader();
@@ -580,10 +587,10 @@
       <div class="empty" data-testid="board-empty"><ClipboardList size={20} strokeWidth={1.5} /><b>{board.title}</b><span>Paste, drop or add text, images, links, docs and components.</span></div>
     {/if}
     <div class="adder" role="toolbar" aria-label="Add to board" data-testid="board-adder">
-      <button type="button" title="Add text" aria-label="Add text" data-testid="board-add-text" onclick={() => addItem(board.id, { kind: ItemKind.Text, content: 'Text', at: landing() })}><TypeIcon size={15} /></button>
+      <button type="button" title="Add text" aria-label="Add text" data-testid="board-add-text" onclick={() => addEditing({ kind: ItemKind.Text, content: NEW_TEXT, at: landing() })}><TypeIcon size={15} /></button>
       <button type="button" title="Add image" aria-label="Add image" data-testid="board-add-image" onclick={() => picker?.click()}><ImageIcon size={15} /></button>
       <button type="button" title="Add link" aria-label="Add link" data-testid="board-add-link" onclick={() => (adding = adding === 'link' ? null : 'link')}><LinkIcon size={15} /></button>
-      <button type="button" title="Add doc" aria-label="Add doc" data-testid="board-add-doc" onclick={() => addItem(board.id, { kind: ItemKind.Doc, content: '# Untitled\n\n', at: landing() })}><FileText size={15} /></button>
+      <button type="button" title="Add doc" aria-label="Add doc" data-testid="board-add-doc" onclick={() => addEditing({ kind: ItemKind.Doc, content: '# Untitled\n\n', at: landing() })}><FileText size={15} /></button>
       <button type="button" title="Add app view" aria-label="Add app view" data-testid="board-add-view" onclick={() => (adding = adding === 'view' ? null : 'view')}><AppWindow size={15} /></button>
       <button type="button" title="Add graphic frame" aria-label="Add graphic frame" data-testid="board-add-frame" onclick={() => (adding = adding === 'frame' ? null : 'frame')}><LayoutTemplate size={15} /></button>
       <button type="button" title="Add component" aria-label="Add component" data-testid="board-add-component" onclick={() => (adding = adding === 'component' ? null : 'component')}><ComponentIcon size={15} /></button>
