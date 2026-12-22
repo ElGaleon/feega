@@ -2492,3 +2492,13 @@ compare la pagina col testid dell'editor.
 ## A check piped into grep prints nothing and looks green
 
 **Signal:** `timeout 300 npx tsc … 2>&1 | grep penpot` prints nothing, read as "no type errors". **Cause:** macOS has no `timeout`; the shell's "command not found" went into the pipe and grep dropped it, so the check never ran. **Move:** read the exit code or a summary line (`svelte-check found`, `Tests  N passed`) before filtering; on macOS run without `timeout` and use the tool's own time limit. When `check:touched` reports type errors in a whole file, compare with `origin/dev` in a detached worktree before calling them yours.
+## A Svelte component declares an enum and the whole page fails to compile
+**Signal:** the page shows the Vite error overlay "TypeScript language features like enums are not natively supported"; unit tests stay green because they never compile the component. **Cause:** `enum` written inside a `.svelte` script (CmsSite `Problem`, ConfirmNotice `Phase`). **Move:** an enum lives in a `.ts` file next to the component and is imported. Open the view once in a browser before merging UI.
+
+## Credits granted per invoice add up inside one billing period
+**Signal:** a team adds a seat mid-month and the monthly bucket shows 1,500 instead of 900; an upgrade from 2,000 to 5,000 shows more than 5,000. **Cause:** `grant_monthly_credits` keyed each grant by invoice, and grants only expire, never replace each other. **Move:** key by billing period (`period_key`): each invoice grants owed minus what the period already holds, never below zero. Test through the real SQL with PGlite (`period-credits-sql.test.ts`).
+## CI took 12 minutes and was red for things nobody needed
+**Signal:** the `test` job ran 2,500 test files (9.5 min), and the editor-on-every-OS workflow failed on every push. **Cause:** every test counted the same. **Move:** CI and the release run only `npm run test:core`, the one list in `scripts/core-tests.mjs` (files, access, money, tenancy, source map, relay, host survival). A new test joins the core only if a break costs people work, money or access; the rest runs by hand (`npm run test:all`) and through `check:touched`. The editor-on-every-OS workflow is dispatch only.
+
+## An App Store upgrade arrives as a renewal, not as PRODUCT_CHANGE
+**Signal:** a store upgrade gave both plans in full. **Cause:** RevenueCat sends PRODUCT_CHANGE as information only. The effective change is a RENEWAL with the new product, dated before the old period ends. **Move:** an early renewal reuses the open store period and grants the difference (`grant_store_credits`). A downgrade arrives as a renewal at period end, in full.

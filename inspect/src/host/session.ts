@@ -409,6 +409,8 @@ const guessedRefusal = (server: Running | null): string | null => {
 };
 
 const EDIT_ID_CHARS = 4;
+const SETTING_UP = [WelcomePhase.New, WelcomePhase.Working];
+
 const NO_RUNS = 'Agent worktrees are not available in this editor.';
 const MONOREPO_WORKTREE = 'A monorepo is one checkout: edit the other project inside your own worktree.';
 
@@ -764,6 +766,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const asks = askHost({
     root: () => root,
     say: (agent, text) => ai.announce(agent, text),
+    quiet: () => (welcomePhase !== null && SETTING_UP.includes(welcomePhase)) || !ai.written(),
     notify: async (agent, text) => void (await platform.notifyUser?.({ text, agent: (await withTeam(root, firstProvider(), team)).find((each) => each.slug === agent)?.name ?? agent, project: basename(root), chat: ai.chatIdOf(agent) ?? '' })),
     usage: (agent) => ai.usageOf(agent),
     run: {
@@ -772,6 +775,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       routine: (id, event) => routinesNow.approved(id, event).then(() => undefined)
     }
   });
+  const proposalsHeard = () => void asks.deliver().catch(() => undefined);
   const approvals = new Map<string, Author>();
   let author: Author | undefined;
   const usagesOf = (dir: string) => usageIndex(dir, { watch: platform.watchFiles ?? fsWatch });
@@ -1260,8 +1264,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   let proposalsWatching = watchUnder(PROPOSALS_DIR)(root, () => void proposalsShown());
   const boardsMoved = () => void post({ kind: ToView.BoardsChanged });
   let boardsWatching = watchUnder(BOARDS_DIR)(root, boardsMoved);
-  let asksWatching = watchUnder(SIGNALS_DIR)(root, () => void asks.deliver().catch(() => undefined));
-  void asks.deliver().catch(() => undefined);
+  let asksWatching = watchUnder(SIGNALS_DIR)(root, proposalsHeard);
+  proposalsHeard();
   const pageVariantsMoved = async () => {
     const before = pageVariantsNow.active();
     await pageVariantsShown();
@@ -1763,9 +1767,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     setup: (text) => ai.setup(QUICK_ASK_SLUG, text),
     exchange: async (typed, reply) => {
       const chat = ai.chatIdOf(QUICK_ASK_SLUG);
-      chat ? ai.exchange(chat, typed, reply) : await ai.announce(QUICK_ASK_SLUG, reply);
+      chat ? ai.exchange(chat, typed, reply, { origin: MessageOrigin.User, setup: true }) : await ai.announce(QUICK_ASK_SLUG, reply);
     },
-    shown: (view) => (trackWelcome(view.phase), post({ kind: ToView.Welcome, welcome: view }))
+    shown: (view) => (trackWelcome(view.phase), post({ kind: ToView.Welcome, welcome: view }), SETTING_UP.includes(view.phase) || proposalsHeard())
   });
 
   function trackWelcome(phase: WelcomePhase) {
@@ -2210,8 +2214,8 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     routinesWatching.dispose();
     routinesWatching = watchUnder(ROUTINES_DIR)(root, () => void routinesShown());
     asksWatching.dispose();
-    asksWatching = watchUnder(SIGNALS_DIR)(root, () => void asks.deliver().catch(() => undefined));
-    void asks.deliver().catch(() => undefined);
+    asksWatching = watchUnder(SIGNALS_DIR)(root, proposalsHeard);
+    proposalsHeard();
     agentSourcesWatching.dispose();
     agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
     void agentImporting.changed();
@@ -2932,7 +2936,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.AgentImportRescan]: () => agentImporting.rescan(),
     [ToHost.Propose]: (m) => void asks.propose(fixesOffer(m)),
     [ToHost.ConnectApp]: connectApp,
-    [ToHost.AiSend]: (m) => (aiStats?.sent(), void welcome.talked().then((brief) => sentFromPanel(m, brief))),
+    [ToHost.AiSend]: (m) => (aiStats?.sent(), void welcome.talked().then((brief) => sentFromPanel(m, brief)).then(proposalsHeard)),
     [ToHost.AgentRunApprove]: async (m) => (await entry.leave(), runsNow?.approve(m.id)),
     [ToHost.AgentRunEnter]: (m) => entry.enter(m.id),
     [ToHost.AgentRunLeave]: () => entry.leave(),
