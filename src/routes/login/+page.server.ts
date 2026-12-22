@@ -47,7 +47,7 @@ const autoProviderIn = (url: URL) => {
 };
 
 async function challengeFailed(data: FormData): Promise<boolean> {
-  const outcome = await verifyTurnstile(String(data.get(TURNSTILE_FIELD) ?? ''), turnstileConfig(env));
+  const outcome = await verifyTurnstile(String(data.get(TURNSTILE_FIELD) ?? ''), turnstileConfig({ ...env, ...publicEnv }));
   return outcome === TurnstileOutcome.Failed;
 }
 
