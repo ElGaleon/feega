@@ -1,10 +1,16 @@
 import { Check, Clock, RefreshCw, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useApp } from '../../src/app-state';
+import { inProject } from '../../src/transport/hub';
 import { useTransport } from '../../src/transport/context';
 import { ProposalState, Verdict, type Proposal } from '../../src/transport/types';
 import { color, font, radius, space } from '../../src/theme';
 import { SwipeCard, type CardHandle } from '../../src/ui/SwipeCard';
+import { router } from 'expo-router';
+import { Column } from '../../src/layout';
+import { Button, ButtonLook } from '../../src/ui/Button';
+import { inColumn } from '../../src/ui/Centered';
 
 const UNDO_WINDOW_MS = 4000;
 const STACK_SHOWN = 3;
@@ -22,8 +28,9 @@ const VERDICT_LABEL: Record<Verdict, string> = {
 
 type Decision = { proposal: Proposal; verdict: Verdict; timer: ReturnType<typeof setTimeout> };
 
-export default function Swipes() {
+function Swipes() {
   const transport = useTransport();
+  const { project, connected } = useApp();
   const [queue, setQueue] = useState<Proposal[]>([]);
   const [total, setTotal] = useState(0);
   const [lead, setLead] = useState<Decision | null>(null);
@@ -33,11 +40,11 @@ export default function Swipes() {
 
   useEffect(() => {
     transport.proposals().then((all) => {
-      const ready = all.filter((p) => p.state === ProposalState.Ready);
+      const ready = inProject(all, project).filter((p) => p.state === ProposalState.Ready);
       setQueue(ready);
       setTotal(ready.length);
     });
-  }, [transport]);
+  }, [transport, project]);
 
   const commit = (proposal: Proposal, verdict: Verdict) => {
     transport.decide(proposal.id, verdict);
@@ -101,17 +108,17 @@ export default function Swipes() {
           </View>
           <View style={styles.actions}>
             <Pressable style={styles.circle} onPress={() => card.current?.fling(Verdict.Discard)} accessibilityLabel="Discard">
-              <X size={18} color={color.text2} />
+              <X size={18} color={color.text} />
             </Pressable>
             <Pressable style={[styles.circle, queue.length < MIN_TO_DEFER && styles.disabled]} disabled={queue.length < MIN_TO_DEFER} onPress={defer} accessibilityLabel="Decide later">
-              <Clock size={16} color={color.text2} />
+              <Clock size={16} color={color.text} />
             </Pressable>
             <Pressable style={styles.primary} onPress={() => card.current?.fling(Verdict.Accept)} accessibilityLabel="Accept">
-              <Check size={16} color={color.panel} />
+              <Check size={16} color={color.primaryInk} />
               <Text style={styles.primaryText}>Apply changes</Text>
             </Pressable>
             <Pressable style={styles.circle} onPress={() => card.current?.fling(Verdict.Redo)} accessibilityLabel="Another version">
-              <RefreshCw size={16} color={color.text2} />
+              <RefreshCw size={16} color={color.text} />
             </Pressable>
           </View>
         </>
@@ -119,6 +126,7 @@ export default function Swipes() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>Nothing new right now</Text>
           <Text style={styles.emptyHint}>Proposals and agent runs waiting for your review show up here.</Text>
+          {connected ? null : <Button label="Connect a computer" look={ButtonLook.Primary} onPress={() => router.push('/connect')} />}
         </View>
       )}
       {lead ? (
@@ -132,22 +140,24 @@ export default function Swipes() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.dialog },
+  screen: { flex: 1, backgroundColor: color.panel },
   content: { gap: space.s4, paddingHorizontal: space.s4, paddingTop: space.s1 + space.s3, paddingBottom: space.s6 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   track: { flex: 1, height: 4, overflow: 'hidden', borderRadius: radius.full, backgroundColor: color.divider },
   fill: { height: 4, borderRadius: radius.full, backgroundColor: color.text },
   count: { color: color.text2, fontSize: font.sm, fontWeight: '500' },
   stack: { paddingBottom: STACK_FOOT_PX },
-  behind: { position: 'absolute', top: 0, left: 0, right: 0, bottom: STACK_FOOT_PX, borderRadius: radius.card, backgroundColor: color.deckBehind, borderWidth: 1, borderColor: color.divider },
+  behind: { position: 'absolute', top: 0, left: 0, right: 0, bottom: STACK_FOOT_PX, borderRadius: radius.card, backgroundColor: color.card, borderWidth: 1, borderColor: color.divider },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingTop: space.s1 },
-  circle: { width: ACTION_SIZE, height: ACTION_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: color.panel, borderWidth: 1, borderColor: color.divider, boxShadow: '0 2px 8px rgba(0,0,0,0.1)' },
+  circle: { width: ACTION_SIZE, height: ACTION_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: color.card, borderWidth: 1, borderColor: color.lineStrong },
   disabled: { opacity: 0.4 },
-  primary: { flex: 1, height: ACTION_SIZE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: space.s5, borderRadius: radius.full, backgroundColor: color.text, boxShadow: '0 4px 14px rgba(0,0,0,0.2)' },
-  primaryText: { color: color.panel, fontSize: 14, fontWeight: '600', letterSpacing: -0.14 },
-  empty: { alignItems: 'center', gap: 10, paddingVertical: 56, paddingHorizontal: 28, borderRadius: radius.card, backgroundColor: color.panel, borderWidth: 1, borderColor: color.divider },
+  primary: { flex: 1, height: ACTION_SIZE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: space.s5, borderRadius: radius.full, backgroundColor: color.primary },
+  primaryText: { color: color.primaryInk, fontSize: 14, fontWeight: '600', letterSpacing: -0.14 },
+  empty: { alignItems: 'center', gap: 10, paddingVertical: 56, paddingHorizontal: 28, borderRadius: radius.card, backgroundColor: color.card, borderWidth: 1, borderColor: color.divider },
   emptyTitle: { color: color.text, fontSize: font.body, fontWeight: '600', letterSpacing: -0.15 },
-  emptyHint: { maxWidth: 300, color: color.text3, fontSize: font.xs, lineHeight: 16.5, textAlign: 'center' },
-  undo: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, paddingHorizontal: 10, borderWidth: 1, borderColor: color.divider, borderRadius: radius.full, backgroundColor: color.panel },
+  emptyHint: { maxWidth: 300, color: color.text2, fontSize: font.xs, lineHeight: 16.5, textAlign: 'center' },
+  undo: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, paddingHorizontal: 10, borderWidth: 1, borderColor: color.divider, borderRadius: radius.full, backgroundColor: color.card },
   undoText: { color: color.text2, fontSize: font.xs }
 });
+
+export default inColumn(Swipes, Column.Form);

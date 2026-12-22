@@ -1,0 +1,319 @@
+import { describe, expect, it } from 'vitest';
+import { HostTransport, type HostLink } from './host';
+import { Outbox } from './outbox';
+import { EventKind, ItemKind, ProposalState, ToolState, Verdict, type ThreadEvent } from './types';
+
+const fakeLink = () => {
+  const sent: any[] = [];
+  const handlers = new Set<(message: any) => void>();
+  const closers = new Set<() => void>();
+  const link: HostLink = {
+    send: (message) => void sent.push(message),
+    listen: (handle) => (handlers.add(handle), () => void handlers.delete(handle)),
+    closed: (handle) => (closers.add(handle), () => void closers.delete(handle))
+  };
+
+  return { link, sent, hear: (message: unknown) => handlers.forEach((handle) => handle(message)), drop: () => closers.forEach((handle) => handle()) };
+};
+
+describe('a host that goes away', () => {
+  it('fails a pending ask instead of hanging', async () => {
+    const { link, drop } = fakeLink();
+    const pending = new HostTransport(link).listThreads();
+    drop();
+
+    await expect(pending).rejects.toThrow(/closed|lost/i);
+  });
+
+  it('fails an ask made after the close', async () => {
+    const { link, drop } = fakeLink();
+    const transport = new HostTransport(link);
+    drop();
+
+    await expect(transport.proposals()).rejects.toThrow(/closed|lost/i);
+  });
+
+  it('tells whoever listens that the link closed', () => {
+    const { link, drop } = fakeLink();
+    const seen: string[] = [];
+    new HostTransport(link).closed(() => seen.push('closed'));
+    drop();
+
+    expect(seen).toEqual(['closed']);
+  });
+});
+
+describe('HostTransport', () => {
+  it('shows the last line the host reports for a chat', async () => {
+    const { link, hear } = fakeLink();
+    const pending = new HostTransport(link).listThreads();
+    hear({ kind: 'ai-chats', active: null, chats: [{ id: 'c1', agent: 'claude', slug: null, title: 'T', last: 'One slider replaces three steps.', updatedAt: 1, running: false }] });
+
+    expect((await pending)[0].last).toBe('One slider replaces three steps.');
+  });
+
+  it('lists chats through the editor protocol', async () => {
+    const { link, sent, hear } = fakeLink();
+    const transport = new HostTransport(link);
+    const pending = transport.listThreads();
+
+    expect(sent).toEqual([{ kind: 'ai-list' }]);
+    hear({ kind: 'ai-chats', active: null, chats: [{ id: 'c1', agent: 'claude', slug: 'pricing', title: 'Cut clicks', updatedAt: 5, running: true }] });
+
+    expect(await pending).toEqual([{ id: 'c1', agent: 'claude', title: 'Cut clicks', last: '', updatedAt: 5, running: true, project: 'pricing' }]);
+  });
+
+  it('opens a chat and maps its items', async () => {
+    const { link, sent, hear } = fakeLink();
+    const pending = new HostTransport(link).history('c1');
+
+    expect(sent).toEqual([{ kind: 'ai-open', chat: 'c1' }]);
+    hear({ kind: 'ai-chat', chat: 'other', items: [] });
+    hear({
+      kind: 'ai-chat',
+      chat: 'c1',
+      items: [
+        { kind: 'user', text: 'hi', context: null },
+        { kind: 'agent', text: 'hello' },
+        { kind: 'thought', text: 'hmm' },
+        { kind: 'tool', tool: { id: 't', title: 'Read a.ts', kind: 'read', status: 'done', diffs: [] } }
+      ]
+    });
+
+    expect(await pending).toEqual([
+      { kind: ItemKind.User, text: 'hi' },
+      { kind: ItemKind.Agent, text: 'hello' },
+      { kind: ItemKind.Tool, tool: { id: 't', title: 'Read a.ts', state: ToolState.Done } }
+    ]);
+  });
+
+  it('turns agent events of one chat into thread events', () => {
+    const { link, hear } = fakeLink();
+    const seen: ThreadEvent[] = [];
+    const stop = new HostTransport(link).watch('c1', (event) => seen.push(event));
+
+    hear({ kind: 'ai-event', chat: 'c1', event: { kind: 'text', text: 'abc' } });
+    hear({ kind: 'ai-event', chat: 'c2', event: { kind: 'text', text: 'not mine' } });
+    hear({ kind: 'ai-event', chat: 'c1', event: { kind: 'tool', tool: { id: 't', title: 'Edit', kind: 'edit', status: 'running', diffs: [] } } });
+    hear({ kind: 'ai-event', chat: 'c1', event: { kind: 'done', reason: 'end' } });
+    stop();
+    hear({ kind: 'ai-event', chat: 'c1', event: { kind: 'text', text: 'after stop' } });
+
+    expect(seen).toEqual([
+      { kind: EventKind.Delta, text: 'abc' },
+      { kind: EventKind.Tool, tool: { id: 't', title: 'Edit', state: ToolState.Running } },
+      { kind: EventKind.Finished }
+    ]);
+  });
+
+  it('sends a message into a chat', async () => {
+    const { link, sent } = fakeLink();
+    await new HostTransport(link).send('c1', 'make it blue');
+
+    expect(sent).toEqual([{ kind: 'ai-send', text: 'make it blue', context: null, images: [], chat: 'c1' }]);
+  });
+
+  it('lists proposals and decides them', async () => {
+    const { link, sent, hear } = fakeLink();
+    const transport = new HostTransport(link);
+    const pending = transport.proposals();
+    hear({ kind: 'proposals', proposals: [{ id: 'p1', agent: 'designer', project: 'app', route: '/', line: 'Fewer clicks', variant: 'v1', signal: { kind: 'commit', fingerprint: 'f' }, state: 'ready', at: 'now' }] });
+    const [first] = await pending;
+
+    expect(first).toMatchObject({ id: 'p1', title: 'Fewer clicks', state: ProposalState.Ready, route: '/' });
+
+    await transport.decide('p1', Verdict.Accept);
+    await transport.decide('p1', Verdict.Discard);
+
+    expect(sent.slice(1)).toEqual([
+      { kind: 'proposal-accept', id: 'p1' },
+      { kind: 'proposal-discard', id: 'p1' }
+    ]);
+  });
+
+  it('says Redo is not something the host can do yet', async () => {
+    const { link } = fakeLink();
+
+    await expect(new HostTransport(link).decide('p1', Verdict.Redo)).rejects.toThrow(/redo/i);
+  });
+});
+
+describe('chat parity with the editor', () => {
+  const permission = { kind: 'permission', id: 'q1', tool: { id: 't', title: 'Run npm test', kind: 'execute', status: 'pending', diffs: [] }, options: [{ id: 'yes', name: 'Allow', allows: true }, { id: 'no', name: 'Reject', allows: false }] };
+
+  it('opens a chat with a waiting permission, an error and a note', async () => {
+    const { link, hear } = fakeLink();
+    const pending = new HostTransport(link).history('c1');
+    hear({ kind: 'ai-chat', chat: 'c1', items: [permission, { kind: 'error', text: 'Rate limited' }, { kind: 'note', text: 'Stopped' }] });
+
+    expect(await pending).toEqual([
+      { kind: ItemKind.Permission, id: 'q1', title: 'Run npm test', options: [{ id: 'yes', name: 'Allow', allows: true }, { id: 'no', name: 'Reject', allows: false }] },
+      { kind: ItemKind.Error, text: 'Rate limited' },
+      { kind: ItemKind.Note, text: 'Stopped' }
+    ]);
+  });
+
+  it('turns a permission request into an event and hides it once answered', () => {
+    const { link, hear } = fakeLink();
+    const seen: ThreadEvent[] = [];
+    new HostTransport(link).watch('c1', (event) => seen.push(event));
+    hear({ kind: 'ai-event', chat: 'c1', event: { ...permission, kind: 'permission' } });
+
+    expect(seen).toEqual([{ kind: EventKind.Permission, id: 'q1', title: 'Run npm test', options: permission.options }]);
+  });
+
+  it('reports a failed run and a notice as items', () => {
+    const { link, hear } = fakeLink();
+    const seen: ThreadEvent[] = [];
+    new HostTransport(link).watch('c1', (event) => seen.push(event));
+    hear({ kind: 'ai-event', chat: 'c1', event: { kind: 'failed', reason: 'No login' } });
+    hear({ kind: 'ai-event', chat: 'c1', event: { kind: 'notice', text: 'Compacted' } });
+
+    expect(seen).toEqual([{ kind: EventKind.Failed, text: 'No login' }, { kind: EventKind.Notice, text: 'Compacted' }]);
+  });
+
+  it('follows whether the agent is working and what is queued', () => {
+    const { link, hear } = fakeLink();
+    const seen: ThreadEvent[] = [];
+    new HostTransport(link).watch('c1', (event) => seen.push(event));
+    hear({ kind: 'ai-chat', chat: 'c1', state: 'busy', items: [], queue: [{ id: 'm1', text: 'and the footer', images: 0, files: 0, atNextStep: true }] });
+    hear({ kind: 'ai-state', chat: 'c1', state: 'ready' });
+    hear({ kind: 'ai-queue', chat: 'c1', queue: [] });
+    hear({ kind: 'ai-state', chat: 'c2', state: 'busy' });
+
+    expect(seen).toEqual([
+      { kind: EventKind.Working, working: true },
+      { kind: EventKind.Queue, queue: [{ id: 'm1', text: 'and the footer', atNextStep: true }] },
+      { kind: EventKind.Working, working: false },
+      { kind: EventKind.Queue, queue: [] }
+    ]);
+  });
+
+  it('answers a permission, stops a run and drops a queued message', async () => {
+    const { link, sent } = fakeLink();
+    const transport = new HostTransport(link);
+    await transport.answer('c1', 'q1', 'yes');
+    await transport.answer('c1', 'q1', null);
+    await transport.stop('c1');
+    await transport.unqueue('c1', 'm1');
+
+    expect(sent).toEqual([
+      { kind: 'ai-answer', id: 'q1', optionId: 'yes', chat: 'c1' },
+      { kind: 'ai-answer', id: 'q1', optionId: null, chat: 'c1' },
+      { kind: 'ai-cancel', chat: 'c1' },
+      { kind: 'ai-queue-remove', id: 'm1', chat: 'c1' }
+    ]);
+  });
+});
+
+describe('starting a chat from the phone', () => {
+  it('sends the first message to Claude and returns the new chat id', async () => {
+    const { link, sent, hear } = fakeLink();
+    const pending = new HostTransport(link).start('make it blue');
+
+    expect(sent).toEqual([{ kind: 'ai-send', text: 'make it blue', context: null, images: [], run: 'claude' }]);
+    hear({ kind: 'ai-chat', chat: null, items: [] });
+    hear({ kind: 'ai-chat', chat: 'new-1', items: [] });
+
+    expect(await pending).toBe('new-1');
+  });
+});
+
+
+const memoryStore = () => {
+  let held: string | null = null;
+
+  return { load: async () => held, save: async (text: string) => void (held = text) };
+};
+
+const ackingLink = () => {
+  const made = fakeLink();
+
+  return { ...made, link: { ...made.link, acks: true } as HostLink };
+};
+
+describe('sending to a computer that acknowledges', () => {
+  let n = 0;
+  const newId = () => `m${++n}`;
+
+  it('tags the message so the computer can tell a repeat, and stops once it is acknowledged', async () => {
+    const outbox = await Outbox.open(memoryStore(), newId);
+    const { link, sent, hear } = ackingLink();
+    await new HostTransport(link, undefined, outbox).send('t1', 'hello');
+
+    expect(sent).toEqual([{ kind: 'ai-send', text: 'hello', context: null, images: [], chat: 't1', cid: sent[0].cid }]);
+
+    hear({ kind: 'phone-ack', cid: sent[0].cid });
+
+    expect(outbox.waiting()).toEqual([]);
+  });
+
+  it('sends again the same message with the same tag when the link comes back before the acknowledgement', async () => {
+    const outbox = await Outbox.open(memoryStore(), newId);
+    const first = ackingLink();
+    await new HostTransport(first.link, undefined, outbox).send('t1', 'hello');
+    first.drop();
+    const second = ackingLink();
+    new HostTransport(second.link, undefined, outbox);
+
+    expect(second.sent).toHaveLength(1);
+    expect(second.sent[0].cid).toBe(first.sent[0].cid);
+    expect(second.sent[0].text).toBe('hello');
+  });
+
+  it('does not send again what was acknowledged', async () => {
+    const outbox = await Outbox.open(memoryStore(), newId);
+    const first = ackingLink();
+    await new HostTransport(first.link, undefined, outbox).send('t1', 'hello');
+    first.hear({ kind: 'phone-ack', cid: first.sent[0].cid });
+    first.drop();
+    const second = ackingLink();
+    new HostTransport(second.link, undefined, outbox);
+
+    expect(second.sent).toEqual([]);
+  });
+
+  it('keeps a message written while the link is down and sends it when the link is back', async () => {
+    const outbox = await Outbox.open(memoryStore(), newId);
+    const first = ackingLink();
+    const down = new HostTransport(first.link, undefined, outbox);
+    first.drop();
+    await down.send('t1', 'while away');
+    const second = ackingLink();
+    new HostTransport(second.link, undefined, outbox);
+
+    expect(first.sent).toEqual([]);
+    expect(second.sent.map((m) => m.text)).toEqual(['while away']);
+  });
+
+  it('sends in the order written', async () => {
+    const outbox = await Outbox.open(memoryStore(), newId);
+    const first = ackingLink();
+    const down = new HostTransport(first.link, undefined, outbox);
+    first.drop();
+    await down.send('t1', 'one');
+    await down.send('t1', 'two');
+    const second = ackingLink();
+    new HostTransport(second.link, undefined, outbox);
+
+    expect(second.sent.map((m) => m.text)).toEqual(['one', 'two']);
+  });
+
+  it('a link that never acknowledges is sent plainly, as before', async () => {
+    const outbox = await Outbox.open(memoryStore(), newId);
+    const { link, sent } = fakeLink();
+    await new HostTransport(link, undefined, outbox).send('t1', 'hello');
+
+    expect(sent[0]).not.toHaveProperty('cid');
+    expect(outbox.waiting()).toEqual([]);
+  });
+});
+
+describe('removing a computer from the phone', () => {
+  it('asks the computer to forget this phone too', () => {
+    const { link, sent } = ackingLink();
+    new HostTransport(link).leave();
+
+    expect(sent).toEqual([{ kind: 'phone-unpair' }]);
+  });
+});

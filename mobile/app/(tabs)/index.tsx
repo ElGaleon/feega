@@ -1,63 +1,28 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTransport } from '../../src/transport/context';
-import type { Thread } from '../../src/transport/types';
-import { color, font, space } from '../../src/theme';
-import { Avatar } from '../../src/ui/Avatar';
-
-const MINUTE_MS = 60_000;
-const HOUR_MIN = 60;
-const DAY_MIN = 24 * HOUR_MIN;
-const NOW = Date.UTC(2026, 11, 20, 10, 0, 0);
-
-function ago(at: number): string {
-  const minutes = Math.max(1, Math.round((NOW - at) / MINUTE_MS));
-  if (minutes < HOUR_MIN) {
-    return `${minutes}m`;
-  }
-
-  return minutes < DAY_MIN ? `${Math.round(minutes / HOUR_MIN)}h` : `${Math.round(minutes / DAY_MIN)}d`;
-}
+import { StyleSheet, Text, View } from 'react-native';
+import { useApp } from '../../src/app-state';
+import { Column, Nav } from '../../src/layout';
+import { color, face } from '../../src/theme';
+import { ChatList } from '../../src/ui/ChatList';
+import { Centered, useLayout } from '../../src/ui/Centered';
+import { ThreadView } from '../../src/ui/ThreadView';
 
 export default function Chats() {
-  const transport = useTransport();
-  const [threads, setThreads] = useState<Thread[]>([]);
+  const { nav } = useLayout();
+  const { openChat } = useApp();
 
-  useEffect(() => {
-    transport.listThreads().then(setThreads);
-  }, [transport]);
+  if (nav === Nav.Sidebar) {
+    return <View style={styles.pane}>{openChat ? <ThreadView id={openChat} /> : <Text style={styles.hint}>pick a chat</Text>}</View>;
+  }
 
   return (
-    <FlatList
-      data={threads}
-      keyExtractor={(thread) => thread.id}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
-      renderItem={({ item }) => (
-        <Pressable style={styles.row} onPress={() => router.push(`/thread/${item.id}`)}>
-          <Avatar name={item.agent} size={40} />
-          <View style={styles.body}>
-            <View style={styles.top}>
-              <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-              <Text style={styles.time}>{ago(item.updatedAt)}</Text>
-            </View>
-            <Text style={item.running ? styles.running : styles.last} numberOfLines={1}>{item.running ? 'Working. ' : ''}{item.last}</Text>
-            <Text style={styles.meta}>{item.agent} · {item.project}</Text>
-          </View>
-        </Pressable>
-      )}
-    />
+    <Centered width={Column.List}>
+      <ChatList selected={null} onPick={(id) => router.push(`/thread/${id}`)} />
+    </Centered>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.s3, padding: space.s4 },
-  body: { flex: 1, gap: 2 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', gap: space.s2 },
-  title: { color: color.text, fontSize: 16, fontWeight: '600', flex: 1 },
-  time: { color: color.text3, fontSize: font.sm },
-  last: { color: color.text2, fontSize: font.body },
-  running: { color: color.orange, fontSize: font.body },
-  meta: { color: color.text3, fontSize: font.xs },
-  sep: { height: 1, backgroundColor: color.divider, marginLeft: 68 }
+  pane: { flex: 1, justifyContent: 'center', backgroundColor: color.panel },
+  hint: { color: color.text3, fontFamily: face.body, fontSize: 15, textAlign: 'center' }
 });

@@ -1,35 +1,198 @@
-import { Route, type Item, type Proposal, type Thread, type ThreadEvent, type Transport, type Unsubscribe, type Verdict } from './types';
+import type { Outbox } from './outbox';
+import { EventKind, ItemKind, ProposalState, Route, ToolState, Verdict, type Item, type PermissionOption, type Proposal, type Queued, type Thread, type ThreadEvent, type ToolStep, type Transport, type Unsubscribe } from './types';
 
-export const HOST_NEEDS = 'Host mode tickets 2, 3 and 4: pairing, relay admission and the attach protocol.';
+type Wire = { kind: string; [key: string]: any };
 
-const notReady = (): never => {
-  throw new Error(`HostTransport needs ${HOST_NEEDS}`);
+export interface HostLink {
+  send(message: Wire): void;
+  listen(handle: (message: Wire) => void): Unsubscribe;
+  closed(handle: () => void): Unsubscribe;
+  acks?: boolean;
+  close?: () => void;
+}
+
+const LINK_LOST = 'The connection to the computer was lost.';
+const REDO_UNSUPPORTED = 'Redo needs the host to accept it: the editor protocol has no redo message yet.';
+
+const TOOL_STATE: Record<string, ToolState> = {
+  pending: ToolState.Running,
+  running: ToolState.Running,
+  done: ToolState.Done,
+  failed: ToolState.Failed
 };
 
+const PROPOSAL_STATE: Record<string, ProposalState> = {
+  ready: ProposalState.Ready,
+  accepted: ProposalState.Accepted,
+  discarded: ProposalState.Discarded,
+  failed: ProposalState.Discarded
+};
+
+const stepOf = (tool: Wire): ToolStep => ({ id: tool.id, title: tool.title, state: TOOL_STATE[tool.status] ?? ToolState.Running });
+
+const optionsOf = (options: Wire[]): PermissionOption[] => options.map((option) => ({ id: option.id, name: option.name, allows: option.allows }));
+
+const queueOf = (queue: Wire[]): Queued[] => queue.map((row) => ({ id: row.id, text: row.text, atNextStep: row.atNextStep }));
+
+const ITEM: Record<string, (item: Wire) => Item | null> = {
+  user: (item) => ({ kind: ItemKind.User, text: item.text }),
+  agent: (item) => ({ kind: ItemKind.Agent, text: item.text }),
+  tool: (item) => ({ kind: ItemKind.Tool, tool: stepOf(item.tool) }),
+  permission: (item) => ({ kind: ItemKind.Permission, id: item.id, title: item.tool.title, options: optionsOf(item.options) }),
+  error: (item) => ({ kind: ItemKind.Error, text: item.text }),
+  note: (item) => ({ kind: ItemKind.Note, text: item.text })
+};
+
+const EVENT: Record<string, (event: Wire) => ThreadEvent | null> = {
+  text: (event) => ({ kind: EventKind.Delta, text: event.text }),
+  tool: (event) => ({ kind: EventKind.Tool, tool: stepOf(event.tool) }),
+  permission: (event) => ({ kind: EventKind.Permission, id: event.id, title: event.tool.title, options: optionsOf(event.options) }),
+  notice: (event) => ({ kind: EventKind.Notice, text: event.text }),
+  done: () => ({ kind: EventKind.Finished }),
+  failed: (event) => ({ kind: EventKind.Failed, text: event.reason })
+};
+
+const BUSY = 'busy';
+const DEFAULT_AGENT = 'claude';
+
+const STATE_EVENTS: Record<string, (message: Wire) => ThreadEvent[]> = {
+  'ai-event': (message) => {
+    const event = EVENT[message.event.kind]?.(message.event);
+
+    return event ? [event] : [];
+  },
+  'ai-state': (message) => [{ kind: EventKind.Working, working: message.state === BUSY }],
+  'ai-queue': (message) => [{ kind: EventKind.Queue, queue: queueOf(message.queue) }],
+  'ai-chat': (message) => [{ kind: EventKind.Working, working: message.state === BUSY }, { kind: EventKind.Queue, queue: queueOf(message.queue ?? []) }]
+};
+
+const proposalOf = (row: Wire): Proposal => ({
+  id: row.id,
+  agent: row.agent,
+  title: row.line,
+  route: row.route,
+  summary: row.line,
+  paths: [],
+  pr: null,
+  note: null,
+  state: PROPOSAL_STATE[row.state] ?? ProposalState.Ready,
+  beforeUrl: '',
+  afterUrl: '',
+  project: row.project
+});
+
 export class HostTransport implements Transport {
-  readonly route = Route.Host;
+  private lost = false;
+  private pending = new Set<() => void>();
+
+  constructor(
+    private link: HostLink,
+    readonly route: Route = Route.Host,
+    private outbox: Outbox | null = null
+  ) {
+    link.closed(() => {
+      this.lost = true;
+      this.pending.forEach((fail) => fail());
+    });
+
+    if (link.acks && outbox) {
+      link.listen((message) => message.kind === 'phone-ack' && outbox.ack(String(message.cid)));
+      outbox.waiting().forEach((entry) => link.send({ ...entry.message, cid: entry.cid }));
+    }
+  }
+
+  closed(handle: () => void): Unsubscribe {
+    return this.link.closed(handle);
+  }
+
+  leave(): void {
+    this.link.send({ kind: 'phone-unpair' });
+  }
+
+  private ask<T>(request: Wire, answer: (message: Wire) => T | undefined): Promise<T> {
+    return new Promise((resolve, reject) => {
+      if (this.lost) {
+        reject(new Error(LINK_LOST));
+        return;
+      }
+
+      const fail = () => (stop(), reject(new Error(LINK_LOST)));
+      const stop = this.link.listen((message) => {
+        const value = answer(message);
+        if (value === undefined) {
+          return;
+        }
+
+        stop();
+        this.pending.delete(fail);
+        resolve(value);
+      });
+      this.pending.add(fail);
+      this.link.send(request);
+    });
+  }
 
   listThreads(): Promise<Thread[]> {
-    return notReady();
+    return this.ask({ kind: 'ai-list' }, (message) =>
+      message.kind !== 'ai-chats'
+        ? undefined
+        : message.chats.map((chat: Wire) => ({ id: chat.id, agent: chat.agent, title: chat.title, last: chat.last ?? '', updatedAt: chat.updatedAt, running: chat.running, project: chat.slug ?? '' }))
+    );
   }
 
-  history(_threadId: string): Promise<Item[]> {
-    return notReady();
+  history(threadId: string): Promise<Item[]> {
+    return this.ask({ kind: 'ai-open', chat: threadId }, (message) =>
+      message.kind !== 'ai-chat' || message.chat !== threadId ? undefined : message.items.flatMap((item: Wire) => ITEM[item.kind]?.(item) ?? [])
+    );
   }
 
-  watch(_threadId: string, _onEvent: (event: ThreadEvent) => void): Unsubscribe {
-    return notReady();
+  watch(threadId: string, onEvent: (event: ThreadEvent) => void): Unsubscribe {
+    return this.link.listen((message) => {
+      if (message.chat !== threadId) {
+        return;
+      }
+
+      STATE_EVENTS[message.kind]?.(message).forEach(onEvent);
+    });
   }
 
-  send(_threadId: string, _text: string): Promise<void> {
-    return notReady();
+  async send(threadId: string, text: string): Promise<void> {
+    const message = { kind: 'ai-send', text, context: null, images: [], chat: threadId };
+    if (!this.link.acks || !this.outbox) {
+      this.link.send(message);
+
+      return;
+    }
+
+    const entry = this.outbox.add(message);
+    this.lost || this.link.send({ ...entry.message, cid: entry.cid });
+  }
+
+  async answer(threadId: string, permissionId: string, optionId: string | null): Promise<void> {
+    this.link.send({ kind: 'ai-answer', id: permissionId, optionId, chat: threadId });
+  }
+
+  async stop(threadId: string): Promise<void> {
+    this.link.send({ kind: 'ai-cancel', chat: threadId });
+  }
+
+  async unqueue(threadId: string, queuedId: string): Promise<void> {
+    this.link.send({ kind: 'ai-queue-remove', id: queuedId, chat: threadId });
+  }
+
+  start(text: string): Promise<string> {
+    return this.ask({ kind: 'ai-send', text, context: null, images: [], run: DEFAULT_AGENT }, (message) => (message.kind === 'ai-chat' && message.chat ? message.chat : undefined));
   }
 
   proposals(): Promise<Proposal[]> {
-    return notReady();
+    return this.ask({ kind: 'proposals-list' }, (message) => (message.kind === 'proposals' ? message.proposals.map(proposalOf) : undefined));
   }
 
-  decide(_proposalId: string, _verdict: Verdict): Promise<void> {
-    return notReady();
+  async decide(proposalId: string, verdict: Verdict): Promise<void> {
+    if (verdict === Verdict.Redo) {
+      throw new Error(REDO_UNSUPPORTED);
+    }
+
+    this.link.send({ kind: verdict === Verdict.Accept ? 'proposal-accept' : 'proposal-discard', id: proposalId });
   }
 }
