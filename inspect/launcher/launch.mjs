@@ -1,7 +1,7 @@
 import { createServer, loadConfigFromFile } from 'vite';
 import { feegaSource, feegaRouterBase } from './vite.js';
 import { dieWithParent } from './die-with-parent.mjs';
-import { hasProjectPlugin, withoutProjectPlugin } from './own-plugin.mjs';
+import { dropProjectPlugin } from './own-plugin.mjs';
 
 dieWithParent();
 
@@ -17,17 +17,11 @@ const loaded = await loadConfigFromFile(SERVE, undefined, process.cwd()).catch((
   process.exit(CONFIG_FAILED);
 });
 
-const ownPlugins = [feegaSource(), ...(BASE ? [feegaRouterBase({ base: BASE, root: process.cwd() })] : [])];
+const source = feegaSource();
+const ownPlugins = [source, dropProjectPlugin(source), ...(BASE ? [feegaRouterBase({ base: BASE, root: process.cwd() })] : [])];
 const serverOptions = { headers: FEEGA_SERVER_HEADERS, port: Number(port), host, strictPort: true };
 
-const duplicated = await hasProjectPlugin(loaded?.config.plugins);
-const projectPlugins = await withoutProjectPlugin(loaded?.config.plugins);
-
-const server = await createServer(
-  duplicated
-    ? { ...loaded?.config, configFile: false, ...(BASE ? { base: BASE } : {}), plugins: [...projectPlugins, ...ownPlugins], server: serverOptions }
-    : { configFile: loaded?.path ?? false, ...(BASE ? { base: BASE } : {}), plugins: ownPlugins, server: serverOptions }
-);
+const server = await createServer({ configFile: loaded?.path ?? false, ...(BASE ? { base: BASE } : {}), plugins: ownPlugins, server: serverOptions });
 
 await server.listen();
 server.printUrls();
