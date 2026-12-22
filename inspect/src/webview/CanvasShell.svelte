@@ -785,6 +785,7 @@
   class="canvas"
   class:pan-mode={panMode}
   class:still={still !== null}
+  class:moving
   role="application"
   aria-label={label}
   data-testid={testid}
@@ -1052,6 +1053,11 @@
     pointer-events: auto;
     position: relative;
     z-index: 1;
+  }
+
+  .canvas.moving .card,
+  .canvas.moving .refreshing-badge {
+    animation-play-state: paused;
   }
 
   @keyframes shimmer {
