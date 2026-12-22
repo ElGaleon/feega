@@ -65,12 +65,9 @@ const TRACKS: Record<string, (value: number) => string> = {
   auto: () => 'auto'
 };
 
-const SEGMENTS: Record<string, (params: Json, at: (x: unknown, y: unknown) => string) => string> = {
-  'move-to': (params, at) => `M${at(params.x, params.y)}`,
-  'line-to': (params, at) => `L${at(params.x, params.y)}`,
-  'curve-to': (params, at) => `C${at(params.c1x, params.c1y)} ${at(params.c2x, params.c2y)} ${at(params.x, params.y)}`,
-  'close-path': () => 'Z'
-};
+const PAGE_POINT = /(-?[\d.]+(?:e-?\d+)?),(-?[\d.]+(?:e-?\d+)?)/g;
+const FLOWING = new Set([Layout.Flex, Layout.Grid]);
+const BOX = ['x', 'y', 'width', 'height'];
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 const objectOf = (value: unknown): Json => (isObject(value) ? value : {});
@@ -338,20 +335,18 @@ function typeOf(shape: Json): Decl[] {
 const textBodyOf = (shape: Json): string => paragraphsOf(shape.content).map((paragraph) => leavesOf(paragraph).map((leaf) => textOf(leaf.text)).join('')).join('\n');
 
 function pathOf(shape: Json): string {
-  if (typeof shape.content === 'string') {
-    return shape.content;
-  }
-
   const [left, top] = [numberOf(shape.x), numberOf(shape.y)];
-  const at = (x: unknown, y: unknown) => `${round(numberOf(x) - left)} ${round(numberOf(y) - top)}`;
-  return listOf(shape.content)
-    .map(objectOf)
-    .map((segment) => SEGMENTS[textOf(segment.command)]?.(objectOf(segment.params), at) ?? '')
-    .filter(Boolean)
-    .join(' ');
+
+  return textOf(shape.content).replace(PAGE_POINT, (_, x: string, y: string) => `${round(Number(x) - left)},${round(Number(y) - top)}`);
 }
 
 type Walk = { objects: Json; leftOut: number };
+
+function boxed(shape: Json): Json {
+  const bounds = objectOf(shape.selrect);
+
+  return { ...shape, ...Object.fromEntries(BOX.map((side) => [side, shape[side] ?? bounds[side]])) };
+}
 
 function vectorOf(shape: Json, layout: Layout, origin: Origin): DesignNode | null {
   const path = pathOf(shape);
@@ -368,7 +363,7 @@ function vectorOf(shape: Json, layout: Layout, origin: Origin): DesignNode | nul
 }
 
 function nodeOf(id: string, layout: Layout, parent: Json, walk: Walk): DesignNode[] {
-  const shape = objectOf(walk.objects[id]);
+  const shape = boxed(objectOf(walk.objects[id]));
   const kind = SHAPES[textOf(shape.type)];
   const origin = { x: numberOf(parent.x), y: numberOf(parent.y) };
   if (shape.hidden === true || !kind) {
@@ -388,7 +383,8 @@ function nodeOf(id: string, layout: Layout, parent: Json, walk: Walk): DesignNod
   }
 
   const own = LAYOUTS[textOf(shape.layout)] ?? Layout.Free;
-  const kids = listOf(shape.shapes).map(textOf);
+  const layers = listOf(shape.shapes).map(textOf);
+  const kids = FLOWING.has(own) ? layers.reverse() : layers;
   const children = kids.flatMap((kid) => nodeOf(kid, own, shape, walk));
   const positioned = own === Layout.Free && children.length && layout !== Layout.Free ? [['position', 'relative'] as Decl] : [];
   const clips = shape.type === BOARD && shape.showContent !== true && children.length > 0;

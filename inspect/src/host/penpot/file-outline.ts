@@ -24,6 +24,7 @@ const ROOT_FRAME = '00000000-0000-0000-0000-000000000000';
 const BOARD = 'frame';
 const TEXT = 'text';
 const RADII = ['r1', 'r2', 'r3', 'r4'];
+const FLOWING = new Set(['flex', 'grid']);
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 const objectOf = (value: unknown): Json => (isObject(value) ? value : {});
@@ -70,18 +71,20 @@ function textShape(shape: Json): Pick<ShapeOutline, 'text' | 'font'> {
 
 function outlineOf(objects: Json, id: string): ShapeOutline {
   const shape = objectOf(objects[id]);
+  const bounds = objectOf(shape.selrect);
+  const layers = listOf(shape.shapes).map(textOf);
   const outline: ShapeOutline = {
     id,
     name: textOf(shape.name),
     type: textOf(shape.type),
-    box: { x: shape.x, y: shape.y, width: shape.width, height: shape.height },
+    box: { x: shape.x ?? bounds.x, y: shape.y ?? bounds.y, width: shape.width ?? bounds.width, height: shape.height ?? bounds.height },
     hidden: shape.hidden === true ? true : undefined,
     component: shape.componentId ? true : undefined,
     layout: shape.layout ? { kind: shape.layout, direction: shape.layoutFlexDir, gap: shape.layoutGap } : undefined,
     fills: nonEmpty(listOf(shape.fills).map((fill) => objectOf(fill).fillColor).filter(Boolean)),
     strokes: nonEmpty(listOf(shape.strokes).map((stroke) => ({ color: objectOf(stroke).strokeColor, width: objectOf(stroke).strokeWidth }))),
     radius: nonEmpty(RADII.map((corner) => shape[corner]).filter((value) => value !== undefined)),
-    children: nonEmpty(listOf(shape.shapes).map((child) => outlineOf(objects, textOf(child))))
+    children: nonEmpty((FLOWING.has(textOf(shape.layout)) ? layers.reverse() : layers).map((child) => outlineOf(objects, child)))
   };
 
   return shape.type === TEXT ? { ...outline, ...textShape(shape) } : outline;
