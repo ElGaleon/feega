@@ -281,6 +281,7 @@ async function main(): Promise<number> {
   const hostEnv = claimHostEnv(process.env);
   const wiring = editorWiring(hostMode);
   const landing = isHome(found) ? homeLanding({ cwd: args.dir, home: homedir(), documents: join(homedir(), 'Documents'), rows: homeRows, edit: editFolder, scaffold: scaffoldHere, migrate: homeMigration(args.dir) }) : null;
+  process.on('unhandledRejection', (reason) => console.error(`feega: something failed in the background: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`));
   const editor = await editorServer(join(__dirname, 'webview'), args.port, wiring.origin, landing);
   const transport = wiring.transport(editor.transport);
   const account = accountStoreOf(hostEnv);

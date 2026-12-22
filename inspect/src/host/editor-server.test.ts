@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { SOCKET_PATH } from '../messages';
 import { editorServer, SocketOrigin, type EditorServer } from './editor-server';
@@ -31,6 +31,30 @@ describe('the editor socket', () => {
     server = await editorServer('.', 0, SocketOrigin.Tunneled);
 
     expect(await opened(server.url)).toBe(true);
+  });
+
+  it.each([
+    ['throws', () => { throw new Error('no such view'); }],
+    ['rejects', () => Promise.reject(new Error('no such view'))]
+  ])('keeps answering after a message whose handler %s', async (_how, fail) => {
+    const complained = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server = await editorServer('.', 0, SocketOrigin.Own);
+    const received: string[] = [];
+    server.transport.receive((message) => {
+      received.push(message.kind);
+
+      return message.kind === 'ready' ? fail() : undefined;
+    });
+    const socket = new WebSocket(`${server.url.replace('http', 'ws')}${SOCKET_PATH.slice(1)}`, { origin: server.url.slice(0, -1) });
+    await new Promise((resolve) => socket.once('open', resolve));
+
+    socket.send(JSON.stringify({ kind: 'ready' }));
+    socket.send(JSON.stringify({ kind: 'revert' }));
+
+    await vi.waitFor(() => expect(received).toEqual(['ready', 'revert']));
+    expect(complained.mock.calls[0][0]).toContain('"ready" failed');
+    complained.mockRestore();
+    socket.close();
   });
 
   it('survives garbage frames and ignores binary ones', async () => {

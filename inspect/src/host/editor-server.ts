@@ -42,6 +42,14 @@ const ORIGINS: Record<SocketOrigin, (port: number) => (string | undefined)[]> = 
   [SocketOrigin.Tunneled]: (port) => [...ownOrigins(port), undefined]
 };
 
+async function answer(handle: (message: HostMessage) => unknown, message: HostMessage) {
+  try {
+    await handle(message);
+  } catch (reason) {
+    console.error(`feega: "${message.kind}" failed: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`);
+  }
+}
+
 const allowedFrom = (origins: (string | undefined)[]) => (request: IncomingMessage) => origins.includes(request.headers.origin);
 
 const parsed = (text: string): HostMessage | null => {
@@ -102,7 +110,7 @@ export async function editorServer(webview: string, port: number, origin = Socke
     socket.on('message', (data, isBinary) => {
       const message = isBinary ? null : parsed(String(data));
       const accepted = message && heard(context, message);
-      accepted && handlers.forEach((handle) => handle(accepted));
+      accepted && handlers.forEach((handle) => void answer(handle, accepted));
     });
   });
 
