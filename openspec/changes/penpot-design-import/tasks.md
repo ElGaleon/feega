@@ -52,4 +52,4 @@
 
 - [x] 8.1 `web-docs/`: pagina Penpot (flusso, `PENPOT_TOKEN`/`PENPOT_URL`, MCP, Cloud e limiti tailnet)
 - [x] 8.2 Changelog: una voce in `src/lib/content/changelog/`
-- [ ] 8.3 `npm run check` e `npm run test:unit`; PR verso `dev`
+- [x] 8.3 `npm run check` e `npm run test:unit`; PR verso `dev`
