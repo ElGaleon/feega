@@ -49,3 +49,33 @@ describe('the design variants band', () => {
     expect([...document.querySelectorAll('[data-testid="variant-card"]')].map((el) => el.querySelector('[data-testid="variant-shared-icon"]') !== null)).toEqual([false, true, false]);
   });
 });
+
+describe('a version beside the page', () => {
+  const actions = () => {
+    const onuse = vi.fn();
+    const onlike = vi.fn();
+    const onremove = vi.fn();
+    mounted = mount(VariantBand, { target: document.body, props: { cards: [{ ...card('a', 'Centered', 0), making: false }, { ...card('b', 'Bold', 1600), making: true }], active: null, onpick: vi.fn(), onuse, onlike, onremove } });
+    flushSync();
+
+    return { onuse, onlike, onremove };
+  };
+
+  it('offers use, another like this and remove on a written version', () => {
+    const { onuse, onlike, onremove } = actions();
+
+    (document.querySelector('[data-variant=a] [data-testid=variant-use]') as HTMLElement).click();
+    (document.querySelector('[data-variant=a] [data-testid=variant-like]') as HTMLElement).click();
+    (document.querySelector('[data-variant=a] [data-testid=variant-remove]') as HTMLElement).click();
+
+    expect([onuse, onlike, onremove].map((fn) => fn.mock.calls[0][0].id)).toEqual(['a', 'a', 'a']);
+  });
+
+  it('shows a calm placeholder instead of a frame while the version is made', () => {
+    actions();
+
+    expect(document.querySelector('[data-variant=b] [data-testid=variant-making]')).not.toBeNull();
+    expect(document.querySelector('[data-variant=b] iframe')).toBeNull();
+    expect((document.querySelector('[data-variant=b] [data-testid=variant-use]') as HTMLButtonElement).disabled).toBe(true);
+  });
+});

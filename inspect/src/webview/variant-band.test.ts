@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VariantRow } from '../host/page-variants';
-import { BAND_GAP, bandOf } from './variant-band';
+import { BAND_GAP, BESIDE_GAP, bandOf, besideOf } from './variant-band';
 
 const variant = (id: string, routes: string[]): VariantRow => ({ id, name: `Variant ${id}`, routes, files: 0, url: `http://p/${id}/`, shared: false });
 
@@ -47,5 +47,31 @@ describe('the design variants band of the canvas', () => {
     expect(bounds.x).toBe(10);
     expect(bounds.width).toBeGreaterThanOrEqual(cards.at(-1)!.x + cards.at(-1)!.width - 10);
     expect(bounds.height).toBeGreaterThanOrEqual(cards[0].height);
+  });
+});
+
+describe('the versions beside the page in the page editor', () => {
+  const frame = { route: '/', target: '/', x: 100, y: 200, width: 1440, height: 900 };
+  const group = { x: 100, y: 200, width: 2000, height: 900 };
+
+  it('stand to the right of the page at the same size, in the order they were made', () => {
+    const { cards, bounds } = besideOf(frame, group, [{ ...variant('a', ['/']), files: 1 }, { ...variant('b', ['/']), files: 2 }], urlOf);
+
+    expect(cards.map((c) => [c.id, c.x, c.y, c.width, c.height])).toEqual([
+      ['a', 2100 + BESIDE_GAP, 200, 1440, 900],
+      ['b', 2100 + BESIDE_GAP + 1440 + BAND_GAP, 200, 1440, 900]
+    ]);
+    expect(bounds.x).toBe(2100 + BESIDE_GAP);
+  });
+
+  it('show a version still being made as a placeholder, and a written one as live', () => {
+    const { cards } = besideOf(frame, group, [variant('a', ['/']), { ...variant('b', ['/']), files: 1 }], urlOf);
+
+    expect(cards.map((c) => c.making)).toEqual([true, false]);
+  });
+
+  it('skip versions of other pages and stay empty without any', () => {
+    expect(besideOf(frame, group, [variant('a', ['/about'])], urlOf).cards).toEqual([]);
+    expect(besideOf(undefined, group, [variant('a', ['/'])], urlOf).cards).toEqual([]);
   });
 });

@@ -589,6 +589,7 @@ export enum ToHost {
   PageVariantApply = 'page-variant-apply',
   PageVariantToPage = 'page-variant-to-page',
   PageVariantDiscard = 'page-variant-discard',
+  PageVariantLike = 'page-variant-like',
   PageVariantShare = 'page-variant-share',
   ProposalsList = 'proposals-list',
   ProposalAccept = 'proposal-accept',
@@ -979,6 +980,7 @@ export enum ToView {
   Server = 'server',
   BrowserSignIn = 'browser-sign-in',
   Phase = 'phase',
+  Toast = 'toast',
   Settings = 'settings',
   History = 'history',
   Session = 'session',
@@ -1377,6 +1379,7 @@ export type HostMessage =
   | { kind: ToHost.PageVariantApply; id: string }
   | { kind: ToHost.PageVariantToPage; id: string; route: string; shared: SharedChoice; dynamic?: DynamicChoice }
   | { kind: ToHost.PageVariantDiscard; id: string }
+  | { kind: ToHost.PageVariantLike; id: string }
   | { kind: ToHost.PageVariantShare; id: string; shared: boolean }
   | { kind: ToHost.ProposalsList }
   | { kind: ToHost.ProposalAccept; id: string }
@@ -1515,6 +1518,7 @@ export type ViewMessage =
   | { kind: ToView.Server; state: ServerState; reason?: string; info?: ServerInfo; reach?: ServerReach }
   | { kind: ToView.Logs; lines: LogLine[]; mode: LogsMode }
   | { kind: ToView.Phase; text: string | null }
+  | { kind: ToView.Toast; text: string }
   | { kind: ToView.Settings; values: Settings; facts: ReportFacts }
   | { kind: ToView.RevertNeeds; id: number; count: number; shown: LaterEdit[]; more: number }
   | { kind: ToView.History; changes: ChangeRow[]; canUndo: boolean; canRedo: boolean }
