@@ -93,6 +93,11 @@
   },
   "app": {
     "confirmEmailNotice": "Confirm your email. We sent you a link. Open it to keep your account safe.",
+    "confirmResend": "Send the link again",
+    "confirmSending": "Sending.",
+    "confirmSent": "Link sent. Check your inbox.",
+    "confirmWait": "A link went out a moment ago. Try again in a minute.",
+    "confirmFailed": "Could not send the link.",
     "kicker": "feega cloud",
     "nav": {
       "projects": "Projects",

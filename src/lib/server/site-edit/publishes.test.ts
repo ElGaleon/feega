@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Undo, publishesOf, recordPublish, undoPublish, type Taped } from './publishes';
 import type { SiteHub } from './repo-port';
 
-const SCOPE = { orgId: 'org-1', origin: 'https://a.test', repo: 'ada/site', branch: 'main' } as never;
+const BASE = { orgId: 'org-1', origin: 'https://a.test', repo: 'ada/site', branch: 'main' };
+const SCOPE = BASE as never;
 const WHO = { userId: 'u1', name: 'Ada' };
 
 type Row = Record<string, unknown>;
@@ -114,6 +115,6 @@ describe('undoPublish', () => {
     await recordPublish(db, SCOPE, WHO, published);
     const { hub } = fakeHub({}, 'h');
 
-    expect(await undoPublish(db, hub, { ...SCOPE, orgId: 'org-2' }, 'p1', WHO)).toEqual({ outcome: Undo.Gone });
+    expect(await undoPublish(db, hub, { ...BASE, orgId: 'org-2' } as never, 'p1', WHO)).toEqual({ outcome: Undo.Gone });
   });
 });
