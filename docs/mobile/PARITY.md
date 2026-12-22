@@ -45,7 +45,7 @@ Phone conventions used below, so rows stay short:
 | C4 | Stop while the agent works | `AiPanel.svelte` | `ai-cancel` | Works | Same |
 | C5 | Send guard: no agent installed, choose an agent, connecting (message kept) | `sendBlock` in `ai-view.ts` | `ai-agents`, `ai-state` | Missing | Inline strip above the composer |
 | C6 | Empty chat: agent mark and three suggestion chips | `SUGGESTIONS` in `ai-view.ts` | none | Missing | Same, chips wrap |
-| C7 | Message sent while busy is queued, shown as "Sending at next step" or "Queued" | `AiPanel.svelte` queue block | `ai-queue` -> | Works | Same |
+| C7 | Message sent while busy is queued, shown as "Sending at next step" or "Queued" | `AiPanel.svelte` queue block | `ai-queue` -> | Works | Same. Never seen on a phone: Claude takes a message sent mid-turn at once, even while a request waits, so the host never queues it. Only a provider without steering queues, and none was run. Covered by unit tests |
 | C8 | Edit a queued message (Enter saves, Esc cancels) | `onQueuedKey` | `ai-queue-edit` | Missing | Tap the queued row to edit in place, Done saves |
 | C9 | Remove a queued message | queue block | `ai-queue-remove` | Works | Swipe row or the Remove button already there |
 | C10 | Plus menu "Add context" with grouped rows | `AiPanel.svelte` `ai-plus-menu` | none | Works | Seen on the simulator against a real computer, 2026-12-22. | Bottom sheet. The button exists and does nothing |
@@ -95,7 +95,7 @@ Phone conventions used below, so rows stay short:
 
 | # | Ability | Desktop code | Host | State | Phone |
 |---|---|---|---|---|---|
-| P1 | Permission card: action title with the agent name, diffs of what it will change | `cardTitleOf`, `diffs` snippet | `ai-event` permission -> | Partly | Title and two buttons today. Add the diff, collapsed Seen on the simulator against a real `npx feega` and real Claude (2026-12-22). The card's buttons are fully visible when the request arrives and when the keyboard opens over it (the keyboard closes). |
+| P1 | Permission card: action title with the agent name, diffs of what it will change | `cardTitleOf`, `diffs` snippet | `ai-event` permission -> | Partly | Title and two buttons today. Add the diff, collapsed Seen on the simulator against a real `npx feega` and real Claude (2026-12-22). The card is pinned above the composer and stays visible with the keyboard open (compact: what is asked and the buttons in one row). The path is shown relative to the project; the keyboard is no longer closed. Seen on the simulator against a real `npx feega` and real Claude, 2026-12-22. |
 | P2 | All the agent's options, reject first (for example Allow, Allow always, Reject) | `item.options.sort` | `ai-answer` (`optionId`) | Partly | App picks the first allow and the first reject, other options are lost. Show every option, stacked, reject on top |
 | P3 | Questions from the agent are permission items with options. There is no free-text answer in the protocol | `OptionView`, `agent-session.ts` | `ai-answer` | Partly | Same card as P1. A free-text answer would need a host change and is not on the desktop either |
 | P4 | Answered card disappears at once | `aiAnswered` | `ai-answer` | Works | Same Seen on the simulator against a real `npx feega` and real Claude (2026-12-22). Allowed and refused both leave the card at once. |
