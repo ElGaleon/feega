@@ -133,13 +133,8 @@ async function graphOf(root: string): Promise<{ graph: Graph; texts: Map<string,
   const scan = await scanProject(root, Infinity);
   const names = scan.sources.map((full) => posixOf(relative(root, full)));
   const resolve = resolver(new Set(names), await aliasesOf(root));
-  const texts = new Map<string, string>();
   const graph: Graph = new Map();
-  await Promise.all(
-    names.map(async (name) => {
-      texts.set(name, await textOf(posix.join(posixOf(root), name)));
-    })
-  );
+  const texts = new Map(await Promise.all(names.map(async (name) => [name, await textOf(posix.join(posixOf(root), name))] as const)));
   for (const [from, text] of texts) {
     for (const { spec, edge } of edgesOf(from, text)) {
       const target = resolve(spec, from);

@@ -37,3 +37,12 @@ it('a changed file is read again', async () => {
   expect(await textOf(path)).toBe('.card{color:blue;margin:0}\n');
   expect(textDiskReads()).toBe(2);
 });
+
+it('lists the users of a component in file order', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  names.forEach((name) => writeFileSync(join(root, `src/${name}.tsx`), "import { Card } from './Card';\nexport const x = <Card />;\n"));
+
+  const sites = await usageIndex(root).usersOf('src/Card.tsx');
+
+  expect(sites.map((site) => site.file)).toEqual(['src/App.tsx', ...names.map((name) => `src/${name}.tsx`)].sort());
+});

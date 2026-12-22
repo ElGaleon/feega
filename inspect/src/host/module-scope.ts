@@ -16,6 +16,7 @@ const SCRIPTED = /\.(svelte|vue)$/;
 const ASTRO = /\.astro$/;
 const DEFAULT_NAME = 'default';
 const NO_START = -1;
+const DECLARATION = /(?:^|[\s;])(?:export\s+)?(?:const|let|var)\s+([\w$]+)\b\s*(?::[^=\n]+)?=(?!=)\s*/g;
 
 export const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -61,6 +62,7 @@ export function moduleFile(root: string, from: string, spec: string): string | n
 
 export class Scopes {
   private readonly looked = new Map<string, Promise<Lookup>>();
+  private readonly values = new Map<string, Promise<Resolved>>();
   private readonly files = new Map<string, string | null>();
   private readonly starts = new Map<string, Map<string, number>>();
 
@@ -121,11 +123,23 @@ export class Scopes {
     return declared;
   }
 
-  private async importedValue(from: string, { spec, imported }: Binding, depth: number, seen: string[]): Promise<Resolved> {
-    const file = this.fileOf(from, spec);
+  private importedValue(from: string, binding: Binding, depth: number, seen: string[]): Promise<Resolved> {
+    const file = this.fileOf(from, binding.spec);
     if (file === null || depth >= MAX_DEPTH || seen.includes(file)) {
-      return UNRESOLVED;
+      return Promise.resolve(UNRESOLVED);
     }
+    const key = [file, binding.imported, depth].join('\0');
+    const known = this.values.get(key);
+    if (known) {
+      return known;
+    }
+    const fresh = this.valueOfFile(file, binding.imported, depth, seen);
+    this.values.set(key, fresh);
+
+    return fresh;
+  }
+
+  private async valueOfFile(file: string, imported: string, depth: number, seen: string[]): Promise<Resolved> {
     const text = await textOf(join(this.root, file));
     if (JSON_FILE.test(file)) {
       return this.jsonValue(text, imported);
@@ -140,14 +154,16 @@ export class Scopes {
   }
 
   private valueStart(file: string, script: string, name: string): number {
-    const known = this.starts.get(file) ?? new Map<string, number>();
-    this.starts.set(file, known);
-    if (!known.has(name)) {
-      const pattern = new RegExp(`(?:^|[\\s;])(?:export\\s+)?(?:const|let|var)\\s+${escaped(name)}\\b\\s*(?::[^=\\n]+)?=(?!=)\\s*`).exec(script);
-      known.set(name, pattern ? pattern.index + pattern[0].length : NO_START);
+    let known = this.starts.get(file);
+    if (!known) {
+      known = new Map<string, number>();
+      for (const match of script.matchAll(DECLARATION)) {
+        known.has(match[1]) || known.set(match[1], match.index + match[0].length);
+      }
+      this.starts.set(file, known);
     }
 
-    return known.get(name)!;
+    return known.get(name) ?? NO_START;
   }
 
   private fileOf(from: string, spec: string): string | null {
