@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,9 @@ import { imageStore } from './image-store';
 import { AgentEventKind, type OpenAgent } from './agent-session';
 import { openAcpAgent } from './acp-session';
 import { ItemKind } from './transcript';
-import { Policy } from './permission-policy';
+import { Hold, holdOf } from '../../welcome/setup-guard';
+import { Mode } from '../governance/policy-table';
+import { PRESETS, Policy, answerOf } from './permission-policy';
 import type { Alert } from './agent-alert';
 
 const FAKE = fileURLToPath(new URL('./fake-acp-agent.mjs', import.meta.url));
@@ -36,7 +38,12 @@ const eventually = async (check: () => boolean) => {
   }
 };
 
-function setup(team: AgentDef[] = TEAM) {
+type Opening = { denied: string[] | undefined; mode: Mode };
+
+const APP_EDIT = { kind: 'edit', title: 'Edit', paths: ['/app/src/App.tsx'] };
+const CHOICES = [{ id: 'yes', name: 'Allow', allows: true }, { id: 'no', name: 'Reject', allows: false }];
+
+function setup(team: AgentDef[] = TEAM, openings: Opening[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'ai-team-'));
   const sent: ViewMessage[] = [];
   const raised: Alert[] = [];
@@ -44,10 +51,10 @@ function setup(team: AgentDef[] = TEAM) {
   let members = team;
   let clock = 1000;
   let ids = 0;
-  const open: OpenAgent = (_launch, deps) => openAcpAgent({ command: process.execPath, args: [FAKE] }, deps);
+  const open: OpenAgent = (_launch, deps) => (openings.push({ denied: deps.denied, mode: answerOf(deps.policy(), APP_EDIT, CHOICES).mode }), openAcpAgent)({ command: process.execPath, args: [FAKE] }, deps);
   const chat = aiChat({
     root: () => root,
-    env: () => ({ path: ['/bin'], home: '/h', exists: (p) => p === '/bin/opencode', appName: '', extensions: [] }),
+    env: () => ({ path: ['/bin'], home: '/h', exists: (p) => p.startsWith('/bin/'), appName: '', extensions: [] }),
     open,
     confirm: async () => true,
     where: () => 'project: /work/app',
@@ -109,6 +116,66 @@ const refusal = async (t: Rig, from: string, to: string): Promise<string> => {
 
   return result.ok ? 'delivered' : result.error;
 };
+
+describe('the first setup', () => {
+  it('starts no agent while the person is only being greeted', async () => {
+    const openings: Opening[] = [];
+    const t = setup(TEAM, openings);
+    const chat = t.chat.hold(AcpId.OpenCode, { slug: 'ui-polisher', prompt: '', team: '' });
+
+    expect(openings).toEqual([]);
+
+    await t.chat.send('echo', null, [], chat);
+    expect(openings).toHaveLength(1);
+    t.chat.close();
+  });
+
+  it('runs in a session of its own that cannot touch the app, and gives the agent back afterwards', async () => {
+    const openings: Opening[] = [];
+    const t = setup([{ ...agentOf('ui-polisher', 'UI Polisher'), provider: AcpId.Claude }], openings);
+    const chat = t.chat.hold(AcpId.Claude, { slug: 'ui-polisher', prompt: '', team: '' });
+    await t.chat.send('echo', null, [], chat);
+
+    await t.chat.setup('ui-polisher', 'echo');
+    await t.chat.send('echo', null, [], chat);
+
+    expect(openings.map(({ denied, mode }) => [denied?.includes('Bash') ?? false, mode])).toEqual([
+      [false, Mode.Ask],
+      [true, Mode.Block],
+      [false, Mode.Ask]
+    ]);
+    t.chat.close();
+  });
+});
+
+describe('agents Feega cannot hold', () => {
+  const OTHERS = Object.values(AcpId).filter((id) => holdOf(id) !== Hold.Proved);
+
+  it.each(OTHERS)('never runs the setup with %s', async (agent) => {
+    const openings: Opening[] = [];
+    const t = setup([{ ...agentOf('ui-polisher', 'UI Polisher'), provider: agent }], openings);
+    t.chat.hold(agent, { slug: 'ui-polisher', prompt: '', team: '' });
+
+    expect(await t.chat.setup('ui-polisher', 'echo')).toEqual({ error: expect.stringContaining('The setup needs Claude Code') });
+    expect(openings).toEqual([]);
+    t.chat.close();
+  });
+
+  it('shows why: an agent that does not ask writes in the app whatever the rules say', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ai-unasked-'));
+    const asked: string[] = [];
+    const session = await openAcpAgent({ command: process.execPath, args: [FAKE] }, {
+      chat: 'c', from: 0, cwd: root, resume: null, preferred: {}, mcp: [], directories: [], files: { read: async () => '', write: async () => undefined },
+      policy: () => ({ table: PRESETS[Policy.Auto], confined: true }),
+      emit: (event) => event.kind === AgentEventKind.Permission && asked.push(event.tool.title)
+    });
+    await session.send('disk App.tsx');
+    session.close();
+
+    expect(asked).toEqual([]);
+    expect(existsSync(join(root, 'App.tsx'))).toBe(true);
+  });
+});
 
 describe('delivering a message to a teammate', () => {
   it('starts the teammate thread and prefixes who it is from', async () => {

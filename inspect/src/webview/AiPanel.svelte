@@ -65,7 +65,7 @@
   import { lineOf, loadDismissed, saveDismissed } from './upgrade-line';
   import { POLICY_ROWS, type Policy } from '../host/ai/permission-policy';
   import { ItemKind, STOPPED } from '../host/ai/transcript';
-  import { cardTitleOf } from '../host/governance/action-class';
+  import { cardTitleOf, doingOf } from '../host/governance/action-class';
   import { fileLookup, forgetMissing, unaskedArtifacts, unaskedPaths } from './file-refs.svelte';
   import Artifacts from './Artifacts.svelte';
   import { DETAIL_RULES, ToolRows } from '../chat-detail';
@@ -84,9 +84,10 @@
   import { markdownParts, messageArtifacts } from './ai-markdown';
   import { ConfigCategory, ToolStatus, type Picture } from '../host/ai/agent-session';
 
-  type Props = { extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; onclearcontext?: (reason: ContextClearReason) => void; store?: ChatState; actions?: Snippet; leading?: Snippet; agentMenu?: Snippet<[() => void]>; onconnect?: () => void; context: string | null; focusTick?: number; tohost: (message: HostMessage) => void; capture: () => Promise<string | null>; taking?: boolean };
+  type Props = { opening?: Snippet<[string | null]>; greeting?: boolean; role?: string; extra?: Snippet; slug?: string | null; panel?: Snippet; panelOpen?: boolean; title?: string; seed?: string; historyOpen?: boolean; onprovider?: (id: string) => void; onpanelclose?: () => void; onclearcontext?: (reason: ContextClearReason) => void; store?: ChatState; actions?: Snippet; leading?: Snippet; agentMenu?: Snippet<[() => void]>; onconnect?: () => void; context: string | null; focusTick?: number; tohost: (message: HostMessage) => void; capture: () => Promise<string | null>; taking?: boolean };
 
   const COMPOSER_MAX_PX = 160;
+  const ROLE_MAX_CHARS = 12;
   const INSTALL_HINTS = 2;
   const CHIP_ICONS = { [ChipIcon.Heading]: Heading1, [ChipIcon.Text]: Type, [ChipIcon.Button]: MousePointerClick, [ChipIcon.Link]: LinkIcon, [ChipIcon.Image]: ImageIcon, [ChipIcon.List]: List, [ChipIcon.Box]: Square, [ChipIcon.Many]: Layers };
 
@@ -99,7 +100,7 @@
   const HEADER_CHEVRON_PX = 10;
   const CLAIMS = new Set<ToHost>([ToHost.AiStart, ToHost.AiOpen, ToHost.ImportSession, ToHost.ImportText]);
 
-  let { extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, onclearcontext = () => undefined, store = ai, actions, leading, agentMenu, context, focusTick = 0, tohost: host, capture, onconnect = () => undefined, taking = true }: Props = $props();
+  let { opening, greeting = false, role, extra, slug, panel, panelOpen = false, title, seed, historyOpen: chatsOpen = $bindable(false), onprovider, onpanelclose = () => undefined, onclearcontext = () => undefined, store = ai, actions, leading, agentMenu, context, focusTick = 0, tohost: host, capture, onconnect = () => undefined, taking = true }: Props = $props();
 
   let text = $state('');
   let dropped = $state<string | null>(null);
@@ -227,6 +228,11 @@
   const installHints = $derived(byPreference(missing).slice(0, INSTALL_HINTS));
   const mark = $derived(current ? markOf(current.id, current.label) : null);
   const rules = $derived(DETAIL_RULES[chatDetail.level]);
+  const setupAsked = $derived.by(() => {
+    const asked = store.items.findLast((item) => item.kind === ItemKind.User);
+
+    return asked?.kind === ItemKind.User && asked.setup === true;
+  });
   const thinking = $derived(isThinking(busy, store.items) && !rules.activity);
   const activity = $derived(busy && rules.activity ? activityOf(store.items) : null);
   const changes = $derived(rules.changes ? changesAt(store.items) : new Map());
@@ -645,7 +651,7 @@
     </div>
     {#snippet chipBodyView()}
       {#if current}<AgentAvatar seed={seed ?? current.id} provider={current.id} label={current.label} size={20} badge={Badge.Hidden} alive {busy} />{/if}
-      <span class="agent-title" data-testid="overlay-name">{title ?? (current ? current.label : 'Choose an agent')}</span>
+      <span class="agent-title" data-testid="overlay-name">{title ?? (current ? current.label : 'Choose an agent')}</span>{#if role && role.length <= ROLE_MAX_CHARS}<span class="agent-role" data-testid="overlay-role">{role}</span>{/if}
     {/snippet}
     {#if agentMenu && slug}
       <Popover.Root bind:open={agentChip}>
@@ -676,7 +682,8 @@
   {@render extra?.()}
   <SkillProposals skills={ai.skills} ondecide={(name, decision) => tohost({ kind: ToHost.SkillDecide, name, decision })} />
   <div class="thread" data-testid="ai-thread" data-chat-scroller onscroll={(e) => (underHeader = e.currentTarget.scrollTop > 0)} use:followBottom use:scrollbarWidth>
-    {#if !current}
+    {#if greeting}
+    {:else if !current}
       <div class="empty" data-testid="ai-no-agent">
         <p class="empty-title">{available.length ? 'Pick an agent' : 'Connect a coding agent'}</p>
         <p>{available.length ? 'Choose the coding agent that will make your changes.' : 'Feega uses the agent installed on your machine, with your own login. None was found yet.'}</p>
@@ -697,7 +704,7 @@
     {/if}
     <ImportedTranscript items={store.items.filter((one) => 'imported' in one)} />
     {#each store.items as item, i (i)}
-      {#if 'imported' in item}
+      {#if 'imported' in item || (greeting && item.kind === ItemKind.Error)}
       {:else if item.kind === ItemKind.User && item.origin === MessageOrigin.Feega}
         {#if item.connect && opensAt(i) === i}{@render cards(item.connect)}{/if}
       {:else if item.kind === ItemKind.User}
@@ -737,7 +744,7 @@
             <span class="tool-status">
               {#if item.tool.status === ToolStatus.Done}<Check size={12} />{:else if item.tool.status === ToolStatus.Failed}<X size={12} />{:else}<span class="spin"><LoaderCircle size={12} /></span>{/if}
             </span>
-            <span class="tool-title">{item.tool.title}</span>
+            <span class="tool-title">{doingOf(item.tool.title) ?? item.tool.title}</span>
             <ChevronRight class="tool-caret" size={12} />
           </summary>
           {#if rules.tools === ToolRows.Full}{@render diffs(item.tool.diffs)}{/if}
@@ -753,7 +760,7 @@
         </div>
       {:else if item.kind === ItemKind.Error}
         <p class="error {toneOf(item.text)}">{#if toneOf(item.text) === LineTone.Info}<Info size={14} />{/if}<span>{item.text}</span></p>
-        {#if item === store.items.at(-1) && store.state === AiState.Ready}<button type="button" class="retry" data-testid="ai-retry" onclick={retry}>Retry</button>{/if}
+        {#if item === store.items.at(-1) && store.state === AiState.Ready && !setupAsked}<button type="button" class="retry" data-testid="ai-retry" onclick={retry}>Retry</button>{/if}
       {:else}
         {#if item.text === STOPPED}{@render runStatus(item.text, false)}{:else}<p class="note">{item.text}</p>{/if}
       {/if}
@@ -771,6 +778,7 @@
         <button type="button" class="link" data-testid="agent-review-swipe" onclick={() => (swipe.open = true)}>Review in Swipe</button>
       </p>
     {/each}
+    {@render opening?.(slug ?? null)}
     {#if activity}{@render runStatus(activity, true)}{/if}
     {#if thinking}<div class="thinking" data-testid="ai-thinking" aria-label="Thinking"><span></span><span></span><span></span></div>{/if}
     {#each store.queue as queued (queued.id)}
@@ -1141,6 +1149,18 @@
     font-weight: 600;
     min-width: 0;
     margin-left: 6px;
+  }
+
+  .agent-role {
+    margin-left: 6px;
+    color: var(--ui-text-2);
+    font-weight: 400;
+  }
+
+  @container (max-width: 280px) {
+    .agent-role {
+      display: none;
+    }
   }
 
   .spacer {

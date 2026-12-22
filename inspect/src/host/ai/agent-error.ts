@@ -49,6 +49,7 @@ const crashed = (reason: string, { label }: AgentHelp): string => {
 const TEXTS: Partial<Record<AgentErrorClass, (agent: AgentHelp) => string>> = {
   [AgentErrorClass.OutOfCredits]: () => 'Out of Feega credits. Buy more to continue. Your message is kept.',
   [AgentErrorClass.NotInstalled]: ({ label, install }) => `${label} is not installed. Install it with \`${install}\`, then try again.`,
+  [AgentErrorClass.Network]: ({ label }) => `${label} could not reach the network. Check your connection, then try again.`,
   [AgentErrorClass.NotLoggedIn]: ({ label, login }) => `${label} is not signed in. ${capitalized(login)}, then try again.`
 };
 

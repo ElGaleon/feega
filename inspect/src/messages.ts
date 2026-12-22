@@ -7,6 +7,8 @@ import type { AgentDef } from './agents/agent-def';
 import type { AgentState } from './agents/agent-state';
 import type { FoundView } from './agents/agent-import/found';
 import type { AgentPoint } from './agents/agent-point';
+import type { Welcome } from './welcome/welcome';
+import type { SetupAsk } from './host/welcome-host';
 import type { CanvasShotAsk } from './agents/canvas-shot';
 import type { SessionView } from './host/git-session/view';
 import type { EditConfirm, EditDestination, EditEnding, EditView } from './host/edit-destination/destination';
@@ -151,7 +153,7 @@ export type TaskRow = { label: string; where: string; at: Source | null };
 
 export type TaskCard = { title: string; rows: TaskRow[]; queued: number };
 
-export type Sender = { origin: MessageOrigin; task?: TaskCard; connect?: ConnectAction[] };
+export type Sender = { origin: MessageOrigin; task?: TaskCard; connect?: ConnectAction[]; setup?: true };
 
 export type Author = { userId: string; name: string; role?: string };
 
@@ -487,7 +489,10 @@ export enum ToHost {
   ProfileAnswer = 'profile-answer',
   ProfileSkip = 'profile-skip',
   TeamInvite = 'team-invite',
-  OnboardingDone = 'onboarding-done',
+  WelcomeStart = 'welcome-start',
+  WelcomeLater = 'welcome-later',
+  WelcomeFinish = 'welcome-finish',
+  WelcomeClose = 'welcome-close',
   OnboardingStep = 'onboarding-step',
   Support = 'support',
   SkillHintDismiss = 'skill-hint-dismiss',
@@ -633,7 +638,6 @@ export enum ToHost {
   AiStart = 'ai-start',
   AiSwitch = 'ai-switch',
   AiSend = 'ai-send',
-  AgentTasks = 'agent-tasks',
   Propose = 'propose',
   ConnectApp = 'connect-app',
   Where = 'where',
@@ -1002,7 +1006,7 @@ export enum ToView {
   ConnectedApps = 'connected-apps',
   Profile = 'profile',
   TeamInvited = 'team-invited',
-  Onboarding = 'onboarding',
+  Welcome = 'welcome',
   StarPrompt = 'star-prompt',
   Support = 'support',
   Agents = 'agents',
@@ -1183,14 +1187,10 @@ export enum AgentId {
   Gemini = 'gemini'
 }
 
-export enum OnboardingOutcome {
-  Finished = 'finished',
-  Skipped = 'skipped'
-}
-
 export enum Onboarding {
   Pending = 'pending',
-  Seen = 'seen'
+  Seen = 'seen',
+  Met = 'met'
 }
 
 export enum VisitorKind {
@@ -1286,7 +1286,10 @@ export type HostMessage =
   | ({ kind: ToHost.ProfileAnswer } & AnswerInput)
   | { kind: ToHost.ProfileSkip }
   | { kind: ToHost.TeamInvite; emails: string; role: string }
-  | { kind: ToHost.OnboardingDone; outcome: OnboardingOutcome }
+  | { kind: ToHost.WelcomeStart; ask: SetupAsk }
+  | { kind: ToHost.WelcomeLater; ask: SetupAsk }
+  | { kind: ToHost.WelcomeFinish }
+  | { kind: ToHost.WelcomeClose }
   | { kind: ToHost.OnboardingStep; step: OnboardingStep }
   | { kind: ToHost.Support; item: SupportItem; by?: OpensIn }
   | { kind: ToHost.SkillHintDismiss }
@@ -1435,7 +1438,6 @@ export type HostMessage =
   | { kind: ToHost.AiStart; agent: AcpId; slug?: string; request?: string }
   | { kind: ToHost.AiSwitch; agent: AcpId; chat?: string; slug?: string }
   | { kind: ToHost.Where; where: ViewContext }
-  | { kind: ToHost.AgentTasks; tasks: { slug: string; text: string; offer: string; connect?: ConnectAction[] }[] }
   | { kind: ToHost.Propose; agent: string; findings: Finding[]; text: string; task: TaskCard }
   | { kind: ToHost.ConnectApp; toolkit: string }
   | { kind: ToHost.AiSend; text: string; context: string | null; images: Picture[]; files?: Attached[]; chat?: string; run?: AcpId; slug?: string; request?: string; origin?: MessageOrigin; task?: TaskCard }
@@ -1556,7 +1558,7 @@ export type ViewMessage =
   | { kind: ToView.ConnectedApps; view: AppsView }
   | { kind: ToView.Profile; profile: ProfileView | null }
   | { kind: ToView.TeamInvited; results: InviteResult[] }
-  | { kind: ToView.Onboarding; state: Onboarding }
+  | { kind: ToView.Welcome; welcome: Welcome }
   | { kind: ToView.StarPrompt; allowed: boolean }
   | { kind: ToView.Support; done: SupportItem[] }
   | { kind: ToView.Agents; found: AgentId[] }

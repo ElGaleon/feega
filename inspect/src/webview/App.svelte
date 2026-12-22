@@ -32,7 +32,7 @@
   import { typingGuard } from './typing-guard';
   import { Click, NONE, Surface, clickOf, contains, extend, keyOf, only, primary, refOf, siblingsOf, toggle, visibleRows, type Selection } from './selection';
   import type { SupportItem } from '../support';
-  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, Onboarding, OnboardingOutcome, OnboardingStep, Move, ServerAction, ServerReach, Slot, ShareState, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, TalkState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
+  import { DriftScope, IgnoreOp, type Ignored, AccountState, type AgentId, CloudAction, type CloudState, Mode, OnboardingStep, Move, ServerAction, ServerReach, Slot, ShareState, ReviewState, VerdictKind, type ChangeRow, type DesignItem, type DriftView, type TextDriftView, type FontChoice, type LayerNode, type LibraryEntry, type Palette, ServerState, TalkState, type ServerInfo, type SignInView, type DevStop, Styling, TabRow, ToHost, ToView, WebviewUsage, type AdapterRow, type Impact, type ImpactAsk, type Pick, type Prefs, type Source, type ViewMessage } from '../messages';
   import { desktopShell, fromHost, hostKind, inCloud, inVscode, onSessionEnded, onWrite, request, toHost } from './host';
   import { setPendingErrorSink } from './pending';
   import SessionEnded from './SessionEnded.svelte';
@@ -182,6 +182,7 @@
   import ConnectorsButton from './ConnectorsButton.svelte';
   import { closeConnectors, connectors } from './connectors.svelte';
   import type { InviteResult, ProfileView } from '../host/onboarding-profile';
+  import type { SetupAsk } from '../host/welcome-host';
   import type { Team } from '../host/teams';
   import PluginBrowser from './PluginBrowser.svelte';
   import RevertDialog from './RevertDialog.svelte';
@@ -190,10 +191,18 @@
   import type { AppOffer } from '../host/app-offers';
   import { cardsOf } from './plugin-browser';
   import OnboardingDialog from './Onboarding.svelte';
-  import OnboardingFlow from './OnboardingFlow.svelte';
   import ProfileAsk from './ProfileAsk.svelte';
-  import AgentTour from './AgentTour.svelte';
-  import { TASKS, taskTextOf } from './onboarding-tasks';
+  import WelcomeCard from './WelcomeCard.svelte';
+  import { openConnectors } from './connectors.svelte';
+  import FollowAsk from './FollowAsk.svelte';
+  import FollowPill from './FollowPill.svelte';
+  import DataCursors from './DataCursors.svelte';
+  import * as trail from './follow';
+  import { Following, type Seen } from './follow';
+  import { follows } from './follow-state.svelte';
+  import type { AgentPoint } from '../agents/agent-point';
+  import { Place as WorkPlace } from '../agents/agent-place-kind';
+  import { FRESH, GOALS, Goal, Phase as WelcomePhase, type Facts, type Welcome } from '../welcome/welcome';
   import StarPrompt from './StarPrompt.svelte';
   import { STAR_URL, starVisible } from '../star-prompt';
   import { TELEMETRY_DOCS_URL } from '../telemetry-docs';
@@ -297,7 +306,7 @@ import { canvasSurface } from './canvas-surface';
   import { adoptViews, viewImage, views } from './board-view.svelte';
   import { boardContextOf } from './board-context';
   import { VIEWS as BOARD_VIEWS } from './board-kinds';
-  import { addToBoard, boardOf, boardsAtNow, boardToast, boards, boardsChanged, connectBoards, heardBoards, linkNav, openBoard, restoreBoardsAt, revealItem, saveExport, setFrameSize, watchResume } from './boards-state.svelte';
+  import { addToBoard, forgetView, boardOf, boardsAtNow, boardToast, boards, boardsChanged, connectBoards, heardBoards, linkNav, openBoard, restoreBoardsAt, revealItem, saveExport, setFrameSize, watchResume } from './boards-state.svelte';
   import { parseBoardsAt } from './board-resume';
   import type { InnerActions } from './board-tree';
   import { exportScaleFit, insideFrameOf } from './board-inside';
@@ -393,7 +402,6 @@ import { canvasSurface } from './canvas-surface';
   import AiPanel from './AiPanel.svelte';
   import { aiDraft } from './ai-state.svelte';
   import { siteChecks } from './site-checks.svelte';
-  import { REPORT_SETTLE_MS, settled } from './onboarding-settle.svelte';
   import { frameworkName } from '@feega/dev-run/run-plan';
   import { partialReport, projectReport, reportSummary, type ProjectReport } from './project-report';
   import { fixBatch, ledgerAfter, ledgerOf, nextRuns, providerOf, type Ledger } from './proactive';
@@ -829,7 +837,6 @@ import { canvasSurface } from './canvas-surface';
   let checksOpen = $state(false);
   const fullReport = $derived(projectReport(siteChecks.problems(pages)));
   const liveReport = $derived(partialReport(siteChecks.problems(pages)));
-  const settledReport = settled(() => liveReport, REPORT_SETTLE_MS);
   let prefsHeard = $state(false);
   let ledger: Ledger = { day: '', runs: {}, keys: [] };
   let fixesHeld = $state(false);
@@ -842,7 +849,7 @@ import { canvasSurface } from './canvas-surface';
       return;
     }
     const today = localDay();
-    const runs = fixBatch(nextRuns(source, ledger, today), working);
+    const runs = fixBatch(nextRuns(source, ledger, today, roster.defs.map((def) => def.slug)), working);
     if (runs.length === 0) {
       return;
     }
@@ -1443,7 +1450,8 @@ import { canvasSurface } from './canvas-surface';
   let github = $state<GithubMenu | null>(null);
   let profileView = $state<ProfileView | null>(null);
   let teamInvited = $state<InviteResult[] | null>(null);
-  let onboarding = $state(Onboarding.Seen);
+  let welcome = $state.raw<Welcome>({ ...FRESH, phase: WelcomePhase.Closed });
+  let welcomed = $state(false);
   function accountAction(kind: ToHost.SignIn | ToHost.CancelSignIn | ToHost.SignOut) {
     const route = accountRouteOf(account);
     if (route.via === AccountVia.Web) {
@@ -1486,44 +1494,11 @@ import { canvasSurface } from './canvas-surface';
 
   let reopened = $state(false);
 
-  function finishOnboarding(outcome: OnboardingOutcome) {
-    onboarding = Onboarding.Seen;
-    toHost({ kind: ToHost.OnboardingDone, outcome });
-  }
-
-  const onboardingPlan = $derived(
-    settledReport.value
-      ? nextRuns(settledReport.value, ledger, localDay()).map(({ agent, fixes }) => ({ name: roster.defs.find((def) => def.slug === agent)?.name ?? agent, count: fixes.length }))
-      : []
-  );
-  const onboardingFacts = $derived({ framework: frameworkName(serverInfo?.framework), pages: pages.length, fonts: palette.fonts, colours: palette.tokens.length });
-  const designerAvatar = () => document.querySelector<HTMLElement>(`[data-testid="rail-agent"][data-slug="${QUICK_ASK_SLUG}"]`);
-  const hasProvider = $derived(providerOf(ai.agent, ai.agents) !== null);
-  const DESIGN_PASS_ASK = 'Review the design of this project: spacing, hierarchy, copy and accessibility. Keep the changes small and say what you changed.';
-
-  let touring = $state(false);
-
-  function startTeam() {
-    showView(ViewKind.Editor);
-    setMode(Mode.Navigate);
-    fixesHeld = false;
-    if (providerOf(ai.agent, ai.agents) !== null && role !== Role.Client) {
-      toHost({ kind: ToHost.AgentTasks, tasks: TASKS.map(({ slug, offer, connect }) => ({ slug, text: taskTextOf(slug), offer, connect })) });
-    }
-    touring = true;
-  }
-
   function openDesigner() {
     const designer = roster.defs.find((def) => def.slug === QUICK_ASK_SLUG);
     if (designer) {
       pickRailAgent(designer);
     }
-  }
-
-  function approveFixes() {
-    fixesHeld = false;
-    startFixes(liveReport, FixStart.Run);
-    openDesigner();
   }
 
   function askAgentFromBar() {
@@ -1576,19 +1551,165 @@ import { canvasSurface } from './canvas-surface';
     return () => window.removeEventListener('pointerdown', click, true);
   });
 
-  function startDesignPass() {
-    const provider = providerOf(ai.agent, ai.agents);
-    if (provider !== null) {
-      toHost({ kind: ToHost.AiSend, text: DESIGN_PASS_ASK, context: null, images: [], run: provider as AcpId, slug: QUICK_ASK_SLUG });
+  const FACTS_WAIT_MS = 1500;
+  let factsDue = $state(false);
+
+  const welcomeFacts = $derived.by<Facts | null>(() => {
+    if (!factsDue && !(welcome.scanned && listedPages.length > 0)) {
+      return null;
     }
-    fixesHeld = false;
-    openDesigner();
+
+    return { framework: frameworkName(serverInfo?.framework) || null, pages: listedPages.filter((page) => !page.dynamic).map((page) => page.route), components: welcome.components, colours: palette.tokens.map(({ name, value }) => `${name} ${value}`), fonts: palette.fonts, dataFiles: welcome.dataFiles, running: server === ServerState.Running };
+  });
+  const setupAgent = $derived(ai.agents.find((agent) => agent.installed && agent.id === roster.defs.find((def) => def.slug === QUICK_ASK_SLUG)?.provider) ?? ai.agents.find((agent) => agent.installed) ?? null);
+
+  function heardWelcome(next: Welcome) {
+    const first = welcome.phase !== next.phase && next.phase === WelcomePhase.New;
+    welcomed ||= (welcome.phase === WelcomePhase.Ready || welcome.phase === WelcomePhase.Partial) && next.phase === WelcomePhase.Closed;
+    welcome = next;
+    fixesHeld = next.phase !== WelcomePhase.Closed;
+    first && setTimeout(() => (factsDue = true), FACTS_WAIT_MS);
   }
 
-  function heardOnboarding(state: Onboarding) {
-    onboarding = state;
-    fixesHeld = state === Onboarding.Pending;
+  $effect(() => {
+    const lead = roster.defs.find((def) => def.slug === QUICK_ASK_SLUG);
+    prefsHeard;
+    if (welcome.phase !== WelcomePhase.New || !lead) {
+      return;
+    }
+    untrack(() => wins.open(lead));
+  });
+
+  let ownAppShown = false;
+
+  $effect(() => {
+    if (ownAppShown || !prefsHeard || welcome.phase !== WelcomePhase.New || modePicked) {
+      return;
+    }
+    ownAppShown = true;
+    untrack(() => pickSwitch(SwitchMode.Design));
+  });
+
+  $effect(() => {
+    if (prefsHeard && welcome.phase === WelcomePhase.New && roster.defs.length > 0 && !wins.list.some((one) => one.slug === QUICK_ASK_SLUG)) {
+      toHost({ kind: ToHost.WelcomeClose });
+    }
+  });
+
+  const MODE_OF_PLACE: Record<WorkPlace, SwitchMode> = { [WorkPlace.Design]: SwitchMode.Design, [WorkPlace.Flows]: SwitchMode.Flows, [WorkPlace.Board]: SwitchMode.Boards, [WorkPlace.Data]: SwitchMode.Data };
+  const placeNow = $derived((Object.keys(MODE_OF_PLACE) as WorkPlace[]).find((place) => MODE_OF_PLACE[place] === active));
+
+  const onBoardNow = (id: string | undefined): boolean => active === SwitchMode.Boards && boards.open !== null && (id === undefined || boards.open === id);
+
+  const HERE: Record<WorkPlace, (point: AgentPoint) => boolean> = {
+    [WorkPlace.Design]: () => active === SwitchMode.Design || active === SwitchMode.Flows,
+    [WorkPlace.Flows]: () => active === SwitchMode.Flows,
+    [WorkPlace.Board]: ({ id }) => onBoardNow(id),
+    [WorkPlace.Data]: ({ id }) => active === SwitchMode.Data && (id === undefined || dataAt?.id === id)
+  };
+
+  const GO: Record<WorkPlace, (point: AgentPoint) => void> = {
+    [WorkPlace.Design]: ({ route: next }) => (active === SwitchMode.Design ? next && next !== shownRoute && go(next) : pickSwitch(SwitchMode.Design)),
+    [WorkPlace.Flows]: () => pickSwitch(SwitchMode.Flows),
+    [WorkPlace.Board]: ({ id, item }) => (onBoardNow(id) ? item && revealItem(item) : id && showBoardItem(id, item)),
+    [WorkPlace.Data]: ({ id }) => (active !== SwitchMode.Data && pickSwitch(SwitchMode.Data), id && (loadData(), pickData({ kind: DataKind.Dashboard, id })))
+  };
+
+  const seedOf = (agent: string): string => whoIs(agent, roster.defs).seed;
+  const goTo = (seen: Seen | null) => seen && !HERE[seen.place](seen.point) ? GO[seen.place](seen.point) : seen?.point.item && GO[seen.place](seen.point);
+
+  function heardPoint(point: AgentPoint) {
+    const located = point.place !== undefined || point.route !== undefined || point.file !== undefined;
+    spots.heard(located ? point : { ...follows.state.last[seedOf(point.agent)]?.point, ...point });
+    const place = point.place ?? WorkPlace.Design;
+    if (!located) {
+      return;
+    }
+    const step = trail.pointed(follows.state, { agent: seedOf(point.agent), point, place }, HERE[place](point));
+    follows.state = step.state;
+    goTo(step.go);
   }
+
+  function showBoardItem(board: string, item: string | undefined) {
+    pickSwitch(SwitchMode.Boards);
+    openBoard(board);
+    item && void tick().then(() => revealItem(item));
+  }
+
+  function showAgentBoard(board: string, item: string | null) {
+    if (follows.state.mode === Following.On && !onBoardNow(board)) {
+      showBoardItem(board, item ?? undefined);
+    }
+  }
+
+  function startSetup(ask: SetupAsk) {
+    toHost({ kind: ToHost.WelcomeStart, ask });
+    ask.steps.length === 0 && pickSwitch(SwitchMode.Design);
+  }
+
+  function followAgent(agent: string) {
+    const step = trail.followed(follows.state, agent);
+    follows.state = step.state;
+    goTo(step.go);
+  }
+
+  const runningSeeds = $derived([...new Set(ai.chats.filter((chat) => chat.running && chat.slug).map((chat) => chat.slug!))]);
+  const busySeeds = $derived([...new Set([...runningSeeds, ...spots.list.map((spot) => seedOf(spot.agent))])]);
+  const followable = $derived(busySeeds.filter((seed) => follows.state.last[seed] || follows.state.agent === seed).map((seed) => whoIs(seed, roster.defs)));
+
+  $effect(() => spots.works(runningSeeds.flatMap((seed) => [seed, whoIs(seed, roster.defs).name])));
+
+  $effect(() => {
+    const busy = busySeeds;
+    untrack(() => {
+      const { agent, last } = follows.state;
+      follows.state = [...new Set([...Object.keys(last), ...(agent ? [agent] : [])])].filter((seed) => !busy.includes(seed)).reduce(trail.ended, follows.state);
+    });
+  });
+
+  let ranBefore: string[] = [];
+
+  $effect(() => {
+    const running = runningSeeds;
+    untrack(() => (follows.state = ranBefore.filter((seed) => !running.includes(seed)).reduce(trail.ended, follows.state)));
+    ranBefore = running;
+  });
+
+  $effect(() => {
+    if (welcome.phase === WelcomePhase.Working && runningSeeds.includes(QUICK_ASK_SLUG)) {
+      untrack(() => (follows.state = trail.asked(follows.state, QUICK_ASK_SLUG)));
+    }
+  });
+
+  $effect(() => {
+    const place = placeNow;
+    place && untrack(() => (follows.state = trail.visited(follows.state, [place])));
+  });
+
+  const FOLLOW_UI = '[data-testid="follow-pill"], [data-testid="chat-windows"]';
+
+  function tookControl(event: Event) {
+    if (follows.state.mode === Following.On && event.isTrusted && !(event.target as Element | null)?.closest?.(FOLLOW_UI)) {
+      follows.state = trail.taken(follows.state);
+    }
+  }
+
+  $effect(() => {
+    window.addEventListener('pointerdown', tookControl, true);
+    window.addEventListener('wheel', tookControl, { capture: true, passive: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', tookControl, true);
+      window.removeEventListener('wheel', tookControl, true);
+    };
+  });
+
+  const PLACES: Record<WorkPlace, (made: string | undefined) => void> = {
+    [WorkPlace.Design]: () => pickSwitch(SwitchMode.Design),
+    [WorkPlace.Flows]: (made) => (pickSwitch(SwitchMode.Flows), made && (landing = { kind: FocusKind.Flow, slug: made })),
+    [WorkPlace.Board]: (made) => (made && forgetView(made), made ? showBoardItem(made, undefined) : pickSwitch(SwitchMode.Boards)),
+    [WorkPlace.Data]: (made) => (pickSwitch(SwitchMode.Data), made && pickData({ kind: DataKind.Dashboard, id: made }))
+  };
 
   let stalled = $state(false);
   let stallReported = false;
@@ -1641,7 +1762,7 @@ import { canvasSurface } from './canvas-surface';
   let agentCursors = $state.raw<AgentCursorView[]>([]);
 
   async function agentWhere(spot: Spot) {
-    if (spot.route && spot.route !== route) {
+    if ((spot.place && spot.place !== WorkPlace.Design) || (spot.route && spot.route !== route)) {
       return null;
     }
     const selector = targetSelector(spot);
@@ -3229,10 +3350,10 @@ import { canvasSurface } from './canvas-surface';
     [ToView.FlowsCacheStale]: (m) => (flowsCacheStale = m.keys),
     [ToView.FlowsCache]: (m) => adoptCache(sessionSnaps, m.entries) > 0 && flowsCacheStamp++,
     [ToView.Comments]: (m) => (cloud = { enabled: m.enabled, comments: m.comments, review: m.review ?? cloud.review, error: m.error ?? '' }),
-    [ToView.Onboarding]: (m) => heardOnboarding(m.state),
+    [ToView.Welcome]: (m) => heardWelcome(m.welcome),
     [ToView.BoardsReply]: (m) => heardBoards(m.id, m),
     [ToView.BoardsChanged]: () => boardsChanged(),
-    [ToView.BoardOpen]: (m) => openBoard(m.board, m.item),
+    [ToView.BoardOpen]: (m) => showAgentBoard(m.board, m.item),
     [ToView.StarPrompt]: (m) => (starAllowed = m.allowed),
     [ToView.Support]: (m) => (support = m.done),
     [ToView.Agents]: (m) => (agents = m.found),
@@ -3246,7 +3367,7 @@ import { canvasSurface } from './canvas-surface';
     [ToView.TalkDone]: (m) => sendTalk(m.text),
     [ToView.AgentDefs]: rosterHeard,
     [ToView.AgentsFound]: agentImportHeard,
-    [ToView.AgentPoint]: (m) => spots.heard(m.point),
+    [ToView.AgentPoint]: (m) => heardPoint(m.point),
     [ToView.AgentStep]: cloudAgentHeard,
     [ToView.AgentPause]: cloudAgentHeard,
     [ToView.AgentPresence]: cloudAgentHeard,
@@ -5209,7 +5330,7 @@ import { canvasSurface } from './canvas-surface';
 
 {#if git.view?.cloud}<CloudSaveBar project={git.view.cloud} onheight={(px) => (cloudBarPx = px)} />{/if}
 <div class="shell" class:phone style={`--row: ${rowPx}px; --cloud-bar: ${cloudBarPx}px`}>
-<ModeRail mode={active} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} pins={railPins} active={pinActive} onpin={openNavPin} onunpin={(target) => writeNav(unpinned(nav, target))} onpinmove={(dragged, onto) => writeNav(dropPin(nav, dragged, onto))}>
+<ModeRail mode={active} news={follows.state.news.map((place) => MODE_OF_PLACE[place])} onmode={pickSwitch} modes={!hides(Part.ModeSwitch)} pins={railPins} active={pinActive} onpin={openNavPin} onunpin={(target) => writeNav(unpinned(nav, target))} onpinmove={(dragged, onto) => writeNav(dropPin(nav, dragged, onto))}>
   {#snippet agents()}
   <AgentRail defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} current={wins.front} open={wins.visible} minimised={wins.minimised} waiting={wins.waiting} onpick={pickRailAgent} onedit={editRailAgent} onchat={chatWith} onnew={newRailAgent} onscan={scanAgents} onall={allChats} swipe={deckCards.length} swipeOpen={swipe.open} onswipe={() => (swipe.open = !swipe.open)} found={agentImport.found} ignored={agentImport.ignored} onimport={importAgents} onskipimport={ignoreAgents} onrestore={restoreAgents} onstate={setAgentState} />
   {/snippet}
@@ -5318,7 +5439,11 @@ import { canvasSurface } from './canvas-surface';
     {#if notices || devStopShown}<NoticesStack whatsNew={notices?.notices.whatsNew ?? null} update={notices?.notices.update ?? null} updateHow={notices?.updateHow ?? null} askEmail={emailDue} devStop={devStopShown} onserver={(action) => toHost({ kind: ToHost.Server, action })} onlink={(url) => external.link(url)} onemail={answerEmail} />{/if}
     {#if !leftClosed && !listed}<span class="edge-right" role="separator" aria-orientation="vertical" aria-label="Resize Layers" title="Drag to resize, double-click to reset" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (leftSizing = { x: e.clientX, width: leftPx }))} onpointermove={(e) => leftSizing && (leftWidth = leftSizing.width + (e.clientX - leftSizing.x))} onpointerup={() => leftSizing && ((leftSizing = null), (leftWidth = leftPx), savePrefs())} ondblclick={() => ((leftWidth = LEFT_DEFAULT_PX), savePrefs())}></span>{/if}
   </aside>
+  {#snippet followPill()}
+    <FollowPill follow={follows.state} agents={followable} onfollow={followAgent} onstop={() => (follows.state = trail.stopped(follows.state))} />
+  {/snippet}
   <section class="view" class:docked={barDocked}>
+    {@render followPill()}
     <LiveStrip oncompare={mainTarget ? () => void openCompare(mainTarget) : undefined} item={treesState.compare ? null : treeItem} branch={currentBranch()} follow={worktrees.follow} ontoggle={() => (worktrees.follow = !worktrees.follow)} />
     <SwitchVeil switching={ai.switching} runs={ai.runs} entered={ai.entered} chats={ai.chats} defs={roster.defs} oncancel={() => toHost({ kind: ToHost.AgentRunLeave })} />
     {#if phone && pane !== Pane.Preview}<button type="button" class="peek" aria-label="Back to the preview" data-testid="phone-peek" onclick={() => showPane(tapOutside(pane))}></button>{/if}
@@ -5670,6 +5795,8 @@ import { canvasSurface } from './canvas-surface';
   {:else if row.centre === Centre.Data}
     <div class="agents-main" data-testid="data-main">
       {#if dataGone}<p class="data-gone" data-testid="data-gone" role="status">This {dataAt?.kind === DataKind.Table ? 'table' : 'view'} was removed elsewhere. What you see is its last state.</p>{/if}
+      <div class="pill-layer">{@render followPill()}</div>
+      <DataCursors open={dataAt?.id ?? null} drawn={dataAt !== null && dashboardResults[dataAt.id] !== undefined} />
       {#if dataAt?.kind === DataKind.Dashboard}
         {#if dashboardResults[dataAt.id] && hasNoRows(dashboardResults[dataAt.id])}
           <DataEmpty kind={DataEmptyKind.NoRows} title={dashboardResults[dataAt.id].title} onagent={draftForAgent} />
@@ -5699,7 +5826,16 @@ import { canvasSurface } from './canvas-surface';
   {/if}
 </main>
 <div class="win-gap" style:width="{wins.insets.right}px" aria-hidden="true"></div>
-<ChatWindows windows={wins} defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} preview={pageUrlOf(route, url)} bind:area={winArea} bind:settingsSlug cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onclearcontext={clearProposalContext} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} onconnect={() => (reopened = true)} />
+{#snippet opening(slug: string | null)}
+  {#if slug === follows.state.agent && follows.state.mode === Following.Asked}
+    <FollowAsk onfollow={() => followAgent(slug!)} onalone={() => (follows.state = trail.declined(follows.state))} />
+  {/if}
+  {#if slug === QUICK_ASK_SLUG}
+  <WelcomeCard {welcome} name={roster.defs.find((def) => def.slug === QUICK_ASK_SLUG)?.name ?? ''} facts={welcomeFacts} agent={setupAgent} signedIn={account.state === AccountState.SignedIn} working={welcome.phase === WelcomePhase.Working} onstart={startSetup} onlater={(ask) => toHost({ kind: ToHost.WelcomeLater, ask })} onfinish={() => toHost({ kind: ToHost.WelcomeFinish })} onclose={() => toHost({ kind: ToHost.WelcomeClose })} ontry={(goal, made) => PLACES[GOALS[goal].place](made)} onconnect={(app) => (account.state === AccountState.SignedIn ? toHost({ kind: ToHost.ConnectApp, toolkit: app.toolkit }) : openConnectors())} onagent={() => (reopened = true)} onsignin={() => toHost({ kind: ToHost.SignIn })} />
+  <ProfileAsk view={welcome.phase === WelcomePhase.Closed && !reopened ? profileView : null} edited={welcomed || changes.length > 0} {editing} pointerAt={canvasPointerAt} onanswer={(answer) => toHost({ kind: ToHost.ProfileAnswer, ...answer })} onskip={() => toHost({ kind: ToHost.ProfileSkip })} />
+  {/if}
+{/snippet}
+<ChatWindows windows={wins} {opening} greeting={welcome.phase === WelcomePhase.New} defs={roster.defs} chats={ai.chats} unread={agentFocus.unread} preview={pageUrlOf(route, url)} bind:area={winArea} bind:settingsSlug cloud={cloudPresent ? cloudAgentView : null} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} onsave={(next) => toHost({ kind: ToHost.AgentDefSave, agent: next })} onremove={removeAgentDef} onclearcontext={clearProposalContext} context={chatContext} focusTick={chatFocus} tohost={toHost} capture={() => shoot(false)} onconnect={() => (reopened = true)} />
 <WorktreeFrame oncompare={mainTarget ? () => void openCompare(mainTarget) : undefined} entered={worktreeEntered} onback={() => toHost({ kind: ToHost.AgentRunLeave })} />
 </div>
 
@@ -5771,16 +5907,9 @@ import { canvasSurface } from './canvas-surface';
   </nav>
 {/if}
 
-{#if onboarding === Onboarding.Pending}
-  <OnboardingFlow {account} facts={onboardingFacts} report={settledReport.value} plan={onboardingPlan} provider={hasProvider} suspended={reopened} target={designerAvatar} onsignin={() => toHost({ kind: ToHost.SignIn })} oncancel={() => toHost({ kind: ToHost.CancelSignIn })} oncontinue={startTeam} onsuggest={approveFixes} ondesign={startDesignPass} oninstall={() => (reopened = true)} onstep={heardStep} ondone={finishOnboarding} />
-{/if}
-<AgentImportAsk aside={barPx} lift={loneMore ? 0 : STRIP_CLEARANCE_PX} found={agentImport.found} asked={agentImport.asked} blocked={onboarding === Onboarding.Pending || reopened || boardUp || !!treesState.compare || (!!profileView?.ask && changes.length > 0)} onadd={importAgents} onignore={ignoreAgents} onlater={() => toHost({ kind: ToHost.AgentImportAsked })} />
-<ProfileAsk view={onboarding === Onboarding.Pending || reopened ? null : profileView} edited={changes.length > 0} editing={editing} pointerAt={canvasPointerAt} onanswer={(answer) => toHost({ kind: ToHost.ProfileAnswer, ...answer })} onskip={() => toHost({ kind: ToHost.ProfileSkip })} />
-{#if touring}
-  <AgentTour ondismiss={() => (touring = false)} />
-{/if}
+<AgentImportAsk aside={barPx} lift={loneMore ? 0 : STRIP_CLEARANCE_PX} found={agentImport.found} asked={agentImport.asked} blocked={welcome.phase !== WelcomePhase.Closed || followable.length > 0 || reopened || boardUp || !!treesState.compare || (!!profileView?.ask && changes.length > 0)} onadd={importAgents} onignore={ignoreAgents} onlater={() => toHost({ kind: ToHost.AgentImportAsked })} />
 {#if reopened}
-  <OnboardingDialog start={reopened ? OnboardingStep.Agents : OnboardingStep.Welcome} {account} profile={profileView} invited={teamInvited} oninvite={(invite) => toHost({ kind: ToHost.TeamInvite, ...invite })} {support} {agents} local={ai.agents} {adapters} oncopy={copyText} onlink={(url) => external.link(url)} onaccount={(kind, provider) => toHost(kind === ToHost.SignIn ? { kind, provider } : { kind })} onsupport={external.support} onstep={heardStep} ondone={reopened ? () => (reopened = false) : finishOnboarding} />
+  <OnboardingDialog start={OnboardingStep.Agents} {account} profile={profileView} invited={teamInvited} oninvite={(invite) => toHost({ kind: ToHost.TeamInvite, ...invite })} {support} {agents} local={ai.agents} {adapters} oncopy={copyText} onlink={(url) => external.link(url)} onaccount={(kind, provider) => toHost(kind === ToHost.SignIn ? { kind, provider } : { kind })} onsupport={external.support} onstep={heardStep} ondone={() => (reopened = false)} />
 {/if}
 
 <style>
@@ -5859,6 +5988,13 @@ import { canvasSurface } from './canvas-surface';
     width: 100%;
     flex: 1 1 0;
     min-height: 0;
+  }
+
+  .agents-main > .pill-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 32;
   }
 
   main[data-left='none'] > .view {

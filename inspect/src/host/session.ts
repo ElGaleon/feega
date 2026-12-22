@@ -56,7 +56,7 @@ import { StructureOp } from '@feega/live-edit/structure';
 import type { SupportItem } from '../support';
 import { starPromptAllowed } from './star-prompt';
 import { EDITOR_NOTICE, NoticeSurface, noticeOnce } from './telemetry-notice';
-import { AccountState, AgentAsk, BranchOutcome, FileShow, OpensIn, Gate, ImpactKind, LogsMode, Onboarding, OnboardingOutcome, OnboardingStep, PreviewState, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, MessageOrigin, type Author, type Authored, type Sender, type TaskCard, type Blast, type ChangeRow, type TextChange, type Look, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
+import { AccountState, AgentAsk, BranchOutcome, FileShow, OpensIn, Gate, ImpactKind, LogsMode, OnboardingStep, PreviewState, ServerAction, SignInProvider, ServerState, Styling, ToHost, ToView, WebviewUsage, MessageOrigin, type Author, type Authored, type Sender, type TaskCard, type Blast, type ChangeRow, type TextChange, type Look, type FileDiff, type Impact, type DevStop,  type EditAsk, type ApplyAsk, type ImpactAsk, type ReadAsk, type HostMessage, type Pick, type Prefs, type ViewMessage, type ViewContext } from '../messages';
 import { SettingKey, StylingChoice } from '../settings';
 import { SignInEnd, signIn } from './sign-in';
 import { findFiles } from './find-files';
@@ -99,7 +99,7 @@ import { eventNamesOf } from './routines/trigger-words';
 import { ROUTINES_DIR } from './routines/store';
 import { approveWake, wakePorts } from './wake/wake-host';
 import { askHost } from './ask-first/ask-host';
-import { fixesOffer, panelSend, teamOffers } from './ask-first/panel';
+import { fixesOffer, panelSend } from './ask-first/panel';
 import { externalOffers } from './external-offers';
 import { externalPages } from './external-pages';
 import { externalFront } from './external-front';
@@ -220,7 +220,7 @@ import { cloudOf, cloudProviderOf } from './dictation/cloud';
 import { Engine, enginesFor, transcribeIn } from './dictation/engine-order';
 import type { LiveTakes } from './dictation/capture';
 import { removeAgent, saveAgent, seedTeam, setAgentState, withTeam } from './agent-files';
-import { rolePrompt } from '../agents/agent-def';
+import { QUICK_ASK_SLUG, rolePrompt, type Team } from '../agents/agent-def';
 import { agentImportHost, NO_STATE, type ImportState } from './agent-import/host';
 import { watchAgentSources } from './agent-import/watching';
 import { teamRoster } from '../agents/team-roster';
@@ -270,6 +270,12 @@ import { githubHost } from './github-account';
 import { figmaHost } from './figma-import';
 import { appsHost } from './apps-host';
 import { profileHost } from './onboarding-profile';
+import { welcomeHost, type SavedWelcome } from './welcome-host';
+import { Phase as WelcomePhase } from '../welcome/welcome';
+import { projectClues } from './welcome-clues';
+import { inventoryOf } from './welcome-inventory';
+import { teamOf, usesAgents } from './team-choice';
+import { dataFacts } from './data/data-agent-host';
 import { memoryProfileStore } from './profile-store';
 import { profileChoices } from './profile-usage';
 import { teamsHost } from './teams-host';
@@ -357,11 +363,6 @@ enum Replay {
   History
 }
 
-const ONBOARDING_OUTCOME: Record<OnboardingOutcome, string> = {
-  [OnboardingOutcome.Finished]: 'completed',
-  [OnboardingOutcome.Skipped]: 'skipped'
-};
-
 const STRUCTURE_TARGETS: Partial<Record<EditKind, string>> = {
   [EditKind.Structure]: 'markup',
   [EditKind.Template]: 'library_insert'
@@ -387,11 +388,6 @@ const IMPACT_CLASS: Partial<Record<ImpactKind, string>> = {
 };
 
 const ONBOARDING_MCP_CHOICE = 'mcp';
-
-const ONBOARDING_END: Record<OnboardingOutcome, UsageKind> = {
-  [OnboardingOutcome.Finished]: UsageKind.OnboardingFinished,
-  [OnboardingOutcome.Skipped]: UsageKind.OnboardingSkipped
-};
 
 const IDLE_AGENT_MS = 10 * 60 * 1000;
 
@@ -541,11 +537,12 @@ export function inspectSession(platform: Platform, project: string, startApp: st
         root: project
       })
     : () => undefined;
+  const team = teamOf({ saved: platform.stored<Team>(Stored.Team), known: () => usesAgents(root, platform.stored(Stored.AiChats)) });
   let signedIn = false;
   let feegaModelsOn = false;
   const agentEnv = (): AgentEnv => ({ ...(platform.ai?.env ?? (() => machineEnv()))(), feega: signedIn && feegaModelsOn });
   const firstProvider = (): string | null => acpAgents(agentEnv()).find((agent) => agent.installed)?.id ?? null;
-  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withTeam(root, firstProvider()) });
+  const sendAgentDefs = async () => post({ kind: ToView.AgentDefs, agents: await withTeam(root, firstProvider(), team) });
   const importStates = () => platform.stored<Record<string, ImportState>>(Stored.AgentImports) ?? {};
   const agentImporting = agentImportHost({
     root: () => root,
@@ -558,7 +555,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   });
   let agentSourcesWatching = watchAgentSources(root, homedir(), () => void agentImporting.changed());
   const roleOf = async (slug: string | undefined): Promise<RoleStart | null> => {
-    const agents = await withTeam(root, firstProvider());
+    const agents = await withTeam(root, firstProvider(), team);
     const agent = slug ? agents.find((each) => each.slug === slug) : undefined;
 
     return agent ? { slug: agent.slug, name: agent.name, prompt: rolePrompt(agent, agents), team: teamRoster(agents, agent.slug) } : null;
@@ -723,15 +720,16 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     memory: (slug) => memoryFor(root, slug),
     archive: chatsOnDisk,
     skills: async (agent, project) => briefFor(agent, userHome, [project, ...(await projectRoots()).filter((each) => each !== project)]),
-    mcp: async (chat, agent) => {
+    mcp: async (chat, agent, onlyFeega) => {
       const workdir = runsNow?.dirOf(chat) ?? null;
       const roots = await projectRoots();
       const loaded = await loadMcpOf(userHome, roots);
 
-      return [editorMcp(platform.launcher, workdir ?? root, chat, roots), ...planMcp(agent, loaded.entries, loaded.approvals)];
+      return [editorMcp(platform.launcher, workdir ?? root, chat, roots), ...(onlyFeega ? [] : planMcp(agent, loaded.entries, loaded.approvals))];
     },
     runs: runsNow,
-    agents: () => withTeam(root, firstProvider()),
+    agents: () => withTeam(root, firstProvider(), team),
+    settingUp: (slug) => slug === QUICK_ASK_SLUG && platform.stored<SavedWelcome>(Stored.Welcome)?.phase === WelcomePhase.Working,
     spend: storedSpend(() => root),
     approvalExpiryMs: () => governance().approvals.expiryMs,
     policy: {
@@ -759,7 +757,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const asks = askHost({
     root: () => root,
     say: (agent, text) => ai.announce(agent, text),
-    notify: async (agent, text) => void (await platform.notifyUser?.({ text, agent: (await withTeam(root, firstProvider())).find((each) => each.slug === agent)?.name ?? agent, project: basename(root), chat: ai.chatIdOf(agent) ?? '' })),
+    notify: async (agent, text) => void (await platform.notifyUser?.({ text, agent: (await withTeam(root, firstProvider(), team)).find((each) => each.slug === agent)?.name ?? agent, project: basename(root), chat: ai.chatIdOf(agent) ?? '' })),
     usage: (agent) => ai.usageOf(agent),
     run: {
       task: async (agent, text, by) => void (await ai.task(agent, text, by.connect ?? [], by.task)),
@@ -847,8 +845,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
   const profile = profileHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), store: platform.profile ?? memoryProfileStore(), now: Date.now, shown: (view) => post({ kind: ToView.Profile, profile: view }), invited: (results) => post({ kind: ToView.TeamInvited, results }), onanswered: (answers) => profileChoices(answers).forEach((choice) => usage?.track(UsageKind.OnboardingStep, { step: OnboardingStep.Profile, outcome: 'completed', choice })), onskipped: () => usage?.track(UsageKind.OnboardingStep, { step: OnboardingStep.Profile, outcome: 'skipped' }) });
   const github = githubHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (menu) => post({ kind: ToView.Github, menu }), openExternal: platform.openExternal });
   let lastImpact: string | undefined;
-  let onboardingStep: string | undefined;
-  let onboardingPosted = false;
+  let welcomePhase: WelcomePhase | null = null;
   usage?.begin();
 
   async function postSettings() {
@@ -1744,22 +1741,37 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     }
   }
 
-  async function showOnboarding() {
-    if (running === null || onboardingPosted) {
+  const FIRST_DRAW_MS = 600;
+
+  const welcome = welcomeHost({
+    onboarding: platform.onboarding,
+    store: { load: () => platform.stored<SavedWelcome>(Stored.Welcome), save: (saved) => platform.store(Stored.Welcome, saved) },
+    inventory: () => inventoryOf(root),
+    clues: () => projectClues(root, workspace),
+    dataFiles: async () => (await dataFacts(root).candidates()).filter(({ format }) => format !== 'markdown').map(({ path }) => path),
+    components: async () => (await listComponents(root, async () => [])).map(({ name, file }) => ({ name, file })),
+    talked: () => ai.talked(),
+    drawn: () => new Promise((done) => setTimeout(done, FIRST_DRAW_MS)),
+    stop: () => ai.endRun(QUICK_ASK_SLUG),
+    setup: (text) => ai.setup(QUICK_ASK_SLUG, text),
+    exchange: async (typed, reply) => {
+      const chat = ai.chatIdOf(QUICK_ASK_SLUG);
+      chat ? ai.exchange(chat, typed, reply) : await ai.announce(QUICK_ASK_SLUG, reply);
+    },
+    shown: (view) => (trackWelcome(view.phase), post({ kind: ToView.Welcome, welcome: view }))
+  });
+
+  function trackWelcome(phase: WelcomePhase) {
+    if (phase === welcomePhase) {
       return;
     }
-    onboardingPosted = true;
-    const state = await platform.onboarding.read();
-    if (state === Onboarding.Pending) {
-      usage?.track(UsageKind.OnboardingStarted);
-    }
-    await post({ kind: ToView.Onboarding, state });
+    const was = welcomePhase;
+    welcomePhase = phase;
+    phase === WelcomePhase.New && usage?.track(UsageKind.OnboardingStarted);
+    was !== null && phase === WelcomePhase.Ready && usage?.track(UsageKind.OnboardingFinished);
+    was === WelcomePhase.New && phase === WelcomePhase.Closed && usage?.track(UsageKind.OnboardingSkipped);
   }
 
-  function showOnboardingAgain() {
-    onboardingPosted = false;
-    return showOnboarding();
-  }
 
   async function showStarPrompt() {
     await post({ kind: ToView.StarPrompt, allowed: starPromptAllowed(process.env) });
@@ -2152,7 +2164,6 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     await postSettings();
     const at = root;
     void routesNow().then((routes) => root === at && runtime.run(routes)).catch(() => undefined);
-    void showOnboarding();
   }
 
   function rebind(history: History) {
@@ -2601,7 +2612,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => ((pageReady = true), unheard.splice(0).forEach(post), entry.show(), showApp(), showServer(), showProjects(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), showOnboardingAgain(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), void agentImporting.changed(), showSkillHint(), showTelemetryNotice(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
+    [ToHost.Ready]: () => ((pageReady = true), void platform.store(Stored.Team, team), unheard.splice(0).forEach(post), entry.show(), showApp(), showServer(), showProjects(), offered && post(offered), postLogs(), postSettings(), postHistory(), resumed.then(() => destination?.show()), showAccount(), teams.show(), github.show(), profile.show(), void welcome.open(), showStarPrompt(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), void agentImporting.changed(), showSkillHint(), showTelemetryNotice(), comments.show(), personasNow.show(), sharing.show(), pluginList?.show(), agentSteps.replay(), post({ kind: ToView.FieldHolds, held: heldOf(root) })),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -2680,8 +2691,14 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.ProfileAnswer]: (m) => profile.answer({ role: m.role, setting: m.setting, teamSize: m.teamSize, foundVia: m.foundVia }),
     [ToHost.ProfileSkip]: profile.skip,
     [ToHost.TeamInvite]: (m) => profile.invite({ emails: m.emails, role: m.role }),
-    [ToHost.OnboardingStep]: (m) => ((onboardingStep = m.step), usage?.track(UsageKind.OnboardingStep, { step: m.step, outcome: 'viewed' }), m.step === OnboardingStep.Agents && void ai.prepare()),
-    [ToHost.OnboardingDone]: (m) => (onboardingStep && usage?.track(UsageKind.OnboardingStep, { step: onboardingStep, outcome: ONBOARDING_OUTCOME[m.outcome] }), usage?.track(ONBOARDING_END[m.outcome]), platform.onboarding.markSeen()),
+    [ToHost.WelcomeStart]: (m) => {
+      m.ask.goals.forEach((choice) => usage?.track(UsageKind.OnboardingStep, { step: OnboardingStep.Chat, outcome: 'completed', choice }));
+      void welcome.start(m.ask);
+    },
+    [ToHost.WelcomeLater]: (m) => void welcome.later(m.ask),
+    [ToHost.WelcomeFinish]: () => void welcome.finish(),
+    [ToHost.WelcomeClose]: () => void welcome.close(),
+    [ToHost.OnboardingStep]: (m) => (usage?.track(UsageKind.OnboardingStep, { step: m.step, outcome: 'viewed' }), m.step === OnboardingStep.Agents && void ai.prepare()),
     [ToHost.Support]: (m) => supportAct(m.item, m.by),
     [ToHost.SkillHintDismiss]: dismissSkillHint,
     [ToHost.SkillHintNever]: neverSkillHint,
@@ -2872,22 +2889,21 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.ImportText]: (m) => void chatImport.text(m),
     [ToHost.SettingsAsk]: postSettings,
     [ToHost.ApprovalsList]: () => post({ kind: ToView.Approvals, approvals: ai.approvals() }),
-    [ToHost.AiStart]: async (m) => ((aiAgent = m.agent), aiStats?.started(m.agent), ai.start(m.agent, await roleOf(m.slug), undefined, m.request)),
+    [ToHost.AiStart]: async (m) => ((aiAgent = m.agent), aiStats?.started(m.agent), welcome.phase() === WelcomePhase.New ? ai.hold(m.agent, await roleOf(m.slug), m.request) : ai.start(m.agent, await roleOf(m.slug), undefined, m.request)),
     [ToHost.AiSwitch]: async (m) => ((aiAgent = m.agent), void ai.switchAgent(m.agent, m.chat, await roleOf(m.slug))),
     [ToHost.AgentDefsList]: () => void sendAgentDefs(),
-    [ToHost.AgentDefSave]: async (m) => (await seedTeam(root, firstProvider()), await saveAgent(root, m.agent), sendAgentDefs()),
-    [ToHost.AgentDefRemove]: async (m) => (await seedTeam(root, firstProvider()), await removeAgent(root, m.slug), sendAgentDefs()),
+    [ToHost.AgentDefSave]: async (m) => (await seedTeam(root, firstProvider(), team), await saveAgent(root, m.agent), sendAgentDefs()),
+    [ToHost.AgentDefRemove]: async (m) => (await seedTeam(root, firstProvider(), team), await removeAgent(root, m.slug), sendAgentDefs()),
     [ToHost.AgentsFoundList]: () => void agentImporting.changed(),
     [ToHost.AgentImportAdd]: (m) => agentImporting.add(m.refs),
     [ToHost.AgentImportIgnore]: (m) => agentImporting.ignore(m.refs),
     [ToHost.AgentImportRestore]: (m) => agentImporting.restore(m.refs),
-    [ToHost.AgentStateSet]: async (m) => (await setAgentState(root, firstProvider(), m.slug, m.state), sendAgentDefs()),
+    [ToHost.AgentStateSet]: async (m) => (await setAgentState(root, firstProvider(), m.slug, m.state, team), sendAgentDefs()),
     [ToHost.AgentImportAsked]: () => agentImporting.answered(),
     [ToHost.AgentImportRescan]: () => agentImporting.rescan(),
-    [ToHost.AgentTasks]: (m) => void Promise.all(teamOffers(m).map((offer) => asks.propose(offer))),
     [ToHost.Propose]: (m) => void asks.propose(fixesOffer(m)),
     [ToHost.ConnectApp]: connectApp,
-    [ToHost.AiSend]: (m) => (aiStats?.sent(), void sentFromPanel(m)),
+    [ToHost.AiSend]: (m) => (aiStats?.sent(), void welcome.talked().then((brief) => sentFromPanel(m, brief))),
     [ToHost.AgentRunApprove]: async (m) => (await entry.leave(), runsNow?.approve(m.id)),
     [ToHost.AgentRunEnter]: (m) => entry.enter(m.id),
     [ToHost.AgentRunLeave]: () => entry.leave(),
@@ -3011,7 +3027,7 @@ export function inspectSession(platform: Platform, project: string, startApp: st
       return installed;
     }
 
-    return (await withTeam(root, firstProvider())).some((each) => each.slug === slug && each.provider === agent && allows(each, Reach.StartsAlone));
+    return (await withTeam(root, firstProvider(), team)).some((each) => each.slug === slug && each.provider === agent && allows(each, Reach.StartsAlone));
   };
 
   let phoneTurn: Promise<unknown> = Promise.resolve();

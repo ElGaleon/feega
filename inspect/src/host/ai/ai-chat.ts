@@ -19,7 +19,9 @@ import { PushKind, type PushEvent } from '../../../../packages/share-protocol/sr
 import { AgentErrorClass, agentErrorClass, agentErrorText } from './agent-error';
 import { DEFAULT_EXPIRY_MS, approvalKey, approvalRow, waitText, type ApprovalRow } from '../governance/approvals';
 import { ROUTINE_CHAT, type SpendGuard } from '../governance/spend';
-import { isPolicy, type Policy, type Stance } from './permission-policy';
+import { isPolicy, rulesOf, type Policy, type Stance } from './permission-policy';
+import { DENIED_TOOLS } from '../governance/confined';
+import { setupRefusal } from '../../welcome/setup-guard';
 import { AgentEventKind, INTERRUPTED, ToolStatus, type AgentEvent, type AgentFiles, type AgentSession, type ChatUsage, type ConfigView, type Launch, type McpServerSpec, type ModeView, type OpenAgent, type ImageRef, type Picture } from './agent-session';
 import type { Attached } from '../../attachments';
 import { createHash, randomUUID } from 'node:crypto';
@@ -127,11 +129,12 @@ export type ChatArchive = { save: (meta: ChatMeta, items: Item[]) => Promise<voi
 
 export type ChatStore = { load: () => ChatRecord[]; save: (records: ChatRecord[]) => void };
 
-type Chat = { record: ChatRecord; live: AgentSession | null; busy: boolean; opening: boolean; watch: TurnWatch | null; settling: Promise<void>; turn: Turn | null; quiet: boolean; waiters: (() => void)[]; line: Promise<unknown>; idle: ReturnType<typeof setTimeout> | null; afterTurn: (() => void) | null; queue: Queued[]; draining: boolean; writing: Writing; interrupting: boolean; interrupted: boolean; refused: boolean; stepping: boolean };
+type Chat = { record: ChatRecord; live: AgentSession | null; busy: boolean; opening: boolean; watch: TurnWatch | null; settling: Promise<void>; turn: Turn | null; quiet: boolean; waiters: (() => void)[]; line: Promise<unknown>; idle: ReturnType<typeof setTimeout> | null; afterTurn: (() => void) | null; queue: Queued[]; draining: boolean; writing: Writing; interrupting: boolean; interrupted: boolean; refused: boolean; stepping: boolean; confined: boolean };
 
-const chatOf = (record: ChatRecord, opening: boolean): Chat => ({ record, live: null, busy: false, opening, watch: null, settling: Promise.resolve(), turn: null, quiet: false, waiters: [], line: Promise.resolve(), idle: null, afterTurn: null, queue: [], draining: false, writing: NOT_WRITING, interrupting: false, interrupted: false, refused: false, stepping: false });
+const chatOf = (record: ChatRecord, opening: boolean): Chat => ({ record, live: null, busy: false, opening, watch: null, settling: Promise.resolve(), turn: null, quiet: false, waiters: [], line: Promise.resolve(), idle: null, afterTurn: null, queue: [], draining: false, writing: NOT_WRITING, interrupting: false, interrupted: false, refused: false, stepping: false, confined: false });
 
 export type AiChatDeps = {
+  settingUp?: (slug: string | null) => boolean;
   root: () => string;
   env: () => AgentEnv;
   open: OpenAgent;
@@ -154,7 +157,7 @@ export type AiChatDeps = {
   newId: () => string;
   created: (chats: number, live: number) => void;
   configured: (category: string, value: string) => void;
-  mcp: (chat: string, agent: AcpId) => McpServerSpec[] | Promise<McpServerSpec[]>;
+  mcp: (chat: string, agent: AcpId, only?: boolean) => McpServerSpec[] | Promise<McpServerSpec[]>;
   agents: () => Promise<AgentDef[]>;
   projects?: () => string[] | Promise<string[]>;
   workspace?: (dir: string) => Promise<string | null>;
@@ -562,6 +565,12 @@ export function aiChat(deps: AiChatDeps) {
     }
   };
 
+  function stanceOf(chat: Chat): Stance {
+    const stance = deps.policy.stance?.(chat.record.agent) ?? deps.policy.get();
+
+    return chat.confined || deps.settingUp?.(chat.record.slug ?? null) ? { ...rulesOf(stance), confined: true } : stance;
+  }
+
   async function launchFor(id: AcpId, adapted: boolean, chat: string): Promise<Launch | null> {
     const launch = adapted ? deps.adapters.launch(id) : launchOf(id)!;
     if (!usesGateway(id)) {
@@ -601,7 +610,7 @@ export function aiChat(deps: AiChatDeps) {
         failed(SIGN_IN_FOR_FEEGA, record.id);
         return false;
       }
-      const session = await deps.open(launch, { chat: record.id, from: record.logSeen ?? 0, cwd: rootOf(chat), resume: record.sessionId, fork: record.forkOf ?? null, preferred: record.chosen, mcp: await deps.mcp(record.id, record.agent), directories: await otherProjects(), files: files(chat, () => agent.label, () => chat.watch), policy: () => deps.policy.stance?.(record.agent) ?? deps.policy.get(), leftRulesOff: () => (deps.policy.runnerAuto?.(), post({ kind: ToView.AiPolicy, policy: deps.policy.get() })), lost: () => ((chat.live = null), state(chat)), emit: (event, at) => heard(chat, event, at) });
+      const session = await deps.open(launch, { chat: record.id, from: record.logSeen ?? 0, cwd: rootOf(chat), resume: record.sessionId, fork: record.forkOf ?? null, preferred: record.chosen, mcp: await deps.mcp(record.id, record.agent, chat.confined), directories: await otherProjects(), ...(chat.confined && { denied: DENIED_TOOLS }), files: files(chat, () => agent.label, () => chat.watch), policy: () => stanceOf(chat), leftRulesOff: () => (deps.policy.runnerAuto?.(), post({ kind: ToView.AiPolicy, policy: deps.policy.get() })), lost: () => ((chat.live = null), state(chat)), emit: (event, at) => heard(chat, event, at) });
       chat.live = session;
       const listedModel = listedSwitch(record.configs, deps.listed?.(record.agent) ?? null);
       if (listedModel) {
@@ -686,6 +695,17 @@ export function aiChat(deps: AiChatDeps) {
     }
     persist();
     deps.created(chats.size, live().length);
+    state(chat);
+
+    return chat.record.id;
+  }
+
+  function hold(agent: AcpId, role: RoleStart | null = null, request?: string): string {
+    const chat = created(agent, role);
+    chat.opening = false;
+    active = chat.record.id;
+    snapshot(chat, request);
+    persist();
     state(chat);
 
     return chat.record.id;
@@ -1187,6 +1207,42 @@ export function aiChat(deps: AiChatDeps) {
     return { ok: true };
   }
 
+  async function setup(slug: string, text: string): Promise<Outcome> {
+    load();
+    const agents = await deps.agents();
+    const def = agents.find((each) => each.slug === slug);
+    if (!def) {
+      return { error: `No agent ${slug}.` };
+    }
+    const chat = latestOf(slug) ?? quiet(def, agents);
+    const refusal = setupRefusal(chat.record.agent, labelOf(chat.record.agent));
+    if (refusal) {
+      return { error: refusal };
+    }
+    await untilIdle(chat);
+    await halt(chat);
+    chat.confined = true;
+    chat.draining = true;
+    try {
+      const outcome = await turnIn(chat, { text, context: null, images: [], by: { origin: MessageOrigin.Feega, setup: true } }).finally(async () => {
+        chat.confined = false;
+        await halt(chat);
+        state(chat);
+      });
+      await drain(chat);
+
+      return outcome;
+    } finally {
+      chat.draining = false;
+    }
+  }
+
+  async function endRun(slug: string) {
+    load();
+    const chat = latestOf(slug);
+    chat && (await halt(chat));
+  }
+
   const delegatedBy = (id: string): number => [...delegating].filter((child) => chats.get(child)?.record.parent === id).length;
 
   async function isolate(chat: Chat, task: string) {
@@ -1646,6 +1702,14 @@ export function aiChat(deps: AiChatDeps) {
     delegate,
     nameOf,
     task,
+    hold,
+    talked: (): boolean => {
+      load();
+
+      return [...chats.values()].some(({ record }) => record.items.length > 0);
+    },
+    setup,
+    endRun,
     announce,
     exchange,
     slugOf: (id?: string): string | null => target(id)?.record.slug ?? null,
