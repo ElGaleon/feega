@@ -7,7 +7,7 @@ import { KEYS } from '@feega/site-text/seo/model';
 import type { CollectionsPort } from '@feega/cms-ui/collections/port';
 import type { CollectionView } from '@feega/md-collections/types';
 import { PortFailed } from './port-failed';
-import type { Decision, Done, Loaded, Saved, Scheduled, Sent, SitePort, ViewItem, ViewRows } from '@feega/cms-ui/port';
+import type { Decision, Done, Loaded, Published, Saved, Scheduled, Sent, SitePort, ViewItem, ViewRows } from '@feega/cms-ui/port';
 
 type Answer = { status: number; body: Record<string, any> };
 
@@ -224,6 +224,16 @@ export function webPort({ origin, call, post, listen, show, waitMs = PAGE_WAIT_M
         return (await nothingLeft()) ? { ok: true, sha: '' } : { ok: false, error: UNREACHABLE };
       }
     },
+    async lastPublish(): Promise<Published | null> {
+      try {
+        const body = await read(`${API}/publishes?${query()}`);
+
+        return body.undo === true ? (body.publishes?.[0] ?? null) : null;
+      } catch {
+        return null;
+      }
+    },
+    undo: (id) => settled(() => call(`${API}/publishes`, json({ origin, id }))),
     async reviewer(): Promise<boolean> {
       return (await read(`${API}/drafts?${query()}`)).reviewer === true;
     },
