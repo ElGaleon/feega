@@ -11,19 +11,36 @@ It works with `design.penpot.app` and with a Penpot you host yourself. Feega rea
 
 ## Import a file
 
-1. Open the file in Penpot and copy its address.
-2. In Feega, open the **Tokens** tab, click **Import from Penpot** and paste the address. Click **Read tokens**.
-3. The first time, Feega asks for an access token. In Penpot open **Your account**, then **Integrations**, create a personal access token and paste it.
+1. In Feega, open the **Tokens** tab and click **Import from Penpot**.
+2. Add an access token. In Penpot open **Your account**, then **Integrations**, create a personal access token and paste it. Change the address if your Penpot is not `design.penpot.app`. Click **Continue**.
+3. Open the file in Penpot, copy its address and paste it. Click **Read tokens**.
 4. Review the table. Every row that changes something is selected.
 5. Click **Apply**.
 
 Everything is written as a single change. **Undo** or the **Changes** list reverts all of it at once.
+
+Once a token is saved or set in `.env`, Feega skips step 2. **Use another token** brings it back.
 
 ## Your access token
 
 The token is saved on your computer, in `~/.config/feega/penpot.json`, after Penpot accepts it. There is one per Penpot instance, and it is sent only to that instance. If Penpot refuses it later, Feega deletes it and asks for a new one. To remove it yourself, delete the file.
 
 If you host Penpot, access tokens need the `enable-access-tokens` flag in `PENPOT_FLAGS`.
+
+## Token and file from .env
+
+Set them in the `.env` of the project, or in `.env.local` to keep them out of git:
+
+```bash
+PENPOT_TOKEN=your-access-token
+PENPOT_URL=https://design.penpot.app/#/workspace?team-id=…&file-id=…
+```
+
+With `PENPOT_TOKEN` Feega asks for no token. `PENPOT_URL` fills in the file address, or only the instance when it is not a file link. A token from `.env` is never copied to `penpot.json`. When the file you paste is on another instance than `PENPOT_URL`, Feega asks before sending the token there.
+
+## Ask your agent
+
+Agents connected to `npx feega` read Penpot with `feega_penpot`: the boards of a file, the shape tree of a board and the tokens. They use the same `.env` or saved token, read only, and need no Feega account.
 
 ## What is imported
 
