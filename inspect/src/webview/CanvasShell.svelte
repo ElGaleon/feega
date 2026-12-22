@@ -5,6 +5,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import type { Snippet } from 'svelte';
   import type { Bounds } from './canvas-layout';
+  import { calm } from './calm';
   import { LIVE_CAP, liveSet, touches } from './canvas-live';
   import { frameBatch } from './frame-batch';
   import { labelMetrics, tagScale } from './canvas-labels';
@@ -327,6 +328,7 @@
       return queue;
     }
     queue = queue.then(async () => {
+      await calm.rest();
       const el = frameEls[key];
       const now = shotNow(key);
       const png = el ? await shotOf(el, now?.scale) : null;
@@ -374,6 +376,9 @@
   $effect(() => {
     void view;
     settle();
+    if (untrack(() => touched)) {
+      calm.moved();
+    }
   });
 
   $effect(() => {
@@ -385,6 +390,9 @@
   });
 
   $effect(() => {
+    if (touched && moving) {
+      return;
+    }
     const next = liveSet(frames.filter((f) => srcOf(f) !== null && (liveOnly === null || liveOnly.includes(f.key))), settledView, viewport, untrack(() => live), minLiveWidth, cap, pinned, (key) => imageOf(key) !== undefined);
     if (next.join() !== untrack(() => live).join()) {
       live = next;
@@ -819,6 +827,7 @@
   class="canvas"
   class:pan-mode={panMode}
   class:still={still !== null}
+  class:moving
   role="application"
   aria-label={label}
   data-testid={testid}
@@ -1086,6 +1095,11 @@
     pointer-events: auto;
     position: relative;
     z-index: 1;
+  }
+
+  .canvas.moving .card,
+  .canvas.moving .refreshing-badge {
+    animation-play-state: paused;
   }
 
   @keyframes shimmer {
