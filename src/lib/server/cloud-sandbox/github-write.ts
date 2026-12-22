@@ -26,7 +26,7 @@ const RULES: Rule[] = [
   { when: (status) => status === Http.Forbidden || status === Http.NotFound, refusal: GithubRefusal.NoWrite }
 ];
 
-const refusalOf = (status: number, message: string): GithubRefusal => RULES.find((rule) => rule.when(status, message))?.refusal ?? GithubRefusal.Other;
+export const refusalOf = (status: number, message: string): GithubRefusal => RULES.find((rule) => rule.when(status, message))?.refusal ?? GithubRefusal.Other;
 
 export function githubWrite({ token, send = fetch }: Options): GithubSave {
   async function call(method: string, path: string, body?: object): Promise<Record<string, any>> {
