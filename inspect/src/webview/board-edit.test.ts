@@ -40,9 +40,23 @@ describe('snapshots', () => {
 });
 
 describe('cascade', () => {
-  it('moves a new item off the one already at the same spot', () => {
-    expect(cascade([item('a')], { x: 0, y: 0 })).toEqual({ x: 32, y: 32 });
-    expect(cascade([item('a'), item('b', { x: 32, y: 32 })], { x: 0, y: 0 })).toEqual({ x: 64, y: 64 });
-    expect(cascade([item('a')], { x: 500, y: 500 })).toEqual({ x: 500, y: 500 });
+  const size = { w: 100, h: 50 };
+
+  it('keeps a free spot where it is', () => {
+    expect(cascade([item('a')], { x: 500, y: 500 }, size)).toEqual({ x: 500, y: 500 });
+  });
+
+  it('moves a new item right of the one it would cover', () => {
+    expect(cascade([item('a')], { x: 0, y: 0 }, size)).toEqual({ x: 140, y: 0 });
+  });
+
+  it('does not cover a large item that starts far from the spot', () => {
+    const doc = item('doc', { x: -200, y: -200, w: 400, h: 400 });
+
+    expect(cascade([doc], { x: 50, y: 50 }, size)).toEqual({ x: 240, y: 50 });
+  });
+
+  it('keeps going until the row is free', () => {
+    expect(cascade([item('a'), item('b', { x: 140 })], { x: 0, y: 0 }, size)).toEqual({ x: 280, y: 0 });
   });
 });

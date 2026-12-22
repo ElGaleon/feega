@@ -195,7 +195,7 @@ export function addItem(boardId: string, fresh: Fresh): string | null {
   const spec = KINDS[fresh.kind];
   const size = fresh.size ?? spec.size;
   const id = idOf(fresh.kind);
-  const slot = fresh.at ? cascade(board.items, { x: Math.round(fresh.at.x - size.w / 2), y: Math.round(fresh.at.y - size.h / 2) }) : nextSlot(board.items);
+  const slot = fresh.at ? cascade(board.items, { x: Math.round(fresh.at.x - size.w / 2), y: Math.round(fresh.at.y - size.h / 2) }, size) : nextSlot(board.items);
   const item: Item = { id, kind: fresh.kind, ...slot, ...size, author: fresh.author ?? null, source: `${id}.${fresh.ext ?? spec.ext}`, content: fresh.content };
   const input: NewItem = { kind: fresh.kind, content: fresh.content, id, ...slot, ...size, ext: fresh.ext, author: item.author };
   mutate(board, () => board.items.push(item));
@@ -274,6 +274,8 @@ async function createBoard(title: string): Promise<string | null> {
 export async function newBoard(title: string = DEFAULT_TITLE) {
   const id = await createBoard(title);
   id && openBoard(id);
+
+  return id;
 }
 
 export async function addToBoard(boardId: string | null, fresh: Fresh, landing: Landing = Landing.Open): Promise<Placed | null> {
