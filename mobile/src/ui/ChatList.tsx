@@ -124,7 +124,7 @@ export function ChatList({ selected, onPick }: Props) {
           query.trim() !== '' ? (
             <Text style={styles.none}>No chats match "{query.trim()}".</Text>
           ) : (
-            <ConnectPrompt connectedNote="no chats yet. start one in your editor." offlineNote="no computer connected yet. your agents' chats show up here." />
+            <ConnectPrompt />
           )
         }
         ItemSeparatorComponent={() => <View style={styles.sep} />}

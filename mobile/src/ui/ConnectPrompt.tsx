@@ -1,16 +1,23 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../app-state';
+import { NoChatsAction, noChats } from '../state/no-chats';
 import { color, face, space } from '../theme';
 import { Button, ButtonLook } from './Button';
 
-export function ConnectPrompt({ connectedNote, offlineNote }: { connectedNote: string; offlineNote: string }) {
+const ACTION: Record<NoChatsAction, { label: string; route: '/thread/new' | '/connect' }> = {
+  [NoChatsAction.StartChat]: { label: 'Start a chat', route: '/thread/new' },
+  [NoChatsAction.ConnectComputer]: { label: 'Connect a computer', route: '/connect' }
+};
+
+export function ConnectPrompt() {
   const { connected } = useApp();
+  const { note, action } = noChats(connected);
 
   return (
     <View style={styles.box}>
-      <Text style={styles.note}>{connected ? connectedNote : offlineNote}</Text>
-      {connected ? null : <Button label="Connect a computer" look={ButtonLook.Primary} onPress={() => router.push('/connect')} />}
+      <Text style={styles.note}>{note}</Text>
+      <Button label={ACTION[action].label} look={ButtonLook.Primary} onPress={() => router.push(ACTION[action].route)} />
     </View>
   );
 }

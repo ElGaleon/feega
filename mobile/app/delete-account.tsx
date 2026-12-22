@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { deleteMyAccount, Deletion } from '../src/account';
 import { useApp } from '../src/app-state';
-import { color, face, radius, space } from '../src/theme';
+import { color, face, prose, radius, space } from '../src/theme';
 import { Column } from '../src/layout';
 import { Button, ButtonLook } from '../src/ui/Button';
 import { inColumn } from '../src/ui/Centered';
@@ -66,7 +66,7 @@ function DeleteAccount() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.panel, padding: space.s5, paddingTop: space.s8, gap: space.s4 },
   title: { color: color.text, fontFamily: face.strong, fontSize: 28, letterSpacing: -0.8 },
-  text: { color: color.text2, fontFamily: face.body, fontSize: 14 },
+  text: { color: color.text2, fontFamily: face.body, ...prose(14) },
   input: { height: 44, borderRadius: radius.lg, backgroundColor: color.card, color: color.text, paddingHorizontal: space.s3, fontFamily: face.body, fontSize: 15 }
 });
 
