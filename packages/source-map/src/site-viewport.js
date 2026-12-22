@@ -61,25 +61,27 @@ function ownSizeIsTied(element) {
   return before - after >= TIED_GROWTH;
 }
 
+const heightsOf = (elements) => elements.map(heightOf);
+
 export function viewportTiedOf(win) {
   const doc = win.document;
   const originals = descendants(doc);
   const root = doc.documentElement.cloneNode(true);
-  const css = cssOf(doc);
-  const short = copyAt(win, root, css, SHORT_SCREEN);
-  const tall = copyAt(win, root, css, TALL_SCREEN);
+  const copy = copyAt(win, root, cssOf(doc), SHORT_SCREEN);
 
   try {
-    const owners = tall.elements.flatMap((element, i) => {
-      const growth = Math.round(heightOf(element) - heightOf(short.elements[i]));
+    const shortHeights = heightsOf(copy.elements);
+    copy.frame.style.height = `${TALL_SCREEN}px`;
+    const tallHeights = heightsOf(copy.elements);
+    const owners = copy.elements.flatMap((element, i) => {
+      const growth = Math.round(tallHeights[i] - shortHeights[i]);
 
       return growth >= TIED_GROWTH && ownSizeIsTied(element) ? [{ i, growth }] : [];
     });
-    const outermost = owners.filter(({ i }) => !owners.some((other) => other.i !== i && tall.elements[other.i].contains(tall.elements[i])));
+    const outermost = owners.filter(({ i }) => !owners.some((other) => other.i !== i && copy.elements[other.i].contains(copy.elements[i])));
 
     return outermost.slice(0, LIST_CAP).map(({ i, growth }) => ({ src: sourceOf(originals[i]), tag: originals[i].tagName.toLowerCase(), growth }));
   } finally {
-    short.frame.remove();
-    tall.frame.remove();
+    copy.frame.remove();
   }
 }
