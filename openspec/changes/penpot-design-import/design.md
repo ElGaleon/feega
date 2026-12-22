@@ -111,14 +111,25 @@ browser) che non esiste: la sandbox esegue già codice del progetto con accesso 
 `feega_penpot_tokens`; una riga in `FAMILIES`. Riusano client, credenziali (senza `Typed`), `tokensOfPenpot` e `penpot-scene` per l'albero semplificato. Il server MCP
 ufficiale di Penpot resta un'alternativa documentata, non una dipendenza.
 
-### 7. Ipotesi sul formato, da confermare col task 1.2
+### 7. Formato di `get-file`, confermato col task 1.2
 
-Il convertitore (`penpot-paste/penpot-scene.ts`) legge le forme così: chiavi camelCase,
-coordinate assolute (`x`, `y` del figlio meno quelle del padre), `shapes` dal basso verso l'alto
-e nello stesso ordine del flusso flex, il primo fill visibile come colore di sfondo, `content`
-dei path come lista di segmenti assoluti oppure come stringa SVG, rotazione attorno al centro.
-Le celle della grid non sono lette: i figli si dispongono in automatico. Immagini e `svg-raw`
-sono saltati e contati.
+Verificato su un file reale (`Design System`, 1079 forme, fixture ridotto in
+`penpot-paste/penpot-checkbox.fixture.json`):
+
+- chiavi camelCase; `data.pages` è la lista degli id, `data.pagesIndex[id].objects` le forme;
+  i board di primo livello sono i `frame` figli della radice `00000000-…`;
+- coordinate assolute di pagina; le `path` non hanno `x`, `y`, `width`, `height`: la geometria
+  sta solo in `selrect`, che altrove coincide con esse;
+- `shapes` va dal basso verso l'alto: nei layout flex (e grid) il flusso è l'ordine **inverso**
+  (61 contenitori flex su 61); i figli con `layoutItemAbsolute` escono dal flusso;
+- `content` dei path è una stringa SVG di soli comandi assoluti `M C L Z` in coordinate di
+  pagina: il convertitore la trasla nel box della forma;
+- testo: `root` → `paragraph-set` → `paragraph` → foglie senza `type`, con `fontSize` e
+  `fontWeight` stringhe e `fills` propri;
+- fill solo `fillColor` e `fillOpacity`; nessuna grid, immagine, `bool` o `svg-raw` nel file;
+- `tokensLib`: set come chiavi, `$themes`, `$metadata` (`tokenSetOrder`, `activeThemes`
+  `gruppo/nome`); i tipi `sizing`, `fontWeights`, `borderWidth` non hanno uno spazio nel tema e
+  sono contati come lasciati fuori.
 
 ## Risks / Trade-offs
 
