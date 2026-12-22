@@ -1,3 +1,4 @@
+import { VERSIONS_INSTRUCTIONS } from './versions-instructions';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { argsOf, renamed, schemaOf, surface } from './grouped';
@@ -29,7 +30,7 @@ function asContent(value: unknown) {
 const asFailure = (error: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: failureText(error) }] });
 
 export function toolServer(version: string, tools: Record<string, Tool>, onCall: (name: string) => void = () => undefined, onSession: (client: string | undefined) => void = () => undefined): McpServer {
-  const server = new McpServer({ name: 'feega', version }, { instructions: `${SWARM_INSTRUCTIONS}\n${POINT_INSTRUCTIONS}\n${FLOW_INSTRUCTIONS}\n${DELEGATE_INSTRUCTIONS}` });
+  const server = new McpServer({ name: 'feega', version }, { instructions: `${SWARM_INSTRUCTIONS}\n${POINT_INSTRUCTIONS}\n${FLOW_INSTRUCTIONS}\n${DELEGATE_INSTRUCTIONS}\n${VERSIONS_INSTRUCTIONS}` });
   server.registerPrompt(DESIGN_LOOP_PROMPT, { description: 'Improve a page by looking at it: variant, edit, look, check, critique, compare. The human applies the result.' }, () => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text: DESIGN_LOOP } }] }));
   server.server.oninitialized = () => onSession(server.server.getClientVersion()?.name);
 
