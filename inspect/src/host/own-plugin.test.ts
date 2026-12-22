@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain module of the launcher
-import { withoutProjectPlugin } from '../../launcher/own-plugin.mjs';
+import { hasProjectPlugin, withoutProjectPlugin } from '../../launcher/own-plugin.mjs';
 
 const named = (name: string) => ({ name });
 
@@ -19,5 +19,16 @@ describe('withoutProjectPlugin', () => {
 
   it('keeps a project without plugins', async () => {
     expect(await withoutProjectPlugin(undefined)).toEqual([]);
+  });
+});
+
+describe('hasProjectPlugin', () => {
+  it('sees the plugin the project installed, however nested', async () => {
+    expect(await hasProjectPlugin([[named('react')], Promise.resolve([named('feega-source-map')])])).toBe(true);
+  });
+
+  it('is false for a project that never installed it', async () => {
+    expect(await hasProjectPlugin([named('react')])).toBe(false);
+    expect(await hasProjectPlugin(undefined)).toBe(false);
   });
 });

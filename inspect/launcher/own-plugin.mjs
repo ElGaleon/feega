@@ -11,3 +11,9 @@ export async function withoutProjectPlugin(plugins) {
 
   return all.filter((plugin) => plugin && plugin.name !== PROJECT_PLUGIN);
 }
+
+export async function hasProjectPlugin(plugins) {
+  const all = await flat(plugins);
+
+  return all.some((plugin) => plugin && plugin.name === PROJECT_PLUGIN);
+}
