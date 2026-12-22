@@ -90,8 +90,16 @@ function outlineOf(objects: Json, id: string): ShapeOutline {
   return shape.type === TEXT ? { ...outline, ...textShape(shape) } : outline;
 }
 
+const pageWith = (file: unknown, boardId: string) => pagesOf(file).find(({ objects }) => objectOf(objects[boardId]).type === BOARD);
+
 export function boardOf(file: unknown, boardId: string): ShapeOutline | null {
-  const page = pagesOf(file).find(({ objects }) => objectOf(objects[boardId]).type === BOARD);
+  const page = pageWith(file, boardId);
 
   return page ? outlineOf(page.objects, boardId) : null;
+}
+
+export function boardEntryOf(file: unknown, boardId: string): (BoardEntry & { page: string }) | null {
+  const page = pageWith(file, boardId);
+
+  return page ? { id: boardId, name: textOf(objectOf(page.objects[boardId]).name), page: page.name } : null;
 }

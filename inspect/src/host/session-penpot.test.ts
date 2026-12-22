@@ -26,12 +26,15 @@ const theme = (name: string) => ({ name, group: 'Mode', selectedTokenSets: { cor
 const ROOT_FRAME = '00000000-0000-0000-0000-000000000000';
 const BOARD = '33333333-3333-4333-8333-333333333333';
 const PAGE = '44444444-4444-4444-8444-444444444444';
+const NESTED_BOARD = '55555555-5555-4555-8555-555555555555';
 const OBJECTS = {
-  [ROOT_FRAME]: { id: ROOT_FRAME, type: 'frame', shapes: [BOARD, 'empty'] },
+  [ROOT_FRAME]: { id: ROOT_FRAME, type: 'frame', shapes: [BOARD, 'empty', 'stack'] },
   [BOARD]: { id: BOARD, type: 'frame', name: 'Checkbox', parentId: ROOT_FRAME, x: 0, y: 0, width: 120, height: 24, showContent: true, layout: 'flex', layoutGap: { rowGap: 8, columnGap: 8 }, layoutItemHSizing: 'auto', layoutItemVSizing: 'auto', shapes: ['label', 'photo'] },
   label: { id: 'label', type: 'text', name: 'Label', parentId: BOARD, x: 0, y: 0, width: 60, height: 20, growType: 'auto-width', content: { children: [{ children: [{ children: [{ text: 'Accetto' }] }] }] } },
   photo: { id: 'photo', type: 'image', name: 'Photo', parentId: BOARD, x: 60, y: 0, width: 20, height: 20 },
-  empty: { id: 'empty', type: 'frame', name: 'Empty', parentId: ROOT_FRAME, x: 0, y: 100, width: 10, height: 10, shapes: [] }
+  empty: { id: 'empty', type: 'frame', name: 'Empty', parentId: ROOT_FRAME, x: 0, y: 100, width: 10, height: 10, shapes: [] },
+  stack: { id: 'stack', type: 'group', name: 'Stack', parentId: ROOT_FRAME, x: 0, y: 200, width: 60, height: 20, shapes: [NESTED_BOARD] },
+  [NESTED_BOARD]: { id: NESTED_BOARD, type: 'frame', name: 'Nested', parentId: 'stack', x: 0, y: 200, width: 60, height: 20, shapes: [] }
 };
 
 const DESIGN = {
@@ -292,6 +295,15 @@ describe('Penpot import through the session', () => {
     await send({ kind: ToHost.PenpotRead, file: `${link()}&board-id=${BOARD}` });
 
     expect(last()).toMatchObject({ step: PenpotStep.Choose, board: BOARD });
+  });
+
+  it('offers a board nested in a group when the link names it', async () => {
+    const { last, send } = setup();
+    await send(typed(KEY));
+
+    await send({ kind: ToHost.PenpotRead, file: `${link()}&board-id=${NESTED_BOARD}` });
+
+    expect(last()).toMatchObject({ step: PenpotStep.Choose, board: NESTED_BOARD, boards: [{ id: NESTED_BOARD, name: 'Nested', page: 'Components' }, ...BOARDS] });
   });
 
   it('asks for a selection, and refuses a board with nothing visible', async () => {

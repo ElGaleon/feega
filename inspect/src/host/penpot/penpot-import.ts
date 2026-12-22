@@ -4,7 +4,7 @@ import { PenpotError, PenpotFailure, penpotFile, penpotInstanceOf, penpotLinkOf,
 import { KeySource, Outcome, type ChosenKey, type PenpotCredentials, type TypedKey } from './credentials';
 import type { DesignNode } from '../design-paste/design-node';
 import { penpotScene } from '../penpot-paste/penpot-scene';
-import { boardsOf } from './file-outline';
+import { boardEntryOf, boardsOf } from './file-outline';
 import { EnvConsent, PenpotStep, type BoardChoice, type PenpotView } from './penpot-view';
 
 export const DEFAULT_INSTANCE = 'https://design.penpot.app';
@@ -50,7 +50,12 @@ export type Pasted = { ok: true } | { ok: false; reason: string };
 export type PenpotHostDeps = ReviewDeps & { place: HostPlace; credentials: PenpotCredentials; shown: (view: PenpotView) => unknown; paste: (at: string, nodes: DesignNode[]) => Promise<Pasted> };
 type Opened = { link: PenpotLink; file: unknown; boards: BoardChoice[] };
 
-const choicesOf = (file: unknown): BoardChoice[] => boardsOf(file).pages.flatMap((page) => page.boards.map((board) => ({ ...board, page: page.name })));
+function choicesOf(file: unknown, linked: string | undefined): BoardChoice[] {
+  const choices = boardsOf(file).pages.flatMap((page) => page.boards.map((board) => ({ ...board, page: page.name })));
+  const nested = linked && !choices.some((choice) => choice.id === linked) ? boardEntryOf(file, linked) : null;
+
+  return nested ? [nested, ...choices] : choices;
+}
 
 export function penpotHost({ place, credentials, shown, paste, scan, write }: PenpotHostDeps) {
   const review = tokenReview({ scan, write });
@@ -112,7 +117,7 @@ export function penpotHost({ place, credentials, shown, paste, scan, write }: Pe
     try {
       const file = await penpotFile(link, chosen.key);
       credentials.settled(link.base, chosen, Outcome.Read);
-      opened = { link, file, boards: choicesOf(file) };
+      opened = { link, file, boards: choicesOf(file, link.boardId) };
       await shownChoice();
     } catch (error) {
       const failure = error instanceof PenpotError ? error.failure : PenpotFailure.Unreachable;
