@@ -162,6 +162,21 @@ export const FAMILIES: Family[] = [
     }
   },
   {
+    name: 'feega_plugin',
+    summary: 'Build a tool for the person that shows in their Feega editor: a control in the right bar, a handle on the canvas, a menu entry or a command, written as a plugin in .feega/plugins/<name> so the team gets it with git. It runs in a sandbox with only the permissions the person approves in the editor. Start with guide.',
+    actions: {
+      guide: { tool: 'feega_plugin_guide', hint: 'the loop, the API, the permissions, the rules and two examples; read before the first write' },
+      write: { tool: 'feega_plugin_write', hint: 'create a tool or a new version of it; needs name, manifest (name, permissions, contributions) and script; reloads in place' },
+      read: { tool: 'feega_plugin_read', hint: 'manifest, script and version of a tool; needs name' },
+      check: { tool: 'feega_plugin_check', hint: 'manifest, permissions in words and a dry run in the sandbox against a fake selection; fix what it lists; needs name' },
+      status: { tool: 'feega_plugin_status', hint: 'running, waiting-for-approval, stopped; errors and console; needs name' },
+      screenshot: { tool: 'feega_plugin_screenshot', hint: 'the editor with the tool in place' },
+      versions: { tool: 'feega_plugin_versions', hint: 'every version and which is current; needs name' },
+      revert: { tool: 'feega_plugin_revert', hint: 'go back to an earlier version; needs name and to' },
+      list: { tool: 'feega_plugin_list', hint: 'the tools of the project and their standing' }
+    }
+  },
+  {
     name: 'feega_tokens',
     summary: 'Style drift: raw values equal to a token the project has. Reads the project folder. Linking goes through the editor (undo, Changes) when it is open, otherwise writes the files directly.',
     actions: {

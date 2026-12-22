@@ -2370,3 +2370,11 @@ compare la pagina col testid dell'editor.
 ## A variant of a page that imports `x.html?raw` shows a Vite parse error
 
 **Signal:** the variant frame is white and prints "Failed to parse source for import analysis ... .html?feega-variant=<id>"; the base page is fine. **Cause:** `variantServing.specifiers` rewrote every import of an own file to `path?feega-variant=<id>`, dropping the query (`?raw`, `?url`), so the HTML was parsed as JS. **Move:** imports that resolve with a query are left alone; test `renders a variant of a page that imports a file with a query like ?raw`.
+
+## A generated file committed minified fails its own freshness test
+
+**Signal:** `sdk.test.ts` says the committed `sdk-script.ts` is stale right after regenerating it. **Cause:** esbuild `minify` renames identifiers in an order that changes between runs. **Move:** a file that is committed and compared with its build is built without `minify`.
+
+## `vitest --maxWorkers=2` alone crashes here
+
+**Signal:** `RangeError: options.minThreads and options.maxThreads must not conflict`, no test runs. **Move:** pass `--minWorkers=1` with it.
