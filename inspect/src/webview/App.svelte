@@ -288,7 +288,8 @@ import { canvasSurface } from './canvas-surface';
   import { adoptViews, viewImage, views } from './board-view.svelte';
   import { boardContextOf } from './board-context';
   import { VIEWS as BOARD_VIEWS } from './board-kinds';
-  import { addToBoard, boardOf, boardToast, boards, boardsChanged, connectBoards, heardBoards, linkNav, openBoard, revealItem, saveExport, setFrameSize } from './boards-state.svelte';
+  import { addToBoard, boardOf, boardsAtNow, boardToast, boards, boardsChanged, connectBoards, heardBoards, linkNav, openBoard, restoreBoardsAt, revealItem, saveExport, setFrameSize, watchResume } from './boards-state.svelte';
+  import { parseBoardsAt } from './board-resume';
   import type { InnerActions } from './board-tree';
   import { exportScaleFit, insideFrameOf } from './board-inside';
   import { boardSummaryOf, frameShotUrlOf, insideTarget } from './board-frame';
@@ -2909,7 +2910,7 @@ import { canvasSurface } from './canvas-surface';
   }
 
   function savePrefs() {
-    toHost({ kind: ToHost.Prefs, prefs: { proactive: ledger, size, custom, barClosed, chatWindows: wins.saved(), agentUnread: $state.snapshot(agentFocus.unread), starPromptDone: starDone, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, problemSources: sourcesShown, problemsHidden: badgeVisibility === BadgeVisibility.Hidden, editorMode, layers: layerFlags.saved(), componentFoldersClosed, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession(), ...prefsOf(pageView.mode, pageView.device, pageView.custom) } });
+    toHost({ kind: ToHost.Prefs, prefs: { boardsAt: boardsAtNow(), proactive: ledger, size, custom, barClosed, chatWindows: wins.saved(), agentUnread: $state.snapshot(agentFocus.unread), starPromptDone: starDone, flowsHintDismissed, flowsView: $state.snapshot(flowsView), route, barWidth, leftWidth, leftClosed, cmsLeftClosed, cmsPreview: $state.snapshot(previewChoice), examples: $state.snapshot(manual), chosenExamples: $state.snapshot(chosenExamples), components: componentProps.saved(), sectionsClosed, problemSources: sourcesShown, problemsHidden: badgeVisibility === BadgeVisibility.Hidden, editorMode, layers: layerFlags.saved(), componentFoldersClosed, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession(), ...prefsOf(pageView.mode, pageView.device, pageView.custom) } });
   }
 
   $effect(() => {
@@ -2948,12 +2949,16 @@ import { canvasSurface } from './canvas-surface';
     sectionsClosed = prefs.sectionsClosed ?? sectionsClosed;
     sourcesShown = (prefs.problemSources ?? sourcesShown) as ProblemOrigin[];
     badgeVisibility = prefs.problemsHidden ? BadgeVisibility.Hidden : BadgeVisibility.Shown;
+    const resumed = parseBoardsAt(prefs.boardsAt);
+    restoreBoardsAt(PAGE_MODES.has(editorModeOf(prefs.editorMode)) ? resumed : { ...resumed, open: null });
     editorMode = modePicked ? editorMode : editorModeOf(prefs.editorMode);
     opensOnFlows = !modePicked && PAGE_MODES.has(editorMode);
     if (opensOnFlows) {
       canvasShown = CanvasKind.Pages;
       pageFocus ??= shownRoute;
       toHost({ kind: ToHost.Routes });
+    } else if (!modePicked) {
+      canvasShown = null;
     }
     tab = DEFAULT_TAB;
     editorMode === EditorMode.Cms && (toHost({ kind: ToHost.Content }), toHost({ kind: ToHost.Data }), toHost({ kind: ToHost.CollectionsList }), toHost({ kind: ToHost.FormMessages }));
@@ -3253,6 +3258,7 @@ import { canvasSurface } from './canvas-surface';
   toHost({ kind: ToHost.Data });
   toHost({ kind: ToHost.Dashboards });
   connectBoards(toHost);
+  watchResume(() => prefsHeard && savePrefs());
   toHost({ kind: ToHost.CollectionsList });
   toHost({ kind: ToHost.Nav });
   toHost({ kind: ToHost.Routes });

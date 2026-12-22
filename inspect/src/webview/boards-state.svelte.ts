@@ -6,6 +6,8 @@ import { serializeView, type ViewState, type ViewStep } from '../../../packages/
 import { ItemKind, nextSlot, type Board, type Box, type Item } from '../../../packages/boards/src/model';
 import { ToHost, type HostMessage, type Pick } from '../messages';
 import { cascade, diffItems, snapshots, type Snapshots } from './board-edit';
+import { forgetBoards, type BoardsAt } from './board-resume';
+import type { CanvasView } from './canvas-view';
 
 type Send = (message: HostMessage) => void;
 
@@ -63,6 +65,7 @@ export async function refresh() {
     boards.list = reply.boards;
     boards.frames = reply.frames ?? null;
     boards.loaded = true;
+    forgetMissing(reply.boards.map((one) => one.id));
   }
 }
 
@@ -77,6 +80,35 @@ export function openBoard(id: string | null, item: string | null = null) {
   boards.item = item;
   boards.selected = item ? [item] : [];
   boards.tick++;
+  resumeChanged();
+}
+
+const VIEW_SAVE_DELAY_MS = 600;
+
+export const resume = $state({ views: {} as Record<string, CanvasView> });
+
+let resumeChanged: () => void = () => undefined;
+let viewTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const watchResume = (changed: () => void) => (resumeChanged = changed);
+
+export const boardsAtNow = (): BoardsAt => ({ open: boards.open, views: $state.snapshot(resume.views) });
+
+export function restoreBoardsAt(at: BoardsAt) {
+  boards.open = at.open;
+  resume.views = at.views;
+}
+
+export function rememberView(board: string, view: CanvasView) {
+  resume.views[board] = view;
+  viewTimer && clearTimeout(viewTimer);
+  viewTimer = setTimeout(() => resumeChanged(), VIEW_SAVE_DELAY_MS);
+}
+
+function forgetMissing(existing: string[]) {
+  const at = forgetBoards(boardsAtNow(), existing);
+  boards.open = at.open;
+  resume.views = at.views;
 }
 
 export const linkNav = $state({ data: null as { kind: string; id: string } | null, tick: 0 });
