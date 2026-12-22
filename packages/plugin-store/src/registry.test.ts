@@ -1,12 +1,19 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enabledIn, pluginsRoot, readRegistry, registryPath, setEnabled, writeRegistry, type Registry } from './registry';
 
 const empty: Registry = { installed: {}, disabled: [], approved: {} };
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('registry', () => {
+  it('keeps the plugins under FEEGA_HOME when it is set, so a test run never touches the real home', () => {
+    vi.stubEnv('FEEGA_HOME', '/private/tmp/feega-test-home');
+    expect(pluginsRoot()).toBe('/private/tmp/feega-test-home/.feega/plugins');
+  });
+
   it('is empty when nothing was ever installed', () => {
     expect(readRegistry(mkdtempSync(join(tmpdir(), 'feega-reg-')))).toEqual(empty);
   });

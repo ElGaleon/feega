@@ -13,7 +13,7 @@ export type Approval = { hash: string; permissions: string[] };
 
 export type Registry = { installed: Record<string, Installed>; disabled: string[]; approved: Record<string, Approval> };
 
-export const pluginsRoot = (home: string = homedir()) => join(home, FEEGA_DIR, PLUGINS_DIR);
+export const pluginsRoot = (home: string = process.env.FEEGA_HOME || homedir()) => join(home, FEEGA_DIR, PLUGINS_DIR);
 
 export const registryPath = (root: string) => join(root, REGISTRY_FILE);
 
