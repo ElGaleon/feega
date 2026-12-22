@@ -42,7 +42,7 @@
   import { VIEWS } from './board-kinds';
   import { KeyAction, keyActionOf, pastedItem } from './board-keys';
   import { NEW_TEXT } from './board-focus';
-  import { addAppView, addItem, type Fresh, addLink, boards, checkpoint, duplicate, openUrl, place, redo, removeItems, renameItem, reorder, revealItem, undo } from './boards-state.svelte';
+  import { addAppView, addItem, type Fresh, addLink, boards, checkpoint, duplicate, openUrl, place, redo, rememberView, removeItems, renameItem, reorder, resume, revealItem, undo } from './boards-state.svelte';
   import { isTyping } from './canvas-view';
   import type { ComponentRow } from '../host/component-list';
   import { addComponent, chooseAt, componentView, heardComponent } from './board-component.svelte';
@@ -515,6 +515,8 @@
   frames={tiles}
   bounds={whole}
   startBounds={start}
+  startView={resume.views[board.id] ?? null}
+  onview={(view, _size, touched) => touched && rememberView(board.id, view)}
   label={`Board ${board.title}`}
   testid="board-canvas"
   frameLabel={(tile) => VIEWS[tile.item.kind].name(tile.item)}
