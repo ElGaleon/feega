@@ -70,7 +70,7 @@ import type { PublishPolicy } from './host/content/publish-policy';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { FigmaView } from './host/figma-view';
-import type { PenpotView } from './host/penpot/penpot-view';
+import type { EnvConsent, PenpotView } from './host/penpot/penpot-view';
 import type { AppFilter, AppsView } from './host/apps-view';
 import type { AnswerInput, InviteResult, ProfileView } from './host/onboarding-profile';
 import type { Team } from './host/teams';
@@ -435,6 +435,8 @@ export enum ToHost {
   FigmaConnect = 'figma-connect',
   FigmaDiff = 'figma-diff',
   FigmaApply = 'figma-apply',
+  PenpotOpen = 'penpot-open',
+  PenpotKey = 'penpot-key',
   PenpotRead = 'penpot-read',
   PenpotApply = 'penpot-apply',
   AppsList = 'apps-list',
@@ -1225,7 +1227,9 @@ export type HostMessage =
   | { kind: ToHost.FigmaConnect }
   | { kind: ToHost.FigmaDiff; file: string }
   | { kind: ToHost.FigmaApply; keys: string[] }
-  | { kind: ToHost.PenpotRead; file: string; key?: string }
+  | { kind: ToHost.PenpotOpen }
+  | { kind: ToHost.PenpotKey; instance: string; key: string }
+  | { kind: ToHost.PenpotRead; file: string; consent?: EnvConsent }
   | { kind: ToHost.PenpotApply; keys: string[] }
   | { kind: ToHost.AppsList; filter: AppFilter }
   | { kind: ToHost.AppsConnect; toolkit: string }

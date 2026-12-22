@@ -1,7 +1,8 @@
 import { mount, unmount, flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DiffAction, Kind, type DiffRow } from '@feega/live-edit/import-kinds';
-import { PenpotStep, type PenpotView } from '../host/penpot/penpot-view';
+import { KeySource } from '../host/penpot/credentials';
+import { EnvConsent, PenpotStep, type PenpotView } from '../host/penpot/penpot-view';
 import PenpotImport from './PenpotImport.svelte';
 
 const INSTANCE = 'https://penpot.acme.test';
@@ -19,13 +20,16 @@ afterEach(() => {
 });
 
 function show(view: PenpotView | null) {
-  const reads: [string, string | undefined][] = [];
+  const keys: [string, string][] = [];
+  const reads: [string, EnvConsent | undefined][] = [];
   const applied: string[][] = [];
   const opened: string[] = [];
-  mounted = mount(PenpotImport, { target: document.body, props: { view, onread: (file: string, key?: string) => reads.push([file, key]), onapply: (keys: string[]) => applied.push(keys), onopen: (url: string) => opened.push(url), onclose: () => undefined } });
+  const onkey = (instance: string, key: string) => keys.push([instance, key]);
+  const onread = (file: string, consent?: EnvConsent) => reads.push([file, consent]);
+  mounted = mount(PenpotImport, { target: document.body, props: { view, onkey, onread, onapply: (rows: string[]) => applied.push(rows), onopen: (url: string) => opened.push(url), onclose: () => undefined } });
   flushSync();
 
-  return { reads, applied, opened };
+  return { keys, reads, applied, opened };
 }
 
 const one = (id: string) => document.querySelector<HTMLElement>(`[data-testid="penpot-${id}"]`)!;
@@ -43,28 +47,56 @@ function click(id: string) {
 }
 
 describe('Penpot import dialog', () => {
-  it('sends the link first, without asking for a token', () => {
-    const { reads } = show(null);
+  it('asks for the token first, in a hidden field, and says which instance gets it', () => {
+    const { keys, opened } = show({ step: PenpotStep.Key, instance: INSTANCE });
 
-    expect(one('key')).toBeNull();
-    type('file', LINK);
+    expect(one('file')).toBeNull();
+    expect((one('key') as HTMLInputElement).type).toBe('password');
+    expect((one('instance') as HTMLInputElement).value).toBe(INSTANCE);
+    expect(document.body.textContent).toContain(`only to ${INSTANCE}`);
+    click('visit');
+    type('key', 'secret');
+    click('save-key');
+
+    expect(opened).toEqual([INSTANCE]);
+    expect(keys).toEqual([[INSTANCE, 'secret']]);
+  });
+
+  it('starts at the token before the host answers', () => {
+    show(null);
+
+    expect(one('key')).not.toBeNull();
+    expect(one('file')).toBeNull();
+  });
+
+  it('then sends the link, filled in from .env', () => {
+    const { reads } = show({ step: PenpotStep.File, instance: INSTANCE, url: LINK, keyFrom: KeySource.Env });
+
+    expect((one('file') as HTMLInputElement).value).toBe(LINK);
+    expect(one('key-from').textContent).toContain('.env');
     click('read');
 
     expect(reads).toEqual([[LINK, undefined]]);
   });
 
-  it('asks for the token in a hidden field and says which instance gets it', () => {
-    const { reads, opened } = show({ step: PenpotStep.Key, instance: INSTANCE });
+  it('lets the user switch to another token from the link step', () => {
+    const { keys } = show({ step: PenpotStep.File, instance: INSTANCE, keyFrom: KeySource.Env });
 
-    expect((one('key') as HTMLInputElement).type).toBe('password');
-    expect(document.body.textContent).toContain(`only to ${INSTANCE}`);
-    click('visit');
-    type('file', LINK);
-    type('key', 'secret');
-    click('read');
+    click('other-key');
+    type('instance', 'https://penpot.mine.test');
+    type('key', 'mine');
+    click('save-key');
 
-    expect(opened).toEqual([INSTANCE]);
-    expect(reads).toEqual([[LINK, 'secret']]);
+    expect(keys).toEqual([['https://penpot.mine.test', 'mine']]);
+  });
+
+  it('asks before sending the .env token to another instance', () => {
+    const { reads } = show({ step: PenpotStep.File, instance: INSTANCE, url: LINK, keyFrom: KeySource.Env, envFor: 'https://penpot.elsewhere.test' });
+
+    expect(one('env-for').textContent).toContain('https://penpot.elsewhere.test');
+    click('send-anyway');
+
+    expect(reads).toEqual([[LINK, EnvConsent.Granted]]);
   });
 
   it('applies the selected rows, modes included', () => {

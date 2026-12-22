@@ -24,19 +24,33 @@ const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const FILE_PARAM = new RegExp(`[?&]file-id=(${UUID})(?:&|$)`, 'i');
 const FILE_PATH = new RegExp(`^#/(?:workspace|view)/${UUID}/(${UUID})`, 'i');
 
-export function penpotLinkOf(input: string): PenpotLink | null {
+function webUrlOf(input: string): URL | null {
   const text = input.trim();
   if (!URL.canParse(text)) {
     return null;
   }
 
   const url = new URL(text);
-  const fileId = (FILE_PARAM.exec(url.search) ?? FILE_PARAM.exec(url.hash) ?? FILE_PATH.exec(url.hash))?.[1];
-  if (!fileId || !WEB_PROTOCOLS.includes(url.protocol)) {
+
+  return WEB_PROTOCOLS.includes(url.protocol) ? url : null;
+}
+
+const baseOf = (url: URL) => `${url.origin}${url.pathname.replace(APP_PAGE, '')}`;
+
+export function penpotInstanceOf(input: string): string | null {
+  const url = webUrlOf(input);
+
+  return url ? baseOf(url) : null;
+}
+
+export function penpotLinkOf(input: string): PenpotLink | null {
+  const url = webUrlOf(input);
+  const fileId = url && (FILE_PARAM.exec(url.search) ?? FILE_PARAM.exec(url.hash) ?? FILE_PATH.exec(url.hash))?.[1];
+  if (!url || !fileId) {
     return null;
   }
 
-  return { base: `${url.origin}${url.pathname.replace(APP_PAGE, '')}`, fileId };
+  return { base: baseOf(url), fileId };
 }
 
 const RATE_LIMITED = 429;

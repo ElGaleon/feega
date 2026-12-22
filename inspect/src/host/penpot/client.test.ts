@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { penpotLinkOf } from './client';
+import { penpotInstanceOf, penpotLinkOf } from './client';
 
 const TEAM = '11111111-1111-4111-8111-111111111111';
 const FILE = '22222222-2222-4222-8222-222222222222';
@@ -22,6 +22,25 @@ describe('penpotLinkOf', () => {
   for (const link of ['', 'nope', FILE, 'https://design.penpot.app/dashboard/recent', 'https://design.penpot.app/workspace?file-id=12', `file:///workspace?file-id=${FILE}`]) {
     it(`refuses ${link || 'nothing'}`, () => {
       expect(penpotLinkOf(link)).toBeNull();
+    });
+  }
+});
+
+describe('penpotInstanceOf', () => {
+  for (const [what, link, base] of [
+    ['a bare instance', 'https://penpot.acme.test', 'https://penpot.acme.test'],
+    ['a trailing slash', 'https://penpot.acme.test/', 'https://penpot.acme.test'],
+    ['a file link', `https://design.penpot.app/#/workspace?file-id=${FILE}`, 'https://design.penpot.app'],
+    ['an instance under a path', 'https://acme.test/penpot/', 'https://acme.test/penpot']
+  ]) {
+    it(`reads ${what}`, () => {
+      expect(penpotInstanceOf(` ${link} `)).toBe(base);
+    });
+  }
+
+  for (const link of ['', 'nope', 'ftp://penpot.acme.test']) {
+    it(`refuses ${link || 'nothing'}`, () => {
+      expect(penpotInstanceOf(link)).toBeNull();
     });
   }
 });

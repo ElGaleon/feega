@@ -9,7 +9,8 @@ import { SettingKey } from '../settings';
 import { memoryAccountStore } from './account';
 import { memoryOnboardingStore } from './onboarding';
 import { accessKeysPath } from './penpot/access-keys';
-import { PenpotStep, type PenpotView } from './penpot/penpot-view';
+import { KeySource } from './penpot/credentials';
+import { EnvConsent, PenpotStep, type PenpotView } from './penpot/penpot-view';
 import type { Platform } from './platform';
 import { inspectSession } from './session';
 
@@ -65,9 +66,12 @@ afterEach(async () => {
   await new Promise((done) => server.close(done));
 });
 
-function setup() {
+function setup(env?: string) {
   const root = mkdtempSync(join(tmpdir(), 'feega-penpot-'));
   mkdirSync(join(root, 'src'));
+  if (env !== undefined) {
+    writeFileSync(join(root, '.env'), env);
+  }
   writeFileSync(join(root, 'package.json'), JSON.stringify({ devDependencies: { tailwindcss: '^4.0.0' } }));
   writeFileSync(join(root, 'src/app.css'), CSS);
   const sent: ViewMessage[] = [];
@@ -93,18 +97,25 @@ function setup() {
   return { css: () => readFileSync(join(root, 'src/app.css'), 'utf8'), last, send: (m: HostMessage) => deliver(m) };
 }
 
+const DEFAULT_INSTANCE = 'https://design.penpot.app';
 const link = () => `${base}/workspace?file-id=${FILE}`;
-const read = (key?: string): HostMessage => ({ kind: ToHost.PenpotRead, file: link(), key });
+const open: HostMessage = { kind: ToHost.PenpotOpen };
+const typed = (key: string, instance = base): HostMessage => ({ kind: ToHost.PenpotKey, instance, key });
+const read = (consent?: EnvConsent): HostMessage => ({ kind: ToHost.PenpotRead, file: link(), consent });
+const savedKeys = () => (existsSync(accessKeysPath(home)) ? readFileSync(accessKeysPath(home), 'utf8') : '');
 
 describe('Penpot import through the session', () => {
-  it('goes from the link to the token to the written themes as one undoable change, signed out of Feega', async () => {
+  it('goes from the token to the link to the written themes as one undoable change, signed out of Feega', async () => {
     const { css, last, send } = setup();
 
-    await send(read());
-    expect(last()).toEqual({ step: PenpotStep.Key, instance: base });
+    await send(open);
+    expect(last()).toEqual({ step: PenpotStep.Key, instance: DEFAULT_INSTANCE });
+
+    await send(typed(KEY));
+    expect(last()).toEqual({ step: PenpotStep.File, instance: base, keyFrom: KeySource.Typed });
     expect(asked).toEqual([]);
 
-    await send(read(KEY));
+    await send(read());
     expect(asked).toEqual([{ path: '/api/rpc/command/get-file', authorization: `Token ${KEY}`, accept: 'application/json', body: JSON.stringify({ id: FILE }) }]);
     expect(last().rows?.map((r) => [r.name, r.mode, r.action])).toEqual([
       ['--radius-md', undefined, 'add'],
@@ -122,9 +133,11 @@ describe('Penpot import through the session', () => {
   });
 
   it('remembers a working token for its own instance, in a file only the user can read', async () => {
-    const { last, send } = setup();
-    await send(read(KEY));
+    const first = setup();
+    await first.send(typed(KEY));
+    await first.send(read());
 
+    const { last, send } = setup();
     await send(read());
     expect(last().step).toBe(PenpotStep.Diff);
     if (process.platform !== 'win32') {
@@ -137,18 +150,83 @@ describe('Penpot import through the session', () => {
     expect(asked).toHaveLength(before);
   });
 
+  it('skips to the link when a token is saved for the instance', async () => {
+    const first = setup();
+    await first.send(typed(KEY));
+    await first.send(read());
+
+    const { last, send } = setup(`PENPOT_URL=${base}`);
+    await send(open);
+
+    expect(last()).toEqual({ step: PenpotStep.File, instance: base, keyFrom: KeySource.Local });
+  });
+
+  it('reads the link after the token when the token was typed for another instance', async () => {
+    const { last, send } = setup();
+    await send(typed(KEY, DEFAULT_INSTANCE));
+
+    await send(read());
+    expect(last()).toEqual({ step: PenpotStep.Key, instance: base });
+    expect(asked).toEqual([]);
+
+    await send(typed(KEY));
+    expect(last().step).toBe(PenpotStep.Diff);
+  });
+
+  it('takes the token and the link from .env, and never copies the token', async () => {
+    const { last, send } = setup(`PENPOT_TOKEN=${KEY}\nPENPOT_URL=${link()}\n`);
+
+    await send(open);
+    expect(last()).toEqual({ step: PenpotStep.File, instance: base, url: link(), keyFrom: KeySource.Env });
+
+    await send(read());
+    expect(last().step).toBe(PenpotStep.Diff);
+    expect(savedKeys()).not.toContain(KEY);
+  });
+
+  it('says a refused token came from .env and keeps it out of the saved keys', async () => {
+    const { last, send } = setup('PENPOT_TOKEN=bad-key\n');
+
+    await send(read());
+
+    expect(last()).toMatchObject({ step: PenpotStep.Key, instance: base, keyFrom: KeySource.Env, error: expect.stringContaining('refused') });
+    expect(savedKeys()).not.toContain('bad-key');
+  });
+
+  it('asks before sending the .env token to another instance than PENPOT_URL', async () => {
+    const { last, send } = setup(`PENPOT_TOKEN=${KEY}\nPENPOT_URL=https://penpot.elsewhere.test\n`);
+
+    await send(read());
+    expect(last()).toEqual({ step: PenpotStep.File, instance: base, keyFrom: KeySource.Env, envFor: 'https://penpot.elsewhere.test' });
+    expect(asked).toEqual([]);
+
+    await send(read(EnvConsent.Granted));
+    expect(last().step).toBe(PenpotStep.Diff);
+  });
+
   it('never stores a refused token, and forgets one that stops working', async () => {
     const { last, send } = setup();
 
-    await send(read('bad-key'));
-    expect(last()).toMatchObject({ step: PenpotStep.Key, error: expect.stringContaining('refused') });
-    expect(existsSync(accessKeysPath(home)) ? readFileSync(accessKeysPath(home), 'utf8') : '').not.toContain('bad-key');
-
-    await send(read(KEY));
-    forced = { status: 401 };
+    await send(typed('bad-key'));
     await send(read());
-    expect(last().step).toBe(PenpotStep.Key);
-    expect(readFileSync(accessKeysPath(home), 'utf8')).not.toContain(KEY);
+    expect(last()).toMatchObject({ step: PenpotStep.Key, error: expect.stringContaining('refused') });
+    expect(savedKeys()).not.toContain('bad-key');
+
+    await send(typed(KEY));
+    await send(read());
+    const fresh = setup();
+    forced = { status: 401 };
+    await fresh.send(read());
+    expect(fresh.last().step).toBe(PenpotStep.Key);
+    expect(savedKeys()).not.toContain(KEY);
+  });
+
+  it('refuses an instance that is not a web address', async () => {
+    const { last, send } = setup();
+
+    await send(typed(KEY, 'nope'));
+
+    expect(last()).toMatchObject({ step: PenpotStep.Key, error: expect.stringContaining('not a Penpot address') });
   });
 
   for (const [what, reply, text] of [
@@ -161,14 +239,15 @@ describe('Penpot import through the session', () => {
   ] as [string, Reply, string][]) {
     it(`explains ${what} and keeps the saved token`, async () => {
       const { last, send } = setup();
-      await send(read(KEY));
+      await send(typed(KEY));
+      await send(read());
       forced = reply;
 
       await send(read());
 
       expect(last().step).toBe(PenpotStep.File);
       expect(last().error).toMatch(new RegExp(text));
-      expect(readFileSync(accessKeysPath(home), 'utf8')).toContain(KEY);
+      expect(savedKeys()).toContain(KEY);
     });
   }
 

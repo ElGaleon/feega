@@ -269,6 +269,8 @@ import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './project
 import { githubHost } from './github-account';
 import { figmaHost } from './figma-import';
 import { fileAccessKeys } from './penpot/access-keys';
+import { penpotCredentials } from './penpot/credentials';
+import { fileVars } from './data/env-file';
 import { penpotHost } from './penpot/penpot-import';
 import { DesignTool } from './design-tool';
 import type { ReviewDeps } from './token-review';
@@ -2044,7 +2046,11 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     shown: (view) => post({ kind: ToView.Figma, view }),
     openExternal: platform.openExternal
   });
-  const penpot = penpotHost({ ...reviewFor(DesignTool.Penpot), keys: fileAccessKeys(), shown: (view) => post({ kind: ToView.Penpot, view }) });
+  const penpot = penpotHost({
+    ...reviewFor(DesignTool.Penpot),
+    credentials: penpotCredentials({ vars: () => fileVars(root), keys: fileAccessKeys() }),
+    shown: (view) => post({ kind: ToView.Penpot, view })
+  });
   const drift = driftHost({ root: () => root, edits: () => edits, post, written: (out) => edited(out, null), designShown: () => showDesign() });
   let designRead = false;
   let designPass = new AbortController();
@@ -2631,7 +2637,9 @@ export function inspectSession(platform: Platform, project: string, startApp: st
     [ToHost.FigmaConnect]: figma.connect,
     [ToHost.FigmaDiff]: (m) => figma.diff(m.file),
     [ToHost.FigmaApply]: (m) => figma.apply(m.keys),
-    [ToHost.PenpotRead]: (m) => penpot.read(m.file, m.key),
+    [ToHost.PenpotOpen]: () => penpot.open(),
+    [ToHost.PenpotKey]: (m) => penpot.key(m.instance, m.key),
+    [ToHost.PenpotRead]: (m) => penpot.read(m.file, m.consent),
     [ToHost.PenpotApply]: (m) => penpot.apply(m.keys),
     [ToHost.AppsList]: (m) => {
       listedApps = m.filter;
