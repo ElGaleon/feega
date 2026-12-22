@@ -8,6 +8,9 @@ import { RECONCILE_BATCH, SeatSync, syncSeats } from '$lib/server/team/seat-bill
 import { tellOwnerOfSeat } from '$lib/server/team/seat-mail';
 import { processSignals } from '$lib/server/subscription/signals';
 import { signalEffects, signalStore } from '$lib/server/subscription/signals-db';
+import { reconcilePaidCheckouts } from '$lib/server/ai-credits/paid-checkouts';
+import { closeStaleHolds } from '$lib/server/ai-credits/stale-holds';
+import { reconcilePlanInvoices } from '$lib/server/ai-credits/paid-plans';
 
 const USE_PATH = 'src/routes/api/v1/billing/seats/reconcile';
 const HTTP_BAD_GATEWAY = 502;
@@ -50,6 +53,10 @@ export const GET: RequestHandler = async ({ request, url }) => {
   }
 
   const signals = await processSignals(signalStore(db), signalEffects(db, url));
+  const credits = await reconcilePaidCheckouts();
+  const plans = await reconcilePlanInvoices(db);
+  const holds = await closeStaleHolds();
+  const broken = failed.length > 0 || 'error' in credits || 'error' in plans || 'error' in holds;
 
-  return json({ checked: (data ?? []).length, outcomes, failed, signals }, { status: failed.length ? HTTP_BAD_GATEWAY : 200 });
+  return json({ checked: (data ?? []).length, outcomes, failed, signals, credits, plans, holds }, { status: broken ? HTTP_BAD_GATEWAY : 200 });
 };

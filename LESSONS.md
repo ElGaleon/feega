@@ -2362,6 +2362,14 @@ compare la pagina col testid dell'editor.
 
 **Signal:** after Stop, the row is gone but the chat list still shows the chat as working. **Cause:** `ai.halt` stopped the session but never cleared `busy`. **Move:** `halt` by id clears `busy` and posts the state (test `a chat halted by a stopped run is no longer running`). Maestro cannot tap a button by its text when the button has an `accessibilityLabel`; select by that label (`Stop.*`).
 
+### The editor build failed with `"join" is not exported by __vite-browser-external`
+
+**Signal:** `inspect/` build fails after a webview file gained a value import from `host/`. **Cause:** the webview bundle imported a host module that pulls `node:path`, such as `acp-agents`. **Move:** the webview imports only types or string constants from host code (`FEEGA_AGENT`), never values from modules using node builtins.
+
+### A merge from `dev` dropped a message route silently
+
+**Signal:** a host message is posted and the panel never changes, with no error. **Cause:** the merge kept dev's `App.svelte` route table and lost the `[ToView.X]` row. **Move:** after merging, drive the screen once; the screenshot run caught `ToView.AiCredits` missing.
+
 ### The Send button ignored taps with the keyboard open in a Debug build
 
 **Signal:** in the simulator, Maestro taps on the orange Send button do nothing while the keyboard is up, though the "+" button beside it works and Send works with the keyboard closed. **Cause:** not the app: the Debug dev client draws a floating grey gear that swallows touches near the right edge, and it is absent from a release build. **Move:** drag the gear to a corner first (then Send by point lands, seen with a visible marker in the field), and do not change the composer.
@@ -2385,6 +2393,10 @@ compare la pagina col testid dell'editor.
 ## A variant of a page that imports `x.html?raw` shows a Vite parse error
 
 **Signal:** the variant frame is white and prints "Failed to parse source for import analysis ... .html?feega-variant=<id>"; the base page is fine. **Cause:** `variantServing.specifiers` rewrote every import of an own file to `path?feega-variant=<id>`, dropping the query (`?raw`, `?url`), so the HTML was parsed as JS. **Move:** imports that resolve with a query are left alone; test `renders a variant of a page that imports a file with a query like ?raw`.
+
+## A second subscription on the customer changed what every "the subscription" read meant
+
+**Signal:** a team with Pro and a credits plan lost its seats, its Cloud entitlement or its trial, or kept being charged after the account was deleted. **Cause:** `billing_subscriptions`, the org link trigger, the invoice grant trigger, `hadSubscription` and account deletion all assumed one subscription per customer. **Move:** add-ons are recognised in one place (`addon_kind` in SQL, `isAddOnLookupKey` in code); the Pro view leaves them out and `billing_addon_subscriptions` reads them by kind. Every reader of subscriptions is listed in `subscription-readers.test.ts`: a new one fails that test until it says which subscription it means.
 
 ## A generated file committed minified fails its own freshness test
 

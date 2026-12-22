@@ -6,7 +6,8 @@
   import { currencyCookie } from '../../../../../packages/pricing/src/cookie';
   import { formatMoney, priceOf } from '../../../../../packages/pricing/src/prices';
   import { CheckoutOutcome } from '$lib/billing-path';
-  import { BillingBusy as Busy, BillingLinkError, checkoutLink, portalLink, type BillingLinkResult } from '$lib/settings/billing-links';
+  import CreditsPage from './CreditsPage.svelte';
+  import { BillingBusy as Busy, BillingLinkError, checkoutLink, confirmCredits, portalLink, type BillingLinkResult } from '$lib/settings/billing-links';
   import { BillingPlan } from '$lib/billing-plan';
   import type { load as sectionLoad } from '$lib/server/settings/pages/billing';
   import { invalidateAll } from '$app/navigation';
@@ -16,7 +17,13 @@
   import PixelBand from './PixelBand.svelte';
   import '../../../../../packages/site-theme/tokens.css';
 
-  let { data, outcome = CheckoutOutcome.None }: { data: Awaited<ReturnType<typeof sectionLoad>>; outcome?: CheckoutOutcome } = $props();
+  let { data, outcome = CheckoutOutcome.None, sessionId = null }: { data: Awaited<ReturnType<typeof sectionLoad>>; outcome?: CheckoutOutcome; sessionId?: string | null } = $props();
+
+  $effect(() => {
+    if (sessionId) {
+      void confirmCredits(sessionId).then(() => invalidateAll());
+    }
+  });
 
   const INCLUDES = ['include1', 'include2', 'include3', 'include4'] as const;
   const EDITOR_LINES = ['editorLine1', 'editorLine2', 'editorLine3'] as const;
@@ -24,6 +31,7 @@
   const INTERVAL_UNIT = { [CloudInterval.Monthly]: 'perEditorBilledMonthly', [CloudInterval.Annual]: 'perEditorBilledYearly' } as const;
   const INTERVALS = [CloudInterval.Monthly, CloudInterval.Annual] as const;
 
+  let showPro = $state(false);
   let interval = $state(CloudInterval.Annual);
   let chosen = $state<Currency | null>(null);
   let busy = $state(Busy.Idle);
@@ -129,11 +137,19 @@
 {#if failure}
   <Notice tone="error">{$_(`app.settings.billing.error.${failure}`)}</Notice>
 {/if}
-{#if !data.canManage}
+{#if !data.canManage && (!data.credits || showPro)}
   <Notice>{$_('app.settings.billing.ownerOnly')}</Notice>
 {/if}
 
+{#if data.credits && !showPro}
+  <div data-testid="billing-page" data-plan={data.plan}>
+    <CreditsPage credits={data.credits} canManage={data.canManage} editors={data.editors} seatsPaid={data.seatsPaid} cloudPrice={money(priceOf(currency, CloudInterval.Monthly).perMonth)} onSeePlans={() => (showPro = true)} onManage={manage} />
+  </div>
+{:else}
 <div class="billing" data-testid="billing-page" data-plan={data.plan}>
+  {#if data.credits}
+    <button type="button" class="link" onclick={() => (showPro = false)} data-testid="billing-back">{$_('app.settings.billing.cpBack')}</button>
+  {/if}
   {#if isCloud}
     <article class="plan current" data-testid="billing-current">
       <div class="strip pixels" aria-hidden="true"><PixelBand /></div>
@@ -354,6 +370,7 @@
     </div>
   </section>
 </div>
+{/if}
 
 <style>
   .billing {
