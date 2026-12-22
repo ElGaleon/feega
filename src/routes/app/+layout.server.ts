@@ -20,7 +20,7 @@ export const load: LayoutServerLoad = async ({ url, untrack, cookies, locals: { 
   const { user } = await safeGetSession();
   const client = user ? await db() : null;
   if (!user || !client) {
-    return;
+    return { emailUnproven: false };
   }
 
   const chosenOrg = cookies.get(ORG_COOKIE) ?? null;
